@@ -72,6 +72,8 @@ const STAGES: &[Stage] = &[
     stage("Zwei Punkte zweier Formen: waagrecht, die zweite Form folgt", align_two_points),
     stage("H beendet das Werkzeug", align_mode_off),
     stage("K: Punkt einer Form auf die Kante einer anderen, die Form rückt auf die Linie", on_line_two_shapes),
+    stage("Tangente + Segment löschen: der Kreis bleibt, die Tangente geht weg, Undo bringt beides zurück", tangent_segment_delete_and_undo),
+    stage("Undo nach dem Löschen: die Tangente ist wieder da", tangent_delete_undo_restores),
     stage("Werkzeugweg-Liste: per Ziehen am Griff an eine andere Stelle", toolpath_list_drag),
     stage("Tasten L, C, R wählen Linie, Kreis, Rechteck", tool_keys),
     stage("Taste S wählt den Selektionsmodus", tool_keys_back),
@@ -108,6 +110,7 @@ const STAGES: &[Stage] = &[
     stage("Abrunden: die Ecke wird mit dem Radius aus dem Formular gerundet, der Eckpunkt bleibt", super::selftest_vector_ops::fillet_inner_rounds_the_corner),
     stage("Ohr: eine andere Ecke bekommt ein Ohr, die gerundete bleibt", super::selftest_vector_ops::fillet_outer_gives_an_ear),
     stage("Abrunden: Klick auf die gerundete Ecke wählt sie für ihren Radius", super::selftest_vector_ops::fillet_click_picks_the_corner),
+    stage("Zusammenfügen: zwei Linien mit nahen Enden verschmelzen zu einem Linienzug, die Naht liegt in der Mitte", super::selftest_vector_ops::join_welds_loose_ends),
     stage("Werkzeugweg-Dialog: die ComboBox ist immer über dem Dialog", combobox_above_dialog),
     stage("Tooltip: über dem Raster-Knopf erscheinen Überschrift, Text und links das Icon", tooltip_with_icon),
     stage("Tooltip: ein ausgegrautes Werkzeug zeigt seinen Tooltip und darunter den Grund", tooltip_on_disabled_tool),
@@ -1391,6 +1394,56 @@ fn on_line_two_shapes(app: &mut App) -> (Vec<Event>, Check) {
         }
     });
     (events, check)
+}
+
+/// A line tangent to a circle, then the tangent segment is deleted: the circle must stay where it
+/// is (not snap to another segment), the tangent is dropped, and an undo brings both back.
+fn tangent_segment_delete_and_undo(app: &mut App) -> (Vec<Event>, Check) {
+    app.tool = DrawTool::Select;
+    app.tangents.clear();
+    // an L-shaped polyline (two segments) and a circle sitting on the first (bottom) segment
+    let line = app.add_shape(shape_edit::Path::new(vec![[20.0, 40.0], [120.0, 40.0], [120.0, 110.0]], false));
+    let circle = app.add_shape(shape_edit::Circle::new([70.0, 60.0], 20.0));
+    // tangent of the bottom segment (edge index 4) to the circle; solve so it sits on it
+    app.tangents.push(shape_edit::Tangent { line: shape_edit::Anchor::Edge(line, 4), round: circle, moves_line: false });
+    app.apply_constraints();
+    let centre = |app: &App, id: u64| app.shapes.iter().find(|s| s.id == id).and_then(|s| if let shape_edit::Shape::Circle(c) = &s.shape { Some(c.center) } else { None });
+    let on_bottom = centre(app, circle);
+    let check: Check = Box::new(move |app| {
+        let now = centre(app, circle);
+        let msg = format!("{} Tangente(n), Kreis bei {now:?} (war auf dem unteren Segment {on_bottom:?})", app.tangents.len());
+        // after deleting the bottom segment: no tangent left, and the circle did not move
+        if app.tangents.is_empty() && now == on_bottom {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    // delete the bottom segment (click it with the erase tool, away from the circle), dropping the tangent
+    app.tool = DrawTool::Erase;
+    let at = app.to_screen([30.0, 40.0]);
+    let events = vec![
+        Event::PointerMoved(at),
+        Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() },
+        Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() },
+    ];
+    (events, check)
+}
+
+/// After the delete above: an undo brings the tangent and the full polyline back.
+fn tangent_delete_undo_restores(app: &mut App) -> (Vec<Event>, Check) {
+    app.tool = DrawTool::Select;
+    let before = app.tangents.len();
+    app.do_undo();
+    let check: Check = Box::new(move |app| {
+        let msg = format!("Tangenten vorher {before}, nach Undo {}", app.tangents.len());
+        if before == 0 && app.tangents.len() == 1 {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (vec![], check)
 }
 
 /// D again: the mode is over and clicks select once more.

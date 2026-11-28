@@ -40,12 +40,12 @@ impl App {
         }
         for c in &clip.on_lines {
             if let (Some(point), Some(line)) = (anchor(c.point), anchor(c.line)) {
-                self.on_lines.push(shape_edit::OnLine { point, line });
+                self.on_lines.push(shape_edit::OnLine { point, line, moves_line: c.moves_line });
             }
         }
         for c in &clip.tangents {
             if let (Some(line), Some(round)) = (anchor(c.line), new(c.round)) {
-                self.tangents.push(shape_edit::Tangent { line, round });
+                self.tangents.push(shape_edit::Tangent { line, round, moves_line: c.moves_line });
             }
         }
         let before = self.toolpaths.len();

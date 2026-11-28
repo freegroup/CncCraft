@@ -227,7 +227,12 @@ pub fn pick(items: &[Item], p: Pt, tol: f64) -> Option<Anchor> {
         return best.map(|(_, a)| a);
     }
     for it in items.iter().copied() {
-        for k in 0..edge_count(it) {
+        // a line or polyline (an open vector, or a slot's centre-line) offers only its real segments
+        // as constraint candidates, never the four sides of its bounding box — those are not edges of
+        // the shape. Closed shapes (box, polygon, circle) keep offering their box sides as before.
+        let seg_only = it.selection_style() == crate::SelectionStyle::Polyline;
+        let first = if seg_only { 4 } else { 0 };
+        for k in first..edge_count(it) {
             if let Some((a, b)) = edge_of(it, k) {
                 let d = crate::geometry::dist_to_segment(p, a, b);
                 if d <= tol && best.map_or(true, |(bd, _)| d < bd) {
@@ -746,6 +751,12 @@ impl Align {
 pub struct OnLine {
     pub point: Anchor,
     pub line: Anchor,
+    /// Which shape the solver moves between two shapes: by default the point's shape moves onto the
+    /// line; when that shape is pinned but the line's shape can move, this is set so the line moves
+    /// to the point instead. Old files have none (the point's shape moves). A node point ignores
+    /// this — the node itself always moves onto the line.
+    #[serde(default)]
+    pub moves_line: bool,
 }
 
 impl OnLine {
@@ -753,9 +764,19 @@ impl OnLine {
     /// sorted here: the [`Anchor::Point`] is the point, the [`Anchor::Edge`] is the line).
     pub fn between(a: Anchor, b: Anchor) -> Option<OnLine> {
         match (a, b) {
-            (Anchor::Point(..), Anchor::Edge(..)) => Some(OnLine { point: a, line: b }),
-            (Anchor::Edge(..), Anchor::Point(..)) => Some(OnLine { point: b, line: a }),
+            (Anchor::Point(..), Anchor::Edge(..)) => Some(OnLine { point: a, line: b, moves_line: false }),
+            (Anchor::Edge(..), Anchor::Point(..)) => Some(OnLine { point: b, line: a, moves_line: false }),
             _ => None,
+        }
+    }
+
+    /// The shape this moves (the mover) and the one it holds still (the reference), for a
+    /// between-shapes point-on-line.
+    fn mover_ref(&self) -> (u64, u64) {
+        if self.moves_line {
+            (self.line.shape(), self.point.shape())
+        } else {
+            (self.point.shape(), self.line.shape())
         }
     }
 
@@ -826,6 +847,35 @@ impl OnLine {
         *item = item.with_node(i - 5, moved);
         true
     }
+
+    /// Choose which shape moves for this point-on-line, by trying each and keeping the feasible,
+    /// cheaper one; `None` when neither can (both pinned). Same strategy as [`Tangent::choose_mover`].
+    /// A node point (it moves itself) is always feasible as-is and keeps `moves_line = false`.
+    pub fn choose_mover(&self, items: &[Item], list: &[Distance], aligns: &[Align], on_lines: &[OnLine], tangents: &[Tangent], value: &dyn Fn(&str) -> Option<f64>) -> Option<OnLine> {
+        if self.point_is_node(items) {
+            return Some(self.clone());
+        }
+        let cost = |cand: &OnLine| -> Option<usize> {
+            let mut trial = items.to_vec();
+            let mut ols = on_lines.to_vec();
+            ols.push(cand.clone());
+            let before = corners_now(&trial);
+            for _ in 0..30 {
+                if !solve_all_complete(list, aligns, &ols, tangents, &mut trial, value) {
+                    break;
+                }
+            }
+            // feasible only if the new constraint holds AND it did not break one already in place
+            if cand.error(&trial).is_none_or(|e| e.abs() > 1e-3) {
+                return None;
+            }
+            if !none_broken(list, aligns, on_lines, tangents, items, &trial, value) {
+                return None;
+            }
+            Some(moved_count(&before, &trial))
+        };
+        pick_cheaper_order(OnLine { moves_line: false, ..self.clone() }, OnLine { moves_line: true, ..self.clone() }, cost)
+    }
 }
 
 /// The centre and radius of an item that is a circle or an arc, or `None` for anything else.
@@ -847,6 +897,11 @@ pub struct Tangent {
     pub line: Anchor,
     /// The circle or arc the line must touch (its shape id).
     pub round: u64,
+    /// Which shape the solver moves to meet the other. By default the round shape moves and the
+    /// line stays; when the round shape can't move (pinned by other constraints) but the line can,
+    /// this is set so the line is the one that moves instead. Old files have none (round moves).
+    #[serde(default)]
+    pub moves_line: bool,
 }
 
 impl Tangent {
@@ -862,12 +917,21 @@ impl Tangent {
             if is_round(round_pick) {
                 if let Some(line) = line_of(line_pick) {
                     if line.shape() != round_pick.shape() {
-                        return Some(Tangent { line, round: round_pick.shape() });
+                        return Some(Tangent { line, round: round_pick.shape(), moves_line: false });
                     }
                 }
             }
         }
         None
+    }
+
+    /// The shape this tangent moves (the mover) and the one it holds still (the reference).
+    fn mover_ref(&self) -> (u64, u64) {
+        if self.moves_line {
+            (self.line.shape(), self.round)
+        } else {
+            (self.round, self.line.shape())
+        }
     }
 
     /// The line's two end points, the circle's centre and its radius, as they are now.
@@ -899,6 +963,114 @@ impl Tangent {
         }
         Ok(())
     }
+
+    /// Choose which shape should move for this tangent, by trying each and keeping the one that
+    /// works and costs least — the strategy a good CAD app uses for a two-shape constraint. For
+    /// each candidate mover (the round shape, then the line) it solves on a copy of the document
+    /// with that orientation and asks: did the tangent come to hold (feasible), and how many shapes
+    /// had to move (the cost)? It returns this tangent with [`Self::moves_line`] set to the cheaper
+    /// feasible choice, or `None` when neither can satisfy it (both ends pinned by existing
+    /// constraints) — the caller then refuses to add it. `others` are the constraints already in the
+    /// document (this tangent is weighed together with them); `value` resolves distance expressions.
+    pub fn choose_mover(&self, items: &[Item], list: &[Distance], aligns: &[Align], on_lines: &[OnLine], tangents: &[Tangent], value: &dyn Fn(&str) -> Option<f64>) -> Option<Tangent> {
+        // the cost of a candidate: solve on a copy with that orientation; None when it can't hold
+        let cost = |moves_line: bool| -> Option<usize> {
+            let mut trial = items.to_vec();
+            let mut tgs = tangents.to_vec();
+            let me = Tangent { moves_line, ..self.clone() };
+            tgs.push(me.clone());
+            let before: Vec<Pt> = trial.iter().filter_map(|it| it.bounds().map(|(lo, _)| lo)).collect();
+            for _ in 0..30 {
+                if !solve_all_complete(list, aligns, on_lines, &tgs, &mut trial, value) {
+                    break;
+                }
+            }
+            // feasible only if the new tangent came to hold AND no constraint already in place broke:
+            // moving a shape to meet this one must not drag an existing constraint off its value
+            if me.error(&trial).is_none_or(|e| e.abs() > 1e-3) {
+                return None;
+            }
+            if !none_broken(list, aligns, on_lines, tangents, items, &trial, value) {
+                return None;
+            }
+            // cost = how many shapes ended up moved from where they were
+            let after: Vec<Pt> = trial.iter().filter_map(|it| it.bounds().map(|(lo, _)| lo)).collect();
+            Some(before.iter().zip(&after).filter(|(a, b)| dist(**a, **b) > 1e-6).count())
+        };
+        let round_cost = cost(false);
+        let line_cost = cost(true);
+        match (round_cost, line_cost) {
+            (None, None) => None,
+            (Some(_), None) => Some(Tangent { moves_line: false, ..self.clone() }),
+            (None, Some(_)) => Some(Tangent { moves_line: true, ..self.clone() }),
+            // both work: move the side that drags fewer shapes (ties keep the round shape moving)
+            (Some(rc), Some(lc)) => Some(Tangent { moves_line: lc < rc, ..self.clone() }),
+        }
+    }
+}
+
+/// The number of shapes `trial` moved from `before` (their lower-left corners shifted). The cost of
+/// a mover choice: fewer moved shapes is cheaper.
+pub(crate) fn moved_count(before: &[Pt], trial: &[Item]) -> usize {
+    before.iter().zip(trial.iter().filter_map(|it| it.bounds().map(|(lo, _)| lo))).filter(|(a, b)| dist(**a, *b) > 1e-6).count()
+}
+
+/// The lower-left corners of every item now, to compare against after a trial solve.
+pub(crate) fn corners_now(items: &[Item]) -> Vec<Pt> {
+    items.iter().filter_map(|it| it.bounds().map(|(lo, _)| lo)).collect()
+}
+
+/// Pick between a constraint as drawn (`as_is`) and with its two ends swapped (`swapped`) by the
+/// same rule the tangent uses: the solver moves the *second* end, so swapping flips which shape
+/// gives way. `cost(c)` solves a copy of the document with candidate `c` added and returns how many
+/// shapes moved, or `None` when `c` can't be made to hold (its mover is pinned). Returns the
+/// feasible, cheaper candidate (ties keep `as_is`), or `None` when neither can move — the two-shape
+/// mover-choice strategy, shared by every cross-shape constraint.
+pub(crate) fn pick_cheaper_order<T>(as_is: T, swapped: T, cost: impl Fn(&T) -> Option<usize>) -> Option<T> {
+    let a = cost(&as_is);
+    let b = cost(&swapped);
+    match (a, b) {
+        (None, None) => None,
+        (Some(_), None) => Some(as_is),
+        (None, Some(_)) => Some(swapped),
+        (Some(ca), Some(cb)) => Some(if cb < ca { swapped } else { as_is }),
+    }
+}
+
+/// Whether adding `candidate` and solving broke any constraint that was holding before. The
+/// mover-choice must not "solve" a new two-shape constraint by moving a shape in a way that pulls an
+/// already-satisfied constraint off its value (e.g. a second tangent dragging a line at the circle,
+/// which breaks the first tangent). A candidate is feasible only when every constraint — the new one
+/// and all the ones already in the document — still holds on the trial. `before`/`after` are the
+/// same document before and after the trial solve; only constraints that held `before` are policed,
+/// so a document that already had a conflict is not blamed on the new constraint.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn none_broken(list: &[Distance], aligns: &[Align], on_lines: &[OnLine], tangents: &[Tangent], before: &[Item], after: &[Item], value: &dyn Fn(&str) -> Option<f64>) -> bool {
+    const TOL: f64 = 1e-3;
+    let held = |e_before: Option<f64>| e_before.is_some_and(|e| e.abs() <= TOL);
+    for al in aligns {
+        if held(al.error(before)) && al.error(after).is_none_or(|e| e.abs() > TOL) {
+            return false;
+        }
+    }
+    for ol in on_lines {
+        if held(ol.error(before)) && ol.error(after).is_none_or(|e| e.abs() > TOL) {
+            return false;
+        }
+    }
+    for tg in tangents {
+        if held(tg.error(before)) && tg.error(after).is_none_or(|e| e.abs() > TOL) {
+            return false;
+        }
+    }
+    for c in list {
+        let Some(v) = value(&c.expr) else { continue };
+        let before_ok = shortfall(c, before, v).is_some_and(|s| s <= TOL * v.abs().max(1.0));
+        if before_ok && shortfall(c, after, v).is_none_or(|s| s > TOL * v.abs().max(1.0)) {
+            return false;
+        }
+    }
+    true
 }
 
 /// The most rounds the constraints on single shapes (sizes, segment lengths, level/upright nodes,
@@ -1023,8 +1195,8 @@ pub fn solve_all_complete(list: &[Distance], aligns: &[Align], on_lines: &[OnLin
         if ol.check(items).is_err() {
             continue;
         }
-        if !movers.contains(&ol.point.shape()) {
-            movers.push(ol.point.shape());
+        if !movers.contains(&ol.mover_ref().0) {
+            movers.push(ol.mover_ref().0);
         }
         cross_on_lines.push(ol);
     }
@@ -1035,8 +1207,8 @@ pub fn solve_all_complete(list: &[Distance], aligns: &[Align], on_lines: &[OnLin
         if tg.check(items).is_err() {
             continue;
         }
-        if !movers.contains(&tg.round) {
-            movers.push(tg.round);
+        if !movers.contains(&tg.mover_ref().0) {
+            movers.push(tg.mover_ref().0);
         }
         cross_tangents.push(tg);
     }
@@ -1059,13 +1231,15 @@ pub fn solve_all_complete(list: &[Distance], aligns: &[Align], on_lines: &[OnLin
             depth[to] = depth[to].max(depth[from] + 1).min(movers.len() + 1);
         }
         for ol in &cross_on_lines {
-            let Some(from) = movers.iter().position(|m| *m == ol.line.shape()) else { continue };
-            let to = movers.iter().position(|m| *m == ol.point.shape()).expect("the point's shape is a mover");
+            let (mover, reference) = ol.mover_ref();
+            let Some(from) = movers.iter().position(|m| *m == reference) else { continue };
+            let to = movers.iter().position(|m| *m == mover).expect("the point-on-line mover is a mover");
             depth[to] = depth[to].max(depth[from] + 1).min(movers.len() + 1);
         }
         for tg in &cross_tangents {
-            let Some(from) = movers.iter().position(|m| *m == tg.line.shape()) else { continue };
-            let to = movers.iter().position(|m| *m == tg.round).expect("the round shape is a mover");
+            let (mover, reference) = tg.mover_ref();
+            let Some(from) = movers.iter().position(|m| *m == reference) else { continue };
+            let to = movers.iter().position(|m| *m == mover).expect("the tangent's mover is a mover");
             depth[to] = depth[to].max(depth[from] + 1).min(movers.len() + 1);
         }
     }
@@ -1100,34 +1274,42 @@ pub fn solve_all_complete(list: &[Distance], aligns: &[Align], on_lines: &[OnLin
         });
     }
     for ol in &cross_on_lines {
-        // the point's perpendicular distance to its line must be zero; the point's shape moves,
-        // the line's shape is the reference. `dir` is the line's normal (fixed), `target` 0.
+        // the point's perpendicular distance to its line must be zero. The mover (the point's shape
+        // by default, or the line when the point's shape is pinned) gives way; the other is the
+        // reference. `dir` is the line's normal; moving the line flips the measured-distance sign.
         let Some((p, e0, e1)) = ol.parts(items) else { continue };
         let Some(nrm) = normal(e0, e1) else { continue };
         let v0 = [p[0] - e0[0], p[1] - e0[1]];
+        let (mover, reference) = ol.mover_ref();
+        let to_dir = if ol.moves_line { [-nrm[0], -nrm[1]] } else { nrm };
         rows.push(Row {
-            from: movers.iter().position(|x| *x == ol.line.shape()),
-            to: movers.iter().position(|x| *x == ol.point.shape()).expect("the point's shape is a mover"),
+            from: movers.iter().position(|x| *x == reference),
+            to: movers.iter().position(|x| *x == mover).expect("the point-on-line mover is a mover"),
             v0,
-            dir: nrm,
+            dir: to_dir,
             d0: dot(v0, nrm),
             target: 0.0,
             straight: false,
         });
     }
     for tg in &cross_tangents {
-        // the round shape's centre must sit `radius` from the line, on the side it starts on; the
-        // round shape moves, the line is the reference. `dir` is the line normal (fixed), the target
-        // the signed radius — one residual equation, solved with all the rest.
+        // the circle's centre must sit `radius` from the line, on the side it starts on. `dir` is
+        // the line normal (fixed), `target` the signed radius — one residual equation. The mover
+        // (round shape by default, or the line when the round one is pinned) gives way; the other
+        // is the reference. Measuring centre-to-line works whichever of the two moves.
         let Some((e0, e1, c, r)) = tg.parts(items) else { continue };
         let Some(nrm) = normal(e0, e1) else { continue };
         let v0 = [c[0] - e0[0], c[1] - e0[1]];
         let d0 = dot(v0, nrm);
+        let (mover, reference) = tg.mover_ref();
+        // the mover is `to`; moving the line instead of the circle shifts the measured distance the
+        // opposite way, so its Jacobian sign flips — fold that into `dir` for the `to` end
+        let to_dir = if tg.moves_line { [-nrm[0], -nrm[1]] } else { nrm };
         rows.push(Row {
-            from: movers.iter().position(|x| *x == tg.line.shape()),
-            to: movers.iter().position(|x| *x == tg.round).expect("the round shape is a mover"),
+            from: movers.iter().position(|x| *x == reference),
+            to: movers.iter().position(|x| *x == mover).expect("the tangent's mover is a mover"),
             v0,
-            dir: nrm,
+            dir: to_dir,
             d0,
             target: r.copysign(d0),
             straight: false,
@@ -1165,22 +1347,90 @@ pub fn solve_all_complete(list: &[Distance], aligns: &[Align], on_lines: &[OnLin
             break;
         }
         // the smallest weighted change that cancels the residuals: delta = W^-1 J^T mu with
-        // (J W^-1 J^T + eps) mu = res
+        // (J W^-1 J^T + eps) mu = res. A tiny eps keeps a well-conditioned solve exact; the step is
+        // then clamped (below) so a rank-deficient one — two opposite tangents on one circle whose
+        // lines are not 2r apart — settles to a stable least-squares compromise instead of flinging
+        // the shape off screen.
         let m = rows.len();
-        let mut a = vec![vec![0.0; m + 1]; m];
+        let mut aa = vec![vec![0.0; m + 1]; m];
         for i in 0..m {
             for j in 0..m {
-                a[i][j] = (0..2 * n).map(|k| jac[i][k] * jac[j][k] / weight[k / 2]).sum();
+                aa[i][j] = (0..2 * n).map(|k| jac[i][k] * jac[j][k] / weight[k / 2]).sum();
             }
-            a[i][i] += 1e-9;
-            a[i][m] = res[i];
+            aa[i][i] += 1e-9;
+            aa[i][m] = res[i];
         }
-        let Some(mu) = gauss(&mut a) else { break };
+        let Some(mu) = gauss(&mut aa) else { break };
+        // the largest residual bounds how far any shape should need to move this step: a move much
+        // bigger than that is the mark of a near-singular (contradictory) system, so cap it there
+        let max_res = res.iter().fold(0.0_f64, |a, r| a.max(r.abs()));
+        let cap = (max_res * 4.0).max(1.0);
         for k in 0..n {
             for axis in 0..2 {
                 let dx: f64 = (0..m).map(|i| jac[i][2 * k + axis] * mu[i]).sum::<f64>() / weight[k];
-                shift[k][axis] += dx;
+                shift[k][axis] += dx.clamp(-cap, cap);
             }
+        }
+    }
+    // Keep a solved shape from wandering completely off the material, and from breaking a constraint
+    // it currently keeps just to chase one it can't reach. When a dragged line pulls a mover (a
+    // circle chasing a tangent, say) toward a place it can't follow, the least-squares step marches
+    // it away. Two synthetic rules, always folded into the solve:
+    //  1. a mover may hang half over the edge but never leave the plate entirely — clamp its shift so
+    //     its bounding box still overlaps the material by at least a sliver;
+    //  2. the first position where a constraint would break is its last valid one — so if the clamped
+    //     step would satisfy FEWER of a mover's own constraints than it does now (e.g. it would break
+    //     a tangent to the line that did not move), the step is dropped and the mover stays put.
+    // The constraint that then can't be met is drawn red by the app (its `error` is non-zero), making
+    // clear which one no longer holds.
+    if let Some((plo, phi)) = find(items, PLATE).and_then(|p| p.bounds()) {
+        const KEEP: f64 = 1.0; // how much of the shape must stay inside, in mm
+        for (k, id) in movers.iter().enumerate() {
+            let Some((lo, hi)) = find(items, *id).and_then(|it| it.bounds()) else { continue };
+            for axis in 0..2 {
+                let (a, b) = (lo[axis] + shift[k][axis], hi[axis] + shift[k][axis]);
+                // the shifted box [a, b] must still reach into [plo, phi] on this axis
+                if b < plo[axis] + KEEP {
+                    shift[k][axis] += (plo[axis] + KEEP) - b;
+                } else if a > phi[axis] - KEEP {
+                    shift[k][axis] -= a - (phi[axis] - KEEP);
+                }
+            }
+        }
+    }
+    // how many of a mover's own cross-constraints hold, with that mover virtually shifted by `s`
+    let held_for = |id: u64, s: Pt, items: &[Item]| -> usize {
+        let mut trial: Vec<Item> = items.to_vec();
+        if let Some(it) = trial.iter_mut().find(|it| it.id == id) {
+            *it = it.translated(s[0], s[1]);
+        }
+        let mut n = 0usize;
+        for al in &cross_aligns {
+            if (al.a.shape() == id || al.b.shape() == id) && al.error(&trial).is_some_and(|e| e.abs() <= 1e-3) {
+                n += 1;
+            }
+        }
+        for ol in &cross_on_lines {
+            if (ol.point.shape() == id || ol.line.shape() == id) && ol.error(&trial).is_some_and(|e| e.abs() <= 1e-3) {
+                n += 1;
+            }
+        }
+        for tg in &cross_tangents {
+            if (tg.line.shape() == id || tg.round == id) && tg.error(&trial).is_some_and(|e| e.abs() <= 1e-3) {
+                n += 1;
+            }
+        }
+        n
+    };
+    // drop any mover's step that would break more of its own constraints than it keeps — it stays at
+    // its last valid position instead of flying off to break them all
+    for (k, id) in movers.iter().enumerate() {
+        if shift[k][0].abs() < 1e-9 && shift[k][1].abs() < 1e-9 {
+            continue;
+        }
+        let now = held_for(*id, [0.0, 0.0], items);
+        if now > 0 && held_for(*id, shift[k], items) < now {
+            shift[k] = [0.0, 0.0]; // hold it at its last valid position (don't break what it keeps)
         }
     }
     for (k, id) in movers.iter().enumerate() {
@@ -1377,6 +1627,14 @@ mod tests {
         // a vector offers its nodes and segments
         let path = Item::new(2, Path::new(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], false));
         assert!(point_count(&path) >= 8 && edge_count(&path) == 6);
+        // but a line / polyline must NOT offer the sides of its bounding box as constraint candidates
+        // — only its real segments. The left bbox side (x = 0, y from 0 to 10) is not a segment of
+        // this open path, so a pick there finds no edge (segment 0 lies on y = 0, segment 1 on x = 10).
+        let pitems = vec![path];
+        assert_eq!(pick(&pitems, [0.3, 5.0], 1.0), None, "the bbox left side is not offered for a polyline");
+        // its real segments are still pickable
+        assert_eq!(pick(&pitems, [5.0, 0.2], 1.0), Some(Anchor::Edge(2, 4)), "segment 0 (bottom run) is offered");
+        assert_eq!(pick(&pitems, [9.8, 5.0], 1.0), Some(Anchor::Edge(2, 5)), "segment 1 (right run) is offered");
     }
 
     #[test]
@@ -1584,7 +1842,7 @@ mod tests {
         let mut items = vec![item(1, 5.0, 5.0, 10.0, 10.0), item(2, 40.0, 20.0, 8.0, 8.0), plate_item(300.0, 200.0)];
         let value = |e: &str| e.parse::<f64>().ok();
         // A's right side is edge 1 (bottom 0, right 1, top 2, left 3); B's lower-left is point 0
-        let ol = OnLine { point: Anchor::Point(2, 0), line: Anchor::Edge(1, 1) };
+        let ol = OnLine { point: Anchor::Point(2, 0), line: Anchor::Edge(1, 1), moves_line: false };
         assert!(ol.error(&items).unwrap().abs() > 1.0, "B is off the line to start with");
         assert!(solve_all_full(&[], &[], &[ol.clone()], &mut items, &value));
         assert!(ol.error(&items).unwrap().abs() < 1e-9, "B's corner now lies on A's right side");
@@ -1594,7 +1852,7 @@ mod tests {
         // the line's shape (A) is the reference and does not move
         assert_eq!(point_of(&items[0], 0), Some([0.0, 0.0]), "A stayed put");
         // the plate can't be the mover; Coincident needs a point and a line, not two points
-        assert!(OnLine { point: Anchor::Point(PLATE, 0), line: Anchor::Edge(1, 1) }.check(&items).is_err());
+        assert!(OnLine { point: Anchor::Point(PLATE, 0), line: Anchor::Edge(1, 1), moves_line: false }.check(&items).is_err());
         assert!(OnLine::between(Anchor::Point(1, 0), Anchor::Point(2, 0)).is_none());
         assert!(OnLine::between(Anchor::Edge(1, 1), Anchor::Point(2, 0)).is_some());
     }
@@ -1608,7 +1866,7 @@ mod tests {
         let mut items = vec![line, circle, plate_item(300.0, 200.0)];
         let value = |e: &str| e.parse::<f64>().ok();
         // the box's bottom edge is edge 0; it runs along y = 0
-        let tg = Tangent { line: Anchor::Edge(1, 0), round: 2 };
+        let tg = Tangent { line: Anchor::Edge(1, 0), round: 2, moves_line: false };
         assert!(tg.error(&items).unwrap().abs() > 1.0, "the circle floats above the line to start");
         assert!(solve_all_complete(&[], &[], &[], &[tg.clone()], &mut items, &value));
         assert!(tg.error(&items).unwrap().abs() < 1e-9, "the line now grazes the circle");
@@ -1630,6 +1888,348 @@ mod tests {
     }
 
     #[test]
+    fn two_opposite_tangents_on_one_circle_settle_and_never_fly_off() {
+        use crate::Circle;
+        // two fixed horizontal lines (bottom edges of two flat boxes): y = 0 and y = 30. A circle of
+        // radius 10 is asked to be tangent to both. The lines are 30 apart but 2r = 20, so no exact
+        // fit exists — the circle must settle to a stable compromise (centred, y = 15), NOT fly away.
+        let bottom = item(1, 50.0, 0.0, 100.0, 0.0);
+        let top = item(2, 50.0, 30.0, 100.0, 0.0);
+        let circle = Item::new(3, Circle::new([40.0, 25.0], 10.0));
+        let mut items = vec![bottom, top, circle, plate_item(300.0, 200.0)];
+        let value = |e: &str| e.parse::<f64>().ok();
+        let t_bottom = Tangent { line: Anchor::Edge(1, 0), round: 3, moves_line: false };
+        let t_top = Tangent { line: Anchor::Edge(2, 0), round: 3, moves_line: false };
+        // solving repeatedly (as the app does every frame) must converge, not diverge
+        for _ in 0..50 {
+            solve_all_complete(&[], &[], &[], &[t_bottom.clone(), t_top.clone()], &mut items, &value);
+        }
+        let crate::Shape::Circle(c) = &items[2].shape else { panic!("still a circle") };
+        assert!(c.center[0].is_finite() && c.center[1].is_finite(), "the circle did not fly off to infinity: {:?}", c.center);
+        // the compromise sits midway between the lines (y = 15), where both errors are equal (±5)
+        assert!((c.center[1] - 15.0).abs() < 0.5, "centre settles midway (y≈15): {:?}", c.center);
+        assert!(c.center[0].abs() < 1e3, "x stays put, not flung away: {}", c.center[0]);
+        assert_eq!(c.radius, 10.0, "the radius is unchanged");
+        // a solvable pair (lines exactly 2r apart) is met exactly — the circle starts between the
+        // lines so each tangent keeps the right side (bottom below it, top above it)
+        let mut ok = vec![item(1, 50.0, 0.0, 100.0, 0.0), item(2, 50.0, 20.0, 100.0, 0.0), Item::new(3, Circle::new([40.0, 9.0], 10.0)), plate_item(300.0, 200.0)];
+        for _ in 0..20 {
+            solve_all_complete(&[], &[], &[], &[t_bottom.clone(), t_top.clone()], &mut ok, &value);
+        }
+        assert!(t_bottom.error(&ok).unwrap().abs() < 1e-6 && t_top.error(&ok).unwrap().abs() < 1e-6, "a 2r gap is met exactly");
+    }
+
+    #[test]
+    fn choose_mover_picks_the_side_that_can_move_and_refuses_when_neither_can() {
+        use crate::Circle;
+        let value = |e: &str| e.parse::<f64>().ok();
+        // a line and a circle, neither pinned: the round shape moves by default (cost ties keep it)
+        let line = item(1, 50.0, 0.0, 100.0, 0.0);
+        let circle = Item::new(2, Circle::new([40.0, 25.0], 10.0));
+        let items = vec![line, circle, plate_item(300.0, 200.0)];
+        let tg = Tangent { line: Anchor::Edge(1, 0), round: 2, moves_line: false };
+        let chosen = tg.choose_mover(&items, &[], &[], &[], &[], &value).expect("a free pair is feasible");
+        assert!(!chosen.moves_line, "with nothing pinned the circle moves");
+        // now pin the circle's centre onto the plate's bottom-left corner (point 0): the circle can
+        // no longer move freely to the line, so the line must be the one that moves
+        let pin = OnLine { point: Anchor::Point(2, 4), line: Anchor::Edge(PLATE, 0), moves_line: false };
+        // (pin the centre to the plate's bottom edge — the circle is stuck on y = 0)
+        let chosen = tg.choose_mover(&items, &[], &[], &[pin.clone()], &[], &value);
+        assert!(chosen.is_some(), "the line can still move to the circle");
+        // deep in a corner: pin the circle to the bottom edge AND the line is the fixed plate edge
+        // itself (PLATE never moves) → neither end can move → refuse
+        let on_plate = Tangent { line: Anchor::Edge(PLATE, 0), round: 2, moves_line: false };
+        assert!(on_plate.choose_mover(&items, &[], &[], &[pin], &[], &value).is_none(), "both ends pinned → no tangent");
+    }
+
+    #[test]
+    fn a_second_tangent_added_interactively_never_flings_the_circle_away() {
+        use crate::Circle;
+        // the user's flow: two real line segments drawn as open paths, a free circle, then a tangent
+        // to the first line, settled, then a tangent to the second line, settled — the way the app
+        // adds each (choose_mover picks the mover, then apply_constraints re-solves every frame).
+        // The circle must stay finite and near the lines, never fly off, whichever movers are chosen.
+        let value = |e: &str| e.parse::<f64>().ok();
+        let line_a = Item::new(1, crate::Path::new(vec![[20.0, 40.0], [120.0, 40.0]], false));
+        let line_b = Item::new(2, crate::Path::new(vec![[20.0, 90.0], [120.0, 90.0]], false));
+        let circle = Item::new(3, Circle::new([70.0, 65.0], 12.0));
+        let mut items = vec![line_a, line_b, circle, plate_item(300.0, 200.0)];
+
+        // first tangent: line A (edge 4 = its only segment) ↔ circle; choose mover, add, settle
+        let t_a = Tangent { line: Anchor::Edge(1, 4), round: 3, moves_line: false };
+        let mut tangents = vec![t_a.choose_mover(&items, &[], &[], &[], &[], &value).expect("first tangent is feasible")];
+        for _ in 0..50 {
+            solve_all_complete(&[], &[], &[], &tangents, &mut items, &value);
+        }
+
+        // second tangent: line B ↔ the same circle; choose mover against the first already in place
+        let t_b = Tangent { line: Anchor::Edge(2, 4), round: 3, moves_line: false };
+        tangents.push(t_b.choose_mover(&items, &[], &[], &[], &tangents, &value).expect("second tangent is feasible"));
+        for _ in 0..50 {
+            solve_all_complete(&[], &[], &[], &tangents, &mut items, &value);
+        }
+
+        let crate::Shape::Circle(c) = &items[2].shape else { panic!("still a circle") };
+        assert!(c.center[0].is_finite() && c.center[1].is_finite(), "circle did not fly to infinity: {:?}", c.center);
+        // the lines are 50 apart, 2r = 24, so no exact double-tangent — it must settle, not diverge:
+        // the centre stays within the drawing, roughly between the two lines
+        assert!(c.center[0] > -50.0 && c.center[0] < 350.0, "x stays on the sheet, not flung away: {}", c.center[0]);
+        assert!(c.center[1] > 0.0 && c.center[1] < 200.0, "y stays on the sheet, not flung away: {}", c.center[1]);
+        assert_eq!(c.radius, 12.0, "the radius is unchanged");
+    }
+
+    #[test]
+    fn a_second_tangent_with_the_circle_starting_outside_stays_finite() {
+        use crate::Circle;
+        // harder: the circle starts ABOVE both lines (not between them), so the first tangent pulls it
+        // down onto line A; the second tangent to line B then contradicts. One solve per frame (as the
+        // app does — apply_constraints solves exactly once), repeated, must converge, not walk away.
+        let value = |e: &str| e.parse::<f64>().ok();
+        let line_a = Item::new(1, crate::Path::new(vec![[20.0, 40.0], [120.0, 40.0]], false));
+        let line_b = Item::new(2, crate::Path::new(vec![[20.0, 90.0], [120.0, 90.0]], false));
+        let circle = Item::new(3, Circle::new([70.0, 160.0], 12.0));
+        let mut items = vec![line_a, line_b, circle, plate_item(300.0, 200.0)];
+        let t_a = Tangent { line: Anchor::Edge(1, 4), round: 3, moves_line: false };
+        let mut tangents = vec![t_a.choose_mover(&items, &[], &[], &[], &[], &value).expect("first tangent feasible")];
+        for _ in 0..50 {
+            solve_all_complete(&[], &[], &[], &tangents, &mut items, &value);
+        }
+        let t_b = Tangent { line: Anchor::Edge(2, 4), round: 3, moves_line: false };
+        match t_b.choose_mover(&items, &[], &[], &[], &tangents, &value) {
+            Some(chosen) => tangents.push(chosen),
+            None => return, // the app refuses it — nothing moves, nothing vanishes
+        }
+        // one solve per frame, many frames: track the farthest the centre ever gets
+        let mut max_dist = 0.0_f64;
+        for _ in 0..200 {
+            solve_all_complete(&[], &[], &[], &tangents, &mut items, &value);
+            if let crate::Shape::Circle(c) = &items[2].shape {
+                max_dist = max_dist.max(c.center[0].hypot(c.center[1]));
+            }
+        }
+        let crate::Shape::Circle(c) = &items[2].shape else { panic!("still a circle") };
+        assert!(c.center[0].is_finite() && c.center[1].is_finite(), "circle finite: {:?}", c.center);
+        assert!(max_dist < 1000.0, "the circle never wandered far off during the frames (max |centre| = {max_dist})");
+        assert!(c.center[1] > 0.0 && c.center[1] < 200.0, "y stays on the sheet: {}", c.center[1]);
+    }
+
+    #[test]
+    fn dragging_a_line_to_an_impossible_place_leaves_the_circle_at_its_last_valid_spot() {
+        use crate::Circle;
+        // the real flow behind picture-181: two tangents already HOLD (circle grazes both lines).
+        // Then the user drags one line far away to a place the circle can't follow. The circle must
+        // not chase it off the material and break both tangents; it stays where it last satisfied a
+        // constraint (on the sheet, at least one tangent still holding).
+        let value = |e: &str| e.parse::<f64>().ok();
+        // two near-parallel lines 2r apart so BOTH tangents hold to start: r=15, gap=30
+        let line_a = Item::new(1, crate::Path::new(vec![[40.0, 60.0], [200.0, 60.0]], false));
+        let line_b = Item::new(2, crate::Path::new(vec![[40.0, 90.0], [200.0, 90.0]], false));
+        let circle = Item::new(3, Circle::new([120.0, 75.0], 15.0));
+        let mut items = vec![line_a, line_b, circle, plate_item(300.0, 200.0)];
+        let t_a = Tangent { line: Anchor::Edge(1, 4), round: 3, moves_line: false };
+        let t_b = Tangent { line: Anchor::Edge(2, 4), round: 3, moves_line: false };
+        let tgs = [t_a.clone(), t_b.clone()];
+        for _ in 0..60 {
+            solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
+        }
+        assert!(t_a.error(&items).unwrap().abs() < 1e-3 && t_b.error(&items).unwrap().abs() < 1e-3, "both tangents hold at the start");
+        let _valid = { let crate::Shape::Circle(c) = &items[2].shape else { panic!() }; c.center };
+
+        // now DRAG line B way up off the top of the plate (an impossible place for the circle)
+        items[1] = Item::new(2, crate::Path::new(vec![[40.0, 600.0], [200.0, 600.0]], false));
+        for _ in 0..300 {
+            solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
+        }
+        let crate::Shape::Circle(c) = &items[2].shape else { panic!() };
+        // stays on the material
+        assert!(c.center[0] + c.radius >= 0.0 && c.center[0] - c.radius <= 300.0, "x on sheet: {:?}", c.center);
+        assert!(c.center[1] + c.radius >= 0.0 && c.center[1] - c.radius <= 200.0, "y on sheet: {:?}", c.center);
+        // tangent A (the line that did NOT move) still holds — the circle kept the constraint it could
+        assert!(t_a.error(&items).unwrap().abs() < 1.0, "the un-dragged tangent still holds: errA={:?}", t_a.error(&items));
+    }
+
+    #[test]
+    fn the_stay_on_material_rule_is_general_not_just_for_tangents() {
+        use crate::Circle;
+        // The clamp is a synthetic "a shape may not leave the workpiece entirely" constraint folded
+        // into every solve, so it holds for any cross-shape constraint, not only tangents. Here a
+        // huge horizontal distance between two circles would fling the second circle far past the
+        // right edge; it must stop with a sliver still on the material, and a modest, satisfiable
+        // distance inside the plate must still be met exactly (the clamp never interferes in-bounds).
+        let value = |e: &str| e.parse::<f64>().ok();
+        // satisfiable case: 80 mm gap on a 300-wide plate — met exactly, no clamp
+        let mut ok = vec![
+            Item::new(1, Circle::new([40.0, 100.0], 10.0)),
+            Item::new(2, Circle::new([60.0, 100.0], 10.0)),
+            plate_item(300.0, 200.0),
+        ];
+        let d = Distance { from: Anchor::Point(1, 4), to: Anchor::Point(2, 4), axis: Axis::Horizontal, expr: "80".into(), place: [0.0, 0.0], offset: None };
+        for _ in 0..50 {
+            solve_all(&[d.clone()], &mut ok, &value);
+        }
+        assert!(shortfall(&d, &ok, 80.0).unwrap() < 1e-6, "an in-bounds distance is still met exactly");
+
+        // impossible case: a 10000 mm gap — the second circle can't go that far; it stops at the edge
+        let mut far = vec![
+            Item::new(1, Circle::new([40.0, 100.0], 10.0)),
+            Item::new(2, Circle::new([60.0, 100.0], 10.0)),
+            plate_item(300.0, 200.0),
+        ];
+        let big = Distance { from: Anchor::Point(1, 4), to: Anchor::Point(2, 4), axis: Axis::Horizontal, expr: "10000".into(), place: [0.0, 0.0], offset: None };
+        for _ in 0..200 {
+            solve_all(&[big.clone()], &mut far, &value);
+        }
+        let crate::Shape::Circle(c) = &far[1].shape else { panic!() };
+        assert!(c.center[0].is_finite(), "the second circle stays finite: {:?}", c.center);
+        assert!(c.center[0] - c.radius <= 300.0, "its left edge still reaches the material, not flung past the right edge: cx={}", c.center[0]);
+    }
+
+    #[test]
+    fn a_tangent_never_drags_the_circle_completely_off_the_material() {
+        use crate::Circle;
+        // A tangent holds a circle against a line. The line is then dragged far below the plate (as if
+        // the user moved it to an impossible place): to stay tangent the circle would have to follow
+        // it right off the bottom. It must NOT leave the material completely — it may hang half out,
+        // but keeps a sliver inside — and the system must settle (not creep every frame). The tangent
+        // can then no longer hold, which the app shows red (its error is non-zero here).
+        let value = |e: &str| e.parse::<f64>().ok();
+        let plate = plate_item(300.0, 200.0);
+        // the line sits well below the plate (y = -400); circle radius 10 near the bottom
+        let line = Item::new(1, crate::Path::new(vec![[20.0, -400.0], [120.0, -400.0]], false));
+        let circle = Item::new(2, Circle::new([70.0, 30.0], 10.0));
+        let mut items = vec![line, circle, plate];
+        let tg = Tangent { line: Anchor::Edge(1, 4), round: 2, moves_line: false };
+        // many frames, one solve each (as the app runs)
+        let mut last_y = f64::INFINITY;
+        for _ in 0..200 {
+            solve_all_complete(&[], &[], &[], &[tg.clone()], &mut items, &value);
+            let crate::Shape::Circle(c) = &items[1].shape else { panic!() };
+            last_y = c.center[1];
+        }
+        let crate::Shape::Circle(c) = &items[1].shape else { panic!() };
+        // the circle's box is [cy-10, cy+10]; to keep a sliver inside the plate (y ≥ 0) its top must
+        // stay at or above y = 0 — i.e. the centre cannot drop below -10 + KEEP
+        assert!(c.center[1].is_finite(), "circle finite: {:?}", c.center);
+        assert!(c.center[1] + c.radius >= -1e-6, "the circle still reaches the material (not completely below it): cy={}", c.center[1]);
+        assert!(c.center[1] >= -c.radius, "it did not fall right off the bottom: cy={}", c.center[1]);
+        // the tangent cannot hold at the boundary → its error is non-zero (the app draws it red)
+        assert!(tg.error(&items).unwrap().abs() > 1.0, "the unmet tangent reads as off (red): err={:?}", tg.error(&items));
+        // and it has settled — one more solve moves it by essentially nothing
+        solve_all_complete(&[], &[], &[], &[tg.clone()], &mut items, &value);
+        let crate::Shape::Circle(c2) = &items[1].shape else { panic!() };
+        assert!((c2.center[1] - last_y).abs() < 1e-3, "the circle has come to rest at the boundary, not creeping: {} vs {}", c2.center[1], last_y);
+    }
+
+    #[test]
+    fn choosing_a_second_tangent_never_breaks_the_first() {
+        use crate::Circle;
+        // the core guard: when a second tangent is chosen, whichever mover it picks, the FIRST
+        // tangent must still hold afterwards — the circle is not quietly pulled off line A. Two lines
+        // 50 apart, 2r = 24, so the second can only hold by moving a line; the choice must respect A.
+        let value = |e: &str| e.parse::<f64>().ok();
+        let line_a = Item::new(1, crate::Path::new(vec![[20.0, 40.0], [120.0, 40.0]], false));
+        let line_b = Item::new(2, crate::Path::new(vec![[20.0, 90.0], [120.0, 90.0]], false));
+        let circle = Item::new(3, Circle::new([70.0, 52.0], 12.0));
+        let mut items = vec![line_a, line_b, circle, plate_item(300.0, 200.0)];
+        let t_a = Tangent { line: Anchor::Edge(1, 4), round: 3, moves_line: false };
+        let mut tgs = vec![t_a.choose_mover(&items, &[], &[], &[], &[], &value).unwrap()];
+        for _ in 0..60 {
+            solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
+        }
+        let t_b = Tangent { line: Anchor::Edge(2, 4), round: 3, moves_line: false };
+        let c2 = t_b.choose_mover(&items, &[], &[], &[], &tgs, &value).expect("feasible by moving a line");
+        assert!(c2.moves_line, "the second tangent must move the LINE, not drag the circle off line A");
+        tgs.push(c2);
+        for _ in 0..60 {
+            solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
+        }
+        assert!(t_a.error(&items).unwrap().abs() < 1e-2, "the FIRST tangent still holds: {:?}", t_a.error(&items));
+    }
+
+    #[test]
+    fn two_tangents_on_one_circle_end_in_a_sensible_setup_whatever_the_order() {
+        use crate::Circle;
+        // The user's report: a tangent "oben" then a tangent "unten" on the SAME circle. Tested
+        // headlessly (no UI): build the document, add each tangent the way the app does (choose_mover
+        // then settle), and assert both lines and the circle end somewhere sensible — on the sheet,
+        // finite, radius intact — never flying off. The lines are 50 apart, 2r = 24, so the pair
+        // cannot hold with the circle alone; a good CAD app moves a line to make it fit.
+        let value = |e: &str| e.parse::<f64>().ok();
+        let run = |circle_y: f64| -> ([f64; 2], f64, f64) {
+            let line_a = Item::new(1, crate::Path::new(vec![[20.0, 40.0], [120.0, 40.0]], false));
+            let line_b = Item::new(2, crate::Path::new(vec![[20.0, 90.0], [120.0, 90.0]], false));
+            let circle = Item::new(3, Circle::new([70.0, circle_y], 12.0));
+            let mut items = vec![line_a, line_b, circle, plate_item(300.0, 200.0)];
+            let t_a = Tangent { line: Anchor::Edge(1, 4), round: 3, moves_line: false };
+            let mut tgs = vec![t_a.choose_mover(&items, &[], &[], &[], &[], &value).expect("first feasible")];
+            for _ in 0..60 {
+                solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
+            }
+            let t_b = Tangent { line: Anchor::Edge(2, 4), round: 3, moves_line: false };
+            if let Some(c2) = t_b.choose_mover(&items, &[], &[], &[], &tgs, &value) {
+                tgs.push(c2);
+                for _ in 0..60 {
+                    solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
+                }
+                // every tangent that is in place must hold at the end (none left broken)
+                for t in &tgs {
+                    assert!(t.error(&items).unwrap().abs() < 1e-2, "every placed tangent holds: {:?}", t.error(&items));
+                }
+            }
+            let crate::Shape::Circle(c) = &items[2].shape else { panic!("still a circle") };
+            (c.center, items[0].nodes().unwrap()[0][1], items[1].nodes().unwrap()[0][1])
+        };
+        // whatever side the circle starts on, the end state is finite and on the sheet
+        for y in [45.0, 52.0, 70.0, 85.0] {
+            let (c, la, lb) = run(y);
+            assert!(c[0].is_finite() && c[1].is_finite(), "circle finite (start y={y}): {c:?}");
+            assert!((-50.0..350.0).contains(&c[0]) && (-50.0..250.0).contains(&c[1]), "circle on the sheet (start y={y}): {c:?}");
+            assert!((-50.0..250.0).contains(&la) && (-50.0..250.0).contains(&lb), "both lines on the sheet (start y={y}): a={la} b={lb}");
+        }
+    }
+
+    #[test]
+    fn two_angled_tangent_lines_on_one_circle_keep_everything_on_the_sheet() {
+        use crate::Circle;
+        // Not parallel: two lines meeting at an angle (a wedge), a circle inside it — the usual way a
+        // slot's two tangent lines sit. Headless test: add both tangents (choose_mover + settle) and
+        // require every shape to stay finite and on the sheet, never flung off, for several circle
+        // starts and both line↔line angles. This is the case a real slot design hits.
+        let value = |e: &str| e.parse::<f64>().ok();
+        let run = |a1: [Pt; 2], b1: [Pt; 2], cx: f64, cy: f64| -> ([f64; 2], bool) {
+            let line_a = Item::new(1, crate::Path::new(vec![a1[0], a1[1]], false));
+            let line_b = Item::new(2, crate::Path::new(vec![b1[0], b1[1]], false));
+            let circle = Item::new(3, Circle::new([cx, cy], 10.0));
+            let mut items = vec![line_a, line_b, circle, plate_item(300.0, 200.0)];
+            let t_a = Tangent { line: Anchor::Edge(1, 4), round: 3, moves_line: false };
+            let mut tgs = vec![t_a.choose_mover(&items, &[], &[], &[], &[], &value).expect("first feasible")];
+            for _ in 0..60 {
+                solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
+            }
+            let t_b = Tangent { line: Anchor::Edge(2, 4), round: 3, moves_line: false };
+            let added = if let Some(c2) = t_b.choose_mover(&items, &[], &[], &[], &tgs, &value) {
+                tgs.push(c2);
+                for _ in 0..60 {
+                    solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
+                }
+                true
+            } else {
+                false
+            };
+            let crate::Shape::Circle(c) = &items[2].shape else { panic!("still a circle") };
+            (c.center, added)
+        };
+        // a wedge opening to the right (lines meet near x=20), circle inside it
+        let a1 = [[20.0, 100.0], [160.0, 160.0]];
+        let b1 = [[20.0, 100.0], [160.0, 40.0]];
+        for (cx, cy) in [(90.0, 100.0), (60.0, 110.0), (120.0, 90.0), (60.0, 150.0)] {
+            let (c, _added) = run(a1, b1, cx, cy);
+            assert!(c[0].is_finite() && c[1].is_finite(), "circle finite (start {cx},{cy}): {c:?}");
+            assert!((-100.0..400.0).contains(&c[0]) && (-100.0..300.0).contains(&c[1]), "circle not flung off (start {cx},{cy}): {c:?}");
+        }
+    }
+
+    #[test]
     fn a_polygon_node_stays_on_a_line_when_the_polygon_is_reshaped() {
         // an open path P whose first node must lie on A's right side (x = 10); A is fixed.
         // Reshaping P (moving its other nodes) must not take the first node off the line.
@@ -1638,7 +2238,7 @@ mod tests {
         let mut items = vec![a, p, plate_item(300.0, 200.0)];
         let value = |e: &str| e.parse::<f64>().ok();
         // P's first node is point index 5; A's right side is edge 1
-        let ol = OnLine { point: Anchor::Point(2, 5), line: Anchor::Edge(1, 1) };
+        let ol = OnLine { point: Anchor::Point(2, 5), line: Anchor::Edge(1, 1), moves_line: false };
         assert!(ol.point_is_node(&items), "the path's first node is a node point");
         assert!(solve_all_full(&[], &[], &[ol.clone()], &mut items, &value));
         assert!((items[1].nodes().unwrap()[0][0] - 10.0).abs() < 1e-9, "node 0 snapped to x = 10");

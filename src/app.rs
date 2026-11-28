@@ -163,6 +163,9 @@ pub(crate) enum Icon {
     Union,
     Subtract,
     Intersect,
+    /// Weld the loose ends of several selected vectors into one shape (distance-based, not a drawn
+    /// line like Connect). Only usable with two or more shapes selected.
+    Join,
     Profile,
     Pocket,
     Drill,
@@ -470,6 +473,9 @@ pub(super) struct CornerEdit {
     pub node: usize,
     pub text: String,
     pub rect: Rect,
+    /// The fixed screen anchor the field opened at (the corner's label centre). Used as a stable
+    /// fallback so the field never creeps when the live label can't be found for a frame.
+    pub at: egui::Pos2,
     pub error: Option<String>,
     /// Suggestions and cursor of the shared number field.
     pub(in crate::app) input: input::ConstraintInput,
@@ -539,6 +545,8 @@ pub struct App {
     mouse_mm: Option<Pt>,
     offset_dist: f64,
     offset_outside: bool,
+    /// How close two loose ends must be (mm) for the Join operation to weld them to one point.
+    join_dist: f64,
     /// The rectangular patterns in the drawing, one per source shape (see [`Pattern`]).
     patterns: Vec<Pattern>,
     /// The open pattern dialog (create or edit), if any.
@@ -855,6 +863,7 @@ impl App {
             mouse_mm: None,
             offset_dist: 5.0,
             offset_outside: true,
+            join_dist: 0.5,
             patterns: Vec::new(),
             pattern_dialog: None,
             demo: demo::Demo::default(),
@@ -1194,20 +1203,40 @@ impl App {
         (self.shapes.clone(), self.layers.clone(), self.patterns.clone())
     }
 
+    /// The four constraint lists as one bundle, for the undo snapshot.
+    fn constraints_bundle(&self) -> crate::commandstack::Constraints {
+        crate::commandstack::Constraints {
+            distances: self.distances.clone(),
+            aligns: self.aligns.clone(),
+            on_lines: self.on_lines.clone(),
+            tangents: self.tangents.clone(),
+        }
+    }
+
+    /// Put a constraint bundle back (after an undo/redo restores it).
+    fn set_constraints(&mut self, c: crate::commandstack::Constraints) {
+        self.distances = c.distances;
+        self.aligns = c.aligns;
+        self.on_lines = c.on_lines;
+        self.tangents = c.tangents;
+    }
+
     fn push_undo(&mut self) {
         let s = self.snapshot();
-        let cmd = crate::commandstack::SnapshotCommand::new("edit", s.0, s.1, s.2, self.distances.clone());
+        let cmd = crate::commandstack::SnapshotCommand::new("edit", s.0, s.1, s.2, self.constraints_bundle());
         self.undo.push_executed(Box::new(cmd));
     }
 
     fn push_undo_from(&mut self, before: crate::commandstack::Snapshot) {
-        let mut cmd = crate::commandstack::SnapshotCommand::new("edit", before.0, before.1, before.2, self.distances.clone());
-        cmd.capture_after(&self.shapes, &self.layers, &self.patterns, &self.distances);
+        let mut cmd = crate::commandstack::SnapshotCommand::new("edit", before.0, before.1, before.2, self.constraints_bundle());
+        cmd.capture_after(&self.shapes, &self.layers, &self.patterns, &self.constraints_bundle());
         self.undo.push_executed(Box::new(cmd));
     }
 
     fn execute_command(&mut self, cmd: Box<dyn crate::commandstack::Command>) {
-        self.undo.execute(cmd, &mut self.shapes, &mut self.layers, &mut self.toolpaths, &mut self.guides, &mut self.patterns, &mut self.distances);
+        let mut cons = self.constraints_bundle();
+        self.undo.execute(cmd, &mut self.shapes, &mut self.layers, &mut self.toolpaths, &mut self.guides, &mut self.patterns, &mut cons);
+        self.set_constraints(cons);
     }
 
     fn add_shape(&mut self, shape: impl Into<Shape>) -> u64 {
@@ -1632,12 +1661,16 @@ impl App {
     // ---------------- UI ----------------
 
     fn do_undo(&mut self) {
-        let change = self.undo.undo(&mut self.shapes, &mut self.layers, &mut self.toolpaths, &mut self.guides, &mut self.patterns, &mut self.distances);
+        let mut cons = self.constraints_bundle();
+        let change = self.undo.undo(&mut self.shapes, &mut self.layers, &mut self.toolpaths, &mut self.guides, &mut self.patterns, &mut cons);
+        self.set_constraints(cons);
         self.after_history_change(change);
     }
 
     fn do_redo(&mut self) {
-        let change = self.undo.redo(&mut self.shapes, &mut self.layers, &mut self.toolpaths, &mut self.guides, &mut self.patterns, &mut self.distances);
+        let mut cons = self.constraints_bundle();
+        let change = self.undo.redo(&mut self.shapes, &mut self.layers, &mut self.toolpaths, &mut self.guides, &mut self.patterns, &mut cons);
+        self.set_constraints(cons);
         self.after_history_change(change);
     }
 

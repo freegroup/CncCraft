@@ -148,6 +148,25 @@ impl App {
         }
     }
 
+    /// A segment of a vector was removed (or the vector was split there). Every constraint that
+    /// hangs on a **line** of that shape is dropped — a line constraint is tied to a specific
+    /// segment, so the shape on the other end (e.g. a tangent circle) must stay where it is, not
+    /// jump to whatever segment now sits at that index. Called inside the segment-delete undo step,
+    /// so an undo brings both the segment and its constraints back. (Point constraints on a node
+    /// are left to the usual prune, which drops them only if the node itself is gone.)
+    pub(super) fn drop_line_constraints_on(&mut self, shape: u64) {
+        use shape_edit::Anchor::Edge;
+        let n0 = self.aligns.len() + self.on_lines.len() + self.tangents.len() + self.distances.len();
+        // a line constraint anchored on an edge of this shape
+        self.aligns.retain(|al| !matches!(al.a, Edge(id, _) if id == shape) && !matches!(al.b, Edge(id, _) if id == shape));
+        self.on_lines.retain(|ol| !matches!(ol.line, Edge(id, _) if id == shape));
+        self.tangents.retain(|tg| !matches!(tg.line, Edge(id, _) if id == shape));
+        self.distances.retain(|c| !matches!(c.from, Edge(id, _) if id == shape) && !matches!(c.to, Edge(id, _) if id == shape));
+        if self.aligns.len() + self.on_lines.len() + self.tangents.len() + self.distances.len() != n0 {
+            self.status = "Constraint auf der gelöschten Linie entfernt (Rückgängig stellt beides wieder her)".into();
+        }
+    }
+
     /// Keep every distance: forget those whose shapes are gone, then move shapes until they hold.
     /// Toolpaths are made again once no drag is going on.
     pub(super) fn apply_constraints(&mut self) {

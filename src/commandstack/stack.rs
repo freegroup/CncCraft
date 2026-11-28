@@ -1,14 +1,27 @@
 use crate::layers::Layers;
 use crate::toolpath::Toolpath;
 use crate::guides::Guide;
-use shape_edit::constraints::Distance;
-use shape_edit::Item;
+use shape_edit::constraints::{Distance, OnLine, Tangent};
+use shape_edit::{Align, Item};
 
 pub type Snapshot = (Vec<Item>, Layers, Vec<crate::app::Pattern>);
 
+/// All the geometric constraints of the document, bundled so an undo step restores them together.
+/// A single-shape edit snapshots these alongside the shapes, so an edit that drops a constraint
+/// (a parallel-line dimension gone non-parallel, or a tangent/point-on-line whose segment was
+/// deleted) is undone with the constraint brought back. The commands that touch layers, guides or
+/// toolpaths leave it untouched.
+#[derive(Clone, Debug, Default)]
+pub struct Constraints {
+    pub distances: Vec<Distance>,
+    pub aligns: Vec<Align>,
+    pub on_lines: Vec<OnLine>,
+    pub tangents: Vec<Tangent>,
+}
+
 pub trait Command: std::fmt::Debug {
-    fn execute(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, distances: &mut Vec<Distance>);
-    fn undo(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, distances: &mut Vec<Distance>);
+    fn execute(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, cons: &mut Constraints);
+    fn undo(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, cons: &mut Constraints);
     #[allow(dead_code)]
     fn description(&self) -> &str;
 }
@@ -44,8 +57,8 @@ impl CommandStack {
         self.paste_log.push((ids, toolpaths_before));
     }
 
-    pub fn execute(&mut self, mut cmd: Box<dyn Command>, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, distances: &mut Vec<Distance>) {
-        cmd.execute(shapes, layers, toolpaths, guides, patterns, distances);
+    pub fn execute(&mut self, mut cmd: Box<dyn Command>, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, cons: &mut Constraints) {
+        cmd.execute(shapes, layers, toolpaths, guides, patterns, cons);
         self.undo.push(cmd);
         if self.undo.len() > self.limit {
             self.undo.remove(0);
@@ -61,18 +74,18 @@ impl CommandStack {
         self.redo.clear();
     }
 
-    pub fn undo(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, distances: &mut Vec<Distance>) -> HistoryChange {
+    pub fn undo(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, cons: &mut Constraints) -> HistoryChange {
         let Some(mut cmd) = self.undo.pop() else { return HistoryChange::default() };
-        cmd.undo(shapes, layers, toolpaths, guides, patterns, distances);
+        cmd.undo(shapes, layers, toolpaths, guides, patterns, cons);
         self.redo.push(cmd);
         // undoing may have removed pasted shapes: drop the toolpaths those pastes grew
         let truncated = self.truncate_undone_pastes(shapes, toolpaths);
         HistoryChange { changed: true, toolpaths_truncated: truncated }
     }
 
-    pub fn redo(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, distances: &mut Vec<Distance>) -> HistoryChange {
+    pub fn redo(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, cons: &mut Constraints) -> HistoryChange {
         let Some(mut cmd) = self.redo.pop() else { return HistoryChange::default() };
-        cmd.execute(shapes, layers, toolpaths, guides, patterns, distances);
+        cmd.execute(shapes, layers, toolpaths, guides, patterns, cons);
         self.undo.push(cmd);
         HistoryChange { changed: true, toolpaths_truncated: false }
     }

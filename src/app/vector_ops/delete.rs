@@ -26,6 +26,11 @@ impl App {
         }
 
         self.push_undo();
+        // a line constraint (tangent, point-on-line, length, level/upright) hangs on a specific
+        // segment; once that segment is deleted or the shape splits, drop those constraints so the
+        // other end (e.g. a tangent circle) stays put instead of jumping to another segment
+        let shape_id = self.shapes[hit.shape].id;
+        self.drop_line_constraints_on(shape_id);
 
         if closed {
             if n <= 3 {

@@ -113,12 +113,22 @@ impl App {
         };
         match ol.check(&items) {
             Ok(()) => {
-                // the same pair twice is one constraint
-                if !self.on_lines.iter().any(|o| o.point == ol.point && o.line == ol.line) {
-                    self.on_lines.push(ol.clone());
+                // choose which shape moves (and refuse if neither can): the point's shape if it is
+                // free to reach the line, else the line if it can reach the point, else nothing —
+                // when both ends are pinned by existing constraints
+                let vars = self.vars_resolved.clone();
+                let value = |e: &str| shape_edit::calc::eval(e, &vars).ok().filter(|v| *v > 0.0);
+                match ol.choose_mover(&items, &self.distances, &self.aligns, &self.on_lines, &self.tangents, &value) {
+                    Some(chosen) => {
+                        // the same pair twice is one constraint
+                        if !self.on_lines.iter().any(|o| o.point == chosen.point && o.line == chosen.line) {
+                            self.on_lines.push(chosen);
+                        }
+                        self.apply_constraints();
+                        self.status = "Punkt auf Linie festgelegt (Symbol anklicken und Entf löscht es)".into();
+                    }
+                    None => self.status = "Punkt auf Linie nicht möglich: weder der Punkt noch die Linie kann sich dorthin bewegen (andere Constraints halten beide fest)".into(),
                 }
-                self.apply_constraints();
-                self.status = "Punkt auf Linie festgelegt (Symbol anklicken und Entf löscht es)".into();
             }
             Err(why) => self.status = why,
         }

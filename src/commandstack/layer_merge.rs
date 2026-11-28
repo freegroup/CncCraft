@@ -17,13 +17,13 @@ impl LayerMergeCommand {
 }
 
 impl Command for LayerMergeCommand {
-    fn execute(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, _toolpaths: &mut Vec<Toolpath>, _guides: &mut Vec<crate::guides::Guide>, _patterns: &mut Vec<crate::app::Pattern>, _distances: &mut Vec<shape_edit::constraints::Distance>) {
+    fn execute(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, _toolpaths: &mut Vec<Toolpath>, _guides: &mut Vec<crate::guides::Guide>, _patterns: &mut Vec<crate::app::Pattern>, _cons: &mut super::Constraints) {
         self.before_layers = Some(layers.clone());
         self.before_shapes = Some(shapes.clone());
         layers.merge_down(self.id, shapes);
     }
 
-    fn undo(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, _toolpaths: &mut Vec<Toolpath>, _guides: &mut Vec<crate::guides::Guide>, _patterns: &mut Vec<crate::app::Pattern>, _distances: &mut Vec<shape_edit::constraints::Distance>) {
+    fn undo(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, _toolpaths: &mut Vec<Toolpath>, _guides: &mut Vec<crate::guides::Guide>, _patterns: &mut Vec<crate::app::Pattern>, _cons: &mut super::Constraints) {
         if let (Some(l), Some(s)) = (self.before_layers.take(), self.before_shapes.take()) {
             *layers = l;
             *shapes = s;

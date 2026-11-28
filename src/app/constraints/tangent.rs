@@ -106,11 +106,21 @@ impl App {
                 match Tangent::between(&items, f, h) {
                     Some(tg) => match tg.check(&items) {
                         Ok(()) => {
-                            if !self.tangents.iter().any(|t| t.line == tg.line && t.round == tg.round) {
-                                self.tangents.push(tg.clone());
+                            // choose which shape moves (and refuse if neither can): the circle if it
+                            // is free to reach the line, else the line if it can reach the circle,
+                            // else nothing — when both ends are pinned by existing constraints
+                            let vars = self.vars_resolved.clone();
+                            let value = |e: &str| shape_edit::calc::eval(e, &vars).ok().filter(|v| *v > 0.0);
+                            match tg.choose_mover(&items, &self.distances, &self.aligns, &self.on_lines, &self.tangents, &value) {
+                                Some(chosen) => {
+                                    if !self.tangents.iter().any(|t| t.line == chosen.line && t.round == chosen.round) {
+                                        self.tangents.push(chosen);
+                                    }
+                                    self.apply_constraints();
+                                    self.status = "Tangente festgelegt (Symbol anklicken und Entf löscht es)".into();
+                                }
+                                None => self.status = "Tangente nicht möglich: weder der Kreis noch die Linie kann sich dorthin bewegen (andere Constraints halten beide fest)".into(),
                             }
-                            self.apply_constraints();
-                            self.status = "Tangente festgelegt (Symbol anklicken und Entf löscht es)".into();
                         }
                         Err(why) => self.status = why,
                     },

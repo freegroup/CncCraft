@@ -407,7 +407,7 @@ impl App {
         let Some(c) = paths.get(pi).and_then(|p| p.corner(ni)) else { return };
         let text = c.expr.clone().unwrap_or_else(|| super::fields::fmt(c.radius));
         let rect = self.corner_labels.iter().find(|(i, p, n, _)| *i == id && *p == pi && *n == ni).map(|(_, _, _, r)| *r).unwrap_or(egui::Rect::NOTHING);
-        self.corner_edit = Some(super::CornerEdit { id, path: pi, node: ni, text, rect, error: None, input: super::input::ConstraintInput::selecting(0) });
+        self.corner_edit = Some(super::CornerEdit { id, path: pi, node: ni, text, rect, at: rect.center(), error: None, input: super::input::ConstraintInput::selecting(0) });
         self.status = t!("Radius ändern · Feld leeren und Enter drücken entfernt die Rundung · Esc bricht ab").into();
     }
 
@@ -429,7 +429,16 @@ impl App {
         let names = self.var_names();
         let value = |n: &str| self.vars_resolved.value(n).ok();
         let lookup = self.vars_resolved.clone();
-        let (outcome, rect) = super::input::edit_number_field(ctx, id, ce.rect.center(), &mut ce.text, &mut ce.input, &names, &value, &lookup, super::input::Accepts::PositiveOrEmpty, tab, ce.error.is_some());
+        // the field sits on the corner's label, which `draw_corners` lays out every frame. Pin it
+        // there — never to last frame's text-field rect, whose centre differs from the position we
+        // asked for (frame margins), so feeding it back would creep the field sideways frame by frame.
+        let at = self
+            .corner_labels
+            .iter()
+            .find(|(i, p, n, _)| *i == ce.id && *p == ce.path && *n == ce.node)
+            .map(|(_, _, _, r)| r.center())
+            .unwrap_or(ce.at);
+        let (outcome, rect) = super::input::edit_number_field(ctx, id, at, &mut ce.text, &mut ce.input, &names, &value, &lookup, super::input::Accepts::PositiveOrEmpty, tab, ce.error.is_some());
         ce.rect = rect;
         match outcome {
             super::input::NumberOutcome::Open => self.corner_edit = Some(ce),

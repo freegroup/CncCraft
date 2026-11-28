@@ -497,6 +497,16 @@ impl Pen<'_> {
                 self.node(10.0, 0.0);
             }
             Icon::Union | Icon::Subtract | Icon::Intersect => self.combine(icon),
+            Icon::Join => {
+                // two separate line pieces whose near ends weld into one dot in the middle
+                self.p.add(Shape::line(vec![self.at(-10.0, -6.0), self.at(-1.0, -0.5)], self.stroke()));
+                self.p.add(Shape::line(vec![self.at(10.0, 6.0), self.at(1.0, 0.5)], self.stroke()));
+                self.node(-10.0, -6.0);
+                self.node(10.0, 6.0);
+                // the welded point in the centre, filled, where the two loose ends became one
+                let c = self.at(0.0, 0.0);
+                self.p.circle(c, self.w(3.0), self.k.bottom, Stroke::new(self.w(1.2), self.k.line));
+            }
             // the toolpath operations: a slab of wood seen at an angle, with what the cutter does to it
             Icon::Profile | Icon::Cutout => {
                 let w = self.wood();

@@ -12,6 +12,8 @@ pub(in crate::app) enum ToolForm {
     Transform,
     /// Offset (expand or shrink) the selected vectors.
     Offset,
+    /// The distance for welding loose ends together (the Join operation).
+    Join,
     /// The radius of the corner tools (rounded corners and ears); shown while one of them is on.
     Corner,
 }
@@ -31,7 +33,7 @@ const GROUPS: [&[Icon]; GROUP_COUNT] = [
     &[Icon::Center, Icon::MirrorH, Icon::MirrorV],
     &[Icon::Offset],
     &[Icon::Array],
-    &[Icon::Draw(DrawTool::Trim), Icon::Draw(DrawTool::Erase), Icon::Draw(DrawTool::Connect), Icon::Draw(DrawTool::FilletOuter), Icon::Draw(DrawTool::FilletInner)],
+    &[Icon::Draw(DrawTool::Trim), Icon::Draw(DrawTool::Erase), Icon::Draw(DrawTool::Connect), Icon::Join, Icon::Draw(DrawTool::FilletOuter), Icon::Draw(DrawTool::FilletInner)],
     &[Icon::Union, Icon::Subtract, Icon::Intersect],
     &[Icon::Group, Icon::Ungroup],
     &[Icon::InsertImage, Icon::Calibrate],
@@ -75,6 +77,7 @@ pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
         Icon::Draw(DrawTool::Trim) => Tip::new(t!("Trennen"), t!("Einen Vektor anklicken: Er wird an jeder Kreuzung mit anderen Vektoren geteilt.")).shortcut("T"),
         Icon::Draw(DrawTool::Erase) => Tip::new(t!("Vektor löschen"), t!("Einen Vektor oder ein getrenntes Stück anklicken: Es wird gelöscht.")),
         Icon::Draw(DrawTool::Connect) => Tip::new(t!("Verbinden"), t!("Zwei Punkte nacheinander anklicken: Sie werden mit einer Linie verbunden. Beide Enden eines Linienzugs schließen ihn.")),
+        Icon::Join => Tip::new(t!("Zusammenfügen"), t!("Fügt die ausgewählten Vektoren zu einer Form zusammen: Enden, die näher als der eingestellte Abstand beieinander liegen, verschmelzen zu einem Punkt in ihrer Mitte. Ein Bogen wird dabei zu einem feinen Linienzug. Anders als „Verbinden“ zieht es keine neue Linie.")).when_disabled(pick_two),
         Icon::Draw(DrawTool::FilletOuter) => Tip::new(t!("Ohr"), t!("Eine Ecke anklicken: Sie bekommt einen Kreis um den Eckpunkt, damit ein runder Fräser ganz in die Ecke kommt. Radius im Formular links.")),
         Icon::Draw(DrawTool::FilletInner) => Tip::new(t!("Abrunden"), t!("Eine Ecke anklicken: Sie wird mit dem Radius aus dem Formular links abgerundet. Der Radius bleibt jederzeit änderbar.")),
         Icon::Transform => Tip::new(t!("Eigenschaften"), t!("Die Eigenschaften der Auswahl eintippen: Lage, Größe und – je nach Form – Radius, Winkel, Eckenzahl oder Text.")),
@@ -266,6 +269,7 @@ impl App {
             Icon::Offset => (self.tool_form == Some(ToolForm::Offset), true),
             Icon::Array => (false, self.edit.selection.len() == 1),
             Icon::Union | Icon::Subtract | Icon::Intersect => (false, self.edit.selection.len() >= 2),
+            Icon::Join => (self.tool_form == Some(ToolForm::Join), self.edit.selection.len() >= 2),
             Icon::Group => (false, self.selection_can_group()),
             Icon::Ungroup => (false, self.selection_has_group()),
             Icon::Job | Icon::ImportDxf | Icon::InsertImage => (false, true),
@@ -317,6 +321,11 @@ impl App {
             Icon::Center => self.center_on_job(),
             Icon::Curves => self.to_curves(),
             Icon::Union => self.join_selection(),
+            Icon::Join => {
+                self.tool_form = if self.tool_form == Some(ToolForm::Join) { None } else { Some(ToolForm::Join) };
+                self.tool = DrawTool::Select;
+                self.mode = ViewMode::TwoD;
+            }
             Icon::Subtract => self.subtract_selection(),
             Icon::Intersect => self.intersect_selection(),
             Icon::Group => self.group_selection(),
@@ -338,6 +347,7 @@ impl App {
                 let title = match form {
                     ToolForm::Transform => t!("Eigenschaften"),
                     ToolForm::Offset => t!("Versatz"),
+                    ToolForm::Join => t!("Zusammenfügen"),
                     ToolForm::Corner => t!("Abrunden"),
                 };
                 ui.label(egui::RichText::new(title).size(15.0).color(ink()));
@@ -351,6 +361,25 @@ impl App {
             match form {
                 ToolForm::Corner => self.corner_form(ui),
                 ToolForm::Transform => self.properties(ui),
+                ToolForm::Join => {
+                    ui.horizontal(|ui| {
+                        ui.label(t!("Abstand"));
+                        ui.add(egui::DragValue::new(&mut self.join_dist).range(0.001..=100.0).speed(0.05).suffix(" mm"));
+                    });
+                    ui.label(egui::RichText::new(t!("Enden, die näher als dieser Abstand beieinander liegen, verschmelzen zu einem Punkt in ihrer Mitte.")).small().color(muted()));
+                    ui.add_space(6.0);
+                    let enough = self.edit.selection.len() >= 2;
+                    if !enough {
+                        ui.label(egui::RichText::new(t!("Erst mindestens zwei Formen auswählen.")).color(muted()));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add_enabled(enough, egui::Button::new(t!("Anwenden")).min_size(Vec2::new(120.0, 24.0))).clicked() {
+                            self.join_weld_selection();
+                            // the operation is done — close the panel
+                            self.tool_form = None;
+                        }
+                    });
+                }
                 ToolForm::Offset => {
                     ui.horizontal(|ui| {
                         ui.label(t!("Abstand"));

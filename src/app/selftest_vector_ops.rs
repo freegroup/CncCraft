@@ -137,3 +137,28 @@ pub(super) fn fillet_click_picks_the_corner(app: &mut App) -> (Vec<Event>, Check
     });
     (events, check)
 }
+
+/// Zusammenfügen (Join): two separate lines whose inner ends are closer than the set distance weld
+/// into one open polyline; the shared end sits in the middle of the two.
+pub(super) fn join_welds_loose_ends(app: &mut App) -> (Vec<Event>, Check) {
+    app.mode = super::ViewMode::TwoD;
+    app.sim = None;
+    app.shapes.clear();
+    app.toolpaths.clear();
+    app.edit.selection.clear();
+    let a = app.add_shape(Path::new(vec![[40.0, 40.0], [100.0, 40.0]], false));
+    let b = app.add_shape(Path::new(vec![[100.3, 40.0], [160.0, 40.0]], false));
+    app.edit.selection = vec![a, b];
+    app.join_dist = 0.5;
+    app.join_weld_selection();
+    let check: Check = Box::new(|app| {
+        let p = paths(app);
+        let one = p.len() == 1;
+        let pts = p.first().map(|p| p.points.clone()).unwrap_or_default();
+        // the two near ends (100 and 100.3) welded to their middle 100.15 → one run of three points
+        let welded = pts.len() == 3 && (pts[1][0] - 100.15).abs() < 1e-6;
+        result(one && welded, format!("{} Form(en), {} Punkte, Naht bei {:?}", p.len(), pts.len(), pts.get(1)))
+    });
+    (Vec::new(), check)
+}
+
