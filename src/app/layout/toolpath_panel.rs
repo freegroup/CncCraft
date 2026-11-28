@@ -154,11 +154,22 @@ impl App {
         let width = ((ui.available_width() - 2.0 * gap) / 3.0).floor();
         ui.horizontal(|ui| {
             let size = Vec2::new(width, 28.0);
-            // each button reports where it is, for the agent commands that click it with the mouse
-            let simulate = ui.add(egui::Button::new(t!("▶ Simulieren")).min_size(size));
+            // the simulate button turns into a stop button while the animation runs: starting it
+            // plays from the start, stopping it freezes the carving where it is (still shown)
+            let running = self.simulating();
+            let (label, hint) = if running {
+                (t!("■ Stopp"), t!("Hält die Simulation an; das bisher Gefräste bleibt sichtbar"))
+            } else {
+                (t!("▶ Simulieren"), t!("Spielt das Fräsen von vorne ab"))
+            };
+            let simulate = ui.add(egui::Button::new(label).min_size(size)).on_hover_text(hint);
             self.control_rects.insert("milling.simulate", simulate.rect);
             if simulate.clicked() {
-                self.start_preview(true);
+                if running {
+                    self.stop_simulation();
+                } else {
+                    self.start_preview(true);
+                }
             }
             let preview = ui.add(egui::Button::new(t!("Vorschau")).min_size(size)).on_hover_text(t!("Zeigt das fertig gefräste Material sofort"));
             self.control_rects.insert("milling.preview", preview.rect);

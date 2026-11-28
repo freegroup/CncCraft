@@ -13,6 +13,7 @@ pub(super) enum Badge {
     Dimension,
     Align,
     OnLine,
+    Tangent,
     Rect,
     Circle,
     Ellipse,
@@ -39,11 +40,15 @@ impl App {
         if self.on_line_mode.is_some() {
             return Some(Badge::OnLine);
         }
+        if self.tangent_mode.is_some() {
+            return Some(Badge::Tangent);
+        }
         match self.tool {
             DrawTool::Select => None,
             DrawTool::NodeEdit => Some(Badge::Node),
             DrawTool::Polyline => Some(Badge::Line),
             DrawTool::Spline => Some(Badge::SplineBadge),
+            DrawTool::Slot => Some(Badge::Line),
             DrawTool::Rect => Some(Badge::Rect),
             DrawTool::Circle => Some(Badge::Circle),
             DrawTool::Arc => Some(Badge::Circle),
@@ -69,7 +74,7 @@ impl App {
         }
         ctx.set_cursor_icon(CursorIcon::None);
         self.custom_cursor_badge = Some(badge);
-        let tone = if badge == Badge::Dimension { CONSTRAINT } else { INK };
+        let tone = if matches!(badge, Badge::Dimension | Badge::Align | Badge::OnLine | Badge::Tangent) { CONSTRAINT } else { INK };
         // every line gets a light edge, so it can be seen on dark toolpaths and on the board alike
         let halo = Stroke::new(3.2_f32, crate::theme::halo());
         let line = Stroke::new(1.3_f32, tone);
@@ -132,6 +137,8 @@ fn badge_shapes(badge: Badge, c: Pos2) -> Vec<Part> {
         Badge::Align => vec![Part::Line(p(-6.0, -3.0), p(6.0, -3.0)), Part::Line(p(-6.0, -5.5), p(-6.0, -0.5)), Part::Line(p(6.0, -5.5), p(6.0, -0.5)), Part::Line(p(-3.0, 2.0), p(-3.0, 8.0)), Part::Line(p(-5.5, 2.0), p(-0.5, 2.0)), Part::Line(p(-5.5, 8.0), p(-0.5, 8.0))],
         // a point sitting on a line
         Badge::OnLine => vec![Part::Line(p(-6.0, 3.0), p(6.0, 3.0)), Part::Circle(p(0.0, 3.0), 2.6)],
+        // a small circle with a bar just touching its underside (tangent)
+        Badge::Tangent => vec![Part::Circle(p(0.0, -1.0), 4.0), Part::Line(p(-6.0, 3.0), p(6.0, 3.0))],
         Badge::Rect => vec![Part::Poly(vec![p(-6.0, -4.5), p(6.0, -4.5), p(6.0, 4.5), p(-6.0, 4.5)], true)],
         Badge::Circle => vec![Part::Circle(c, 5.5)],
         Badge::Ellipse => vec![Part::Poly((0..24).map(|i| { let a = i as f32 / 24.0 * std::f32::consts::TAU; p(6.5 * a.cos(), 4.0 * a.sin()) }).collect(), true)],

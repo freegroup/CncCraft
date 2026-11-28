@@ -1,7 +1,7 @@
 //! The properties panel: editable fields for one selected shape, one block per shape class.
 
 use crate::theme::{ink, muted};
-use shape_edit::{Circle, Compound, Ellipse, Path, Polygon, Pt, Rect, Shape, Text};
+use shape_edit::{Circle, Compound, Ellipse, Path, Polygon, Pt, Rect, Shape, Slot, Text};
 
 fn mm(v: &mut f64) -> egui::DragValue<'_> {
     egui::DragValue::new(v).speed(0.5).max_decimals(2).suffix(" mm")
@@ -102,6 +102,17 @@ fn path(ui: &mut egui::Ui, p: &mut Path) {
     });
 }
 
+/// A slot shows its centre-line's point count and its radius; the line itself is edited on the
+/// canvas, node by node, like a polyline.
+fn slot(ui: &mut egui::Ui, s: &mut Slot) {
+    row(ui, &t!("Punkte"), |ui| {
+        ui.label(s.line.points.len().to_string());
+    });
+    row(ui, &t!("Radius"), |ui| {
+        ui.add(mm(&mut s.radius).range(0.1..=10000.0));
+    });
+}
+
 fn compound(ui: &mut egui::Ui, c: &Compound) {
     row(ui, &t!("Konturen"), |ui| {
         ui.label(c.paths.len().to_string());
@@ -138,6 +149,7 @@ pub fn edit(ui: &mut egui::Ui, shape: &mut Shape) -> bool {
             Shape::Text(t) => text(ui, t),
             Shape::Path(p) => path(ui, p),
             Shape::Compound(c) => compound(ui, c),
+            Shape::Slot(s) => slot(ui, s),
             Shape::Spline(_) | Shape::RefImage(_) => {}
         }
     });

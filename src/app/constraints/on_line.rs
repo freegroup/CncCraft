@@ -41,6 +41,7 @@ impl App {
         self.dims = None;
         self.dim_mode = None;
         self.align_mode = None;
+        self.tangent_mode = None;
         self.distance_edit = None;
         self.edit.rotate_mode = false;
         self.poly.clear();

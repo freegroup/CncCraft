@@ -15,6 +15,23 @@ impl App {
         }
     }
 
+    /// Whether a simulation is playing right now (its animation is still running). A finished or
+    /// stopped simulation is not "playing" — its carved material is still shown, but the button is
+    /// back to "Simulieren".
+    pub(super) fn simulating(&self) -> bool {
+        self.sim.as_ref().is_some_and(|s| s.anim.is_some())
+    }
+
+    /// Stop the running simulation but keep what has been carved so far on screen: the animation is
+    /// cleared (the button turns back to "Simulieren"), the height map stays as it is. Starting
+    /// again, or Preview, rebuilds it from fresh material.
+    pub(super) fn stop_simulation(&mut self) {
+        if let Some(sim) = &mut self.sim {
+            sim.anim = None;
+            sim.pos = None;
+        }
+    }
+
     pub(super) fn preview_indices(&self) -> Vec<usize> {
         match self.preview_scope {
             PreviewScope::All => (0..self.toolpaths.len()).collect(),

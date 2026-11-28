@@ -66,6 +66,8 @@ pub(super) enum LabelTarget {
     Align(usize),
     /// The symbol of a point-on-line (Coincident) constraint.
     OnLine(usize),
+    /// The symbol of a tangent constraint.
+    Tangent(usize),
     /// A fillet radius label: shape id, path index, node index.
     Corner(u64, usize, usize),
 }
@@ -110,7 +112,10 @@ impl App {
             return;
         }
         self.dims = None;
+        // only one constraint mode at a time (XOR): leaving the others
         self.align_mode = None;
+        self.on_line_mode = None;
+        self.tangent_mode = None;
         self.edit.rotate_mode = false;
         self.poly.clear();
         self.drawing = None;
@@ -151,15 +156,16 @@ impl App {
         for it in &mut self.shapes {
             it.locked = shape_edit::constraints::locked_sides(it, list);
         }
-        if self.distances.is_empty() && self.aligns.is_empty() && self.on_lines.is_empty() {
+        if self.distances.is_empty() && self.aligns.is_empty() && self.on_lines.is_empty() && self.tangents.is_empty() {
             return;
         }
-        // level/upright and point-on-line constraints whose shapes are gone are forgotten
+        // level/upright, point-on-line and tangent constraints whose shapes are gone are forgotten
         {
             let shapes = &self.shapes;
             let there = |id: u64| id == constraints::PLATE || shapes.iter().any(|s| s.id == id);
             self.aligns.retain(|al| there(al.a.shape()) && there(al.b.shape()));
             self.on_lines.retain(|ol| there(ol.point.shape()) && there(ol.line.shape()));
+            self.tangents.retain(|tg| there(tg.line.shape()) && there(tg.round));
         }
         let before = self.distances.len();
         let shapes = &self.shapes;
@@ -182,7 +188,7 @@ impl App {
         let value = |e: &str| calc::eval(e, vars).ok().filter(|v| *v > 0.0);
         // the plate takes part for a moment, as the last item
         self.shapes.push(constraints::plate_item(self.job.width, self.job.height));
-        let changed = constraints::solve_all_full(&self.distances, &self.aligns, &self.on_lines, &mut self.shapes, &value);
+        let changed = constraints::solve_all_complete(&self.distances, &self.aligns, &self.on_lines, &self.tangents, &mut self.shapes, &value);
         self.shapes.pop();
         if changed {
             self.distances_pending = true;
@@ -377,6 +383,7 @@ impl App {
                         LabelTarget::Distance(i) => i < self.distances.len(),
                         LabelTarget::Align(i) => i < self.aligns.len(),
                         LabelTarget::OnLine(i) => i < self.on_lines.len(),
+                        LabelTarget::Tangent(i) => i < self.tangents.len(),
                         LabelTarget::ShapeDim(id, dim) => self.shapes.iter().any(|s| s.id == id && s.bound.iter().any(|(d, _)| *d == dim)),
                         LabelTarget::Corner(..) => true,
                     };
@@ -470,13 +477,15 @@ impl App {
         let over_align = |p: Pos2| align_labels.iter().find(|(_, r)| r.contains(p)).map(|(i, _)| *i);
         let on_line_labels = &self.on_line_labels;
         let over_on_line = |p: Pos2| on_line_labels.iter().find(|(_, r)| r.contains(p)).map(|(i, _)| *i);
+        let tangent_labels = &self.tangent_labels;
+        let over_tangent = |p: Pos2| tangent_labels.iter().find(|(_, r)| r.contains(p)).map(|(i, _)| *i);
         let corner_labels = &self.corner_labels;
         let fillet_active = matches!(self.tool, DrawTool::FilletInner | DrawTool::FilletOuter);
         let over_corner = |p: Pos2| {
             if fillet_active { return None; }
             corner_labels.iter().find(|(_, _, _, r)| r.contains(p)).map(|(id, pi, ni, _)| (*id, *pi, *ni))
         };
-        if hover.and_then(over_distance).is_some() || hover.and_then(over_align).is_some() || hover.and_then(over_on_line).is_some() || hover.and_then(over_corner).is_some() || (self.dims.is_none() && hover.and_then(over_dim).is_some()) {
+        if hover.and_then(over_distance).is_some() || hover.and_then(over_align).is_some() || hover.and_then(over_on_line).is_some() || hover.and_then(over_tangent).is_some() || hover.and_then(over_corner).is_some() || (self.dims.is_none() && hover.and_then(over_dim).is_some()) {
             ctx.set_cursor_icon(egui::CursorIcon::Grab);
         }
         // right-click on a symbol deletes the constraint
@@ -496,6 +505,14 @@ impl App {
             }
             return true;
         }
+        if let (true, Some(i)) = (right, hover.and_then(over_tangent)) {
+            if i < self.tangents.len() {
+                self.tangents.remove(i);
+                self.selected_constraint = None;
+                self.status = "Tangente gelöscht".into();
+            }
+            return true;
+        }
         if let (true, Some(i)) = (right, hover.and_then(over_distance)) {
             if i < self.distances.len() {
                 self.distances.remove(i);
@@ -511,7 +528,7 @@ impl App {
             return true;
         }
         let Some(p) = pressed_at else { return false };
-        if over_distance(p).is_none() && over_dim(p).is_none() && over_align(p).is_none() && over_on_line(p).is_none() && over_corner(p).is_none() {
+        if over_distance(p).is_none() && over_dim(p).is_none() && over_align(p).is_none() && over_on_line(p).is_none() && over_tangent(p).is_none() && over_corner(p).is_none() {
             self.selected_constraint = None;
         }
         let target = match (over_distance(p), over_align(p), over_corner(p), if self.dims.is_none() { over_dim(p) } else { None }) {
@@ -519,8 +536,8 @@ impl App {
             (None, Some(i), _, _) => LabelTarget::Align(i),
             (None, None, Some((id, pi, ni)), _) => LabelTarget::Corner(id, pi, ni),
             (None, None, None, Some((id, dim))) => LabelTarget::ShapeDim(id, dim),
-            _ => match over_on_line(p) {
-                Some(i) => LabelTarget::OnLine(i),
+            _ => match over_on_line(p).map(LabelTarget::OnLine).or(over_tangent(p).map(LabelTarget::Tangent)) {
+                Some(t) => t,
                 None => return false,
             },
         };
@@ -529,6 +546,7 @@ impl App {
             LabelTarget::ShapeDim(id, dim) => self.dim_labels.iter().find(|(n, d, _)| *n == id && *d == dim).map(|(_, _, r)| *r),
             LabelTarget::Align(i) => self.align_labels.iter().find(|(n, _)| *n == i).map(|(_, r)| *r),
             LabelTarget::OnLine(i) => self.on_line_labels.iter().find(|(n, _)| *n == i).map(|(_, r)| *r),
+            LabelTarget::Tangent(i) => self.tangent_labels.iter().find(|(n, _)| *n == i).map(|(_, r)| *r),
             LabelTarget::Corner(id, pi, ni) => self.corner_labels.iter().find(|(i, p, n, _)| *i == id && *p == pi && *n == ni).map(|(_, _, _, r)| *r),
         }
         .unwrap_or(Rect::from_center_size(p, Vec2::splat(20.0)));
@@ -579,13 +597,17 @@ impl App {
                 self.on_lines.remove(i);
                 self.status = "Punkt auf Linie gelöscht: die Form bleibt, wo sie ist".into();
             }
+            LabelTarget::Tangent(i) if i < self.tangents.len() => {
+                self.tangents.remove(i);
+                self.status = "Tangente gelöscht: die Formen bleiben, wo sie sind".into();
+            }
             LabelTarget::Corner(id, pi, ni) => {
                 self.push_undo();
                 self.set_corner_by_id(id, pi, ni, None);
                 self.recompute_all();
                 self.status = t!("Rundung entfernt").into();
             }
-            LabelTarget::Distance(_) | LabelTarget::Align(_) | LabelTarget::OnLine(_) => return false,
+            LabelTarget::Distance(_) | LabelTarget::Align(_) | LabelTarget::OnLine(_) | LabelTarget::Tangent(_) => return false,
         }
         true
     }
@@ -607,7 +629,7 @@ impl App {
             LabelTarget::ShapeDim(id, dim) => self.open_dim_label(id, dim),
             LabelTarget::Corner(id, pi, ni) => self.open_corner_edit(id, pi, ni),
             // a symbol has no value to change
-            LabelTarget::Align(_) | LabelTarget::OnLine(_) => {}
+            LabelTarget::Align(_) | LabelTarget::OnLine(_) | LabelTarget::Tangent(_) => {}
         }
     }
 

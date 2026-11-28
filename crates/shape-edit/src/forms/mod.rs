@@ -11,6 +11,7 @@ mod path;
 mod polygon;
 mod rect;
 mod ref_image;
+mod slot;
 mod spline;
 mod text;
 
@@ -22,6 +23,7 @@ pub use path::Path;
 pub use polygon::Polygon;
 pub use rect::Rect;
 pub use ref_image::RefImage;
+pub use slot::{Slot, DEFAULT_RADIUS as SLOT_DEFAULT_RADIUS};
 pub use spline::{Spline, SplineNode};
 pub(crate) use spline::cubic;
 pub use text::Text;
@@ -126,6 +128,7 @@ pub enum Shape {
     Compound(Compound),
     Text(Text),
     Spline(Spline),
+    Slot(Slot),
     RefImage(RefImage),
 }
 
@@ -142,6 +145,7 @@ macro_rules! each {
             Shape::Compound($f) => $body,
             Shape::Text($f) => $body,
             Shape::Spline($f) => $body,
+            Shape::Slot($f) => $body,
             Shape::RefImage($f) => $body,
         }
     };
@@ -156,7 +160,7 @@ macro_rules! from_class {
         })*
     };
 }
-from_class!(Rect, Circle, Arc, Ellipse, Polygon, Path, Compound, Text, Spline, RefImage);
+from_class!(Rect, Circle, Arc, Ellipse, Polygon, Path, Compound, Text, Spline, Slot, RefImage);
 
 impl Shape {
     pub fn label(&self) -> &'static str {
@@ -219,6 +223,7 @@ impl Shape {
                 }).collect();
                 Spline::new(nodes, s.closed).into()
             }
+            Shape::Slot(s) => s.with_line(path(&s.line)).into(),
             Shape::RefImage(r) => RefImage { center: turn(r.center), ..r.clone() }.into(),
         }
     }
@@ -285,6 +290,7 @@ impl Shape {
             (Shape::Ellipse(e), Dim::Width) => e.rx = value / 2.0,
             (Shape::Ellipse(e), Dim::Height) => e.ry = value / 2.0,
             (Shape::Polygon(p), Dim::Radius) => p.radius = value,
+            (Shape::Slot(s), Dim::Radius) => s.radius = value,
             (Shape::Text(t), Dim::TextHeight) => t.height = value,
             (Shape::RefImage(r), Dim::Width) => r.width = value,
             (Shape::RefImage(r), Dim::Height) => r.height = value,

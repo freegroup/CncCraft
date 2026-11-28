@@ -559,6 +559,7 @@ impl App {
                 Shape::Text(_) => "text",
                 Shape::Path(_) => "path",
                 Shape::Spline(_) => "spline",
+                Shape::Slot(_) => "slot",
                 Shape::Compound(_) => "compound",
                 Shape::RefImage(_) => "image",
             };

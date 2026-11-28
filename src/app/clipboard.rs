@@ -10,13 +10,14 @@ impl App {
         let distances = self.distances.iter().filter(|c| own(c.from.shape(), c.to.shape())).cloned().collect();
         let aligns = self.aligns.iter().filter(|c| own(c.a.shape(), c.b.shape())).cloned().collect();
         let on_lines = self.on_lines.iter().filter(|c| own(c.point.shape(), c.line.shape())).cloned().collect();
+        let tangents = self.tangents.iter().filter(|c| own(c.line.shape(), c.round)).cloned().collect();
         let toolpaths = self
             .toolpaths
             .iter()
             .filter(|tp| tp.shape_ids.iter().any(|id| ids.contains(id)))
             .map(|tp| Toolpath { shape_ids: tp.shape_ids.iter().copied().filter(|id| ids.contains(id)).collect(), ..tp.clone() })
             .collect();
-        Clip { items, distances, aligns, on_lines, toolpaths }
+        Clip { items, distances, aligns, on_lines, tangents, toolpaths }
     }
 
     /// Give the copies (old id → new id) the constraints and toolpaths of what they were copied from;
@@ -40,6 +41,11 @@ impl App {
         for c in &clip.on_lines {
             if let (Some(point), Some(line)) = (anchor(c.point), anchor(c.line)) {
                 self.on_lines.push(shape_edit::OnLine { point, line });
+            }
+        }
+        for c in &clip.tangents {
+            if let (Some(line), Some(round)) = (anchor(c.line), new(c.round)) {
+                self.tangents.push(shape_edit::Tangent { line, round });
             }
         }
         let before = self.toolpaths.len();

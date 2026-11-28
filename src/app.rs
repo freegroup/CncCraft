@@ -15,6 +15,8 @@ mod distance;
 mod align;
 #[path = "app/constraints/on_line.rs"]
 mod on_line;
+#[path = "app/constraints/tangent.rs"]
+mod tangent;
 #[path = "dialogs/mod.rs"]
 mod dialogs;
 use dialogs::{dialog_buttons, dialog_group};
@@ -97,6 +99,8 @@ pub enum DrawTool {
     NodeEdit,
     Polyline,
     Spline,
+    /// A slot: drawn like a polyline (its centre-line), milled as the swept capsule.
+    Slot,
     Rect,
     Circle,
     Arc,
@@ -123,6 +127,7 @@ impl DrawTool {
             DrawTool::NodeEdit => t!("Knoten bearbeiten (Punkte ziehen, Doppelklick fügt ein, Entf löscht)"),
             DrawTool::Polyline => t!("Linie / Polylinie zeichnen (Doppelklick oder Enter beendet)"),
             DrawTool::Spline => t!("Spline zeichnen (Doppelklick oder Enter beendet, Klick auf Anfang schließt)"),
+            DrawTool::Slot => t!("Langloch zeichnen: Mittellinie wie eine Linie (Doppelklick oder Enter beendet); Radius unter „Eigenschaften“"),
             DrawTool::Rect => t!("Rechteck zeichnen"),
             DrawTool::Circle => t!("Kreis zeichnen"),
             DrawTool::Arc => t!("Kreissegment zeichnen"),
@@ -187,6 +192,8 @@ pub(crate) enum Icon {
     Align,
     /// Keep a point on a line (Coincident).
     OnLine,
+    /// Keep a line tangent to a circle/arc.
+    Tangent,
     /// Show or hide the origin: the axis cross of the sheet and the zero cross of the 3D view.
     Origin,
     /// Show or hide the rulers (and, with them, the construction lines).
@@ -237,6 +244,7 @@ struct Clip {
     distances: Vec<shape_edit::Distance>,
     aligns: Vec<shape_edit::Align>,
     on_lines: Vec<shape_edit::OnLine>,
+    tangents: Vec<shape_edit::Tangent>,
     toolpaths: Vec<Toolpath>,
 }
 
@@ -292,6 +300,9 @@ struct Project {
     /// Point-on-line (Coincident) constraints. Old project files have none.
     #[serde(default)]
     on_lines: Vec<shape_edit::OnLine>,
+    /// Tangent constraints (a line touching a circle/arc). Old project files have none.
+    #[serde(default)]
+    tangents: Vec<shape_edit::Tangent>,
     /// The layers and which one is active. Old project files have one layer with everything on it.
     #[serde(default)]
     layers: crate::layers::Layers,
@@ -645,6 +656,11 @@ pub struct App {
     on_lines: Vec<shape_edit::OnLine>,
     on_line_mode: Option<on_line::OnLineMode>,
     on_line_labels: Vec<(usize, Rect)>,
+    /// The tangent constraints (a line touching a circle/arc), the mode that makes them, and where
+    /// their symbols were drawn last frame.
+    tangents: Vec<shape_edit::Tangent>,
+    tangent_mode: Option<tangent::TangentMode>,
+    tangent_labels: Vec<(usize, Rect)>,
     /// Construction lines and the shapes soft-attached to each (see `guides`). The guide a shape
     /// is being dragged along, while a ruler drag lasts.
     guides: Vec<crate::guides::Guide>,
@@ -911,6 +927,9 @@ impl App {
             on_lines: Vec::new(),
             on_line_mode: None,
             on_line_labels: Vec::new(),
+            tangents: Vec::new(),
+            tangent_mode: None,
+            tangent_labels: Vec::new(),
             guides: Vec::new(),
             next_guide_id: 1,
             guide_drag: None,
@@ -1253,6 +1272,7 @@ impl App {
         self.distances.clear();
         self.aligns.clear();
         self.on_lines.clear();
+        self.tangents.clear();
         self.patterns.clear();
         self.pattern_dialog = None;
         // the construction lines on the rulers belong to the old job: a new job starts without any
@@ -1266,6 +1286,7 @@ impl App {
         self.guide_labels.clear();
         self.align_mode = None;
         self.on_line_mode = None;
+        self.tangent_mode = None;
         self.dim_mode = None;
         self.distance_edit = None;
         self.calibrate_mode = None;
@@ -1282,7 +1303,7 @@ impl App {
 
     /// The document as project text, to tell whether it changed since it was last saved.
     fn project_text(&self) -> String {
-        let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.distances.clone(), aligns: self.aligns.clone(), on_lines: self.on_lines.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
+        let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.distances.clone(), aligns: self.aligns.clone(), on_lines: self.on_lines.clone(), tangents: self.tangents.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
         serde_json::to_string(&proj).unwrap_or_default()
     }
 
@@ -1575,10 +1596,10 @@ impl App {
     /// Pick distances in millimetres for the current zoom: 8 px to grab, handles 4 px outside.
     /// Snapping for this frame: the pixel radius in mm at the current zoom. Snap targets are the
     /// elements' and groups' own geometry only (the workpiece itself is not a snap anchor).
-    /// Whether a mode that picks points and lines is on — the dimension (D), level/upright (H) or
-    /// point-on-line (K) mode. Its clicks pick; nothing can be moved or resized meanwhile.
+    /// Whether a mode that picks points and lines is on — the dimension (D), level/upright (H),
+    /// point-on-line (K) or tangent (G) mode. Its clicks pick; nothing can be moved or resized.
     fn picking_mode(&self) -> bool {
-        self.dim_mode.is_some() || self.align_mode.is_some() || self.on_line_mode.is_some()
+        self.dim_mode.is_some() || self.align_mode.is_some() || self.on_line_mode.is_some() || self.tangent_mode.is_some()
     }
 
     fn update_snapping(&mut self) {
@@ -2119,6 +2140,7 @@ impl App {
         self.draw_distances(&painter, resp.hover_pos());
         self.draw_aligns(&painter);
         self.draw_on_lines(&painter);
+        self.draw_tangents(&painter);
         self.draw_corners(&painter);
         self.draw_pattern_markers(&painter, resp.hover_pos());
         self.distance_edit_ui(ui.ctx(), &painter);
@@ -2198,6 +2220,8 @@ impl App {
                 self.align_input(resp, mouse);
             } else if self.on_line_mode.is_some() {
                 self.on_line_input(resp, mouse);
+            } else if self.tangent_mode.is_some() {
+                self.tangent_input(resp, mouse);
             } else {
                 self.dimension_input(resp, mouse);
             }
@@ -2224,7 +2248,7 @@ impl App {
         let copy = resp.ctx.input(|i| i.modifiers.ctrl || i.modifiers.alt);
         self.update_snapping();
         // "Press SHIFT to disable snapping" while moving and drawing, as in the original
-        let shapes_tool = !matches!(self.tool, DrawTool::Select | DrawTool::NodeEdit | DrawTool::Polyline | DrawTool::Spline);
+        let shapes_tool = !matches!(self.tool, DrawTool::Select | DrawTool::NodeEdit | DrawTool::Polyline | DrawTool::Spline | DrawTool::Slot);
         if uniform && (shapes_tool || matches!(self.edit.gesture(), Some(Gesture::Move { .. }))) {
             self.edit.snapping.radius = 0.0;
         }
@@ -2324,7 +2348,7 @@ impl App {
                     }
                 }
             }
-            DrawTool::Polyline | DrawTool::Spline => {
+            DrawTool::Polyline | DrawTool::Spline | DrawTool::Slot => {
                 // Shift keeps the new segment on 45° steps (0/45/90/…), as in PowerPoint, Keynote,
                 // Sketch and Affinity; otherwise the point snaps to geometry/grid
                 let mouse = mouse.map(|m| match self.poly.last() {
@@ -2335,7 +2359,8 @@ impl App {
                     self.finish_poly(false);
                 } else if resp.clicked() {
                     if let Some(m) = mouse {
-                        if self.poly.len() >= 3 && dist(m, self.poly[0]) * self.zoom as f64 <= 8.0 {
+                        // a slot is an open centre-line: it never closes on its start, unlike a polyline
+                        if self.tool != DrawTool::Slot && self.poly.len() >= 3 && dist(m, self.poly[0]) * self.zoom as f64 <= 8.0 {
                             self.finish_poly(true);
                         } else {
                             self.poly.push(m);
@@ -2398,12 +2423,19 @@ impl App {
             return;
         }
         self.push_undo();
+        let slot = self.tool == DrawTool::Slot;
         let id = if self.tool == DrawTool::Spline {
             self.add_shape(shape_edit::Spline::from_points(&pts, closed))
+        } else if slot {
+            self.add_shape(shape_edit::Slot::new(pts, shape_edit::SLOT_DEFAULT_RADIUS))
         } else {
             self.add_shape(Path::new(pts, closed))
         };
         self.edit.selection = vec![id];
+        // a finished slot asks for its radius straight away, exactly like a circle after drawing
+        if slot {
+            self.open_dims(id);
+        }
     }
 
     fn view3d(&mut self, ui: &mut egui::Ui) {
@@ -2571,6 +2603,7 @@ impl App {
             Action::Dimension => self.toggle_dim_mode(),
             Action::Align => self.toggle_align_mode(),
             Action::OnLine => self.toggle_on_line_mode(),
+            Action::Tangent => self.toggle_tangent_mode(),
             Action::Select => self.pick_tool(DrawTool::Select),
             Action::Line => self.pick_tool(DrawTool::Polyline),
             Action::SplineTool => self.pick_tool(DrawTool::Spline),
@@ -2583,9 +2616,14 @@ impl App {
 
     /// A tool chosen by its key: the same as clicking it in the tool column.
     fn pick_tool(&mut self, tool: DrawTool) {
+        // a draw/select tool and a constraint mode are mutually exclusive (XOR): choosing a tool
+        // leaves every picking mode and drops any chosen-constraint decoration
         self.dim_mode = None;
         self.align_mode = None;
+        self.on_line_mode = None;
+        self.tangent_mode = None;
         self.distance_edit = None;
+        self.selected_constraint = None;
         self.column_click(Icon::Draw(tool));
         self.status = tool.tip().into();
     }
@@ -2622,6 +2660,9 @@ impl App {
             return;
         }
         if self.cancel_on_line_mode() {
+            return;
+        }
+        if self.cancel_tangent_mode() {
             return;
         }
         if self.cancel_dim_mode() {

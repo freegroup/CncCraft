@@ -35,9 +35,9 @@ pub mod snap;
 pub mod vars;
 pub mod vector;
 
-pub use constraints::{Align, Anchor, Axis, Constrains, ConstraintView, Distance, OnLine, Orient, SizeConstraint};
+pub use constraints::{Align, Anchor, Axis, Constrains, ConstraintView, Distance, OnLine, Orient, SizeConstraint, Tangent};
 pub use editor::{Editor, Gesture, Outcome, Started, Tool, View};
-pub use forms::{Arc, Circle, Compound, Dim, DimLine, Draw, Ellipse, Flip, Form, Grip, GripKind, Path, Polygon, Rect, RefImage, Shape, Spline, SplineNode, Text};
+pub use forms::{Arc, Circle, Compound, Dim, DimLine, Draw, Ellipse, Flip, Form, Grip, GripKind, Path, Polygon, Rect, RefImage, Shape, Slot, SLOT_DEFAULT_RADIUS, Spline, SplineNode, Text};
 pub use geometry::Contour;
 pub use handles::{anchor_for, handle_at, handle_point, selection_bounds, Handle};
 pub use item::{can_group, group_items, ungroup_items, Item, Source};

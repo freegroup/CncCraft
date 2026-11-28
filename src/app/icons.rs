@@ -360,6 +360,18 @@ impl Pen<'_> {
                     self.dot(x, y);
                 }
             }
+            Icon::Draw(DrawTool::Slot) => {
+                // a slot: a horizontal capsule (two round caps joined by straight sides) with the
+                // centre-line drawn through it, so it reads as "a fattened line"
+                let (hw, r) = (6.0_f32, 5.0_f32);
+                let cap = |cx: f32, from: f32, to: f32| (0..=12).map(move |i| from + (to - from) * i as f32 / 12.0).map(move |a: f32| (cx + a.cos() * r, a.sin() * r));
+                let mut ring: Vec<(f32, f32)> = cap(hw, -FRAC_PI_2, FRAC_PI_2).collect();
+                ring.extend(cap(-hw, FRAC_PI_2, FRAC_PI_2 + PI));
+                self.outline(ring.iter().map(|&(x, y)| self.at(x, y)).collect());
+                self.line(&[(-hw, 0.0), (hw, 0.0)]);
+                self.dot(-hw, 0.0);
+                self.dot(hw, 0.0);
+            }
             Icon::Draw(DrawTool::Spline) => {
                 let curve: Vec<(f32, f32)> = (0..=16)
                     .map(|i| {
@@ -609,6 +621,11 @@ impl Pen<'_> {
                 // a line with a point sitting on it (Coincident: a point on a line)
                 self.line(&[(-9.0, 4.0), (9.0, 4.0)]);
                 self.solid(self.disc(0.0, 4.0, 3.2));
+            }
+            Icon::Tangent => {
+                // a circle with a line just grazing its underside (tangent)
+                self.outline(self.ellipse(0.0, -2.0, 6.0, 6.0));
+                self.line(&[(-9.0, 4.0), (9.0, 4.0)]);
             }
             Icon::Distance => {
                 // two points with a dimension line above them

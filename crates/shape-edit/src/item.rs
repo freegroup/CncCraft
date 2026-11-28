@@ -215,15 +215,17 @@ fn rotation_of(shape: &Shape) -> f64 {
         Shape::Ellipse(s) => s.rotation,
         Shape::Polygon(s) => s.rotation,
         Shape::Text(s) => s.rotation,
-        Shape::Circle(_) | Shape::Arc(_) | Shape::Path(_) | Shape::Compound(_) | Shape::Spline(_) | Shape::RefImage(_) => 0.0,
+        Shape::Circle(_) | Shape::Arc(_) | Shape::Path(_) | Shape::Compound(_) | Shape::Spline(_) | Shape::Slot(_) | Shape::RefImage(_) => 0.0,
     }
 }
 
-/// The paths whose nodes can be edited, if the shape has any.
+/// The paths whose nodes can be edited, if the shape has any. A slot offers its centre-line, so it
+/// is edited exactly like an open polyline.
 fn paths(shape: &Shape) -> Option<Vec<&Path>> {
     match shape {
         Shape::Path(p) => Some(vec![p]),
         Shape::Compound(c) => Some(c.paths.iter().collect()),
+        Shape::Slot(s) => Some(vec![&s.line]),
         _ => None,
     }
 }
@@ -236,6 +238,7 @@ fn with_paths(shape: &Shape, f: impl FnOnce(&mut Vec<Path>) -> bool) -> Option<S
     }
     Some(match shape {
         Shape::Path(_) => Shape::Path(list.remove(0)),
+        Shape::Slot(s) => Shape::Slot(s.with_line(list.remove(0))),
         _ => Shape::Compound(Compound::new(list)),
     })
 }
@@ -392,7 +395,7 @@ impl Editable for Item {
             Shape::Polygon(p) => Some(p.center),
             Shape::Text(t) => Some(t.center),
             Shape::RefImage(r) => Some(r.center),
-            Shape::Path(_) | Shape::Compound(_) | Shape::Spline(_) => None,
+            Shape::Path(_) | Shape::Compound(_) | Shape::Spline(_) | Shape::Slot(_) => None,
         };
         out.extend(centre.map(|c| (c, SnapKind::Centre)));
         // corners and edge middles of shapes made of straight segments
@@ -445,6 +448,8 @@ impl Editable for Item {
         match &self.shape {
             Shape::Circle(_) | Shape::Ellipse(_) => crate::SelectionStyle::Ring,
             Shape::Path(p) if !p.closed && p.points.len() >= 2 => crate::SelectionStyle::Polyline,
+            // a slot is edited by its centre-line, exactly like an open polyline
+            Shape::Slot(_) => crate::SelectionStyle::Polyline,
             _ => crate::SelectionStyle::Box,
         }
     }
@@ -971,6 +976,30 @@ mod tests {
         assert!((c.radius - 10.0).abs() < 1e-6, "radius {}", c.radius);
         // the middle of the line moves the whole line
         assert_eq!(ed.press(&items, [17.0, 48.0], VIEW, Tool::Select, false), Started::Move);
+    }
+
+    #[test]
+    fn a_slot_is_edited_exactly_like_a_polyline() {
+        use crate::{Outcome, SelectionStyle, Slot};
+        // a slot drawn as an L-shaped centre-line, radius 5
+        let mut items = vec![Item::new(1, Slot::new(vec![[0.0, 0.0], [40.0, 0.0], [40.0, 30.0]], 5.0))];
+        let mut ed = Editor::default();
+        ed.selection = vec![1];
+        // it selects as a polyline: node handles, no box, no width/height dimension
+        assert_eq!(ed.style(&items), SelectionStyle::Polyline);
+        assert_eq!(ed.node_handles(&items).len(), 3, "a handle on every centre-line node");
+        // it shows its radius (so it can be typed after drawing), not a width/height box
+        let dims = items[0].shape.dimensions();
+        assert!(matches!(dims.as_slice(), [(crate::Dim::Radius, r)] if (*r - 5.0).abs() < 1e-9), "one radius dimension: {dims:?}");
+        // dragging a node moves just that node of the centre-line; the slot stays a slot
+        assert_eq!(ed.press(&items, [40.0, 30.0], VIEW, Tool::Select, false), Started::Node);
+        ed.drag(&mut items, [48.0, 36.0], false);
+        assert_eq!(ed.release(&items), Outcome::NodeMoved);
+        let Shape::Slot(s) = &items[0].shape else { panic!("still a slot") };
+        assert_eq!(s.line.points, vec![[0.0, 0.0], [40.0, 0.0], [48.0, 36.0]], "the centre-line node moved");
+        assert_eq!(s.radius, 5.0, "the radius is kept");
+        // its milled outline is the swept capsule (closed), not the bare line
+        assert!(items[0].shape.contours().iter().all(|c| c.closed), "the slot mills as a closed outline");
     }
 
     #[test]

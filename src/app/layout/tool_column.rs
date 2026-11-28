@@ -24,7 +24,7 @@ pub(in crate::app) enum ToolForm {
 /// duplicating is no tool there either (menu and ⌘D).
 const GROUPS: [&[Icon]; GROUP_COUNT] = [
     &[Icon::Draw(DrawTool::Select), Icon::Transform, Icon::Draw(DrawTool::NodeEdit)],
-    &[Icon::Draw(DrawTool::Polyline), Icon::Draw(DrawTool::Spline)],
+    &[Icon::Draw(DrawTool::Polyline), Icon::Draw(DrawTool::Spline), Icon::Draw(DrawTool::Slot)],
     &[Icon::Draw(DrawTool::Rect), Icon::Draw(DrawTool::Circle), Icon::Draw(DrawTool::Arc), Icon::Draw(DrawTool::Ellipse), Icon::Draw(DrawTool::Polygon), Icon::ImportDxf],
     &[Icon::Draw(DrawTool::Text)],
     &[Icon::Curves],
@@ -65,6 +65,7 @@ pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
         Icon::Draw(DrawTool::NodeEdit) => Tip::new(t!("Knoten bearbeiten"), t!("Die Punkte eines Vektors ziehen. Doppelklick auf eine Linie fügt einen Punkt ein, Entf löscht ihn.")).shortcut("N"),
         Icon::Draw(DrawTool::Polyline) => Tip::new(t!("Linie"), t!("Gerade Linien Punkt für Punkt. Doppelklick oder Enter beendet, Tab schließt den Linienzug.")).shortcut("L"),
         Icon::Draw(DrawTool::Spline) => Tip::new(t!("Spline"), t!("Eine weiche Kurve durch die geklickten Punkte. Doppelklick oder Enter beendet, ein Klick auf den Anfang schließt sie.")).shortcut("P"),
+        Icon::Draw(DrawTool::Slot) => Tip::new(t!("Langloch"), t!("Die Mittellinie wie eine Linie zeichnen (Doppelklick oder Enter beendet). Das Langloch ist die Mittellinie mit einem Radius ringsum; den Radius unter „Eigenschaften“ einstellen. Punkte und Constraints gehen wie bei einer Linie.")),
         Icon::Draw(DrawTool::Rect) => Tip::new(t!("Rechteck"), t!("Von Ecke zu Ecke aufziehen. Breite und Höhe lassen sich danach genau eintippen.")).shortcut("R"),
         Icon::Draw(DrawTool::Circle) => Tip::new(t!("Kreis"), t!("Vom Mittelpunkt aus aufziehen. Den Durchmesser danach genau eintippen.")).shortcut("C"),
         Icon::Draw(DrawTool::Arc) => Tip::new(t!("Kreissegment"), t!("Vom Mittelpunkt aus aufziehen; es entsteht ein halber Bogen. Radius, Start- und Endwinkel danach unter „Eigenschaften“ einstellen.")),
@@ -258,7 +259,9 @@ impl App {
         }
         let any = !self.edit.selection.is_empty();
         match icon {
-            Icon::Draw(t) => (self.tool == t, true),
+            // a picking mode (D, H, K, G) owns the clicks and sets its own cursor: no draw tool —
+            // not even Select, which the mode holds under the hood — shows as active meanwhile
+            Icon::Draw(t) => (self.tool == t && !self.picking_mode(), true),
             Icon::Transform => (self.tool_form == Some(ToolForm::Transform), true),
             Icon::Offset => (self.tool_form == Some(ToolForm::Offset), true),
             Icon::Array => (false, self.edit.selection.len() == 1),

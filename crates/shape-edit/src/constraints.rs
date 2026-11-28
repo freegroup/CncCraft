@@ -74,6 +74,12 @@ impl Constrains for OnLine {
     }
 }
 
+impl Constrains for Tangent {
+    fn shapes(&self) -> Vec<u64> {
+        vec![self.line.shape(), self.round]
+    }
+}
+
 /// A size of one shape that was set to a number or a formula (a dimension tied to a variable).
 pub struct SizeConstraint {
     pub shape: u64,
@@ -822,6 +828,79 @@ impl OnLine {
     }
 }
 
+/// The centre and radius of an item that is a circle or an arc, or `None` for anything else.
+pub fn round_of(item: &Item) -> Option<(Pt, f64)> {
+    match &item.shape {
+        crate::Shape::Circle(c) => Some((c.center, c.radius)),
+        crate::Shape::Arc(a) => Some((a.center, a.radius)),
+        _ => None,
+    }
+}
+
+/// "This line is tangent to this circle (or arc)": the perpendicular distance from the round
+/// shape's centre to the (infinite) line through the edge is kept at the radius, so the line just
+/// grazes the circle. The line is the reference; the round shape moves to meet it (solved together
+/// with the distances, aligns and point-on-lines). The circle may touch the line from either side —
+/// whichever side its centre starts on is kept.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Tangent {
+    pub line: Anchor,
+    /// The circle or arc the line must touch (its shape id).
+    pub round: u64,
+}
+
+impl Tangent {
+    /// A tangent from two picks in any order: one on a circle/arc (the round end), one on a line
+    /// (an [`Anchor::Edge`] of another, non-round shape). Clicking a circle picks an edge of its
+    /// bounding box, so the round end is told apart by its **shape**, not by the anchor kind. `None`
+    /// when the pair isn't a round shape and a line on two different shapes.
+    pub fn between(items: &[Item], a: Anchor, b: Anchor) -> Option<Tangent> {
+        let is_round = |x: Anchor| find(items, x.shape()).is_some_and(|it| round_of(it).is_some());
+        let line_of = |x: Anchor| matches!(x, Anchor::Edge(..)).then_some(x).filter(|e| !is_round(*e));
+        // try each pick as the round end; the other must then be a line
+        for (round_pick, line_pick) in [(a, b), (b, a)] {
+            if is_round(round_pick) {
+                if let Some(line) = line_of(line_pick) {
+                    if line.shape() != round_pick.shape() {
+                        return Some(Tangent { line, round: round_pick.shape() });
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// The line's two end points, the circle's centre and its radius, as they are now.
+    fn parts(&self, items: &[Item]) -> Option<(Pt, Pt, Pt, f64)> {
+        let Anchor::Edge(il, k) = self.line else { return None };
+        let (e0, e1) = edge_of(find(items, il)?, k)?;
+        let (c, r) = round_of(find(items, self.round)?)?;
+        Some((e0, e1, c, r))
+    }
+
+    /// How far the line is from touching the circle (0 when tangent), in mm: the gap between the
+    /// centre's distance to the line and the radius.
+    pub fn error(&self, items: &[Item]) -> Option<f64> {
+        let (e0, e1, c, r) = self.parts(items)?;
+        let n = normal(e0, e1)?;
+        Some(dot([c[0] - e0[0], c[1] - e0[1]], n).abs() - r)
+    }
+
+    /// Both ends exist and the pair makes sense (a line and a round shape), or why it doesn't.
+    pub fn check(&self, items: &[Item]) -> Result<(), String> {
+        if !matches!(self.line, Anchor::Edge(..)) {
+            return Err("Tangente braucht eine Linie und einen Kreis".into());
+        }
+        if self.parts(items).is_none() {
+            return Err("Linie oder Kreis gibt es nicht mehr".into());
+        }
+        if self.round == PLATE || self.line.shape() == self.round {
+            return Err("Tangente geht nur zwischen zwei Formen".into());
+        }
+        Ok(())
+    }
+}
+
 /// The most rounds the constraints on single shapes (sizes, segment lengths, level/upright nodes,
 /// node points on lines) are applied in one solve. Constraints that agree settle in a few rounds
 /// (each round fixes what the round before disturbed further down a chain); still changing after
@@ -858,6 +937,13 @@ pub fn solve_all_with(list: &[Distance], aligns: &[Align], items: &mut [Item], v
 /// point's own node moves onto its line; between two shapes it is one more equation (the point's
 /// perpendicular distance to the line must be zero), solved together with the distances and aligns.
 pub fn solve_all_full(list: &[Distance], aligns: &[Align], on_lines: &[OnLine], items: &mut [Item], value: &dyn Fn(&str) -> Option<f64>) -> bool {
+    solve_all_complete(list, aligns, on_lines, &[], items, value)
+}
+
+/// The whole solve, with the tangent constraints too: a tangent is one more residual equation in
+/// the same Gauss-Newton step as every other constraint — the round shape's centre is kept exactly
+/// its radius away from the line — not a special case bolted on. Returns whether any shape changed.
+pub fn solve_all_complete(list: &[Distance], aligns: &[Align], on_lines: &[OnLine], tangents: &[Tangent], items: &mut [Item], value: &dyn Fn(&str) -> Option<f64>) -> bool {
     let mut changed = false;
     // 1. a shape's own size, a vector's segment lengths, its nodes that must lie level or upright,
     // and node points that must sit on a line. Each of these moves something the others may look
@@ -942,7 +1028,19 @@ pub fn solve_all_full(list: &[Distance], aligns: &[Align], on_lines: &[OnLine], 
         }
         cross_on_lines.push(ol);
     }
-    if usable.is_empty() && cross_aligns.is_empty() && cross_on_lines.is_empty() {
+    // a line tangent to a circle/arc: the round shape moves so the line grazes it; the line is the
+    // reference (like the point's line in a point-on-line)
+    let mut cross_tangents: Vec<&Tangent> = Vec::new();
+    for tg in tangents.iter() {
+        if tg.check(items).is_err() {
+            continue;
+        }
+        if !movers.contains(&tg.round) {
+            movers.push(tg.round);
+        }
+        cross_tangents.push(tg);
+    }
+    if usable.is_empty() && cross_aligns.is_empty() && cross_on_lines.is_empty() && cross_tangents.is_empty() {
         return changed;
     }
     // how far a mover hangs from a fixed shape: the deeper one is the easier to move
@@ -963,6 +1061,11 @@ pub fn solve_all_full(list: &[Distance], aligns: &[Align], on_lines: &[OnLine], 
         for ol in &cross_on_lines {
             let Some(from) = movers.iter().position(|m| *m == ol.line.shape()) else { continue };
             let to = movers.iter().position(|m| *m == ol.point.shape()).expect("the point's shape is a mover");
+            depth[to] = depth[to].max(depth[from] + 1).min(movers.len() + 1);
+        }
+        for tg in &cross_tangents {
+            let Some(from) = movers.iter().position(|m| *m == tg.line.shape()) else { continue };
+            let to = movers.iter().position(|m| *m == tg.round).expect("the round shape is a mover");
             depth[to] = depth[to].max(depth[from] + 1).min(movers.len() + 1);
         }
     }
@@ -1009,6 +1112,24 @@ pub fn solve_all_full(list: &[Distance], aligns: &[Align], on_lines: &[OnLine], 
             dir: nrm,
             d0: dot(v0, nrm),
             target: 0.0,
+            straight: false,
+        });
+    }
+    for tg in &cross_tangents {
+        // the round shape's centre must sit `radius` from the line, on the side it starts on; the
+        // round shape moves, the line is the reference. `dir` is the line normal (fixed), the target
+        // the signed radius — one residual equation, solved with all the rest.
+        let Some((e0, e1, c, r)) = tg.parts(items) else { continue };
+        let Some(nrm) = normal(e0, e1) else { continue };
+        let v0 = [c[0] - e0[0], c[1] - e0[1]];
+        let d0 = dot(v0, nrm);
+        rows.push(Row {
+            from: movers.iter().position(|x| *x == tg.line.shape()),
+            to: movers.iter().position(|x| *x == tg.round).expect("the round shape is a mover"),
+            v0,
+            dir: nrm,
+            d0,
+            target: r.copysign(d0),
             straight: false,
         });
     }
@@ -1476,6 +1597,36 @@ mod tests {
         assert!(OnLine { point: Anchor::Point(PLATE, 0), line: Anchor::Edge(1, 1) }.check(&items).is_err());
         assert!(OnLine::between(Anchor::Point(1, 0), Anchor::Point(2, 0)).is_none());
         assert!(OnLine::between(Anchor::Edge(1, 1), Anchor::Point(2, 0)).is_some());
+    }
+
+    #[test]
+    fn a_tangent_moves_the_circle_until_the_line_grazes_it() {
+        use crate::Circle;
+        // a fixed horizontal line y = 0 (A's bottom edge), and a circle above it, too high up
+        let line = item(1, 50.0, 0.0, 100.0, 0.0); // a zero-height box: its bottom edge is y = -0 ≈ 0, from (0,0) to (100,0)
+        let circle = Item::new(2, Circle::new([40.0, 25.0], 10.0));
+        let mut items = vec![line, circle, plate_item(300.0, 200.0)];
+        let value = |e: &str| e.parse::<f64>().ok();
+        // the box's bottom edge is edge 0; it runs along y = 0
+        let tg = Tangent { line: Anchor::Edge(1, 0), round: 2 };
+        assert!(tg.error(&items).unwrap().abs() > 1.0, "the circle floats above the line to start");
+        assert!(solve_all_complete(&[], &[], &[], &[tg.clone()], &mut items, &value));
+        assert!(tg.error(&items).unwrap().abs() < 1e-9, "the line now grazes the circle");
+        // the circle came straight down to sit radius (10) above the line; its x is unchanged
+        let crate::Shape::Circle(c) = &items[1].shape else { panic!("still a circle") };
+        assert!((c.center[1] - 10.0).abs() < 1e-9 && (c.center[0] - 40.0).abs() < 1e-9, "centre at (40,10): {:?}", c.center);
+        assert_eq!(c.radius, 10.0, "the circle keeps its radius");
+        // the line's shape is the reference and does not move
+        assert!(items[0].bounds().unwrap().0[1].abs() < 1e-9, "the line stays on y = 0");
+        // an arc works the same way; a plate or a line-to-line pair is refused
+        assert!(Tangent::between(&items, Anchor::Edge(1, 0), Anchor::Point(2, 4)).is_some());
+        assert!(Tangent::between(&items, Anchor::Edge(1, 0), Anchor::Edge(1, 2)).is_none());
+        // both orders work, and clicking the circle gives an EDGE of its bbox (not just its centre):
+        // the round end is told apart by its shape, so circle-first and line-first both resolve
+        let as_round_edge = Tangent::between(&items, Anchor::Edge(2, 0), Anchor::Edge(1, 0));
+        assert!(matches!(as_round_edge, Some(t) if t.line == Anchor::Edge(1, 0) && t.round == 2), "circle-first (as a bbox edge) still finds the line");
+        let line_first = Tangent::between(&items, Anchor::Edge(1, 0), Anchor::Edge(2, 2));
+        assert!(matches!(line_first, Some(t) if t.line == Anchor::Edge(1, 0) && t.round == 2), "line-first works too");
     }
 
     #[test]
