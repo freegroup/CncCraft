@@ -1,3 +1,10 @@
+# [1.36.0](https://github.com/freegroup/CncCraft/compare/v1.35.0...v1.36.0) (2026-11-28)
+
+
+### Features
+
+* smart mover choice, solver robustness, weld-join, full constraint undo ([dbe56fb](https://github.com/freegroup/CncCraft/commit/dbe56fb89e8aa2c78e16ce3bf8a5dffbca4b1887))
+
 # [1.35.0](https://github.com/freegroup/CncCraft/compare/v1.34.1...v1.35.0) (2026-11-28)
 
 
