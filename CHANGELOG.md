@@ -1,3 +1,10 @@
+# [1.35.0](https://github.com/freegroup/CncCraft/compare/v1.34.1...v1.35.0) (2026-11-28)
+
+
+### Features
+
+* Slot shape and Tangent constraint ([bedf0c2](https://github.com/freegroup/CncCraft/commit/bedf0c2330364be7cfb176d80458c0decc5a4821))
+
 ## [1.34.1](https://github.com/freegroup/CncCraft/compare/v1.34.0...v1.34.1) (2026-11-28)
 
 
