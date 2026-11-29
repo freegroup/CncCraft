@@ -343,7 +343,7 @@ def product_html(categories, order, pages, page_url):
     blocks = "".join(
         f'<div class="merkmal"><div class="text"><h3>{e(t)}</h3><p>{e(d)}</p><p><a href="{link(slug)}">{tr("Learn more →", "Mehr dazu →")}</a></p></div>{fig(*im)}</div>'
         for t, d, im, slug in feats)
-    hero = ("oberflaeche.png", tr("CncCraft: design with toolpaths", "CncCraft: Entwurf mit Werkzeugwegen"), "einfuehrung")
+    hero = ("ansicht-3d.png", tr("The 3D preview of the workpiece", "Die 3D-Vorschau des Werkstücks"), "vorschau-werkzeugwege")
     slides = site_figures(order, [hero] + [(im[0], im[1], slug) for _, _, im, slug in feats])
     faq = [
         (tr("What does CncCraft cost?", "Was kostet CncCraft?"),
