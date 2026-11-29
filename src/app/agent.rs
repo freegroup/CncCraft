@@ -484,19 +484,36 @@ impl App {
 
     /// Report the window, and — when `width`/`height` (logical points) are given — resize it first.
     /// A video wants a steady size, so set it before `recording_start`.
-    pub(crate) fn agent_window(&self, ctx: &egui::Context, width: Option<f64>, height: Option<f64>) -> String {
-        if width.is_some() || height.is_some() {
+    pub(crate) fn agent_window(&mut self, ctx: &egui::Context, width: Option<f64>, height: Option<f64>, format: Option<&str>) -> Result<String, String> {
+        let ppp = ctx.pixels_per_point();
+        // the size asked for, in points: a platform format, or width/height as given
+        let mut asked = None;
+        if let Some(name) = format {
+            let f = crate::recording::VideoFormat::by_name(name).ok_or_else(|| format!("unknown format `{name}`: use one of {}", crate::recording::VideoFormat::names().join(", ")))?;
+            let screen = ctx.input(|i| i.viewport().monitor_size).map(|m| [m.x, m.y]);
+            asked = Some(f.window_points(ppp, screen));
+            self.video_format = Some(f);
+        } else if width.is_some() || height.is_some() {
             let r = ctx.screen_rect();
-            let w = width.map(|w| w as f32).unwrap_or(r.width()).clamp(400.0, 8000.0);
-            let h = height.map(|h| h as f32).unwrap_or(r.height()).clamp(300.0, 8000.0);
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w, h)));
+            asked = Some([width.map(|w| w as f32).unwrap_or(r.width()), height.map(|h| h as f32).unwrap_or(r.height())]);
+            self.video_format = None;
+        }
+        if let Some([w, h]) = asked {
+            let size = egui::vec2(w.clamp(400.0, 8000.0), h.clamp(300.0, 8000.0));
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
             ctx.request_repaint();
         }
-        let r = ctx.screen_rect();
+        // the window takes its new size on the next frame: report the size asked for
+        let [w, h] = asked.unwrap_or([ctx.screen_rect().width(), ctx.screen_rect().height()]);
         let port = self.mcp.as_ref().map(|m| m.port).unwrap_or(0);
-        serde_json::json!({
-            "width": r.width(),
-            "height": r.height(),
+        let video = self.video_format.map(|f| {
+            let (vw, vh) = f.video_size([w, h], ppp);
+            serde_json::json!({"format": f.name, "width": vw, "height": vh})
+        });
+        Ok(serde_json::json!({
+            "width": w,
+            "height": h,
+            "video": video,
             "busy": self.demo.busy() || self.menu_drive_busy() || self.script_busy(),
             "port": port,
             "panels": {"tools": self.tools_open, "milling": self.paths_open},
@@ -504,27 +521,33 @@ impl App {
             "replay_speed": self.demo.speed(),
             "recording": self.recorder.as_ref().map(|r| r.path().display().to_string()),
         })
-        .to_string()
+        .to_string())
     }
 
     /// Start recording the window to an `.mp4` file at `fps` frames per second (default
-    /// [`DEFAULT_FPS`](crate::recording::DEFAULT_FPS)), the longest side at most `max_side` pixels.
+    /// [`DEFAULT_FPS`](crate::recording::DEFAULT_FPS)), the longest side at most `max_side` pixels —
+    /// by default the size of the format the window was set to (`window format=…`), else
+    /// [`DEFAULT_MAX_SIDE`](crate::recording::DEFAULT_MAX_SIDE).
     pub(crate) fn agent_recording_start(&mut self, path: &str, fps: Option<f64>, max_side: Option<f64>) -> Result<String, String> {
         if self.recorder.is_some() {
             return Err("a recording is already running; stop it first with recording_stop".into());
         }
         let fps = fps.map(|f| f.round() as u32).unwrap_or(crate::recording::DEFAULT_FPS);
-        let max_side = max_side.map(|m| m.round() as u32).unwrap_or(crate::recording::DEFAULT_MAX_SIDE);
+        let max_side = max_side.map(|m| m.round() as u32).unwrap_or_else(|| self.video_format.map_or(crate::recording::DEFAULT_MAX_SIDE, |f| f.max_side()));
         let rec = crate::recording::Recorder::start(std::path::Path::new(path), fps, max_side)?;
         self.recorder = Some(rec);
+        self.recording_failed = None;
         Ok(serde_json::json!({"recording": path, "fps": fps}).to_string())
     }
 
-    /// Stop the recording and close the video file.
+    /// Stop the recording and close the video file. When it broke off while running, say why.
     pub(crate) fn agent_recording_stop(&mut self) -> Result<String, String> {
+        if let Some(why) = self.recording_failed.take() {
+            return Err(format!("the recording broke off while running: {why}"));
+        }
         let rec = self.recorder.take().ok_or("no recording is running")?;
         let s = rec.stop()?;
-        Ok(serde_json::json!({"file": s.path.display().to_string(), "frames": s.frames, "seconds": s.seconds, "width": s.width, "height": s.height}).to_string())
+        Ok(serde_json::json!({"file": s.path.display().to_string(), "frames": s.frames, "pictures": s.pictures, "seconds": s.seconds, "width": s.width, "height": s.height}).to_string())
     }
 
     /// Open or close the in-app Demo & remote-control window.

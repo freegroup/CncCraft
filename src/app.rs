@@ -562,6 +562,11 @@ pub struct App {
     shot: Option<(PathBuf, u32, bool)>,
     /// A video recording of the window in progress (the `recording_start` command).
     recorder: Option<crate::recording::Recorder>,
+    /// The platform format the window was last set to (`window format=…`); a recording started
+    /// afterwards comes out at that format's size. A plain width/height clears it.
+    video_format: Option<&'static crate::recording::VideoFormat>,
+    /// Why the running recording broke off, kept for the `recording_stop` that ends it.
+    recording_failed: Option<String>,
     about: bool,
     /// The "Check for updates" status dialog (GridCraft-style): shown while and after a check.
     update_dialog: bool,
@@ -871,6 +876,8 @@ impl App {
             update: update::Update::default(),
             shot: shot.map(|p| (p, 0, true)),
             recorder: None,
+            video_format: None,
+            recording_failed: None,
             about: false,
             update_dialog: false,
             saved_text: String::new(),
@@ -2807,6 +2814,14 @@ impl App {
         }));
         if let (Some(img), Some(rec)) = (image, self.recorder.as_mut()) {
             rec.frame(img, now);
+        }
+        // the encoder gave up: stop at once and say why, instead of recording into nothing until
+        // the script's recording_stop (which then reports this reason)
+        if self.recorder.as_ref().is_some_and(|r| r.failed()) {
+            let why = self.recorder.take().map_or_else(|| "the recording stopped".to_string(), |r| r.stop().err().unwrap_or_else(|| "the recording stopped".into()));
+            self.status = format!("Aufnahme abgebrochen: {why}");
+            self.recording_failed = Some(why);
+            return;
         }
         // ask for the next one when it is due, and keep the frames coming so the video is steady
         if self.recorder.as_ref().is_some_and(|r| r.wants_frame(now)) {

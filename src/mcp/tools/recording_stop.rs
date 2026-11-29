@@ -11,7 +11,7 @@ impl Tool for RecordingStop {
         "recording_stop"
     }
     fn returns(&self) -> &'static str {
-        "JSON {\"file\", \"frames\", \"seconds\", \"width\", \"height\"}."
+        "JSON {\"file\", \"frames\", \"pictures\" (distinct pictures; fewer than frames means the video stutters where pictures were held), \"seconds\", \"width\", \"height\"}."
     }
     fn spec(&self) -> Value {
         spec(self.name(), "Stop the video recording and close the .mp4 file. Returns where it was written and how long it is.", json!({}), &[])

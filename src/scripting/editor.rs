@@ -684,6 +684,12 @@ mod tests {
     }
 
     #[test]
+    fn the_window_formats_are_offered_after_format_equals() {
+        assert_eq!(labels("window format="), vec!["youtube", "4k", "tiktok", "insta", "pinterest"]);
+        assert_eq!(labels("window format=ti"), vec!["tiktok"]);
+    }
+
+    #[test]
     fn a_command_is_found_by_part_of_its_name_too() {
         let l = labels("delete");
         assert!(l.contains(&"guide_delete".to_string()), "{l:?}");

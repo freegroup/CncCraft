@@ -21,7 +21,7 @@ impl Tool for RecordingStart {
             json!({
                 "file": string("Absolute path of the .mp4 file to write."),
                 "fps": num("Frames per second (default 30, 1 to 60)."),
-                "max_side": num("Largest side of the video in pixels (default 1920); a bigger window is scaled down by a whole factor."),
+                "max_side": num("Largest side of the video in pixels (default 3840, so a Retina window keeps its full sharpness). A bigger window is shrunk just enough, keeping its proportions; the video never exceeds 4K (3840 × 2160, or 2160 × 3840 upright), the most the encoder takes."),
             }),
             &["file"],
         )

@@ -18,18 +18,26 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 
 mod encode;
+mod format;
+
+pub use format::{VideoFormat, FORMATS};
 
 /// The default frame rate (frames per second).
 pub const DEFAULT_FPS: u32 = 30;
-/// The default largest side of the video in pixels: bigger windows (a Retina screen draws two pixels
-/// per point) are scaled down by a whole factor until they fit.
-pub const DEFAULT_MAX_SIDE: u32 = 1920;
+/// The default largest side of the video in pixels. A Retina window (two pixels per point, e.g.
+/// 2800 × 1720) is kept at its full pixel size, so text and thin lines stay sharp — halving it was
+/// what made recordings look washed out. Bigger windows are shrunk just enough to fit 4K
+/// (3840 × 2160, the most the encoder takes — and YouTube's top standard size).
+pub const DEFAULT_MAX_SIDE: u32 = 3840;
 
 /// What a finished recording holds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Summary {
     pub path: PathBuf,
     pub frames: u64,
+    /// How many distinct pictures went in. Fewer than `frames` means some were held for several
+    /// frames because the encoder fell behind — the video stutters there.
+    pub pictures: u64,
     pub seconds: f64,
     pub width: u32,
     pub height: u32,
@@ -116,6 +124,13 @@ impl Recorder {
         }
     }
 
+    /// Whether the encoder has given up while pictures are still coming (it only ends early on an
+    /// error). The host checks this every frame and calls [`Recorder::stop`] at once to learn why,
+    /// so a failed recording is reported when it fails — not minutes later at the stop.
+    pub fn failed(&self) -> bool {
+        self.worker.as_ref().is_some_and(|w| w.is_finished())
+    }
+
     /// Stop: let the encoder finish what it has, close the file and say what it holds.
     pub fn stop(mut self) -> Result<Summary, String> {
         self.tx = None; // the encoder sees the end of the pictures
@@ -141,7 +156,9 @@ impl Drop for Recorder {
 fn encode_all(rx: Receiver<Frame>, file: std::fs::File, path: PathBuf, fps: u32, max_side: u32) -> Result<Summary, String> {
     let mut video: Option<encode::Video> = None;
     let mut writer = Some(std::io::BufWriter::new(file));
+    let mut pictures = 0u64;
     for frame in rx {
+        pictures += 1;
         if video.is_none() {
             // the size is fixed by the first picture
             let (w, h) = encode::video_size(frame.image.size, max_side);
@@ -156,7 +173,7 @@ fn encode_all(rx: Receiver<Frame>, file: std::fs::File, path: PathBuf, fps: u32,
     match video {
         Some(v) => {
             let (frames, width, height) = v.finish()?;
-            Ok(Summary { path, frames, seconds: frames as f64 / fps as f64, width, height })
+            Ok(Summary { path, frames, pictures, seconds: frames as f64 / fps as f64, width, height })
         }
         None => {
             // nothing was drawn while recording: no video to keep
@@ -189,6 +206,7 @@ mod tests {
         let summary = rec.stop().unwrap();
         assert_eq!((summary.width, summary.height), (320, 240));
         assert_eq!(summary.frames, 11, "frames 0..=10 of one second at 10 fps");
+        assert_eq!(summary.pictures, 11, "a fresh picture for every frame: nothing held, no stutter");
         // the file is an MP4 with one H.264 video track of that many samples
         let bytes = std::fs::read(&path).unwrap();
         let size = bytes.len() as u64;
@@ -211,6 +229,23 @@ mod tests {
         rec.frame(picture(64, 64, 100), 0.5); // half a second later: frames 1..=15
         let summary = rec.stop().unwrap();
         assert_eq!(summary.frames, 16);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_failing_encoder_is_noticed_at_once_and_says_why() {
+        let path = std::env::temp_dir().join(format!("cnccraft-recording-fail-{}.mp4", std::process::id()));
+        let mut rec = Recorder::start(&path, 30, 1920).unwrap();
+        assert!(!rec.failed(), "a fresh recording runs");
+        // a picture far too small for H.264 makes the encoder give up on the first frame
+        rec.frame(picture(2, 2, 0), 0.0);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !rec.failed() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(rec.failed(), "the failure shows while recording, before any stop");
+        let why = rec.stop().unwrap_err();
+        assert!(!why.is_empty(), "and the stop says why");
         let _ = std::fs::remove_file(&path);
     }
 
