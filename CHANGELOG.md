@@ -1,3 +1,10 @@
+# [1.37.0](https://github.com/freegroup/CncCraft/compare/v1.36.0...v1.37.0) (2026-11-29)
+
+
+### Features
+
+* sharp recordings, platform video formats, early encoder-failure ([e6bb058](https://github.com/freegroup/CncCraft/commit/e6bb058e215ad0541e72a4c6fc48f9989036dade))
+
 # [1.36.0](https://github.com/freegroup/CncCraft/compare/v1.35.0...v1.36.0) (2026-11-28)
 
 
