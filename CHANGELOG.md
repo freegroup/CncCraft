@@ -1,3 +1,10 @@
+# [1.38.0](https://github.com/freegroup/CncCraft/compare/v1.37.0...v1.38.0) (2026-11-30)
+
+
+### Features
+
+* installed fonts, text poured into a shape, pocket hop-links ([119e002](https://github.com/freegroup/CncCraft/commit/119e002d72c811501a16daccf0a75e1e64382e34))
+
 # [1.37.0](https://github.com/freegroup/CncCraft/compare/v1.36.0...v1.37.0) (2026-11-29)
 
 
