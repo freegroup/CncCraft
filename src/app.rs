@@ -36,6 +36,7 @@ mod menus;
 mod menu_drive;
 mod script;
 mod script_ui;
+mod presenter;
 mod text_overlay;
 pub(crate) use text_overlay::Slot as OverlaySlot;
 mod selftest;
@@ -782,6 +783,8 @@ pub struct App {
     script_was_open: bool,
     script_text: String,
     script: script::Script,
+    /// The presenter's aids while a script plays: the teleprompter text and a wait for their input.
+    presenter: presenter::Presenter,
     /// The script editor's autocomplete state.
     script_editor: crate::scripting::editor::EditorState,
     /// The command help window (every command, its parameters and what they mean) and its search.
@@ -1014,6 +1017,7 @@ impl App {
             // offered when the window first opens)
             script_text: cc.storage.and_then(|s| s.get_string("cnccraft_script")).unwrap_or_default(),
             script: script::Script::default(),
+            presenter: Default::default(),
             script_editor: crate::scripting::editor::EditorState::default(),
             command_help_open: false,
             command_help_filter: String::new(),
@@ -2963,8 +2967,12 @@ impl eframe::App for App {
         }
     }
 
-    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         self.selftest_input(raw_input);
+        // the presenter's awaited key or click releases the script and goes no further
+        if raw_input.viewport_id == egui::ViewportId::ROOT && self.presenter.filter_input(raw_input) {
+            ctx.request_repaint();
+        }
         self.demo.feed(raw_input);
         self.take_tabs(raw_input);
     }
@@ -2978,6 +2986,7 @@ impl eframe::App for App {
         self.drive_menu(ctx);
         self.drive_agent_script(ctx);
         self.drive_script(ctx);
+        self.drive_presenter();
         if self.demo.busy() || self.demo.animating() {
             ctx.request_repaint();
         }
@@ -3117,15 +3126,25 @@ impl eframe::App for App {
             }
         }
         crate::widgets::toast::show(ctx);
-        // the caption first, so the virtual cursor passes over it
+        // the caption first, then the virtual cursor, then the presenter's avatar over everything —
+        // the cursor included (the cursor and the avatar share the top layer, painted in this order)
         self.draw_text_overlay(ctx);
         self.demo.draw(ctx, self.canvas_rect);
+        self.draw_avatar(ctx);
         self.pump_recording(ctx);
         self.screenshot(ctx);
     }
 }
 
 // ---------------- helpers ----------------
+
+/// The one layer on top of everything in the main window, shared by what must lie over all else in a
+/// recording: the virtual cursor, then the presenter's avatar over it. One layer, because egui paints
+/// separate layers of the same order in no fixed order — these two would swap places from frame to
+/// frame. Within the layer, what is painted later lies on top.
+pub(crate) fn top_overlay_layer() -> egui::LayerId {
+    egui::LayerId::new(egui::Order::Debug, egui::Id::new("cnccraft_top_overlay"))
+}
 
 /// Map an MCP key name to an `egui::Key` (named keys, or a single letter/digit).
 pub(crate) fn parse_key(name: &str) -> Option<egui::Key> {

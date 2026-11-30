@@ -7,7 +7,8 @@
 //!
 //! Grammar (one statement per line):
 //! - `# …` or `// …` or a blank line — a comment, skipped.
-//! - `tool key=value …` — run the MCP tool `tool` with those arguments.
+//! - `tool key=value …` — run the MCP tool `tool` with those arguments. A bare word is a switch that is
+//!   on: `avatar hide` is `avatar hide=true`.
 //! - `name = tool key=value …` — the same, and keep the tool's result (JSON) under `name`.
 //!
 //! Every tool returns a small JSON object, so a later line can use an earlier result: write `$name`
@@ -81,7 +82,14 @@ fn parse_line(line_no: usize, line: &str) -> Result<Statement, String> {
     let tool = it.next().ok_or("empty statement")?;
     let mut map = serde_json::Map::new();
     for tok in it {
-        let (key, value) = tok.split_once('=').ok_or_else(|| format!("expected key=value, got `{tok}`"))?;
+        // a bare word is a switch that is on (`avatar hide`); anything else is key=value
+        let Some((key, value)) = tok.split_once('=') else {
+            if !is_identifier(&tok) {
+                return Err(format!("expected key=value or a switch name, got `{tok}`"));
+            }
+            map.insert(tok, Value::Bool(true));
+            continue;
+        };
         if key.is_empty() {
             return Err(format!("empty argument name in `{tok}`"));
         }
@@ -208,6 +216,16 @@ mod tests {
     use std::collections::HashMap;
 
     #[test]
+    fn a_bare_word_is_a_switch_that_is_on() {
+        let s = parse("avatar hide").unwrap();
+        assert_eq!(s[0].tool, "avatar");
+        assert_eq!(s[0].args, serde_json::json!({"hide": true}));
+        let s = parse("avatar show=bottom_left camera=1").unwrap();
+        assert_eq!(s[0].args, serde_json::json!({"show": "bottom_left", "camera": 1}));
+        assert!(parse("avatar 12abc").is_err(), "a bare token must be a name");
+    }
+
+    #[test]
     fn comments_and_blanks_are_skipped() {
         let s = parse("# a comment\n\n// another\nstate\n").unwrap();
         assert_eq!(s.len(), 1);
@@ -259,7 +277,8 @@ mod tests {
 
     #[test]
     fn a_bad_line_reports_its_number() {
-        let err = parse("state\ndraw_circle oops").unwrap_err();
+        // a token that is neither key=value nor a switch name
+        let err = parse("state\ndraw_circle 12oops").unwrap_err();
         assert_eq!(err.0, 2);
     }
 }

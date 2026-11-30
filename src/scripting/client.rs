@@ -13,6 +13,10 @@ use std::net::TcpStream;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::Duration;
 
+/// How many times (every 50 ms) the engine asks whether the cursor has settled before it gives up
+/// on a line and goes on: a minute.
+const IDLE_PATIENCE: u32 = 1200;
+
 /// One line of progress from a running script.
 #[derive(Clone, Debug)]
 pub struct LogLine {
@@ -152,17 +156,27 @@ impl Conn {
         Ok((text, is_error))
     }
 
-    /// Poll the `window` tool until its `busy` flag is false (the cursor has settled), or stop.
+    /// Poll the `window` tool until its `busy` flag is false (the cursor has settled), or stop. A
+    /// cursor that never settles is given up on after [`IDLE_PATIENCE`] polls; a wait for the
+    /// presenter's key or click (`waiting_for`) has no limit — they may talk as long as they like.
     fn wait_until_idle(&mut self, stop: &std::sync::atomic::AtomicBool) {
-        for _ in 0..1200 {
+        let mut patience = IDLE_PATIENCE;
+        loop {
             if stop.load(std::sync::atomic::Ordering::Relaxed) {
                 return;
             }
             match self.call_tool("window", &json!({})) {
                 Ok((text, _)) => {
-                    let busy = serde_json::from_str::<Value>(&text).ok().and_then(|v| v.get("busy").and_then(|b| b.as_bool())).unwrap_or(false);
-                    if !busy {
+                    let state = serde_json::from_str::<Value>(&text).unwrap_or(Value::Null);
+                    if !state.get("busy").and_then(|b| b.as_bool()).unwrap_or(false) {
                         return;
+                    }
+                    let presenter = state.get("waiting_for").is_some_and(|w| !w.is_null());
+                    if !presenter {
+                        patience -= 1;
+                        if patience == 0 {
+                            return;
+                        }
                     }
                 }
                 Err(_) => return,

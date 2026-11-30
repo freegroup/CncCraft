@@ -33,11 +33,24 @@ ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }
 openh264 = "0.9"
 mp4 = "0.14"
 bytes = "1"
+# the microphone for the recording's sound, and AAC to put it in the MP4
+cpal = "0.15"
+fdk-aac = "0.8"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# the camera for the presenter's avatar: AVFoundation on macOS, Media Foundation on Windows, V4L on Linux
+nokhwa = { version = "0.10", features = ["input-avfoundation"] }
+# macOS's answer to "may this program use the camera?" (not yet asked / restricted / denied / allowed)
+nokhwa-bindings-macos = "0.2.4"
 objc2 = "0.5"
 objc2-app-kit = { version = "0.2", default-features = false, features = ["NSApplication", "NSResponder"] }
 objc2-foundation = { version = "0.2", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+nokhwa = { version = "0.10", features = ["input-msmf"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nokhwa = { version = "0.10", features = ["input-v4l"] }
 
 [profile.dev]
 opt-level = 2

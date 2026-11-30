@@ -13,6 +13,9 @@ use std::io::{BufWriter, Write};
 /// The MP4 track's clock: ticks per second.
 const TIMESCALE: u32 = 90_000;
 
+/// Samples per channel in one AAC-LC access unit — the audio track's sample duration.
+const AUDIO_FRAME_SAMPLES: u32 = 1024;
+
 /// The coarsest quantiser the encoder may use (0 = lossless … 51 = coarsest). Around 30 a program
 /// window still reads cleanly; above it small text and thin lines start to smear.
 const MAX_QP: u8 = 30;
@@ -215,6 +218,41 @@ impl Video {
         self.mp4.as_mut().expect("started above").write_sample(1, &mp4_sample).map_err(|e| format!("writing the video failed: {e}"))?;
         self.frames += 1;
         Ok(())
+    }
+
+    /// Add the audio track and write its AAC frames (each one access unit of
+    /// [`AAC_FRAME`](super::audio) samples at the audio sample rate, `bitrate` bits per second). Call
+    /// after at least one video frame (the file must be started) and before [`finish`](Self::finish).
+    pub(super) fn add_audio(&mut self, frames: &[Vec<u8>], bitrate: u32) -> Result<(), String> {
+        let Some(mp4) = self.mp4.as_mut() else { return Err("no video frame before the audio".into()) };
+        if frames.is_empty() {
+            return Ok(());
+        }
+        let track = mp4::TrackConfig {
+            track_type: mp4::TrackType::Audio,
+            timescale: super::audio::SAMPLE_RATE,
+            language: "und".into(),
+            media_conf: mp4::MediaConfig::AacConfig(mp4::AacConfig {
+                bitrate,
+                profile: mp4::AudioObjectType::AacLowComplexity,
+                freq_index: mp4::SampleFreqIndex::Freq48000,
+                chan_conf: mp4::ChannelConfig::Stereo,
+            }),
+        };
+        mp4.add_track(&track).map_err(|e| format!("writing the sound failed: {e}"))?;
+        // the audio track is the second one; tracks are numbered from 1
+        let track_id = 2;
+        let per = AUDIO_FRAME_SAMPLES;
+        for (i, frame) in frames.iter().enumerate() {
+            let sample = mp4::Mp4Sample { start_time: (i as u64) * per as u64, duration: per, rendering_offset: 0, is_sync: true, bytes: bytes::Bytes::from(frame.clone()) };
+            mp4.write_sample(track_id, &sample).map_err(|e| format!("writing the sound failed: {e}"))?;
+        }
+        Ok(())
+    }
+
+    /// How many video frames have been written so far.
+    pub(super) fn frame_count(&self) -> u64 {
+        self.frames
     }
 
     fn start_file(&mut self, sps: Vec<u8>, pps: Vec<u8>) -> Result<mp4::Mp4Writer<BufWriter<std::fs::File>>, String> {

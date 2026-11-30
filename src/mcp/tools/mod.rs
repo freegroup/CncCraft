@@ -15,6 +15,7 @@ use crate::app::App;
 use serde_json::Value;
 
 mod add_text;
+mod avatar;
 mod agent_md;
 mod add_toolpath;
 mod clear_overlays;
@@ -56,6 +57,7 @@ mod script_window;
 mod select;
 mod set_variable;
 mod state;
+mod teleprompt;
 mod text_fit;
 mod text_overlay;
 mod type_text;
@@ -121,6 +123,8 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(type_text::TypeText),
         Box::new(press_key::PressKey),
         Box::new(wait::Wait),
+        Box::new(teleprompt::Teleprompt),
+        Box::new(avatar::Avatar),
         Box::new(replay_speed::ReplaySpeed),
         Box::new(text_overlay::Caption { name: "text_title", headline: true }),
         Box::new(text_overlay::Caption { name: "text_subtitle", headline: false }),

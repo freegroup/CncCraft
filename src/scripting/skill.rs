@@ -22,7 +22,7 @@ r = draw_rectangle cx=150 cy=100 width=240 height=160 corner_radius=10
 add_toolpath kind=cutout shape_ids=[$r.id]
 view mode=3d
 toolpath_preview
-wait seconds=2",
+wait time=2",
     ),
     (
         "Snap a shape onto construction lines",
@@ -32,7 +32,7 @@ h = guide_add axis=horizontal offset=150
 s = draw_rectangle cx=150 cy=100 width=60 height=40
 text_subtitle text=\"Drag it onto the guides\"
 drag_shape id=$s.id left=51 top=149     # lands on x=50 / y=150 and attaches
-wait seconds=1
+wait time=1
 guide_move id=$g.id offset=80           # the attached shape follows the line
 guides_lock_all",
     ),
@@ -160,7 +160,23 @@ localhost only, no sign-in; it always runs while the app is open).
 - Each line waits until the visible mouse has finished the previous one, so nothing happens faster
   than a viewer can follow. A change happens only once the mouse has arrived (it moves to a guide's
   handle, then the guide moves).
-- `wait seconds=N` holds the scene; `replay_speed speed=N` (0.25–4) makes the mouse slower or faster.
+- `wait time=N` holds the scene for N seconds (`seconds=N` is the older name); `replay_speed speed=N`
+  (0.25–4) makes the mouse slower or faster.
+- For a recording with a spoken commentary: `teleprompt text=\"…\"` shows the presenter what to say,
+  large, in the teleprompter (the script window turns into it while the script plays; it is a window
+  of its own and is not recorded), with the coming lines faint underneath. It is an implicit wait: the
+  FIRST `teleprompt` shows at once, every later one holds the script on the line still showing until the
+  presenter clicks \"Weiter\", then shows the next — so they read a line, press Weiter, read the next.
+  `wait key=space` (or `enter`, `maus_left`, `maus_right`, `button` for a \"Weiter\" button) holds the
+  script until the presenter gives that input, however long they talk; the key or click does nothing
+  else. When the script starts, the main window and the teleprompter are put side by side.
+- `avatar show=bottom_right` (or `bottom_left`, `top_left`, `top_right`; `camera=1` for another camera)
+  shows the presenter's camera picture, round and mirrored, in that corner over everything (the mouse
+  too) — so it is in the recording; calling it again moves it without stopping the camera. `avatar hide` takes it away
+  (the recording goes on). A bare word in a line is a switch that is on: `avatar hide` = `avatar hide=true`.
+  Showing the avatar also turns on the microphone: a recording made while the avatar is up carries that
+  sound (the presenter's voice-over), lip-synced to the picture — so `avatar show=…` before
+  `recording_start` to get sound. With no avatar the video is silent.
 - `text_subtitle` (and `text_title`) do not wait: show the caption, then do the thing it describes.
 - Things must be on screen to be clicked: if a shape is outside the view, run
   `view_fit` first. `view mode=3d` shows the board in 3D; the cuts appear after `toolpath_preview`

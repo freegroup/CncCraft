@@ -143,6 +143,68 @@ impl App {
         Ok("waiting".into())
     }
 
+    /// Hold the script until the presenter gives the input named `key` (enter, space, maus_left,
+    /// maus_right, button): until then the window reports busy and `waiting_for`. They can go on speaking
+    /// meanwhile.
+    pub(crate) fn agent_wait_for(&mut self, key: &str) -> Result<String, String> {
+        use super::presenter::Continue;
+        let input = Continue::parse(key).ok_or_else(|| format!("unknown key `{key}`: use one of {}", Continue::NAMES.join(", ")))?;
+        self.presenter.waiting = Some(input);
+        // the "Weiter" button lives in the teleprompter: it must be on screen to be clicked
+        if input == Continue::Button {
+            self.script_open = true;
+        }
+        Ok(format!("waiting for {}", input.name()))
+    }
+
+    /// `avatar show=<corner> [camera=<n>]` or `avatar hide`: show the presenter's camera picture,
+    /// round, in a corner of the window (and so in the recording), move it, or take it away.
+    pub(crate) fn agent_avatar(&mut self, ctx: &egui::Context, show: Option<&str>, hide: bool, camera: Option<f64>) -> Result<String, String> {
+        use super::presenter::Corner;
+        let camera = match camera {
+            None => None,
+            Some(n) if n >= 0.0 && n.fract() == 0.0 && n <= u32::MAX as f64 => Some(n as u32),
+            Some(n) => return Err(format!("camera must be a camera number 0, 1, 2 …, not {n}")),
+        };
+        match (show, hide) {
+            (Some(_), true) => Err("give either show=<position> or hide, not both".into()),
+            (None, true) if camera.is_some() => Err("camera goes with show=<position>, not with hide".into()),
+            (None, true) => Ok(if self.avatar_hide() { "avatar hidden".into() } else { "no avatar was shown".into() }),
+            (None, false) => Err(format!("give show=<position> ({}) or hide", Corner::NAMES.join(", "))),
+            (Some(name), false) => {
+                let corner = Corner::parse(name).ok_or_else(|| format!("unknown position `{name}`: use one of {}", Corner::NAMES.join(", ")))?;
+                let opened = self.avatar_show(ctx, corner, camera);
+                let cam = self.presenter.avatar.as_ref().map_or(0, |a| a.camera);
+                Ok(if opened { format!("avatar shows camera {cam} at {}", corner.name()) } else { format!("avatar moved to {}", corner.name()) })
+            }
+        }
+    }
+
+    /// The positions `avatar show=…` takes.
+    pub(crate) fn avatar_positions() -> &'static [&'static str] {
+        &super::presenter::Corner::NAMES
+    }
+
+    /// The names `wait key=…` takes.
+    pub(crate) fn wait_key_names() -> &'static [&'static str] {
+        &super::presenter::Continue::NAMES
+    }
+
+    /// Show `text` in the teleprompter as what to speak now. The first `teleprompt` of a run shows
+    /// at once; a later one holds the script (the teleprompter shows "Weiter") on the text showing
+    /// now until the presenter clicks it, then shows this text. An empty text takes it off.
+    pub(crate) fn agent_teleprompt(&mut self, text: &str) -> Result<String, String> {
+        let text = text.trim();
+        let held = self.teleprompt((!text.is_empty()).then(|| text.to_string()));
+        Ok(if held {
+            "teleprompter waits for Weiter, then shows the text".into()
+        } else if text.is_empty() {
+            "teleprompter cleared".into()
+        } else {
+            "teleprompter shows the text".into()
+        })
+    }
+
     // ---------------- commands (run a catalog command by id) ----------------
 
     /// Run a command from [`crate::mcp::commands`] by its stable id. When the command lives in a
@@ -540,6 +602,8 @@ impl App {
             let size = egui::vec2(w.clamp(400.0, 8000.0), h.clamp(300.0, 8000.0));
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
             ctx.request_repaint();
+            // a playing script's teleprompter lines up with the new size
+            self.presenter_redock(size);
         }
         // the window takes its new size on the next frame: report the size asked for
         let [w, h] = asked.unwrap_or([ctx.screen_rect().width(), ctx.screen_rect().height()]);
@@ -552,7 +616,9 @@ impl App {
             "width": w,
             "height": h,
             "video": video,
-            "busy": self.demo.busy() || self.menu_drive_busy() || self.script_busy(),
+            "busy": self.demo.busy() || self.menu_drive_busy() || self.script_busy() || self.presenter.waiting.is_some(),
+            "waiting_for": self.presenter.waiting.map(|w| w.name()),
+            "avatar": self.presenter.avatar.as_ref().map(|a| serde_json::json!({"position": a.corner.name(), "camera": a.camera, "status": a.status()})),
             "port": port,
             "panels": {"tools": self.tools_open, "milling": self.paths_open},
             "view": if self.mode == ViewMode::ThreeD { "3d" } else { "2d" },
@@ -572,10 +638,13 @@ impl App {
         }
         let fps = fps.map(|f| f.round() as u32).unwrap_or(crate::recording::DEFAULT_FPS);
         let max_side = max_side.map(|m| m.round() as u32).unwrap_or_else(|| self.video_format.map_or(crate::recording::DEFAULT_MAX_SIDE, |f| f.max_side()));
-        let rec = crate::recording::Recorder::start(std::path::Path::new(path), fps, max_side)?;
+        // the sound comes from the avatar: if one is shown, its microphone goes into the recording
+        let mic = self.presenter.avatar.as_ref().and_then(|a| a.microphone());
+        let has_sound = mic.is_some();
+        let rec = crate::recording::Recorder::start(std::path::Path::new(path), fps, max_side, mic)?;
         self.recorder = Some(rec);
         self.recording_failed = None;
-        Ok(serde_json::json!({"recording": path, "fps": fps}).to_string())
+        Ok(serde_json::json!({"recording": path, "fps": fps, "sound": has_sound}).to_string())
     }
 
     /// Stop the recording and close the video file. When it broke off while running, say why.
@@ -585,7 +654,12 @@ impl App {
         }
         let rec = self.recorder.take().ok_or("no recording is running")?;
         let s = rec.stop()?;
-        Ok(serde_json::json!({"file": s.path.display().to_string(), "frames": s.frames, "pictures": s.pictures, "seconds": s.seconds, "width": s.width, "height": s.height}).to_string())
+        let sound = match &s.sound {
+            crate::recording::SoundResult::Off => serde_json::json!(false),
+            crate::recording::SoundResult::Recorded => serde_json::json!(true),
+            crate::recording::SoundResult::Failed(why) => serde_json::json!({"recorded": false, "why": why}),
+        };
+        Ok(serde_json::json!({"file": s.path.display().to_string(), "frames": s.frames, "pictures": s.pictures, "seconds": s.seconds, "width": s.width, "height": s.height, "sound": sound}).to_string())
     }
 
     /// Open or close the in-app Demo & remote-control window.

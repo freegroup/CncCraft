@@ -6,6 +6,18 @@
 use super::App;
 use crate::scripting::client::{LogLine, Run};
 
+/// Every `teleprompt` text of `script`, in order: what the teleprompter shows now and, faint, the
+/// ones still to come. A line that doesn't parse is skipped (the run reports that error itself).
+fn upcoming_prompts(script: &str) -> Vec<String> {
+    crate::scripting::parse(script)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|s| s.tool == "teleprompt")
+        .filter_map(|s| s.args.get("text").and_then(|t| t.as_str()).map(|t| t.trim().to_string()))
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
 /// The player state: the running script (if any) and the log collected so far.
 #[derive(Default)]
 pub(super) struct Script {
@@ -21,6 +33,7 @@ impl App {
         match port {
             Some(port) => {
                 self.demo.on = true;
+                self.presenter_start(upcoming_prompts(text));
                 self.script.run = Some(crate::scripting::client::start(text, port));
             }
             None => {

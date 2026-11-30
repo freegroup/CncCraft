@@ -209,7 +209,8 @@ impl Demo {
         if !self.on {
             return;
         }
-        let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Debug, egui::Id::new("cnccraft_virtual_cursor")));
+        // the top overlay layer: over everything but the presenter's avatar (painted after it)
+        let p = ctx.layer_painter(super::top_overlay_layer());
         let at = self.pos;
         // the long-press ring fills up around the cursor tip
         if let Some((total, done)) = self.holding {

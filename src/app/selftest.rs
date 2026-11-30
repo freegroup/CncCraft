@@ -124,6 +124,9 @@ const STAGES: &[Stage] = &[
     stage("Muster: den Urkreis am Griff größer ziehen macht die Kinder mit groß", pattern_circle_grip),
     stage("Muster: den Durchmesser des Urkreises eintippen macht die Kinder mit groß", pattern_circle_typed),
     stage("D an: Ziehen bewegt nichts – weder ein Rechteck noch eine Linie (bewegt wird nur mit S)", dimension_mode_moves_nothing),
+    stage("Teleprompter: das Skript zeigt den Sprechtext und wartet auf die Leertaste", teleprompter_waits),
+    stage("Teleprompter: die Leertaste gibt frei, das zweite teleprompt hält auf „Weiter“", teleprompter_second_holds),
+    stage("Teleprompter: „Weiter“ zeigt den zweiten Text, das Skript läuft zu Ende und räumt auf", teleprompter_released),
     // last: a new job clears the document the stages before worked on
     stage("Neuer Job: alle Hilfslinien in den Linealen sind weg", new_job_clears_guides),
 ];
@@ -2279,4 +2282,94 @@ fn dimension_mode_moves_nothing(app: &mut App) -> (Vec<Event>, Check) {
         }
     });
     (events, check)
+}
+
+/// The script the teleprompter stages play: a text to speak, a wait for the space bar, a second
+/// text, a short pause.
+const TELEPROMPTER_SCRIPT: &str = "teleprompt text=\"Hallo, das ist der Teleprompter\"\nwait key=space\nteleprompt text=\"Weiter geht's\"\nwait time=0.5\n";
+
+/// Frames to let pass while the script engine (on its own thread, over the MCP port) works through
+/// the lines: one harmless pointer move each, over the status bar.
+fn let_frames_pass(app: &App, frames: usize) -> Vec<Event> {
+    let at = Pos2::new(app.canvas_rect.center().x, app.canvas_rect.bottom() - 4.0);
+    (0..frames).map(|_| Event::PointerMoved(at)).collect()
+}
+
+/// A script with `teleprompt` and `wait key=space` is played through the real script engine: the
+/// teleprompter shows the text and the script holds, however many frames pass.
+fn teleprompter_waits(app: &mut App) -> (Vec<Event>, Check) {
+    app.edit.selection.clear();
+    // played from the script window, as a person does: it is open, and is put beside the main one
+    app.script_open = true;
+    app.script_play(TELEPROMPTER_SCRIPT);
+    let events = let_frames_pass(app, 150);
+    (
+        events,
+        Box::new(|app: &App| {
+            let errors: Vec<String> = app.script.log.iter().filter(|l| l.error).map(|l| l.text.clone()).collect();
+            if !errors.is_empty() {
+                return Err(format!("the script failed: {errors:?}"));
+            }
+            let prompt = app.presenter.prompt.clone();
+            let waiting = app.presenter.waiting;
+            // side by side: the main window at the left edge, the teleprompter right beside it (or at
+            // the screen's right edge, when there is too little room)
+            let ctx = app.egui_ctx.as_ref().ok_or("no context")?;
+            let main = ctx.input_for(egui::ViewportId::ROOT, |i| i.viewport().outer_rect);
+            let prompter = ctx.input_for(egui::ViewportId::from_hash_of("script_window"), |i| i.viewport().outer_rect);
+            let monitor = ctx.input_for(egui::ViewportId::ROOT, |i| i.viewport().monitor_size);
+            let side_by_side = match (main, prompter, monitor) {
+                (Some(m), Some(p), Some(screen)) => m.left().abs() < 2.0 && ((p.left() - m.right()).abs() < 2.0 || (p.right() - screen.x).abs() < 2.0) && p.left() > m.left() && (p.height() - m.height()).abs() < 2.0 && (p.top() - m.top()).abs() < 2.0,
+                _ => false,
+            };
+            // while it waits at the first prompt, the second one is shown faint as what comes next
+            let coming = app.teleprompter_coming().to_vec();
+            let preview_ok = coming == ["Weiter geht's".to_string()];
+            let ok = app.script_playing() && prompt.as_deref() == Some("Hallo, das ist der Teleprompter") && waiting == Some(super::presenter::Continue::Space) && app.teleprompter_shown() && side_by_side && preview_ok;
+            let msg = format!("läuft {}, Text {prompt:?}, als Nächstes {coming:?}, wartet auf {:?}, Teleprompter sichtbar {}, nebeneinander {side_by_side} (Hauptfenster {main:?}, Teleprompter {prompter:?}, Bildschirm {monitor:?})", app.script_playing(), waiting.map(|w| w.name()), app.teleprompter_shown());
+            if ok { Ok(msg) } else { Err(msg) }
+        }),
+    )
+}
+
+/// The space bar, pressed in the main window, releases the `wait key=space` (and is taken for that
+/// only); the script then reaches the SECOND `teleprompt`, which is an implicit wait: the first text
+/// stays up and the script holds on "Weiter".
+fn teleprompter_second_holds(app: &mut App) -> (Vec<Event>, Check) {
+    let space = |pressed| Event::Key { key: egui::Key::Space, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+    let mut events = vec![space(true), Event::Text(" ".into()), space(false)];
+    events.extend(let_frames_pass(app, 150));
+    (
+        events,
+        Box::new(|app: &App| {
+            let errors: Vec<String> = app.script.log.iter().filter(|l| l.error).map(|l| l.text.clone()).collect();
+            let prompt = app.presenter.prompt.clone();
+            let waiting = app.presenter.waiting;
+            // the second teleprompt holds on the FIRST text, awaiting the "Weiter" button
+            let ok = app.script_playing() && prompt.as_deref() == Some("Hallo, das ist der Teleprompter") && waiting == Some(super::presenter::Continue::Button) && errors.is_empty();
+            let msg = format!("läuft {}, Text {prompt:?}, wartet auf {:?}, Fehler {errors:?}", app.script_playing(), waiting.map(|w| w.name()));
+            if ok { Ok(msg) } else { Err(msg) }
+        }),
+    )
+}
+
+/// "Weiter" is clicked: the second text is shown, the script runs its last pause and ends, and the
+/// teleprompter is cleared.
+fn teleprompter_released(app: &mut App) -> (Vec<Event>, Check) {
+    let selection = app.edit.selection.clone();
+    // the "Weiter" button of the teleprompter window (its rect is not registered for a synthetic
+    // click, so the self-test releases through the same path the button takes)
+    app.teleprompter_release_for_test();
+    app.script_open = false;
+    let events = let_frames_pass(app, 180);
+    (
+        events,
+        Box::new(move |app: &App| {
+            let errors: Vec<String> = app.script.log.iter().filter(|l| l.error).map(|l| l.text.clone()).collect();
+            let second = app.script.log.iter().any(|l| l.text.starts_with("teleprompt") && l.line_no == 3);
+            let msg = format!("läuft {}, Text {:?}, wartet {:?}, zweiter Text gesetzt {second}, Fehler {errors:?}", app.script_playing(), app.presenter.prompt, app.presenter.waiting.map(|w| w.name()));
+            let ok = !app.script_playing() && app.presenter.prompt.is_none() && app.presenter.waiting.is_none() && second && errors.is_empty() && app.edit.selection == selection;
+            if ok { Ok(msg) } else { Err(msg) }
+        }),
+    )
 }

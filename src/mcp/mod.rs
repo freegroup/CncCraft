@@ -40,14 +40,20 @@ pub struct Mcp {
 /// The fixed port the server listens on, so a client always knows where to reach it.
 pub const PORT: u16 = 8787;
 
-/// Start the server on the fixed loopback port. Returns the app-side handle, or `None` if it could
-/// not bind (e.g. a second instance is already running); then the app simply runs without the MCP.
-/// No authentication: access is limited to loopback (127.0.0.1) only.
+/// Start the server on the fixed loopback port ([`PORT`], or the one in the environment variable
+/// [`PORT_VARIABLE`] — for running a second instance beside a first one while developing). Returns
+/// the app-side handle, or `None` if it could not bind (e.g. a second instance is already running);
+/// then the app simply runs without the MCP. No authentication: access is limited to loopback
+/// (127.0.0.1) only.
 pub fn start() -> Option<Mcp> {
-    let listener = TcpListener::bind(("127.0.0.1", PORT)).ok()?;
-    eprintln!("CncCraft MCP: http://127.0.0.1:{PORT}/");
+    let port = std::env::var(PORT_VARIABLE).ok().and_then(|p| p.trim().parse::<u16>().ok()).unwrap_or(PORT);
+    let listener = TcpListener::bind(("127.0.0.1", port)).ok()?;
+    eprintln!("CncCraft MCP: http://127.0.0.1:{port}/");
     run(listener)
 }
+
+/// The environment variable that moves the MCP server to another port.
+pub const PORT_VARIABLE: &str = "CNCCRAFT_MCP_PORT";
 
 /// Serve on an already bound listener (the fixed port in the app, a free one in tests).
 fn run(listener: TcpListener) -> Option<Mcp> {

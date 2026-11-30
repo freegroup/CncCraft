@@ -38,27 +38,27 @@ c3 = draw_circle cx=160 cy=55 radius=20\n\
 drag_shape id=$c3.id left=60 top=160\n\
 \n\
 guide_move id=$g.id offset=100\n\
-wait seconds=1\n\
+wait time=1\n\
 \n\
 panel_tools_close\n\
 panel_milling_open\n\
 \n\
 add_toolpath kind=profile shape_ids=[$c1.id] cut_depth=platte_d\n\
-wait seconds=1\n\
+wait time=1\n\
 add_toolpath kind=pocket shape_ids=[$c2.id]\n\
-wait seconds=1\n\
+wait time=1\n\
 add_toolpath kind=profile shape_ids=[$c3.id]\n\
-wait seconds=1\n\
+wait time=1\n\
 \n\
 text_subtitle text=\"simulate the milling\"\n\
 view mode=3d\n\
-wait seconds=3\n\
+wait time=3\n\
 \n\
 toolpath_simulate\n\
 panel_milling_close\n\
 toolpath_gcode_motion_off\n\
 \n\
-wait seconds=3\n\
+wait time=3\n\
 \n\
 # recording_stop\n";
 
@@ -82,7 +82,8 @@ impl App {
             .with_title(&title)
             .with_inner_size([680.0, 560.0])
             .with_min_inner_size([460.0, 320.0]);
-        ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("script_window"), builder, |ctx, class| {
+        let id = egui::ViewportId::from_hash_of("script_window");
+        ctx.show_viewport_immediate(id, builder, |ctx, class| {
             if class == egui::ViewportClass::Embedded {
                 // this backend has no separate OS windows: show a movable in-window pane instead
                 let mut open = self.script_open;
@@ -92,18 +93,30 @@ impl App {
                     .resizable(true)
                     .default_size([640.0, 480.0])
                     .frame(egui::Frame::window(&ctx.style()).fill(crate::theme::panel()))
-                    .show(ctx, |ui| self.script_body(ui));
+                    .show(ctx, |ui| self.script_window_contents(ui));
                 self.script_open = open;
             } else {
+                // a script starting puts this window beside the main one
+                self.dock_side_by_side(ctx, id);
                 egui::CentralPanel::default()
                     .frame(egui::Frame::central_panel(&ctx.style()).fill(crate::theme::panel()))
-                    .show(ctx, |ui| self.script_body(ui));
+                    .show(ctx, |ui| self.script_window_contents(ui));
                 // the OS window's close button
                 if ctx.input(|i| i.viewport().close_requested()) {
                     self.script_open = false;
                 }
             }
         });
+    }
+
+    /// What the script window shows: while a script plays and gives the presenter a text to speak or
+    /// waits for them, the teleprompter; otherwise the editor.
+    fn script_window_contents(&mut self, ui: &mut egui::Ui) {
+        if self.teleprompter_shown() {
+            self.teleprompter_ui(ui);
+        } else {
+            self.script_body(ui);
+        }
     }
 
     /// The contents of the script window (shared by the OS-window and the embedded fallback). The

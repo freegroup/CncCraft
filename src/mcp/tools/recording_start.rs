@@ -12,12 +12,12 @@ impl Tool for RecordingStart {
         "recording_start"
     }
     fn returns(&self) -> &'static str {
-        "JSON {\"recording\": path, \"fps\": N}."
+        "JSON {\"recording\": path, \"fps\": N, \"sound\": bool}."
     }
     fn spec(&self) -> Value {
         spec(
             self.name(),
-            "Start recording the window to an .mp4 video (H.264, encoded inside the app). Everything shown is captured, including the virtual mouse and captions. Stop it with recording_stop. Set the window size with window first, since the video keeps the size it starts with.",
+            "Start recording the window to an .mp4 video (H.264, encoded inside the app). Everything shown is captured, including the virtual mouse, the avatar and captions. The sound comes from the avatar: if the avatar is shown (avatar show=…) its microphone is recorded into the video's audio track, lip-synced to the picture; with no avatar the video has no sound. So show the avatar before (or during) recording to get a voice-over. Stop it with recording_stop. Set the window size with window first, since the video keeps the size it starts with.",
             json!({
                 "file": string("Absolute path of the .mp4 file to write."),
                 "fps": num("Frames per second (default 30, 1 to 60)."),

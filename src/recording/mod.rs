@@ -14,13 +14,18 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
+mod audio;
 mod encode;
 mod format;
 
+pub use audio::{MicShared, Microphone};
 pub use format::{VideoFormat, FORMATS};
+
+/// The audio track's bit rate (bits per second): plenty for spoken commentary.
+const AUDIO_BITRATE: u32 = 128_000;
 
 /// The default frame rate (frames per second).
 pub const DEFAULT_FPS: u32 = 30;
@@ -41,6 +46,20 @@ pub struct Summary {
     pub seconds: f64,
     pub width: u32,
     pub height: u32,
+    /// Whether the microphone was recorded into the file's audio track; when sound was asked for but
+    /// could not be captured, the reason.
+    pub sound: SoundResult,
+}
+
+/// How the sound came out.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SoundResult {
+    /// Sound was not asked for.
+    Off,
+    /// The microphone was recorded into the file.
+    Recorded,
+    /// Sound was asked for but could not be captured (no microphone, no permission, …): the reason.
+    Failed(String),
 }
 
 /// One picture for the encoder and how many video frames it stands for.
@@ -59,12 +78,22 @@ pub struct Recorder {
     started: Option<f64>,
     /// The next video frame still to be filled.
     next_frame: u64,
+    /// Shared with the encoder thread: where in the microphone's timeline the video begins (the mic's
+    /// elapsed seconds at the first picture), so the sound lines up with the picture (lip sync).
+    /// `None` until the first picture, or when there is no avatar/mic.
+    start_cell: Arc<Mutex<Option<f64>>>,
+    /// The avatar's captured sound, kept to read its clock at the first picture (the sound itself is
+    /// read by the encoder thread at the end).
+    mic: Option<Arc<audio::MicShared>>,
 }
 
 impl Recorder {
     /// Start recording into `path` (an `.mp4` file; its folder is created if needed) at `fps` frames
-    /// per second, the video's longest side at most `max_side` pixels.
-    pub fn start(path: &Path, fps: u32, max_side: u32) -> Result<Recorder, String> {
+    /// per second, the video's longest side at most `max_side` pixels. `mic` is the avatar's running
+    /// microphone, if the avatar is shown: its sound is written as the audio track, lip-synced to the
+    /// video (the avatar's picture and voice come from one source, so they stay in step). Without an
+    /// avatar there is no sound — the avatar is what carries it.
+    pub fn start(path: &Path, fps: u32, max_side: u32, mic: Option<Arc<audio::MicShared>>) -> Result<Recorder, String> {
         if path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref() != Some("mp4") {
             return Err(format!("the file must end in .mp4: {}", path.display()));
         }
@@ -80,11 +109,16 @@ impl Recorder {
         // (the next one stands for the skipped frames) rather than piling up in memory
         let (tx, rx) = std::sync::mpsc::sync_channel::<Frame>(6);
         let (owned, max_side) = (path.to_path_buf(), max_side.max(64));
+        // where in the microphone's own timeline the video begins: the mic's elapsed seconds at the
+        // first picture (set in `frame`). `None` until then, or when there is no avatar/mic.
+        let start_cell: Arc<Mutex<Option<f64>>> = Arc::new(Mutex::new(None));
+        let worker_cell = start_cell.clone();
+        let worker_mic = mic.clone();
         let worker = std::thread::Builder::new()
             .name("cnccraft-recorder".into())
-            .spawn(move || encode_all(rx, file, owned, fps, max_side))
+            .spawn(move || encode_all(rx, file, owned, fps, max_side, worker_mic, worker_cell))
             .map_err(|e| format!("cannot start the encoder: {e}"))?;
-        Ok(Recorder { path: path.to_path_buf(), fps, tx: Some(tx), worker: Some(worker), started: None, next_frame: 0 })
+        Ok(Recorder { path: path.to_path_buf(), fps, tx: Some(tx), worker: Some(worker), started: None, next_frame: 0, start_cell, mic })
     }
 
     /// The file being written.
@@ -109,7 +143,15 @@ impl Recorder {
     /// Hand over a picture of the window taken at `time`. It fills every video frame from the next
     /// one up to `time`; a picture that comes before the next frame is due is not needed.
     pub fn frame(&mut self, image: Arc<egui::ColorImage>, time: f64) {
+        let first = self.started.is_none();
         let start = *self.started.get_or_insert(time);
+        if first {
+            // mark where in the microphone's timeline the video begins, so the sound lines up with
+            // the picture (the mic runs with the avatar; this is its elapsed time at the first frame)
+            if let Some(mic) = &self.mic {
+                *self.start_cell.lock().unwrap() = Some(mic.elapsed());
+            }
+        }
         let due = self.frame_at(start, time) + 1; // frames 0..=frame_at are covered after this one
         if due <= self.next_frame {
             return;
@@ -152,8 +194,10 @@ impl Drop for Recorder {
     }
 }
 
-/// The encoder thread: every picture in, the finished file out.
-fn encode_all(rx: Receiver<Frame>, file: std::fs::File, path: PathBuf, fps: u32, max_side: u32) -> Result<Summary, String> {
+/// The encoder thread: every picture in, the finished file out. When a microphone is given, its
+/// sound is laid on the video's timeline (first picture at `start_cell`, the video's length), encoded
+/// to AAC and written as the audio track before the file is closed.
+fn encode_all(rx: Receiver<Frame>, file: std::fs::File, path: PathBuf, fps: u32, max_side: u32, mic: Option<Arc<audio::MicShared>>, start_cell: Arc<Mutex<Option<f64>>>) -> Result<Summary, String> {
     let mut video: Option<encode::Video> = None;
     let mut writer = Some(std::io::BufWriter::new(file));
     let mut pictures = 0u64;
@@ -171,9 +215,25 @@ fn encode_all(rx: Receiver<Frame>, file: std::fs::File, path: PathBuf, fps: u32,
         }
     }
     match video {
-        Some(v) => {
+        Some(mut v) => {
+            let frames = v.frame_count();
+            let seconds = frames as f64 / fps as f64;
+            // the sound, laid on exactly the video's span so it stays in step with the picture
+            let sound = match mic {
+                None => SoundResult::Off,
+                Some(mic) => {
+                    let start = start_cell.lock().unwrap().unwrap_or(0.0);
+                    match mic.take_span(start, start + seconds).and_then(|pcm| audio::encode_aac(&pcm, AUDIO_BITRATE)) {
+                        Ok(aac) => match v.add_audio(&aac, AUDIO_BITRATE) {
+                            Ok(()) => SoundResult::Recorded,
+                            Err(e) => SoundResult::Failed(e),
+                        },
+                        Err(e) => SoundResult::Failed(e),
+                    }
+                }
+            };
             let (frames, width, height) = v.finish()?;
-            Ok(Summary { path, frames, pictures, seconds: frames as f64 / fps as f64, width, height })
+            Ok(Summary { path, frames, pictures, seconds: frames as f64 / fps as f64, width, height, sound })
         }
         None => {
             // nothing was drawn while recording: no video to keep
@@ -196,7 +256,7 @@ mod tests {
     #[test]
     fn a_recording_makes_a_playable_mp4_of_the_right_length() {
         let path = std::env::temp_dir().join(format!("cnccraft-recording-test-{}.mp4", std::process::id()));
-        let mut rec = Recorder::start(&path, 10, 1920).unwrap();
+        let mut rec = Recorder::start(&path, 10, 1920, None).unwrap();
         // one second of pictures drawn at about 20 per second: 10 video frames
         for i in 0..21 {
             rec.frame(picture(320, 240, (i * 12) as u8), i as f64 * 0.05);
@@ -221,7 +281,7 @@ mod tests {
     #[test]
     fn a_late_picture_fills_the_frames_it_missed() {
         let path = std::env::temp_dir().join(format!("cnccraft-recording-gap-{}.mp4", std::process::id()));
-        let mut rec = Recorder::start(&path, 30, 1920).unwrap();
+        let mut rec = Recorder::start(&path, 30, 1920, None).unwrap();
         rec.frame(picture(64, 64, 0), 0.0);
         assert!(!rec.wants_frame(0.01), "the next frame is not due yet");
         assert!(rec.wants_frame(0.04));
@@ -235,7 +295,7 @@ mod tests {
     #[test]
     fn a_failing_encoder_is_noticed_at_once_and_says_why() {
         let path = std::env::temp_dir().join(format!("cnccraft-recording-fail-{}.mp4", std::process::id()));
-        let mut rec = Recorder::start(&path, 30, 1920).unwrap();
+        let mut rec = Recorder::start(&path, 30, 1920, None).unwrap();
         assert!(!rec.failed(), "a fresh recording runs");
         // a picture far too small for H.264 makes the encoder give up on the first frame
         rec.frame(picture(2, 2, 0), 0.0);
@@ -251,7 +311,7 @@ mod tests {
 
     #[test]
     fn only_mp4_files_are_written() {
-        assert!(Recorder::start(Path::new("/tmp/x.mov"), 30, 1920).is_err());
-        assert!(Recorder::start(Path::new("/tmp/x.mp4"), 0, 1920).is_err());
+        assert!(Recorder::start(Path::new("/tmp/x.mov"), 30, 1920, None).is_err());
+        assert!(Recorder::start(Path::new("/tmp/x.mp4"), 0, 1920, None).is_err());
     }
 }
