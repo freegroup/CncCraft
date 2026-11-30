@@ -1,0 +1,114 @@
+# CncCraft Short: Elemente mit Guides ausrichten
+# Format: YouTube (16:9, 1920 x 1080), ca. 60-75 Sekunden
+#
+# Ablauf: Problem -> Guide -> Einrasten -> Bemaßen -> Guide verschieben -> Schluss
+#
+# So wird gesprochen:
+#   - Text vorlesen, die Aktion läuft dabei von selbst.
+#   - Erst "Weiter" klicken, wenn Text UND Aktion fertig sind.
+#   - Alle Wartezeiten werden durch replay_speed geteilt (1 s bei 0.7 = ca. 1,4 s).
+
+# Farben: Rot = Problem, Gelb = Schritt, Grün = Guide verschieben, Orange = Schluss
+
+# ---------- Vorbereitung (nicht im Video) ----------
+replay_speed speed=2
+clear_overlays
+window format=youtube
+
+# Neues, leeres Dokument. Achtung: new_job ersetzt das offene Projekt!
+# Escape beendet vorher einen noch aktiven Modus (z. B. Bemaßen)
+press_key key=Escape
+press_key key=Escape
+new_job width=300 height=200 thickness=18 material=Plywood
+view mode=2d
+panel_tools_close
+panel_milling_close
+# Zur Sicherheit: alles, was noch auf der Zeichenfläche liegt, entfernen
+tool_select
+guides_delete_all
+press_key key=a cmd=true
+press_key key=Delete
+
+# Fester Ausgangszustand der Schalter, egal was vorher an war:
+# Lineale an, Maße noch aus, sonst kein Einrasten (nur der Guide soll fangen)
+decoration name=rulers on=true
+decoration name=dimensions on=false
+decoration name=grid on=false
+snap name=geometry on=false
+snap name=center on=false
+snap name=gap on=false
+view_fit
+
+# Drei Kreise, absichtlich schief und mit ungleichen Abständen (15 und 39 mm)
+# Unten auf der Platte bleibt Platz für die Texteinblendung
+c1 = draw_circle cx=156 cy=175 radius=15
+c2 = draw_circle cx=170 cy=130 radius=15
+c3 = draw_circle cx=149 cy=61 radius=15
+press_key key=Escape
+
+avatar show=bottom_right
+replay_speed speed=0.7
+wait time=2
+
+# Kamera und Ton prüfen. "Weiter" startet die Aufnahme.
+wait key=button
+
+# ---------- 1. Das Problem ----------
+text_subtitle text="Formen sauber ausrichten" vertical=bottom horizontal=center duration=0 font=34 color="#FFFFFF" bg_color="#FF1744"
+recording_start file=/Users/D023280/Documents/workspace/CncCraft/scripts/guides_youtube.mp4
+wait time=0.5
+teleprompt text="Wenn du mehrere Löcher sauber untereinander haben willst, wird das nach Augenmaß schnell ungenau. Hier sind drei Kreise: nicht in einer Linie, und mit unterschiedlichen Abständen."
+
+# ---------- 2. Die Lösung: ein Guide ----------
+teleprompt text="In CncCraft nimmst du dafür einen Guide, also eine Hilfslinie am Lineal. Ich setze ihn auf sechzig Millimeter."
+text_subtitle text="1. Guide setzen" vertical=bottom horizontal=center duration=0 font=34 color="#000000" bg_color="#FFD600"
+wait time=1.5
+g = guide_add axis=vertical offset=60
+
+# ---------- 3. Einrasten ----------
+teleprompt text="Jetzt ziehe ich die Kreise nacheinander an die Linie. Sobald die Mitte nah genug dran ist, rastet der Kreis ein und bleibt am Guide hängen."
+text_subtitle text="2. Kreise einrasten" vertical=bottom horizontal=center duration=0 font=34 color="#000000" bg_color="#FFD600"
+wait time=1
+# 1 mm daneben abgelegt: das Einrasten erledigt den Rest
+drag_shape id=$c1.id left=46 top=190
+wait time=0.4
+drag_shape id=$c2.id left=46 top=145
+wait time=0.4
+drag_shape id=$c3.id left=46 top=76
+
+# ---------- 4. Gleiche Abstände: zweimal "D" ----------
+teleprompt text="Fehlen noch die Abstände. Dafür gibt es das Maß, Taste D. Ich wähle den ersten und den zweiten Kreis und gebe dreißig Millimeter ein. Das Gleiche mache ich mit dem zweiten und dritten. Damit sind beide Abstände gleich."
+text_subtitle text="3. Taste D: je 30 mm" vertical=bottom horizontal=center duration=0 font=34 color="#000000" bg_color="#FFD600"
+wait time=0.5
+# Maße einblenden, sonst sieht man nur die der ausgewählten Form. Bleiben bis zum Schluss an.
+decoration name=dimensions on=true
+wait time=0.5
+# Lichter Abstand von Rand zu Rand. Der jeweils obere Kreis bleibt stehen.
+dimension shape1=$c1.id location1=bottom shape2=$c2.id location2=top value=30
+wait time=0.6
+dimension shape1=$c2.id location1=bottom shape2=$c3.id location2=top value=30
+
+# ---------- 5. Guide verschieben ----------
+teleprompt text="Praktisch wird es, wenn sich noch etwas ändert. Ich verschiebe nur den Guide, und die drei Kreise gehen mit. Die Abstände bleiben dabei erhalten."
+text_subtitle text="4. Guide verschieben" vertical=bottom horizontal=center duration=0 font=34 color="#000000" bg_color="#00E676"
+wait time=2.5
+guide_move id=$g.id offset=220
+
+teleprompt text="Das geht natürlich jederzeit wieder. Hier setze ich den Guide auf hundertfünfzig Millimeter, das ist genau die Mitte der Platte."
+text_subtitle text="Genau in die Mitte" vertical=bottom horizontal=center duration=0 font=34 color="#000000" bg_color="#00E676"
+wait time=1
+guide_move id=$g.id offset=150
+
+# ---------- 6. Schluss (der Guide bleibt drin) ----------
+teleprompt text="Ein Guide und zwei Maße, und die Kreise sitzen. Den Guide lasse ich drin, dann kann ich die Position später noch anpassen. Probier es in CncCraft gerne mal aus. Bis zum nächsten Mal!"
+press_key key=Escape
+text_subtitle text="Guides in CncCraft" vertical=bottom horizontal=center duration=0 font=34 color="#000000" bg_color="#FF6D00"
+
+# Letzten Text zu Ende sprechen, dann "Weiter"
+wait key=button
+wait time=0.5
+recording_stop
+decoration name=dimensions on=false
+clear_overlays
+avatar hide
+replay_speed speed=1
