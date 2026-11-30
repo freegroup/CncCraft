@@ -1,3 +1,10 @@
+# [1.39.0](https://github.com/freegroup/CncCraft/compare/v1.38.0...v1.39.0) (2026-11-30)
+
+
+### Features
+
+* presenter teleprompter, camera avatar, and audio recording ([f4d4d63](https://github.com/freegroup/CncCraft/commit/f4d4d63541770436df88b2a262a0810c3caffb0c))
+
 # [1.38.0](https://github.com/freegroup/CncCraft/compare/v1.37.0...v1.38.0) (2026-11-30)
 
 
