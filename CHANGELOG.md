@@ -1,3 +1,10 @@
+# [1.40.0](https://github.com/freegroup/CncCraft/compare/v1.39.0...v1.40.0) (2026-11-30)
+
+
+### Features
+
+* dimension and toolbar_switch MCP tools, offset vector constraints, driven selection style, presenter hand-follow ([5fc0559](https://github.com/freegroup/CncCraft/commit/5fc05595f1e4e11175698c4a3dce731da018c711))
+
 # [1.39.0](https://github.com/freegroup/CncCraft/compare/v1.38.0...v1.39.0) (2026-11-30)
 
 
