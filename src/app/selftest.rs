@@ -124,7 +124,14 @@ const STAGES: &[Stage] = &[
     stage("Muster: den Urkreis am Griff größer ziehen macht die Kinder mit groß", pattern_circle_grip),
     stage("Muster: den Durchmesser des Urkreises eintippen macht die Kinder mit groß", pattern_circle_typed),
     stage("D an: Ziehen bewegt nichts – weder ein Rechteck noch eine Linie (bewegt wird nur mit S)", dimension_mode_moves_nothing),
+    stage("Skriptbefehl dimension: die virtuelle Maus bemaßt Kante zu Kante, die zweite Form rückt nach", dimension_command_edges),
+    stage("Skriptbefehl dimension: Ecke zur Platte senkrecht, die Platte bleibt der Bezug", dimension_command_plate),
+    stage("Skriptbefehle decoration und snap: die virtuelle Maus klickt die Schalter, nur wenn nötig", toolbar_switches_by_script),
+    stage("Versatz (O): einen Kreis anklicken, Wert tippen – ein Geist entsteht, gebunden an die Form", offset_makes_a_ghost),
+    stage("Versatz: die Urform verschieben, der Geist folgt; er lässt sich nicht größer ziehen", offset_ghost_follows_and_is_driven),
+    stage("Versatz löschen: der Wert und das Geist-Shape verschwinden beide", offset_delete_removes_ghost),
     stage("Teleprompter: das Skript zeigt den Sprechtext und wartet auf die Leertaste", teleprompter_waits),
+    stage("Teleprompter: während das Skript wartet, bedient die Person selbst, die virtuelle Maus folgt ihr", teleprompter_hand_while_waiting),
     stage("Teleprompter: die Leertaste gibt frei, das zweite teleprompt hält auf „Weiter“", teleprompter_second_holds),
     stage("Teleprompter: „Weiter“ zeigt den zweiten Text, das Skript läuft zu Ende und räumt auf", teleprompter_released),
     // last: a new job clears the document the stages before worked on
@@ -2295,6 +2302,186 @@ fn let_frames_pass(app: &App, frames: usize) -> Vec<Event> {
     (0..frames).map(|_| Event::PointerMoved(at)).collect()
 }
 
+/// Frames that pass with nothing done by the test itself (a focus note, which changes nothing): for
+/// a stage whose work is played by the virtual cursor — a pointer event from the test would pull the
+/// pointer away from the cursor between its press and release.
+fn idle_frames(frames: usize) -> Vec<Event> {
+    (0..frames).map(|_| Event::WindowFocused(true)).collect()
+}
+
+/// `dimension` as a script line sends it: wrong input is refused at once, with nothing clicked; a
+/// right one is played by the virtual mouse — D, a click on the right side of A, one on the left side
+/// of B, one to place it, the value typed, D to leave — and B moves so the gap is 30.
+/// The O tool, driven with real synthetic input as a person would: a circle is there, O is pressed,
+/// the circle is clicked, a value typed and Enter — a ghost offset shape appears, bound to the
+/// circle (a relation in `offsets`), driven (not resizable).
+fn offset_makes_a_ghost(app: &mut App) -> (Vec<Event>, Check) {
+    app.edit.selection.clear();
+    app.offsets.clear();
+    let c = app.add_shape(shape_edit::Circle::new([120.0, 90.0], 25.0));
+    app.selftest_offset_source = Some(c);
+    let click = |p: Pos2| {
+        [Event::PointerMoved(p), Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }]
+    };
+    let mut events = vec![key(egui::Key::O)];
+    events.extend(click(app.to_screen([120.0, 90.0])));
+    // let the value field take focus before typing (a real person types after it is up); then
+    // replace the selected default with 8
+    events.push(Event::PointerMoved(app.to_screen([120.0, 90.0])));
+    events.push(Event::PointerMoved(app.to_screen([120.0, 90.0])));
+    events.push(Event::Text("8".into()));
+    events.push(key(egui::Key::Enter));
+    let check: Check = Box::new(move |app| {
+        let rel = app.offsets.iter().find(|o| o.source == c).cloned();
+        let ghost = rel.as_ref().and_then(|o| app.shapes.iter().find(|s| s.id == o.ghost));
+        let (gw, resizable) = ghost.and_then(|g| g.bounds().map(|(lo, hi)| (hi[0] - lo[0], g.resizable))).unwrap_or((0.0, true));
+        // the ghost is the circle (Ø 50) grown by the stored distance on each side
+        let want_w = rel.as_ref().map_or(0.0, |o| 50.0 + 2.0 * o.dist);
+        let msg = format!("{} Versätze, Abstand {:?}, Geist-Breite {gw:.1} (soll {want_w:.1}), resizable {resizable}, Feld offen {}", app.offsets.len(), rel.as_ref().map(|o| o.dist), app.offset_edit.is_some());
+        let ok = rel.as_ref().is_some_and(|o| o.dist > 0.0) && near(gw, want_w, 2.0) && !resizable && app.offset_edit.is_none();
+        if ok {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (events, check)
+}
+
+/// The source circle is moved by 20 mm: the ghost follows (sync_offsets rebuilds it around the
+/// moved source), keeping its size and its driven (not-resizable) state.
+fn offset_ghost_follows_and_is_driven(app: &mut App) -> (Vec<Event>, Check) {
+    let c = app.selftest_offset_source.expect("made earlier");
+    if let Some(it) = app.shapes.iter_mut().find(|s| s.id == c) {
+        *it = it.translated(20.0, 0.0);
+    }
+    app.sync_offsets();
+    let gw_before = app.offsets.iter().find(|o| o.source == c).and_then(|o| app.shapes.iter().find(|s| s.id == o.ghost)).and_then(|g| g.bounds()).map(|(lo, hi)| hi[0] - lo[0]).unwrap_or(0.0);
+    let check: Check = Box::new(move |app| {
+        let Some((lo, hi)) = app.shapes.iter().find(|s| s.id == c).and_then(|s| s.bounds()) else { return Err("Kreis fehlt".into()) };
+        let source_cx = (lo[0] + hi[0]) / 2.0;
+        let ghost = app.offsets.iter().find(|o| o.source == c).and_then(|o| app.shapes.iter().find(|s| s.id == o.ghost));
+        let (gcx, gw, resizable) = ghost.and_then(|g| g.bounds().map(|(lo, hi)| ((lo[0] + hi[0]) / 2.0, hi[0] - lo[0], g.resizable))).unwrap_or((0.0, 0.0, true));
+        let msg = format!("Kreis-Mitte x {source_cx:.1}, Geist-Mitte x {gcx:.1}, Geist-Breite {gw:.1} (vorher {gw_before:.1}), resizable {resizable}");
+        let ok = near(gcx, source_cx, 1.0) && near(gw, gw_before, 1.0) && !resizable;
+        if ok {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (idle_frames(5), check)
+}
+
+/// Deleting the offset relation (as the value-label delete does) takes the ghost shape away too —
+/// no orphan is left in the drawing.
+fn offset_delete_removes_ghost(app: &mut App) -> (Vec<Event>, Check) {
+    let c = app.selftest_offset_source.expect("made earlier");
+    let ghost = app.offsets.iter().find(|o| o.source == c).map(|o| o.ghost);
+    let index = app.offsets.iter().position(|o| o.source == c);
+    let had_ghost = ghost.is_some_and(|g| app.shapes.iter().any(|s| s.id == g));
+    if let Some(i) = index {
+        app.delete_offset(i);
+    }
+    let check: Check = Box::new(move |app| {
+        let relation_gone = !app.offsets.iter().any(|o| o.source == c);
+        let ghost_gone = ghost.is_none_or(|g| !app.shapes.iter().any(|s| s.id == g));
+        let msg = format!("vorher Geist da {had_ghost}, Beziehung weg {relation_gone}, Geist-Shape weg {ghost_gone}");
+        if had_ghost && relation_gone && ghost_gone {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (idle_frames(5), check)
+}
+
+fn dimension_command_edges(app: &mut App) -> (Vec<Event>, Check) {
+    app.edit.selection.clear();
+    let a = app.add_shape(shape_edit::Rect::new([60.0, 60.0], 20.0, 20.0));
+    let b = app.add_shape(shape_edit::Rect::new([110.0, 70.0], 20.0, 16.0));
+    app.selftest_pair = Some((a, b));
+    let (sa, sb) = (a.to_string(), b.to_string());
+    // refused before anything plays
+    let refused = [
+        app.agent_dimension(&sa, "middle", &sb, "left", None, None).is_err(),
+        app.agent_dimension(&sa, "right", &sb, "left", None, Some("vertical")).is_err(),
+        app.agent_dimension(&sa, "right", &sb, "left", Some("0".into()), None).is_err(),
+        app.agent_dimension(&sa, "right", &sb, "top", Some("10".into()), None).is_err(),
+        app.agent_dimension("99999", "right", &sb, "left", None, None).is_err(),
+    ];
+    let nothing_queued = !app.script_busy();
+    let result = app.agent_dimension(&sa, "right", &sb, "left", Some("30".into()), None);
+    let y_before = app.shapes.iter().find(|s| s.id == b).and_then(|s| s.bounds()).map(|(lo, _)| lo[1]);
+    let check: Check = Box::new(move |app| {
+        let bounds = |id: u64| app.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds());
+        let (Some((_, ha)), Some((lb, _))) = (bounds(a), bounds(b)) else { return Err("Rechtecke fehlen".into()) };
+        use shape_edit::Anchor::Edge;
+        let made = app.distances.iter().any(|c| c.from == Edge(a, 1) && c.to == Edge(b, 3) && c.expr == "30");
+        let msg = format!(
+            "abgelehnt {refused:?}, nichts eingereiht {nothing_queued}, Antwort {result:?}, Constraint {made}, Lücke {:.2}, B unten {:.2} (vorher {y_before:?}), Modus an {}, Feld offen {}, Skript läuft {}, Status {:?}",
+            lb[0] - ha[0],
+            lb[1],
+            app.dim_mode.is_some(),
+            app.distance_edit.is_some(),
+            app.script_busy(),
+            app.status
+        );
+        let ok = refused.iter().all(|r| *r) && nothing_queued && result.is_ok() && made && near(lb[0] - ha[0], 30.0, 1e-6) && y_before.is_some_and(|y| near(lb[1], y, 1e-9)) && app.dim_mode.is_none() && app.distance_edit.is_none() && !app.script_busy();
+        if ok {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (idle_frames(1100), check)
+}
+
+/// `dimension` with the plate as the second shape: the ends swap (the plate never moves), and with
+/// axis=vertical the lower-left corner of B ends up 20 above the plate's, its x untouched.
+fn dimension_command_plate(app: &mut App) -> (Vec<Event>, Check) {
+    let (_, b) = app.selftest_pair.expect("made earlier");
+    let x_before = app.shapes.iter().find(|s| s.id == b).and_then(|s| s.bounds()).map(|(lo, _)| lo[0]);
+    let result = app.agent_dimension(&b.to_string(), "bottom_left", "plate", "bottom_left", Some("20".into()), Some("vertical"));
+    let check: Check = Box::new(move |app| {
+        let Some((lb, _)) = app.shapes.iter().find(|s| s.id == b).and_then(|s| s.bounds()) else { return Err("Rechteck fehlt".into()) };
+        use shape_edit::constraints::{Axis, PLATE};
+        use shape_edit::Anchor::Point;
+        let made = app.distances.iter().any(|c| c.from == Point(PLATE, 0) && c.to == Point(b, 0) && c.axis == Axis::Vertical && c.expr == "20");
+        let msg = format!("Antwort {result:?}, Constraint {made}, B unten links {:.2}/{:.2} (x vorher {x_before:?}), Modus an {}, Skript läuft {}, Status {:?}", lb[0], lb[1], app.dim_mode.is_some(), app.script_busy(), app.status);
+        let ok = result.is_ok() && made && near(lb[1], 20.0, 1e-6) && x_before.is_some_and(|x| near(lb[0], x, 1e-6)) && app.dim_mode.is_none() && !app.script_busy();
+        if ok {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (idle_frames(1100), check)
+}
+
+/// `decoration` and `snap`: the dimensions and the gap snap are switched to the other state and the
+/// rulers off, each by the virtual mouse clicking its toolbar button; a switch already as asked is
+/// not clicked at all.
+fn toolbar_switches_by_script(app: &mut App) -> (Vec<Event>, Check) {
+    use super::toolbar_switch::ToolbarSwitch::{Dimensions, Rulers, SnapGap};
+    let (dims, gap) = (!app.show_dims, !app.snap_to_gap);
+    let rulers_before = app.rulers_shown();
+    let changed = |r: Result<String, String>| r.ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).and_then(|v| v["changed"].as_bool());
+    let calls = [changed(app.agent_toolbar_switch(Dimensions, dims)), changed(app.agent_toolbar_switch(SnapGap, gap)), changed(app.agent_toolbar_switch(Rulers, false))];
+    // nothing changed yet: the mouse has not arrived
+    let waited = app.show_dims != dims && app.snap_to_gap != gap;
+    let check: Check = Box::new(move |app| {
+        let msg = format!("Antworten {calls:?} (Lineale vorher {rulers_before}), erst nach dem Klick {waited}, Maße {} (soll {dims}), Abstand-Einrasten {} (soll {gap}), Lineale {}, Skript läuft {}", app.show_dims, app.snap_to_gap, app.sheet.is_shown("Lineale"), app.script_busy());
+        let ok = calls == [Some(true), Some(true), Some(rulers_before)] && waited && app.show_dims == dims && app.snap_to_gap == gap && !app.sheet.is_shown("Lineale") && !app.script_busy();
+        if ok {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (idle_frames(500), check)
+}
+
 /// A script with `teleprompt` and `wait key=space` is played through the real script engine: the
 /// teleprompter shows the text and the script holds, however many frames pass.
 fn teleprompter_waits(app: &mut App) -> (Vec<Event>, Check) {
@@ -2335,9 +2522,34 @@ fn teleprompter_waits(app: &mut App) -> (Vec<Event>, Check) {
 /// The space bar, pressed in the main window, releases the `wait key=space` (and is taken for that
 /// only); the script then reaches the SECOND `teleprompt`, which is an implicit wait: the first text
 /// stays up and the script holds on "Weiter".
+/// While the script waits (for the space bar), the presenter uses the app themselves: their key R
+/// reaches it (the rectangle tool), and the virtual cursor follows their mouse and shows the key —
+/// so the recording shows what they do. The script still waits.
+fn teleprompter_hand_while_waiting(app: &mut App) -> (Vec<Event>, Check) {
+    let at = app.canvas_rect.center() + Vec2::new(-40.0, 30.0);
+    let r = |pressed| Event::Key { key: egui::Key::R, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+    let mut events = vec![Event::PointerMoved(at - Vec2::new(60.0, 0.0)), Event::PointerMoved(at), r(true), Event::Text("r".into()), r(false)];
+    events.extend(idle_frames(5));
+    (
+        events,
+        Box::new(move |app: &App| {
+            let caps = app.demo.keycaps_shown();
+            let msg = format!("Hand führt {}, Werkzeug {:?}, Maus bei {:?} (soll {at:?}), Tasten {caps:?}, wartet auf {:?}", app.presenter.hand, app.tool, app.demo.pos, app.presenter.waiting.map(|w| w.name()));
+            let ok = app.presenter.hand && app.tool == DrawTool::Rect && app.demo.pos == at && caps.last().map(String::as_str) == Some("R") && app.presenter.waiting == Some(super::presenter::Continue::Space);
+            if ok {
+                Ok(msg)
+            } else {
+                Err(msg)
+            }
+        }),
+    )
+}
+
 fn teleprompter_second_holds(app: &mut App) -> (Vec<Event>, Check) {
     let space = |pressed| Event::Key { key: egui::Key::Space, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
-    let mut events = vec![space(true), Event::Text(" ".into()), space(false)];
+    // the presenter's hand still: back to selecting (S), then the space bar lets the script go on
+    let s_key = |pressed| Event::Key { key: egui::Key::S, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+    let mut events = vec![s_key(true), Event::Text("s".into()), s_key(false), space(true), Event::Text(" ".into()), space(false)];
     events.extend(let_frames_pass(app, 150));
     (
         events,
@@ -2356,19 +2568,25 @@ fn teleprompter_second_holds(app: &mut App) -> (Vec<Event>, Check) {
 /// "Weiter" is clicked: the second text is shown, the script runs its last pause and ends, and the
 /// teleprompter is cleared.
 fn teleprompter_released(app: &mut App) -> (Vec<Event>, Check) {
+    // something is selected: a click of the person's on the empty drawing would take it away — but
+    // from "Weiter" on the script has the window again, and their click is held back
+    app.edit.selection = app.shapes.iter().find(|s| !s.hidden && !s.frozen).map(|s| vec![s.id]).unwrap_or_default();
     let selection = app.edit.selection.clone();
     // the "Weiter" button of the teleprompter window (its rect is not registered for a synthetic
     // click, so the self-test releases through the same path the button takes)
     app.teleprompter_release_for_test();
     app.script_open = false;
-    let events = let_frames_pass(app, 180);
+    let empty = app.canvas_rect.left_top() + Vec2::new(30.0, 30.0);
+    let button = |pressed| Event::PointerButton { pos: empty, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    let mut events = vec![Event::PointerMoved(empty), button(true), button(false)];
+    events.extend(let_frames_pass(app, 180));
     (
         events,
         Box::new(move |app: &App| {
             let errors: Vec<String> = app.script.log.iter().filter(|l| l.error).map(|l| l.text.clone()).collect();
             let second = app.script.log.iter().any(|l| l.text.starts_with("teleprompt") && l.line_no == 3);
-            let msg = format!("läuft {}, Text {:?}, wartet {:?}, zweiter Text gesetzt {second}, Fehler {errors:?}", app.script_playing(), app.presenter.prompt, app.presenter.waiting.map(|w| w.name()));
-            let ok = !app.script_playing() && app.presenter.prompt.is_none() && app.presenter.waiting.is_none() && second && errors.is_empty() && app.edit.selection == selection;
+            let msg = format!("läuft {}, Text {:?}, wartet {:?}, zweiter Text gesetzt {second}, Fehler {errors:?}, Auswahl {:?} (vorher {selection:?}, der Klick der Person blieb draußen)", app.script_playing(), app.presenter.prompt, app.presenter.waiting.map(|w| w.name()), app.edit.selection);
+            let ok = !app.script_playing() && app.presenter.prompt.is_none() && app.presenter.waiting.is_none() && second && errors.is_empty() && app.edit.selection == selection && !selection.is_empty() && !app.presenter.hand;
             if ok { Ok(msg) } else { Err(msg) }
         }),
     )

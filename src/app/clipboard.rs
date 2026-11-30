@@ -5,7 +5,9 @@ impl App {
     /// one of them (width, height, diameter, point positions, level/upright) and the toolpaths
     /// that cut them.
     pub(super) fn make_clip(&self, ids: &[u64]) -> Clip {
-        let items: Vec<Item> = ids.iter().filter_map(|id| self.shapes.iter().find(|s| s.id == *id)).cloned().collect();
+        // an offset ghost is never copied on its own: it is regenerated from its relation. Copying
+        // a source carries the relation, which makes a fresh ghost on paste.
+        let items: Vec<Item> = ids.iter().filter(|id| self.offset_of_ghost(**id).is_none()).filter_map(|id| self.shapes.iter().find(|s| s.id == *id)).cloned().collect();
         let own = |a: u64, b: u64| a == b && ids.contains(&a);
         let distances = self.distances.iter().filter(|c| own(c.from.shape(), c.to.shape())).cloned().collect();
         let aligns = self.aligns.iter().filter(|c| own(c.a.shape(), c.b.shape())).cloned().collect();
@@ -13,13 +15,15 @@ impl App {
         let tangents = self.tangents.iter().filter(|c| own(c.line.shape(), c.round)).cloned().collect();
         // a poured text comes along with its pouring only when its outline is copied too
         let text_fits = self.text_fits.iter().filter(|f| ids.contains(&f.text) && ids.contains(&f.outline)).cloned().collect();
+        // an offset relation comes along when its source is copied (the ghost is remade on paste)
+        let offsets = self.offsets.iter().filter(|o| ids.contains(&o.source)).cloned().collect();
         let toolpaths = self
             .toolpaths
             .iter()
             .filter(|tp| tp.shape_ids.iter().any(|id| ids.contains(id)))
             .map(|tp| Toolpath { shape_ids: tp.shape_ids.iter().copied().filter(|id| ids.contains(id)).collect(), ..tp.clone() })
             .collect();
-        Clip { items, distances, aligns, on_lines, tangents, text_fits, toolpaths }
+        Clip { items, distances, aligns, on_lines, tangents, text_fits, offsets, toolpaths }
     }
 
     /// Give the copies (old id → new id) the constraints and toolpaths of what they were copied from;
@@ -48,6 +52,13 @@ impl App {
         for f in &clip.text_fits {
             if let (Some(text), Some(outline)) = (new(f.text), new(f.outline)) {
                 self.text_fits.push(shape_edit::vector::envelope::TextFit { text, outline });
+            }
+        }
+        // an offset relation on a copied source gets a fresh ghost (sync_offsets fills in its shape)
+        for o in &clip.offsets {
+            if let Some(source) = new(o.source) {
+                let ghost = self.new_id();
+                self.offsets.push(shape_edit::Offset { source, ghost, dist: o.dist, expr: o.expr.clone() });
             }
         }
         for c in &clip.tangents {

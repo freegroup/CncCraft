@@ -19,6 +19,8 @@ mod on_line;
 mod tangent;
 #[path = "app/constraints/text_fit.rs"]
 mod text_fit;
+#[path = "app/constraints/offset.rs"]
+mod offset;
 #[path = "dialogs/mod.rs"]
 mod dialogs;
 use dialogs::{dialog_buttons, dialog_group};
@@ -38,6 +40,7 @@ mod script;
 mod script_ui;
 mod presenter;
 mod text_overlay;
+pub(crate) mod toolbar_switch;
 pub(crate) use text_overlay::Slot as OverlaySlot;
 mod selftest;
 mod selftest_vector_ops;
@@ -62,7 +65,7 @@ use shortcuts::Action;
 use crate::mcp;
 
 use crate::gcode;
-use crate::geom::{dist, Item, Pt, Region};
+use crate::geom::{dist, Item, Pt};
 use crate::sheet;
 use crate::sim::{self, Camera, HeightMap};
 use crate::materials::{Material, MaterialLibrary};
@@ -252,6 +255,7 @@ struct Clip {
     on_lines: Vec<shape_edit::OnLine>,
     tangents: Vec<shape_edit::Tangent>,
     text_fits: Vec<shape_edit::vector::envelope::TextFit>,
+    offsets: Vec<shape_edit::Offset>,
     toolpaths: Vec<Toolpath>,
 }
 
@@ -313,6 +317,9 @@ struct Project {
     /// Texts poured into a closed outline ("Envelope"). Old project files have none.
     #[serde(default)]
     text_fits: Vec<shape_edit::vector::envelope::TextFit>,
+    /// Offset relations: a ghost outline bound to a source at a fixed distance. Old files have none.
+    #[serde(default)]
+    offsets: Vec<shape_edit::Offset>,
     /// The layers and which one is active. Old project files have one layer with everything on it.
     #[serde(default)]
     layers: crate::layers::Layers,
@@ -550,8 +557,6 @@ pub struct App {
     shape_menu: Option<ShapeMenu>,
     status: String,
     mouse_mm: Option<Pt>,
-    offset_dist: f64,
-    offset_outside: bool,
     /// How close two loose ends must be (mm) for the Join operation to weld them to one point.
     join_dist: f64,
     /// The rectangular patterns in the drawing, one per source shape (see [`Pattern`]).
@@ -617,6 +622,7 @@ pub struct App {
     selftest: Option<selftest::SelfTest>,
     /// The rectangle the self-test's variable stages work on.
     selftest_pair: Option<(u64, u64)>,
+    selftest_offset_source: Option<u64>,
     selftest_rect: Option<u64>,
     /// GPU renderer for the 3D preview.
     gl3d: crate::view3d::Renderer,
@@ -687,6 +693,14 @@ pub struct App {
     text_fits: Vec<shape_edit::vector::envelope::TextFit>,
     text_fit_pick: Option<u64>,
     text_fit_cache: Vec<text_fit::Fitted>,
+    /// Offset relations (see `constraints/offset.rs`): each a ghost outline bound to a source at a
+    /// fixed distance. The ghost is a frozen shape rebuilt from the source every frame.
+    offsets: Vec<shape_edit::Offset>,
+    /// While the O tool is placing an offset: the source picked, and the value being typed (+/−
+    /// millimetres, like a dimension). No property panel — just this field.
+    offset_edit: Option<offset::OffsetEdit>,
+    /// Where each offset's value label was drawn last frame (index into `offsets`, its rect).
+    offset_labels: Vec<(usize, Rect)>,
     /// The font field of a text's properties: its search words and the font previews drawn so far.
     font_picker: crate::widgets::FontPicker,
     /// Where each Envelope symbol was drawn last frame (index into `text_fits`, its rect).
@@ -885,8 +899,6 @@ impl App {
             shape_menu: None,
             status: "Bereit".into(),
             mouse_mm: None,
-            offset_dist: 5.0,
-            offset_outside: true,
             join_dist: 0.5,
             patterns: Vec::new(),
             pattern_dialog: None,
@@ -923,6 +935,7 @@ impl App {
             angle_text: "0".into(),
             selftest: selftest.then(selftest::SelfTest::new),
             selftest_pair: None,
+            selftest_offset_source: None,
             selftest_rect: None,
             gl3d: Default::default(),
             paths_in_3d: cc.storage.and_then(|s| s.get_string("cnccraft_gcode_in_3d")).is_some_and(|v| v == "true"),
@@ -966,6 +979,9 @@ impl App {
             text_fits: Vec::new(),
             text_fit_pick: None,
             text_fit_cache: Vec::new(),
+            offsets: Vec::new(),
+            offset_edit: None,
+            offset_labels: Vec::new(),
             font_picker: Default::default(),
             text_fit_labels: Vec::new(),
             tangent_mode: None,
@@ -1252,6 +1268,7 @@ impl App {
             on_lines: self.on_lines.clone(),
             tangents: self.tangents.clone(),
             text_fits: self.text_fits.clone(),
+            offsets: self.offsets.clone(),
         }
     }
 
@@ -1262,6 +1279,7 @@ impl App {
         self.on_lines = c.on_lines;
         self.tangents = c.tangents;
         self.text_fits = c.text_fits;
+        self.offsets = c.offsets;
     }
 
     fn push_undo(&mut self) {
@@ -1361,6 +1379,7 @@ impl App {
         self.tangent_mode = None;
         self.text_fit_pick = None;
         self.text_fits.clear();
+        self.offsets.clear();
         self.text_fit_cache.clear();
         self.dim_mode = None;
         self.distance_edit = None;
@@ -1378,7 +1397,7 @@ impl App {
 
     /// The document as project text, to tell whether it changed since it was last saved.
     fn project_text(&self) -> String {
-        let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.distances.clone(), aligns: self.aligns.clone(), on_lines: self.on_lines.clone(), tangents: self.tangents.clone(), text_fits: self.text_fits.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
+        let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.distances.clone(), aligns: self.aligns.clone(), on_lines: self.on_lines.clone(), tangents: self.tangents.clone(), text_fits: self.text_fits.clone(), offsets: self.offsets.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
         serde_json::to_string(&proj).unwrap_or_default()
     }
 
@@ -1474,6 +1493,10 @@ impl App {
         self.push_undo();
         let sel = std::mem::take(&mut self.edit.selection);
         self.shapes.retain(|s| !sel.contains(&s.id));
+        // deleting an offset ghost (or its source) drops the whole relation, so the ghost does not
+        // come back on the next sync; a deleted source would orphan it anyway
+        self.offsets.retain(|o| !sel.contains(&o.ghost) && !sel.contains(&o.source));
+        self.sync_offsets();
         // a deleted pattern source takes its children (and the pattern record) with it
         self.sync_patterns();
         self.edit.retain_existing(&self.shapes);
@@ -1526,23 +1549,6 @@ impl App {
     fn duplicate(&mut self) {
         let clip = self.make_clip(&self.edit.selection.clone());
         self.paste_clip(&clip);
-    }
-
-    /// Expand (outside) or shrink (inside) the selection's outline into a new shape.
-    fn offset_selection(&mut self) {
-        let shapes = self.selected_shapes();
-        if shapes.is_empty() {
-            return;
-        }
-        let d = if self.offset_outside { self.offset_dist } else { -self.offset_dist };
-        let Some(result) = Region::of_all(&shapes).offset(d).to_shape() else {
-            self.status = "Versatz ergibt keine Form".into();
-            return;
-        };
-        self.push_undo();
-        let id = self.add_shape(result);
-        self.edit.selection = vec![id];
-        self.status = if d > 0.0 { "Vergrößerte Kontur erzeugt".into() } else { "Verkleinerte Kontur erzeugt".into() };
     }
 
     fn recompute_all(&mut self) {
@@ -1674,7 +1680,7 @@ impl App {
     /// Whether a mode that picks points and lines is on — the dimension (D), level/upright (H),
     /// point-on-line (K) or tangent (G) mode. Its clicks pick; nothing can be moved or resized.
     fn picking_mode(&self) -> bool {
-        self.dim_mode.is_some() || self.align_mode.is_some() || self.on_line_mode.is_some() || self.tangent_mode.is_some() || self.text_fit_pick.is_some()
+        self.dim_mode.is_some() || self.align_mode.is_some() || self.on_line_mode.is_some() || self.tangent_mode.is_some() || self.text_fit_pick.is_some() || self.offset_mode()
     }
 
     fn update_snapping(&mut self) {
@@ -1944,7 +1950,7 @@ impl App {
         let snaps = !self.guide_snap_preview().is_empty();
         for s in self.shapes.iter().filter(|s| !s.hidden) {
             // pattern children are drawn as ghosts (60 %) of their source, so the live source stands out
-            let child_alpha = if self.pattern_of_child(s.id).is_some() { 0.6 } else { 1.0 };
+            let child_alpha = if self.pattern_of_child(s.id).is_some() || self.is_offset_ghost(s.id) { 0.6 } else { 1.0 };
             let layer_alpha = self.layers.opacity(s.layer) * child_alpha;
             // RefImage shapes are rendered as textures above; only draw their selection outline
             if matches!(&s.shape, Shape::RefImage(_)) {
@@ -1994,6 +2000,11 @@ impl App {
             let r = Rect::from_two_pos(self.to_screen([lo[0] - pad, lo[1] - pad]), self.to_screen([hi[0] + pad, hi[1] + pad]));
             if style == shape_edit::SelectionStyle::Box {
                 painter.rect_stroke(r, 0.0, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(0xe0, 0x20, 0xa0, 120)));
+            } else if style == shape_edit::SelectionStyle::Driven {
+                // a driven shape (resizable=false: a poured text, an offset ghost): a dashed ant-line
+                // box with no resize handles — it may be moved, not resized
+                let corners = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
+                painter.extend(egui::Shape::dashed_line(&corners, Stroke::new(1.0_f32, CONSTRAINT.gamma_multiply(0.6)), 6.0, 4.0));
             }
             // sides whose size is tied to a variable are constraints: solid blue, no handle works there
             let (lock_x, lock_y) = self.edit.locked_axes(&self.shapes);
@@ -2091,7 +2102,7 @@ impl App {
 
         // a click in the drawing while sizes are being typed takes them, like Enter; that press
         // does nothing else until the button is let go
-        if self.label_press_step(ui.ctx()) || self.accept_distance_on_press(ui.ctx(), rect) || self.accept_dims_on_press(ui.ctx(), rect) {
+        if self.label_press_step(ui.ctx()) || self.accept_distance_on_press(ui.ctx(), rect) || self.accept_offset_on_press(ui.ctx(), rect) || self.accept_dims_on_press(ui.ctx(), rect) {
             self.swallow_press = true;
         }
         if self.swallow_press {
@@ -2105,6 +2116,8 @@ impl App {
         // a shape dragged just now stands where the pointer put it, not where its constraints want it:
         // hold them again before the dimensions are drawn (else they show the dragged state in red)
         self.apply_constraints();
+        // offset ghosts follow their source: rebuild them after the constraints have settled
+        self.sync_offsets();
 
         // what the pointer snapped to
         if let Some((q, kind)) = self.edit.last_snap.or(self.snap_mark) {
@@ -2225,9 +2238,11 @@ impl App {
         self.draw_on_lines(&painter);
         self.draw_tangents(&painter);
         self.draw_text_fits(&painter);
+        self.draw_offsets(&painter);
         self.draw_corners(&painter);
         self.draw_pattern_markers(&painter, resp.hover_pos());
         self.distance_edit_ui(ui.ctx(), &painter);
+        self.offset_edit_ui(ui.ctx(), &painter);
         self.dims_ui(ui.ctx(), &painter);
         self.corner_edit_ui(ui.ctx(), &painter);
         self.angle_ui(ui.ctx(), &painter);
@@ -2308,6 +2323,8 @@ impl App {
                 self.tangent_input(resp, mouse);
             } else if self.text_fit_pick.is_some() {
                 self.text_fit_input(resp, mouse);
+            } else if self.offset_mode() {
+                self.offset_input(resp, mouse);
             } else {
                 self.dimension_input(resp, mouse);
             }
@@ -2755,6 +2772,9 @@ impl App {
         if self.cancel_text_fit_pick() {
             return;
         }
+        if self.cancel_offset_mode() {
+            return;
+        }
         if self.cancel_dim_mode() {
             return;
         }
@@ -2969,11 +2989,19 @@ impl eframe::App for App {
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         self.selftest_input(raw_input);
-        // the presenter's awaited key or click releases the script and goes no further
-        if raw_input.viewport_id == egui::ViewportId::ROOT && self.presenter.filter_input(raw_input) {
-            ctx.request_repaint();
+        let mut hand = false;
+        if raw_input.viewport_id == egui::ViewportId::ROOT {
+            // the presenter's awaited key or click releases the script and goes no further
+            if self.presenter.filter_input(raw_input) {
+                ctx.request_repaint();
+            }
+            // while the script waits, the presenter's hand drives and the cursor follows it;
+            // otherwise a playing script has the window to itself
+            hand = self.route_input(ctx, raw_input);
         }
-        self.demo.feed(raw_input);
+        if !hand {
+            self.demo.feed(raw_input);
+        }
         self.take_tabs(raw_input);
     }
 
@@ -2993,7 +3021,7 @@ impl eframe::App for App {
         // after a short rest with nothing playing, the virtual cursor hides itself (about 1.5 s at
         // 60 fps); any new MCP command or script step turns it back on
         if self.demo.on {
-            let active = self.demo.busy() || self.menu_drive_busy() || self.script_busy() || self.script_playing();
+            let active = self.demo.busy() || self.menu_drive_busy() || self.script_busy() || self.script_playing() || self.presenter.hand;
             if active {
                 self.cursor_idle = 0;
             } else {
@@ -3130,6 +3158,7 @@ impl eframe::App for App {
         // the cursor included (the cursor and the avatar share the top layer, painted in this order)
         self.draw_text_overlay(ctx);
         self.demo.draw(ctx, self.canvas_rect);
+        self.hand_pointer(ctx);
         self.draw_avatar(ctx);
         self.pump_recording(ctx);
         self.screenshot(ctx);

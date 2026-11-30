@@ -127,13 +127,7 @@ impl Demo {
         // held modifiers (a shift-click) apply to every frame, not just the one that set them:
         // egui reads `i.modifiers` on the press frame, which comes after the glide
         raw.modifiers = self.mods;
-        // the keycaps fade out on their own
-        if let Some((_, left)) = &mut self.keys {
-            *left = left.saturating_sub(1);
-            if *left == 0 {
-                self.keys = None;
-            }
-        }
+        self.fade_keys();
         // a move in progress: step the cursor along and report it
         if let Some((from, to, total, done)) = self.moving {
             let done = done + 1;
@@ -200,6 +194,55 @@ impl Demo {
             }
             Step::Wait(frames) => self.wait = self.paced(frames),
         }
+    }
+
+    /// The keycaps showing now (for the self-test).
+    pub fn keycaps_shown(&self) -> Vec<String> {
+        self.keys.as_ref().map(|(caps, _)| caps.clone()).unwrap_or_default()
+    }
+
+    /// The keycaps fade out on their own, a frame at a time.
+    fn fade_keys(&mut self) {
+        if let Some((_, left)) = &mut self.keys {
+            *left = left.saturating_sub(1);
+            if *left == 0 {
+                self.keys = None;
+            }
+        }
+    }
+
+    /// The presenter's own hand drives the window this frame (a script waits for them): instead of
+    /// playing steps, the cursor follows their real mouse — its place, the button they hold — and the
+    /// keys they press show as keycaps, so a recording shows what they do. `raw` is only read: their
+    /// events and held modifiers reach the app as they are. While `typing` (a text field has the
+    /// keyboard) only keys that do not type show, and shortcuts.
+    pub fn follow(&mut self, raw: &egui::RawInput, typing: bool) {
+        self.on = true;
+        self.mods = Modifiers::default();
+        self.fade_keys();
+        for event in &raw.events {
+            match event {
+                Event::PointerMoved(p) => self.pos = *p,
+                Event::PointerButton { pos, button, pressed, .. } => {
+                    self.pos = *pos;
+                    self.down = pressed.then_some(*button);
+                }
+                Event::Key { key, pressed: true, repeat: false, modifiers, .. } => {
+                    let shortcut = modifiers.command || modifiers.ctrl || modifiers.alt || modifiers.mac_cmd;
+                    if !typing || shortcut || !types_text(*key) {
+                        self.keys = Some((keycaps(*key, *modifiers, cfg!(target_os = "macos")), KEYCAP_FRAMES));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The script takes the window back from the presenter's hand: a button they still hold is let
+    /// go where the cursor is (the app would otherwise wait for a release that never comes, since
+    /// their input is held back from now on). Returns that release, to be sent this frame.
+    pub fn take_over(&mut self) -> Option<Event> {
+        self.down.take().map(|b| button_event(self.pos, b, false, Modifiers::default()))
     }
 
     /// Draw the cursor over everything, with the pressed button and the long-press ring.
@@ -271,6 +314,22 @@ impl Demo {
 /// The width a row of keycaps takes (0 when there are none).
 fn keycaps_width(p: &egui::Painter, caps: &[String]) -> f32 {
     caps.iter().map(|c| p.layout_no_wrap(c.clone(), egui::FontId::proportional(14.0), Color32::WHITE).size().x.max(14.0) + 14.0 + 4.0).sum::<f32>().max(4.0) - 4.0
+}
+
+/// Whether pressing `key` (with no shortcut modifier) types into a text field, rather than moving
+/// in it or leaving it.
+fn types_text(key: Key) -> bool {
+    use Key::*;
+    !matches!(key, Enter | Escape | Tab | Backspace | Delete | Insert | Home | End | PageUp | PageDown | ArrowLeft | ArrowRight | ArrowUp | ArrowDown | F1 | F2 | F3 | F4 | F5 | F6 | F7 | F8 | F9 | F10 | F11 | F12)
+}
+
+/// Whether `event` is a person's own input (pointer, keyboard, clipboard, touch) — what is held
+/// back from the window while a script has it, so their hand can't disturb the cursor's clicks.
+pub fn is_hand_input(event: &Event) -> bool {
+    matches!(
+        event,
+        Event::PointerMoved(_) | Event::MouseMoved(_) | Event::PointerButton { .. } | Event::PointerGone | Event::MouseWheel { .. } | Event::Zoom(_) | Event::Key { .. } | Event::Text(_) | Event::Copy | Event::Cut | Event::Paste(_) | Event::Ime(_) | Event::Touch { .. }
+    )
 }
 
 /// The keycaps for a key with its modifiers, in the platform's way of writing them (⌃⌥⇧⌘ on a Mac,
@@ -535,6 +594,43 @@ mod tests {
         assert_eq!(demo.set_speed(100.0), *SPEED_RANGE.end());
         assert_eq!(demo.set_speed(0.0), *SPEED_RANGE.start());
         assert_eq!(demo.set_speed(f32::NAN), 1.0);
+    }
+
+    #[test]
+    fn following_the_hand_tracks_the_real_mouse_and_shows_its_button_and_keys() {
+        let mut demo = Demo { mods: Modifiers::SHIFT, ..Demo::default() };
+        let held = Modifiers { command: true, ..Default::default() };
+        let raw = egui::RawInput {
+            events: vec![
+                Event::PointerMoved(Pos2::new(120.0, 80.0)),
+                Event::PointerButton { pos: Pos2::new(121.0, 81.0), button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE },
+                Event::Key { key: Key::Z, physical_key: None, pressed: true, repeat: false, modifiers: held },
+            ],
+            modifiers: held,
+            ..Default::default()
+        };
+        demo.follow(&raw, false);
+        assert!(demo.on);
+        assert_eq!(demo.pos, Pos2::new(121.0, 81.0), "where the hand is");
+        assert_eq!(demo.down, Some(PointerButton::Primary), "the held button shows");
+        assert!(demo.keys.as_ref().is_some_and(|(caps, _)| caps.last().map(String::as_str) == Some("Z")), "the shortcut shows as keycaps");
+        assert_eq!(demo.mods, Modifiers::default(), "no script modifiers held over the hand's");
+        // the script takes over while the button is still down: it is let go at the cursor
+        assert!(matches!(demo.take_over(), Some(Event::PointerButton { pressed: false, button: PointerButton::Primary, .. })));
+        assert_eq!(demo.take_over(), None, "only once");
+    }
+
+    #[test]
+    fn letters_typed_into_a_field_are_not_shown_but_shortcuts_and_moves_are() {
+        let key = |key, modifiers| egui::RawInput { events: vec![Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }], ..Default::default() };
+        let mut demo = Demo::default();
+        demo.follow(&key(Key::A, Modifiers::NONE), true);
+        assert!(demo.keys.is_none(), "typing a letter");
+        demo.follow(&key(Key::Enter, Modifiers::NONE), true);
+        assert!(demo.keys.is_some(), "Enter leaves the field: shown");
+        let mut demo = Demo::default();
+        demo.follow(&key(Key::D, Modifiers::NONE), false);
+        assert!(demo.keys.is_some(), "D in the drawing is the dimension tool: shown");
     }
 
     #[test]

@@ -20,6 +20,8 @@ pub struct Constraints {
     /// Texts poured into a closed outline ("Envelope"): attached like a constraint, so taking one
     /// off is undone like any other.
     pub text_fits: Vec<shape_edit::vector::envelope::TextFit>,
+    /// Offset relations: a ghost outline bound to a source. Undone like the other constraints.
+    pub offsets: Vec<shape_edit::Offset>,
 }
 
 pub trait Command: std::fmt::Debug {

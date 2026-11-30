@@ -330,7 +330,8 @@ impl<S: Editable> Editor<S> {
         match self.style(shapes) {
             SelectionStyle::Box => Handle::ALL.to_vec(),
             SelectionStyle::Ring => vec![Handle::Top, Handle::Right, Handle::Bottom, Handle::Left],
-            SelectionStyle::Polyline => vec![],
+            // a driven shape (a poured text) and an open vector show no resize handles
+            SelectionStyle::Polyline | SelectionStyle::Driven => vec![],
         }
     }
 

@@ -64,6 +64,18 @@ pub struct Item {
     /// back unchanged. `None`: the shape's own outlines.
     #[serde(skip)]
     pub fitted: Option<Vec<Contour>>,
+    /// Whether the shape may be resized or node-edited on its own. `true` for an ordinary shape;
+    /// `false` for one whose outline is produced by a relation to another shape (a text poured into
+    /// an outline, an offset ghost): it can still be selected and moved, but not reshaped — that
+    /// would fight what drives it. One homogeneous capability the selection box and the resize
+    /// handles follow (no per-feature flags). Set by the app every frame, never saved.
+    #[serde(skip, default = "yes")]
+    pub resizable: bool,
+}
+
+/// The default for [`Item::resizable`]: an ordinary shape is resizable.
+fn yes() -> bool {
+    true
 }
 
 fn first_layer() -> u32 {
@@ -183,7 +195,7 @@ impl Item {
     }
 
     pub fn new(id: u64, shape: impl Into<Shape>) -> Self {
-        Item { id, shape: shape.into(), source: None, groups: vec![], bound: vec![], dim_offsets: vec![], locked: (false, false), layer: 1, hidden: false, frozen: false, fitted: None }
+        Item { id, shape: shape.into(), source: None, groups: vec![], bound: vec![], dim_offsets: vec![], locked: (false, false), layer: 1, hidden: false, frozen: false, fitted: None, resizable: true }
     }
 
     /// The outlines the shape shows and is milled along: bent ones while a relation bends it (see
@@ -341,8 +353,10 @@ impl Editable for Item {
             return true;
         }
         // like the original, a vector is picked on its line, so a selection box can start
-        // inside a big outline; only text is picked anywhere in its box (letters are thin)
-        matches!(self.shape, Shape::Text(_) | Shape::RefImage(_)) && self.bounds().is_some_and(|(lo, hi)| p[0] >= lo[0] && p[0] <= hi[0] && p[1] >= lo[1] && p[1] <= hi[1])
+        // inside a big outline; only text is picked anywhere in its box (letters are thin).
+        // A poured text (fitted set) is the exception: it is picked on its letters only, so the
+        // envelope outline it fills stays clickable underneath — its box would swallow every click.
+        self.fitted.is_none() && matches!(self.shape, Shape::Text(_) | Shape::RefImage(_)) && self.bounds().is_some_and(|(lo, hi)| p[0] >= lo[0] && p[0] <= hi[0] && p[1] >= lo[1] && p[1] <= hi[1])
     }
 
     /// Whether `p` lies inside the shape's filled area (even-odd), e.g. for "click inside" tools.
@@ -460,6 +474,11 @@ impl Editable for Item {
     /// A circle and an ellipse show a ring with side handles, an open vector (a line or a polyline)
     /// shows its nodes and segments to edit one by one; everything else the box.
     fn selection_style(&self) -> crate::SelectionStyle {
+        // a shape that may not be resized (a poured text, an offset ghost) shows driven: a dashed
+        // box, no handles — selectable and movable, not reshaped
+        if !self.resizable {
+            return crate::SelectionStyle::Driven;
+        }
         match &self.shape {
             Shape::Circle(_) | Shape::Ellipse(_) => crate::SelectionStyle::Ring,
             Shape::Path(p) if !p.closed && p.points.len() >= 2 => crate::SelectionStyle::Polyline,
@@ -991,6 +1010,36 @@ mod tests {
         assert!((c.radius - 10.0).abs() < 1e-6, "radius {}", c.radius);
         // the middle of the line moves the whole line
         assert_eq!(ed.press(&items, [17.0, 48.0], VIEW, Tool::Select, false), Started::Move);
+    }
+
+    #[test]
+    fn a_poured_text_can_be_moved_but_not_resized_into_curves() {
+        use crate::{handle_point, Handle, Outcome, SelectionStyle, Text};
+        // a text with poured letters on its `fitted` (as the app puts there while it fills an
+        // outline): it shows as driven
+        let mut text = Item::new(1, Text::new([50.0, 50.0], "Hallo", 20.0));
+        text.fitted = Some(text.shape.contours());
+        // the app marks a poured text as driven (not resizable); the style follows that one flag
+        text.resizable = false;
+        let mut items = vec![text];
+        let mut ed = Editor::default();
+        ed.selection = vec![1];
+        assert_eq!(ed.style(&items), SelectionStyle::Driven);
+        assert!(ed.visible_handles(&items).is_empty(), "a driven shape shows no resize handles");
+        let (lo, hi) = items[0].bounds().unwrap();
+        // pressing where a resize corner would be does not resize — it moves the whole (or selects)
+        let corner = handle_point(lo, hi, VIEW.handle_pad, Handle::TopRight);
+        assert!(ed.handle_under(&items, corner, VIEW).is_none());
+        assert!(!matches!(ed.press(&items, corner, VIEW, Tool::Select, false), Started::Resize(_)), "no resize on a poured text");
+        // and the shape is still a text afterwards, not baked into curves
+        assert!(matches!(items[0].shape, Shape::Text(_)), "still a text");
+        // selected, it can be moved by its centre mark (the move handle) and stays a text
+        ed.selection = vec![1];
+        let centre = items[0].centre_point().unwrap();
+        assert_eq!(ed.press(&items, centre, VIEW, Tool::Select, false), Started::Move);
+        ed.drag(&mut items, [centre[0] + 10.0, centre[1]], false);
+        assert_eq!(ed.release(&items), Outcome::Moved);
+        assert!(matches!(items[0].shape, Shape::Text(_)), "still a text after moving");
     }
 
     #[test]

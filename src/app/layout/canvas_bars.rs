@@ -2,6 +2,7 @@
 //! hints floating on it.
 
 use crate::app::shortcuts::Action;
+use crate::app::toolbar_switch::ToolbarSwitch;
 use crate::app::{icon_button, icon_button_tip, App, Icon, Tip, ViewMode};
 use crate::theme::{hairline, ink};
 use crate::widgets::SlideToggle;
@@ -29,37 +30,20 @@ impl App {
                 // (the job is set up from the tool column only, as in the original: job_setup is
                 // the last entry of its tool list, 0x10011d034)
                 toolbar_group(ui, &t!("Dekoration"), |ui| {
-                    let shown = self.origin_shown();
-                    if icon_button_tip(ui, Icon::Origin, shown, Tip::new(t!("Nullpunkt"), t!("Zeigt oder versteckt das Achsenkreuz im Blatt und in der 3D-Ansicht."))).clicked() {
-                        self.set_origin_shown(!shown);
-                    }
-                    let grid = icon_button_tip(ui, Icon::Grid, self.snap_grid, Tip::new(t!("Am Raster einrasten"), t!("Punkte springen beim Zeichnen und Verschieben auf das nächste Rasterkreuz.")));
+                    self.switch_button(ui, ToolbarSwitch::Origin, Icon::Origin, Tip::new(t!("Nullpunkt"), t!("Zeigt oder versteckt das Achsenkreuz im Blatt und in der 3D-Ansicht.")));
+                    let grid = self.switch_button(ui, ToolbarSwitch::Grid, Icon::Grid, Tip::new(t!("Am Raster einrasten"), t!("Punkte springen beim Zeichnen und Verschieben auf das nächste Rasterkreuz.")));
                     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("cnccraft_grid_button"), grid.rect));
-                    if grid.clicked() {
-                        self.snap_grid = !self.snap_grid;
-                    }
-                    if icon_button_tip(ui, Icon::Dimensions, self.show_dims, Tip::new(t!("Maße anzeigen"), t!("Blaue Maße sind Constraints. Linien: blau = frei, schwarz = Länge festgelegt."))).clicked() {
-                        self.show_dims = !self.show_dims;
-                    }
-                    let rulers = self.rulers_shown();
-                    if icon_button_tip(ui, Icon::Ruler, rulers, Tip::new(t!("Lineale"), t!("Zeigt die Lineale am Rand. Ein Klick darauf legt eine Hilfslinie an, die man zum Einrasten nutzen kann."))).clicked() {
-                        self.set_rulers_shown(!rulers);
-                    }
+                    self.switch_button(ui, ToolbarSwitch::Dimensions, Icon::Dimensions, Tip::new(t!("Maße anzeigen"), t!("Blaue Maße sind Constraints. Linien: blau = frei, schwarz = Länge festgelegt.")));
+                    self.switch_button(ui, ToolbarSwitch::Rulers, Icon::Ruler, Tip::new(t!("Lineale"), t!("Zeigt die Lineale am Rand. Ein Klick darauf legt eine Hilfslinie an, die man zum Einrasten nutzen kann.")));
                 });
                 // a clear gap between groups, so they read as separate (the 4 px item spacing
                 // between the group boxes was too small to tell one group from the next)
                 ui.add_space(GROUP_GAP);
                 // the three snap policies, each its own switch (all on at once = snap to everything)
                 toolbar_group(ui, &t!("Einrasten"), |ui| {
-                    if icon_button_tip(ui, Icon::Snap, self.snap_to_geometry, Tip::new(t!("An Geometrie einrasten"), t!("Die Form rastet mit ihrer Bounding-Box auf Kanten, Ecken und Knoten anderer Formen und Gruppen ein."))).clicked() {
-                        self.snap_to_geometry = !self.snap_to_geometry;
-                    }
-                    if icon_button_tip(ui, Icon::SnapCenter, self.snap_to_center, Tip::new(t!("An Mitte einrasten"), t!("Die Mitte der Form rastet auf die Mitte einer anderen Form oder Gruppe ein."))).clicked() {
-                        self.snap_to_center = !self.snap_to_center;
-                    }
-                    if icon_button_tip(ui, Icon::SnapGap, self.snap_to_gap, Tip::new(t!("An gleichen Abstand einrasten"), t!("Die Form rastet auf den gleichen Abstand zu einem Nachbarn ein; der Abstand wird als Pfeil angezeigt."))).clicked() {
-                        self.snap_to_gap = !self.snap_to_gap;
-                    }
+                    self.switch_button(ui, ToolbarSwitch::SnapGeometry, Icon::Snap, Tip::new(t!("An Geometrie einrasten"), t!("Die Form rastet mit ihrer Bounding-Box auf Kanten, Ecken und Knoten anderer Formen und Gruppen ein.")));
+                    self.switch_button(ui, ToolbarSwitch::SnapCenter, Icon::SnapCenter, Tip::new(t!("An Mitte einrasten"), t!("Die Mitte der Form rastet auf die Mitte einer anderen Form oder Gruppe ein.")));
+                    self.switch_button(ui, ToolbarSwitch::SnapGap, Icon::SnapGap, Tip::new(t!("An gleichen Abstand einrasten"), t!("Die Form rastet auf den gleichen Abstand zu einem Nachbarn ein; der Abstand wird als Pfeil angezeigt.")));
                 });
                 ui.add_space(GROUP_GAP);
                 toolbar_group(ui, &t!("Constraints"), |ui| {
@@ -96,10 +80,22 @@ impl App {
         });
     }
 
+    /// The button of a toolbar switch: shows whether it is on, toggles it when clicked, and reports
+    /// where it is (for the script commands that click it with the visible mouse).
+    fn switch_button(&mut self, ui: &mut egui::Ui, switch: ToolbarSwitch, icon: Icon, tip: Tip) -> egui::Response {
+        let on = self.switch_on(switch);
+        let button = icon_button_tip(ui, icon, on, tip);
+        self.control_rects.insert(switch.control(), button.rect);
+        if button.clicked() {
+            self.set_switch(switch, !on);
+        }
+        button
+    }
+
     /// Whether the origin is drawn in the view that is showing: the sheet's axis cross in 2D, the
     /// zero cross in 3D (the original's "Draw Origin" setting and its overlay switch,
     /// `Toggle_Origin_On/Off`).
-    fn origin_shown(&mut self) -> bool {
+    pub(in crate::app) fn origin_shown(&mut self) -> bool {
         match self.mode {
             ViewMode::TwoD => self.sheet.switches().find(|(n, _)| *n == "Koordinatenkreuz").is_some_and(|(_, on)| *on),
             ViewMode::ThreeD => self.view_decos.switches().find(|(n, _)| *n == "Nullpunkt-Achsenkreuz").is_some_and(|(_, on)| *on),

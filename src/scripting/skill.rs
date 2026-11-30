@@ -37,6 +37,16 @@ guide_move id=$g.id offset=80           # the attached shape follows the line
 guides_lock_all",
     ),
     (
+        "Tie shapes together with dimensions",
+        "new_job width=300 height=200
+a = draw_rectangle cx=80 cy=100 width=60 height=40
+b = draw_circle cx=200 cy=100 radius=20
+text_subtitle text=\"The circle keeps 40 mm to the rectangle\"
+dimension shape1=$a.id location1=right shape2=$b.id location2=left value=40
+dimension shape1=$a.id location1=bottom_left shape2=plate location2=bottom_left value=30 axis=horizontal
+drag_shape id=$a.id left=30 top=150     # up: the circle follows, both distances hold",
+    ),
+    (
         "Use the menus and panels like a person",
         "panel_milling_open
 edit_select_all
@@ -169,7 +179,11 @@ localhost only, no sign-in; it always runs while the app is open).
   presenter clicks \"Weiter\", then shows the next — so they read a line, press Weiter, read the next.
   `wait key=space` (or `enter`, `maus_left`, `maus_right`, `button` for a \"Weiter\" button) holds the
   script until the presenter gives that input, however long they talk; the key or click does nothing
-  else. When the script starts, the main window and the teleprompter are put side by side.
+  else. While the script waits like this, the presenter may use the program themselves (draw,
+  click, type) — it is recorded, and the virtual mouse follows their mouse and shows their keys;
+  once they give the awaited input the script takes over again, and from then on their own mouse
+  and keys are held back until the next wait. When the script starts, the main window and the
+  teleprompter are put side by side.
 - `avatar show=bottom_right` (or `bottom_left`, `top_left`, `top_right`; `camera=1` for another camera)
   shows the presenter's camera picture, round and mirrored, in that corner over everything (the mouse
   too) — so it is in the recording; calling it again moves it without stopping the camera. `avatar hide` takes it away
@@ -181,6 +195,13 @@ localhost only, no sign-in; it always runs while the app is open).
 - Things must be on screen to be clicked: if a shape is outside the view, run
   `view_fit` first. `view mode=3d` shows the board in 3D; the cuts appear after `toolpath_preview`
   (the mouse opens the toolpaths panel on the right and clicks Preview).
+- `dimension` sets a distance between two shapes (or a shape and the `plate`) with the mouse, as the
+  \"D\" tool does: `shape1` is the reference, `shape2` moves until the distance holds and keeps it
+  when `shape1` is moved later. The ends are named sides (`left`, `right`, `top`, `bottom`), the
+  `center`, corners (`bottom_left` …) or a vector's `node<N>` / `segment<N>`.
+- The toolbar's switches are set with `decoration name=origin|grid|dimensions|rulers` and
+  `snap name=geometry|center|gap` (`on=false` turns one off): the mouse clicks the button, and only
+  when it is not already as asked — so a script can make sure the dimensions show before a recording.
 - Locked construction lines (`guides_lock_all`) cannot be added, moved or deleted until
   `guides_unlock_all`.
 - Read the current situation with `state` (shapes, toolpaths, selection), `guides_list` and `window`

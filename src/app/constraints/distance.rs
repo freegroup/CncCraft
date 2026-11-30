@@ -70,6 +70,8 @@ pub(super) enum LabelTarget {
     Tangent(usize),
     /// The symbol of an Envelope relation (a text poured into a shape), by index into `text_fits`.
     TextFit(usize),
+    /// The value of an offset relation, by index into `offsets`.
+    Offset(usize),
     /// A fillet radius label: shape id, path index, node index.
     Corner(u64, usize, usize),
 }
@@ -97,10 +99,23 @@ fn distance_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
 
 impl App {
     /// The shapes and, last, the material plate: what constraints look at.
-    fn with_plate(&self) -> Vec<Item> {
+    pub(super) fn with_plate(&self) -> Vec<Item> {
         let mut items = self.shapes.clone();
         items.push(constraints::plate_item(self.job.width, self.job.height));
         items
+    }
+
+    /// For a scripted dimension (`dimension …`): after each visible click, the dimension mode's picks
+    /// are set to exactly the ends the script names. The click lands on them, but where two shapes
+    /// share a spot (touching corners) the click alone could pick the other one — and a click that
+    /// picked nothing would have started a line's own length. So the picks are made certain here,
+    /// and anything that click opened is closed again.
+    pub(super) fn set_dimension_picks(&mut self, first: Option<Anchor>, second: Option<Anchor>) {
+        self.distance_edit = None;
+        if let Some(mode) = &mut self.dim_mode {
+            mode.first = first;
+            mode.second = second;
+        }
     }
 }
 
@@ -416,6 +431,7 @@ impl App {
                         LabelTarget::OnLine(i) => i < self.on_lines.len(),
                         LabelTarget::Tangent(i) => i < self.tangents.len(),
                         LabelTarget::TextFit(i) => i < self.text_fits.len(),
+                        LabelTarget::Offset(i) => i < self.offsets.len(),
                         LabelTarget::ShapeDim(id, dim) => self.shapes.iter().any(|s| s.id == id && s.bound.iter().any(|(d, _)| *d == dim)),
                         LabelTarget::Corner(..) => true,
                     };
@@ -513,13 +529,15 @@ impl App {
         let over_tangent = |p: Pos2| tangent_labels.iter().find(|(_, r)| r.contains(p)).map(|(i, _)| *i);
         let text_fit_labels = &self.text_fit_labels;
         let over_text_fit = |p: Pos2| text_fit_labels.iter().find(|(_, r)| r.contains(p)).map(|(i, _)| *i);
+        let offset_labels = &self.offset_labels;
+        let over_offset = |p: Pos2| offset_labels.iter().find(|(_, r)| r.contains(p)).map(|(i, _)| *i);
         let corner_labels = &self.corner_labels;
         let fillet_active = matches!(self.tool, DrawTool::FilletInner | DrawTool::FilletOuter);
         let over_corner = |p: Pos2| {
             if fillet_active { return None; }
             corner_labels.iter().find(|(_, _, _, r)| r.contains(p)).map(|(id, pi, ni, _)| (*id, *pi, *ni))
         };
-        if hover.and_then(over_distance).is_some() || hover.and_then(over_align).is_some() || hover.and_then(over_on_line).is_some() || hover.and_then(over_tangent).is_some() || hover.and_then(over_text_fit).is_some() || hover.and_then(over_corner).is_some() || (self.dims.is_none() && hover.and_then(over_dim).is_some()) {
+        if hover.and_then(over_distance).is_some() || hover.and_then(over_align).is_some() || hover.and_then(over_on_line).is_some() || hover.and_then(over_tangent).is_some() || hover.and_then(over_text_fit).is_some() || hover.and_then(over_offset).is_some() || hover.and_then(over_corner).is_some() || (self.dims.is_none() && hover.and_then(over_dim).is_some()) {
             ctx.set_cursor_icon(egui::CursorIcon::Grab);
         }
         // right-click on a symbol deletes the constraint
@@ -554,6 +572,11 @@ impl App {
             }
             return true;
         }
+        if let (true, Some(i)) = (right, hover.and_then(over_offset)) {
+            self.delete_offset(i);
+            self.selected_constraint = None;
+            return true;
+        }
         if let (true, Some(i)) = (right, hover.and_then(over_distance)) {
             if i < self.distances.len() {
                 self.distances.remove(i);
@@ -569,7 +592,7 @@ impl App {
             return true;
         }
         let Some(p) = pressed_at else { return false };
-        if over_distance(p).is_none() && over_dim(p).is_none() && over_align(p).is_none() && over_on_line(p).is_none() && over_tangent(p).is_none() && over_text_fit(p).is_none() && over_corner(p).is_none() {
+        if over_distance(p).is_none() && over_dim(p).is_none() && over_align(p).is_none() && over_on_line(p).is_none() && over_tangent(p).is_none() && over_text_fit(p).is_none() && over_offset(p).is_none() && over_corner(p).is_none() {
             self.selected_constraint = None;
         }
         let target = match (over_distance(p), over_align(p), over_corner(p), if self.dims.is_none() { over_dim(p) } else { None }) {
@@ -577,7 +600,7 @@ impl App {
             (None, Some(i), _, _) => LabelTarget::Align(i),
             (None, None, Some((id, pi, ni)), _) => LabelTarget::Corner(id, pi, ni),
             (None, None, None, Some((id, dim))) => LabelTarget::ShapeDim(id, dim),
-            _ => match over_on_line(p).map(LabelTarget::OnLine).or(over_tangent(p).map(LabelTarget::Tangent)).or(over_text_fit(p).map(LabelTarget::TextFit)) {
+            _ => match over_on_line(p).map(LabelTarget::OnLine).or(over_tangent(p).map(LabelTarget::Tangent)).or(over_text_fit(p).map(LabelTarget::TextFit)).or(over_offset(p).map(LabelTarget::Offset)) {
                 Some(t) => t,
                 None => return false,
             },
@@ -589,6 +612,7 @@ impl App {
             LabelTarget::OnLine(i) => self.on_line_labels.iter().find(|(n, _)| *n == i).map(|(_, r)| *r),
             LabelTarget::Tangent(i) => self.tangent_labels.iter().find(|(n, _)| *n == i).map(|(_, r)| *r),
             LabelTarget::TextFit(i) => self.text_fit_labels.iter().find(|(n, _)| *n == i).map(|(_, r)| *r),
+            LabelTarget::Offset(i) => self.offset_labels.iter().find(|(n, _)| *n == i).map(|(_, r)| *r),
             LabelTarget::Corner(id, pi, ni) => self.corner_labels.iter().find(|(i, p, n, _)| *i == id && *p == pi && *n == ni).map(|(_, _, _, r)| *r),
         }
         .unwrap_or(Rect::from_center_size(p, Vec2::splat(20.0)));
@@ -655,6 +679,9 @@ impl App {
                 self.recompute_all();
                 self.status = t!("Rundung entfernt").into();
             }
+            LabelTarget::Offset(i) => {
+                self.delete_offset(i);
+            }
             LabelTarget::Distance(_) | LabelTarget::Align(_) | LabelTarget::OnLine(_) | LabelTarget::Tangent(_) => return false,
         }
         true
@@ -676,6 +703,7 @@ impl App {
             }
             LabelTarget::ShapeDim(id, dim) => self.open_dim_label(id, dim),
             LabelTarget::Corner(id, pi, ni) => self.open_corner_edit(id, pi, ni),
+            LabelTarget::Offset(i) => self.open_offset_label(i),
             // a symbol has no value to change
             LabelTarget::Align(_) | LabelTarget::OnLine(_) | LabelTarget::Tangent(_) | LabelTarget::TextFit(_) => {}
         }

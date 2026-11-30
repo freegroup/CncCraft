@@ -64,6 +64,12 @@ impl App {
             if s.fitted.as_ref() != poured {
                 s.fitted = poured.cloned();
             }
+            // a poured text is driven by its outline: selectable and movable, but not resized (that
+            // would bake it into curves). Only texts are touched here — other shapes' resizability
+            // belongs to their own owners (an offset ghost to sync_offsets), so the two never fight.
+            if matches!(s.shape, Shape::Text(_)) {
+                s.resizable = s.fitted.is_none();
+            }
         }
         self.text_fit_cache = next;
         if changed {
@@ -106,14 +112,16 @@ impl App {
         }
     }
 
-    /// The topmost shape under `m` that could be picked as the outline (not the text itself): on
-    /// its line, or anywhere inside it.
+    /// The topmost shape under `m` that could be picked as the outline (not the text itself). Both
+    /// an ordinary shape and an offset ghost are allowed — a ghost is a real closed outline, so a
+    /// text may be poured into it too; whichever is under the pointer wins, its stroke first (so a
+    /// click on the source takes the source, a click on the ghost takes the ghost).
     fn text_fit_candidate(&self, m: Pt, text: u64) -> Option<usize> {
         let tol = PICK_PX / self.zoom as f64;
-        (0..self.shapes.len()).rev().find(|&i| {
-            let s = &self.shapes[i];
-            s.id != text && !s.hidden && !s.frozen && (s.hit(m, tol) || s.contains(m))
-        })
+        let pickable = |s: &shape_edit::Item| s.id != text && !s.hidden && !s.frozen;
+        // prefer the shape whose stroke is under the pointer (topmost first); only if none is on a
+        // line fall back to the topmost whose area contains the pointer
+        (0..self.shapes.len()).rev().find(|&i| pickable(&self.shapes[i]) && self.shapes[i].hit(m, tol)).or_else(|| (0..self.shapes.len()).rev().find(|&i| pickable(&self.shapes[i]) && self.shapes[i].contains(m)))
     }
 
     /// A click while picking: a closed outline becomes the text's envelope; anything else is

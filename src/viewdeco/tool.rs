@@ -75,8 +75,18 @@ impl ViewDecoration for CutterOverlay {
                 hemisphere(&mut m, proj, tip, r, STEEL);
             }
             ToolKind::VBit | ToolKind::Drill => {
-                let cone_top = [tip[0], tip[1], tip[2] + flute_h];
+                // the cone rises from the point to the full radius over the height the tool's
+                // included angle gives (r / tan(half-angle)), as the carve itself uses (sim.rs).
+                // `r * 3` made it far too tall and slender — a needle sticking out of the tip.
+                let half = (tool.angle.max(1.0) / 2.0).to_radians();
+                let cone_h = (r / (half.tan().max(1e-3)) as f32).clamp(0.5, flute_h);
+                let cone_top = [tip[0], tip[1], tip[2] + cone_h];
                 cone(&mut m, proj, tip, cone_top, r, STEEL);
+                // above the cone, the shaft carries on up to where the flute body ends (the cone's
+                // open top edge and the cylinder's base share the radius, so they meet seamlessly)
+                if cone_h < flute_h {
+                    cylinder(&mut m, proj, cone_top, r, flute_h - cone_h, STEEL);
+                }
             }
         }
 

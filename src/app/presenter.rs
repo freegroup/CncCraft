@@ -210,6 +210,9 @@ pub(super) struct Presenter {
     /// A script started from the script window is playing: when it ends, its text and wait go.
     /// (An agent's own `teleprompt`/`wait key` over MCP, without a script, is left alone.)
     in_run: bool,
+    /// The presenter's own hand drives the main window (the script waits for them); see
+    /// [`App::route_input`].
+    pub hand: bool,
     /// The presenter's camera picture, while shown.
     pub avatar: Option<Avatar>,
 }
@@ -302,6 +305,41 @@ impl Presenter {
 }
 
 impl App {
+    /// Who drives the main window this frame, decided before any widget sees the input.
+    ///
+    /// - While a script (or an agent) **waits for the presenter** (`wait key=…`, a held `teleprompt`),
+    ///   their hand does: their mouse, clicks and keys reach the app as usual — they can show
+    ///   things themselves — and the virtual cursor follows their mouse, so the recording shows it.
+    ///   Only the awaited input itself is taken out (by [`Presenter::filter_input`], before this).
+    /// - The rest of a playing script's run, **the script does**: the person's own input is held
+    ///   back, so their mouse can't pull the pointer away between the cursor's press and release.
+    ///   A button they still held when the script took over is let go first.
+    ///
+    /// Returns whether the hand drives (then the cursor plays no steps this frame).
+    pub(super) fn route_input(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) -> bool {
+        let hand = self.presenter.waiting.is_some() && !self.demo.busy() && !self.script_busy();
+        if hand {
+            self.presenter.hand = true;
+            self.demo.follow(raw, ctx.wants_keyboard_input());
+            return true;
+        }
+        let release = if std::mem::take(&mut self.presenter.hand) { self.demo.take_over() } else { None };
+        if self.script_playing() {
+            raw.events.retain(|e| !super::demo::is_hand_input(e));
+        }
+        raw.events.extend(release);
+        false
+    }
+
+    /// While the presenter's hand drives, the virtual cursor is their pointer: the system's arrow is
+    /// hidden over the main window so only one shows (a resize or text pointer the app asked for
+    /// stays). Called after the frame's widgets.
+    pub(super) fn hand_pointer(&self, ctx: &egui::Context) {
+        if self.presenter.hand && ctx.output(|o| o.cursor_icon) == egui::CursorIcon::Default {
+            ctx.set_cursor_icon(egui::CursorIcon::None);
+        }
+    }
+
     /// Each frame: when the script that was playing has ended (finished, failed or stopped), take
     /// its teleprompter text and any wait off — nothing is left waiting for a script that is gone.
     pub(super) fn drive_presenter(&mut self) {

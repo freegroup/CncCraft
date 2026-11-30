@@ -438,9 +438,11 @@ fn param_hint(p: &ParamInfo) -> String {
     }
 }
 
-/// Whether a parameter takes shape or line ids (so earlier results are offered for it).
+/// Whether a parameter takes shape or line ids (so earlier results are offered for it): also the
+/// numbered shapes of a command between two (`shape1`, `shape2` of `dimension`).
 fn takes_ids(p: &ParamInfo) -> bool {
-    p.kind == "array" || p.name == "id" || p.name.ends_with("_id") || p.name.ends_with("_ids")
+    let numbered_shape = p.name.strip_prefix("shape").is_some_and(|n| n.parse::<u32>().is_ok());
+    p.kind == "array" || p.name == "id" || p.name.ends_with("_id") || p.name.ends_with("_ids") || numbered_shape
 }
 
 /// Where a comment starts in `line` (its `#`, or the first `/` of `//`), outside quotes.

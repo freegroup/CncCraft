@@ -10,8 +10,6 @@ use shape_edit::Flip;
 pub(in crate::app) enum ToolForm {
     /// Move and size the selection by numbers (the selected shape's properties).
     Transform,
-    /// Offset (expand or shrink) the selected vectors.
-    Offset,
     /// The distance for welding loose ends together (the Join operation).
     Join,
     /// The radius of the corner tools (rounded corners and ears); shown while one of them is on.
@@ -216,7 +214,7 @@ impl App {
         let active = group.iter().copied().find(|&icon| match icon {
             Icon::Draw(t) => self.tool == t && t != DrawTool::Select,
             Icon::Transform => self.tool_form == Some(ToolForm::Transform),
-            Icon::Offset => self.tool_form == Some(ToolForm::Offset),
+            Icon::Offset => self.offset_mode(),
             _ => false,
         });
         active.unwrap_or(group[self.tool_choice[g].min(group.len() - 1)])
@@ -266,7 +264,7 @@ impl App {
             // not even Select, which the mode holds under the hood — shows as active meanwhile
             Icon::Draw(t) => (self.tool == t && !self.picking_mode(), true),
             Icon::Transform => (self.tool_form == Some(ToolForm::Transform), true),
-            Icon::Offset => (self.tool_form == Some(ToolForm::Offset), true),
+            Icon::Offset => (self.offset_mode(), true),
             Icon::Array => (false, self.edit.selection.len() == 1),
             Icon::Union | Icon::Subtract | Icon::Intersect => (false, self.edit.selection.len() >= 2),
             Icon::Join => (self.tool_form == Some(ToolForm::Join), self.edit.selection.len() >= 2),
@@ -303,11 +301,16 @@ impl App {
                 self.vops.picked = None;
                 self.mode = ViewMode::TwoD;
             }
-            Icon::Transform | Icon::Offset => {
-                let form = if icon == Icon::Transform { ToolForm::Transform } else { ToolForm::Offset };
+            Icon::Transform => {
+                let form = ToolForm::Transform;
                 self.tool_form = if self.tool_form == Some(form) { None } else { Some(form) };
                 self.tool = DrawTool::Select;
                 self.mode = ViewMode::TwoD;
+            }
+            Icon::Offset => {
+                // Offset is now a constraint tool like D: it opens no panel, only a +/− value field
+                self.tool_form = None;
+                self.toggle_offset_mode();
             }
             Icon::Array => {
                 self.tool = DrawTool::Select;
@@ -346,7 +349,6 @@ impl App {
             ui.horizontal(|ui| {
                 let title = match form {
                     ToolForm::Transform => t!("Eigenschaften"),
-                    ToolForm::Offset => t!("Versatz"),
                     ToolForm::Join => t!("Zusammenfügen"),
                     ToolForm::Corner => t!("Abrunden"),
                 };
@@ -379,24 +381,6 @@ impl App {
                             self.tool_form = None;
                         }
                     });
-                }
-                ToolForm::Offset => {
-                    ui.horizontal(|ui| {
-                        ui.label(t!("Abstand"));
-                        ui.add(egui::DragValue::new(&mut self.offset_dist).range(0.1..=500.0).speed(0.1).suffix(" mm"));
-                    });
-                    ui.horizontal(|ui| {
-                        ui.radio_value(&mut self.offset_outside, true, t!("Außen"));
-                        ui.radio_value(&mut self.offset_outside, false, t!("Innen"));
-                    });
-                    ui.add_space(6.0);
-                    let any = !self.edit.selection.is_empty();
-                    if ui.add_enabled(any, egui::Button::new(t!("Versetzen")).min_size(Vec2::new(100.0, 24.0))).clicked() {
-                        self.offset_selection();
-                    }
-                    if !any {
-                        ui.label(egui::RichText::new(t!("Erst die Vektoren auswählen.")).color(muted()));
-                    }
                 }
             }
         });

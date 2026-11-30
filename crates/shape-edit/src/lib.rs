@@ -30,6 +30,7 @@ pub mod forms;
 pub mod geometry;
 mod handles;
 mod item;
+pub mod offset;
 pub mod ops;
 pub mod region;
 pub mod snap;
@@ -42,6 +43,7 @@ pub use forms::{Arc, Circle, Compound, Dim, DimLine, Draw, Ellipse, Flip, Form, 
 pub use geometry::Contour;
 pub use handles::{anchor_for, handle_at, handle_point, selection_bounds, Handle};
 pub use item::{can_group, group_items, ungroup_items, Item, Source};
+pub use offset::Offset;
 pub use region::{Region, Ring};
 pub use snap::{snap_angle, GapGuide, MoveSnap, SnapKind, SnapPolicies, Snapping};
 pub use vars::{Resolved, VarEvent, Variable, Variables};
@@ -61,6 +63,12 @@ pub enum SelectionStyle {
     /// with a handle on every node, no box. A node drags freely, a segment drags parallel to itself
     /// (both its nodes move across it, never along it), the centre mark moves the whole.
     Polyline,
+    /// A shape whose outline is produced by a relation to another shape (a text poured into an
+    /// outline — "Envelope"): a box in marching dashes with its centre move handle, but no resize
+    /// handles and no node editing. It can be selected and moved; its shape is changed only by
+    /// changing what drives it, or by letting the relation go. Editing it directly would turn it
+    /// into plain curves and lose what it is.
+    Driven,
 }
 
 /// A point in world coordinates (millimetres, X right, Y up).

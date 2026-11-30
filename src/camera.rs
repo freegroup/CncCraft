@@ -18,6 +18,20 @@ use std::time::{Duration, Instant};
 pub const PICTURE_SIZE: usize = 360;
 /// How long the feed waits for the person to answer the system's camera permission question.
 const PERMISSION_PATIENCE: Duration = Duration::from_secs(120);
+/// How long an opened camera may take for its first picture before it is reported as giving none
+/// (a camera wakes up in a second or two; one that sends nothing would otherwise show "starting"
+/// for ever).
+const FIRST_PICTURE_PATIENCE: Duration = Duration::from_secs(8);
+
+/// The picture formats a camera's frames can reach the avatar in, on this system. On macOS only
+/// YUYV: the camera binding hands AVFoundation the format as the output's pixel type, and macOS
+/// converts any camera's own format (`2vuy`, `420v` …) into YUYV — but it has no pixel type for
+/// MJPEG, so a camera opened in MJPEG (the full-HD mode of many USB webcams, e.g. a Logitech C920)
+/// would never send a single frame. Elsewhere every format the RGB decoder reads.
+#[cfg(target_os = "macos")]
+const USABLE_FORMATS: &[nokhwa::utils::FrameFormat] = &[nokhwa::utils::FrameFormat::YUYV];
+#[cfg(not(target_os = "macos"))]
+const USABLE_FORMATS: &[nokhwa::utils::FrameFormat] = <nokhwa::pixel_format::RgbFormat as nokhwa::FormatDecoder>::FORMATS;
 
 /// What the camera is doing.
 #[derive(Clone)]
@@ -48,6 +62,10 @@ impl Trouble {
 pub struct CameraFeed {
     state: Arc<Mutex<FeedState>>,
     stop: Arc<AtomicBool>,
+    /// Since when the camera has been streaming, and in which format (for the message when no
+    /// picture comes).
+    streaming: Arc<Mutex<Option<(Instant, String)>>>,
+    index: u32,
 }
 
 impl CameraFeed {
@@ -56,23 +74,34 @@ impl CameraFeed {
     pub fn start(ctx: egui::Context, index: u32) -> CameraFeed {
         let state = Arc::new(Mutex::new(FeedState::Starting));
         let stop = Arc::new(AtomicBool::new(false));
-        let (state_t, stop_t) = (state.clone(), stop.clone());
+        let streaming = Arc::new(Mutex::new(None));
+        let (state_t, stop_t, streaming_t) = (state.clone(), stop.clone(), streaming.clone());
         let _ = std::thread::Builder::new()
             .name("camera".into())
             .spawn(move || {
-                if let Err(trouble) = run(&state_t, &stop_t, &ctx, index) {
+                if let Err(trouble) = run(&state_t, &stop_t, &streaming_t, &ctx, index) {
                     if let Ok(mut s) = state_t.lock() {
                         *s = FeedState::Failed(trouble);
                     }
                     ctx.request_repaint();
                 }
             });
-        CameraFeed { state, stop }
+        CameraFeed { state, stop, streaming, index }
     }
 
-    /// What the camera is doing now.
+    /// What the camera is doing now. A camera that streams but has sent no picture for
+    /// [`FIRST_PICTURE_PATIENCE`] is reported as giving none (the thread may still be waiting on
+    /// it: a picture that comes after all shows then).
     pub fn state(&self) -> FeedState {
-        self.state.lock().map(|s| s.clone()).unwrap_or_else(|_| FeedState::Failed(Trouble::new(t!("Fehler"), t!("Der Zustand der Kamera ging verloren"))))
+        let state = self.state.lock().map(|s| s.clone()).unwrap_or_else(|_| FeedState::Failed(Trouble::new(t!("Fehler"), t!("Der Zustand der Kamera ging verloren"))));
+        if matches!(state, FeedState::Starting) {
+            if let Some((since, format)) = self.streaming.lock().ok().and_then(|s| s.clone()) {
+                if since.elapsed() > FIRST_PICTURE_PATIENCE {
+                    return FeedState::Failed(no_picture(self.index, &format));
+                }
+            }
+        }
+        state
     }
 }
 
@@ -85,7 +114,7 @@ impl Drop for CameraFeed {
 }
 
 /// The camera thread: permission, open, then picture after picture until told to stop.
-fn run(state: &Mutex<FeedState>, stop: &AtomicBool, ctx: &egui::Context, index: u32) -> Result<(), Trouble> {
+fn run(state: &Mutex<FeedState>, stop: &AtomicBool, streaming: &Mutex<Option<(Instant, String)>>, ctx: &egui::Context, index: u32) -> Result<(), Trouble> {
     use nokhwa::pixel_format::RgbFormat;
     use nokhwa::utils::{ApiBackend, CameraIndex, RequestedFormat, RequestedFormatType};
 
@@ -100,10 +129,21 @@ fn run(state: &Mutex<FeedState>, stop: &AtomicBool, ctx: &egui::Context, index: 
             return Err(Trouble::new(t!("nicht gefunden"), t!("Kamera %{index} gibt es nicht. Vorhanden: %{list}", index = index, list = if names.is_empty() { t!("keine") } else { names.join(", ") })));
         }
     }
-    // the sharpest picture the camera gives at 30 frames a second; any format it has, failing that
-    let open = |kind| nokhwa::Camera::new(CameraIndex::Index(index), RequestedFormat::new::<RgbFormat>(kind));
-    let mut camera = open(RequestedFormatType::HighestFrameRate(30)).or_else(|_| open(RequestedFormatType::AbsoluteHighestFrameRate)).map_err(|e| open_trouble(index, &e.to_string()))?;
+    // the format is chosen first, from what the camera can really be set to, and the camera opened
+    // in exactly that one (nokhwa's own choices ignore which formats can arrive — on a Mac it picked
+    // MJPEG — or pick a frame rate the camera can't be set to)
+    let offered = offered_formats(index)?;
+    let chosen = choose_format(&offered, USABLE_FORMATS).ok_or_else(|| {
+        let list: Vec<String> = offered.iter().map(|f| f.to_string()).collect();
+        Trouble::new(t!("nicht geöffnet"), t!("Kamera %{index} bietet kein Bildformat an, das sich hier lesen lässt (%{list})", index = index, list = list.join(", ")))
+    })?;
+    let mut camera = nokhwa::Camera::new(CameraIndex::Index(index), RequestedFormat::with_formats(RequestedFormatType::Exact(chosen), USABLE_FORMATS)).map_err(|e| open_trouble(index, &format!("{chosen}: {e}")))?;
     camera.open_stream().map_err(|e| open_trouble(index, &e.to_string()))?;
+    if let Ok(mut s) = streaming.lock() {
+        *s = Some((Instant::now(), camera.camera_format().to_string()));
+    }
+    // the window looks again once the patience is up, to say so if no picture came
+    ctx.request_repaint_after(FIRST_PICTURE_PATIENCE + Duration::from_millis(200));
     let mut rgb = Vec::new();
     let mut number = 0u64;
     while !stop.load(Ordering::Relaxed) {
@@ -126,6 +166,83 @@ fn run(state: &Mutex<FeedState>, stop: &AtomicBool, ctx: &egui::Context, index: 
     }
     let _ = camera.stop_stream();
     Ok(())
+}
+
+/// The formats camera `index` can be set to. On macOS they are read from the camera's own format
+/// list (reading it does not switch the camera on) and passed through [`settable_formats`].
+#[cfg(target_os = "macos")]
+fn offered_formats(index: u32) -> Result<Vec<nokhwa::utils::CameraFormat>, Trouble> {
+    use nokhwa::utils::CameraIndex;
+    let device = nokhwa_bindings_macos::AVCaptureDevice::new(&CameraIndex::Index(index)).map_err(|e| open_trouble(index, &e.to_string()))?;
+    let formats = device.supported_formats_raw().map_err(|e| open_trouble(index, &e.to_string()))?;
+    let listed: Vec<ListedFormat> = formats.iter().map(|f| ListedFormat { width: f.resolution.width as u32, height: f.resolution.height as u32, fourcc: f.fourcc, rates: f.fps_list.clone() }).collect();
+    Ok(settable_formats(&listed))
+}
+
+/// The formats camera `index` offers, as its backend lists them (opened for the question only, in
+/// any readable format, and let go again).
+#[cfg(not(target_os = "macos"))]
+fn offered_formats(index: u32) -> Result<Vec<nokhwa::utils::CameraFormat>, Trouble> {
+    use nokhwa::utils::{CameraIndex, RequestedFormat, RequestedFormatType};
+    let mut probe = nokhwa::Camera::new(CameraIndex::Index(index), RequestedFormat::with_formats(RequestedFormatType::None, USABLE_FORMATS)).map_err(|e| open_trouble(index, &e.to_string()))?;
+    probe.compatible_camera_formats().map_err(|e| open_trouble(index, &e.to_string()))
+}
+
+/// One entry of a Mac camera's format list: its size, pixel format and the frame rates its ranges
+/// list.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+struct ListedFormat {
+    width: u32,
+    height: u32,
+    fourcc: nokhwa::utils::FrameFormat,
+    rates: Vec<f64>,
+}
+
+/// What a Mac camera can really be set to, from its format list. The macOS binding sets a camera by
+/// size and frame rate alone: it takes the **last** entry of that size, and only a rate that is the
+/// **top** of one of its ranges (the list also carries each range's bottom). A webcam like the C920
+/// lists every size twice — once up to 30 frames a second, then again slower (1280 × 720 only up to
+/// 10) — and asking for 30 there switched it to the slow entry with the fast entry's rate, after which
+/// it sent nothing. So each size is offered once, at the top rate of its last entry.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn settable_formats(listed: &[ListedFormat]) -> Vec<nokhwa::utils::CameraFormat> {
+    use nokhwa::utils::{CameraFormat, Resolution};
+    let mut out: Vec<CameraFormat> = Vec::new();
+    for (i, f) in listed.iter().enumerate() {
+        let last_of_its_size = !listed[i + 1..].iter().any(|g| (g.width, g.height) == (f.width, f.height));
+        let top = f.rates.iter().copied().filter(|r| r.is_finite()).fold(0.0_f64, f64::max) as u32;
+        if last_of_its_size && top > 0 {
+            out.push(CameraFormat::new(Resolution::new(f.width, f.height), f.fourcc, top));
+        }
+    }
+    out
+}
+
+/// The format the avatar is taken in, from those the camera `offered`: one whose frames can arrive
+/// (`usable`), at a smooth frame rate (24 to 60 a second, nearest 30), as sharp as needed but not
+/// more — the largest up to 1280 × 720, the avatar is small and every pixel is converted; failing a
+/// smooth one, the fastest. `None` when none is usable. A full 25 or more frames a second goes before
+/// size.
+fn choose_format(offered: &[nokhwa::utils::CameraFormat], usable: &[nokhwa::utils::FrameFormat]) -> Option<nokhwa::utils::CameraFormat> {
+    const SHARP_ENOUGH: i64 = 1280 * 720;
+    // larger is better up to the cap, smaller is better above it (and any under the cap beats any over)
+    let size = |f: &nokhwa::utils::CameraFormat| {
+        let area = f.width() as i64 * f.height() as i64;
+        if area <= SHARP_ENOUGH { (1, area) } else { (0, -area) }
+    };
+    let candidates = offered.iter().filter(|f| usable.contains(&f.format()));
+    let smooth = |f: &&nokhwa::utils::CameraFormat| (24..=60).contains(&f.frame_rate());
+    if candidates.clone().any(|f| smooth(&f)) {
+        // a full 25+ frames a second first (24 looks jerky beside the cursor), then the size
+        candidates.filter(smooth).max_by_key(|f| (f.frame_rate() >= 25, size(f), -(f.frame_rate() as i64 - 30).abs())).copied()
+    } else {
+        candidates.max_by_key(|f| (f.frame_rate(), size(f))).copied()
+    }
+}
+
+/// An opened camera that sent no picture.
+fn no_picture(index: u32, format: &str) -> Trouble {
+    Trouble::new(t!("kein Bild"), t!("Kamera %{index} ist an, liefert aber kein Bild (%{format}). Steck sie ab und wieder an, oder probiere eine andere Kamera-Nummer.", index = index, format = format))
 }
 
 /// Why a camera that is allowed would not open: in use by another program (macOS refuses the lock on
@@ -349,6 +466,59 @@ mod tests {
         let gone = open_trouble(1, "device not found");
         assert_ne!(in_use.short, gone.short);
         assert!(gone.why.contains("device not found"), "the plain case carries the raw reason: {}", gone.why);
+    }
+
+    #[test]
+    fn the_avatar_takes_a_smooth_readable_format_not_the_largest() {
+        use nokhwa::utils::{CameraFormat, FrameFormat::*, Resolution};
+        let f = |w, h, format, fps| CameraFormat::new(Resolution::new(w, h), format, fps);
+        // a webcam like the C920 on a Mac: full HD at 30 only as MJPEG (which never arrives there),
+        // YUYV at 30 only small
+        let c920 = [f(1920, 1080, MJPEG, 30), f(1280, 720, MJPEG, 30), f(1920, 1080, YUYV, 5), f(1280, 720, YUYV, 10), f(960, 720, YUYV, 15), f(640, 480, YUYV, 30), f(320, 240, YUYV, 30)];
+        assert_eq!(choose_format(&c920, &[YUYV]), Some(f(640, 480, YUYV, 30)), "the readable one at 30, the sharpest of those");
+        // where MJPEG can be read, its 720p is sharp enough and smooth; full HD is more than needed
+        assert_eq!(choose_format(&c920, &[YUYV, MJPEG]), Some(f(1280, 720, MJPEG, 30)));
+        // only slow formats: the fastest
+        let slow = [f(1920, 1080, YUYV, 5), f(1280, 720, YUYV, 10)];
+        assert_eq!(choose_format(&slow, &[YUYV]), Some(f(1280, 720, YUYV, 10)));
+        // only full HD and more: the smallest of those
+        let big = [f(3840, 2160, YUYV, 30), f(1920, 1080, YUYV, 30)];
+        assert_eq!(choose_format(&big, &[YUYV]), Some(f(1920, 1080, YUYV, 30)));
+        assert_eq!(choose_format(&c920, &[GRAY]), None, "nothing readable");
+    }
+
+    #[test]
+    fn a_size_is_offered_once_at_the_top_rate_of_its_last_entry() {
+        use nokhwa::utils::{CameraFormat, FrameFormat::YUYV, Resolution};
+        let entry = |width, height, rates: &[f64]| ListedFormat { width, height, fourcc: YUYV, rates: rates.to_vec() };
+        let fast = [5.0, 7.5, 10.0, 15.0, 20.0, 24.0, 30.000_03];
+        // as the C920 lists them: each size twice, the second slower
+        let c920 = [entry(640, 480, &fast), entry(640, 480, &fast), entry(800, 600, &fast), entry(800, 600, &[5.0, 7.5, 10.0, 15.0, 20.0, 24.0]), entry(1280, 720, &fast), entry(1280, 720, &[5.0, 7.5, 10.0])];
+        let f = |w, h, fps| CameraFormat::new(Resolution::new(w, h), YUYV, fps);
+        assert_eq!(settable_formats(&c920), vec![f(640, 480, 30), f(800, 600, 24), f(1280, 720, 10)]);
+        // and the avatar takes the one that really runs at 30
+        assert_eq!(choose_format(&settable_formats(&c920), &[YUYV]), Some(f(640, 480, 30)));
+        // the FaceTime camera: one entry a size, a range 15–30 (only 30 can be set)
+        assert_eq!(settable_formats(&[entry(1280, 720, &[15.0, 30.0])]), vec![f(1280, 720, 30)]);
+        // 29.97 (older Apple cameras) is set as 29, which the binding accepts (within one)
+        assert_eq!(settable_formats(&[entry(640, 480, &[29.970_000_03])]), vec![f(640, 480, 29)]);
+        assert!(settable_formats(&[entry(640, 480, &[])]).is_empty());
+    }
+
+    /// On this computer, without switching any camera on (only their format lists are read): what
+    /// each camera offers and which format the avatar would take. Run by hand:
+    /// `cargo test cameras_here -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    #[cfg(target_os = "macos")]
+    fn cameras_here() {
+        let cameras = nokhwa::query(nokhwa::utils::ApiBackend::Auto).unwrap_or_default();
+        for (i, c) in cameras.iter().enumerate() {
+            let offered = offered_formats(i as u32);
+            let chosen = offered.as_ref().ok().and_then(|o| choose_format(o, USABLE_FORMATS));
+            println!("{i} {}: {} formats, chosen {chosen:?}", c.human_name(), offered.as_ref().map_or(0, |o| o.len()));
+            assert!(chosen.is_some(), "camera {i} has a format for the avatar: {:?}", offered.map(|o| o.iter().map(|f| f.to_string()).collect::<Vec<_>>()));
+        }
     }
 
     #[test]

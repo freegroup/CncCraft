@@ -27,6 +27,7 @@ mod demo_window;
 mod double_click;
 mod drag;
 mod catalog_command;
+mod dimension;
 mod drag_shape;
 mod draw_circle;
 mod draw_ellipse;
@@ -60,6 +61,7 @@ mod state;
 mod teleprompt;
 mod text_fit;
 mod text_overlay;
+mod toolbar_switch;
 mod type_text;
 mod view;
 mod wait;
@@ -88,6 +90,7 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(delete_shapes::DeleteShapes),
         Box::new(select::Select),
         Box::new(set_variable::SetVariable),
+        Box::new(dimension::Dimension),
         Box::new(add_toolpath::AddToolpath),
         Box::new(delete_toolpath::DeleteToolpath),
         // construction lines (ruler guides)
@@ -101,6 +104,9 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(save_project::SaveProject),
         Box::new(export_gcode::ExportGcode),
         Box::new(view::View),
+        // the toolbar's switches over the drawing, clicked with the visible mouse
+        Box::new(toolbar_switch::ToolbarSwitchTool { group: crate::app::toolbar_switch::SwitchGroup::Decoration }),
+        Box::new(toolbar_switch::ToolbarSwitchTool { group: crate::app::toolbar_switch::SwitchGroup::Snap }),
         // the side panels, opened and closed by clicking their fold buttons
         Box::new(panel::Panel { name: "panel_tools_open", panel: "tools", open: true }),
         Box::new(panel::Panel { name: "panel_tools_close", panel: "tools", open: false }),

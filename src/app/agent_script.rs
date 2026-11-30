@@ -84,6 +84,26 @@ impl Script {
         self
     }
 
+    /// Press and release `key` (shown on the keycaps) — a tool's shortcut, such as D for dimensioning.
+    pub(crate) fn key(mut self, key: egui::Key) -> Script {
+        self.steps.push(ScriptStep::Cursor(vec![Step::Key(key, egui::Modifiers::default()), Step::Wait(6)]));
+        self
+    }
+
+    /// Type `text` into the field that has the keyboard focus, replacing what it holds (select all
+    /// first), then Enter. For a field that opened by itself and took the focus (a dimension's value).
+    pub(crate) fn type_replacing(mut self, text: String) -> Script {
+        let select_all = egui::Modifiers { command: true, ..Default::default() };
+        self.steps.push(ScriptStep::Cursor(vec![Step::Key(egui::Key::A, select_all), Step::Wait(2), Step::Type(text), Step::Wait(4), Step::Key(egui::Key::Enter, egui::Modifiers::default()), Step::Wait(6)]));
+        self
+    }
+
+    /// Press Enter (takes what a focused field holds), shown on the keycaps.
+    pub(crate) fn enter(mut self) -> Script {
+        self.steps.push(ScriptStep::Cursor(vec![Step::Key(egui::Key::Enter, egui::Modifiers::default()), Step::Wait(6)]));
+        self
+    }
+
     /// Press Escape (clears the selection / cancels the current mode), shown on the keycaps.
     pub(crate) fn escape(mut self) -> Script {
         self.steps.push(ScriptStep::Cursor(vec![Step::Key(egui::Key::Escape, egui::Modifiers::default()), Step::Wait(3)]));
@@ -135,6 +155,22 @@ impl App {
     pub(crate) fn run_script(&mut self, script: Script) {
         self.demo.on = true;
         self.agent_script.steps.extend(script.steps);
+    }
+
+    /// From inside a playing script's action: play `script` next, before the steps still queued —
+    /// for a gesture only known once the earlier ones have played (leave a mode only if it is on).
+    pub(super) fn run_script_next(&mut self, script: Script) {
+        self.demo.on = true;
+        for step in script.steps.into_iter().rev() {
+            self.agent_script.steps.push_front(step);
+        }
+    }
+
+    /// From inside a playing script's action: something did not come out as the script expects, so
+    /// the rest is dropped (rather than clicking on in the wrong state) and the status line says why.
+    pub(super) fn abort_script(&mut self, why: impl Into<String>) {
+        self.agent_script.steps.clear();
+        self.status = why.into();
     }
 
     /// Whether a script is still playing (its own steps, or a cursor gesture it started).

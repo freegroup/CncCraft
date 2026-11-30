@@ -113,7 +113,39 @@ impl Anchor {
             Anchor::Point(id, _) | Anchor::Edge(id, _) => id,
         }
     }
+
+    /// The anchor called `name` on shape `id`, as a script names it: the box sides `left`, `right`,
+    /// `top`, `bottom` (lines), the `center`, the box corners `bottom_left`, `bottom_right`,
+    /// `top_right`, `top_left` (points), and on a vector its nodes `node1`, `node2` … and segments
+    /// `segment1`, `segment2` … (counted from 1). `None` for an unknown name.
+    pub fn named(id: u64, name: &str) -> Option<Anchor> {
+        let name = name.trim().to_ascii_lowercase();
+        let numbered = |prefix: &str| name.strip_prefix(prefix).and_then(|n| n.parse::<usize>().ok()).filter(|&n| n >= 1);
+        Some(match name.as_str() {
+            "bottom" => Anchor::Edge(id, 0),
+            "right" => Anchor::Edge(id, 1),
+            "top" => Anchor::Edge(id, 2),
+            "left" => Anchor::Edge(id, 3),
+            "bottom_left" => Anchor::Point(id, 0),
+            "bottom_right" => Anchor::Point(id, 1),
+            "top_right" => Anchor::Point(id, 2),
+            "top_left" => Anchor::Point(id, 3),
+            "center" => Anchor::Point(id, 4),
+            _ => {
+                if let Some(n) = numbered("node") {
+                    Anchor::Point(id, 4 + n)
+                } else if let Some(n) = numbered("segment") {
+                    Anchor::Edge(id, 3 + n)
+                } else {
+                    return None;
+                }
+            }
+        })
+    }
 }
+
+/// The fixed anchor names [`Anchor::named`] takes (besides `node<N>` and `segment<N>`).
+pub const ANCHOR_NAMES: [&str; 9] = ["left", "right", "top", "bottom", "center", "bottom_left", "bottom_right", "top_right", "top_left"];
 
 /// A distance that must hold: `from` is the reference, the shape of `to` moves to keep it.
 /// The value is text (a number, a formula or variables) and is worked out by the caller.
@@ -270,6 +302,56 @@ pub fn axis_for_placement(a: Pt, b: Pt, at: Pt) -> Axis {
         (true, false) => Axis::Horizontal,
         (false, true) => Axis::Vertical,
         _ => Axis::Aligned,
+    }
+}
+
+/// Where a click picks `anchor` (world): a point on itself, a line at its middle. `None` when the
+/// shape is gone or has no such point or line.
+pub fn anchor_spot(items: &[Item], anchor: Anchor) -> Option<Pt> {
+    let it = find(items, anchor.shape())?;
+    match anchor {
+        Anchor::Point(_, k) => point_of(it, k),
+        Anchor::Edge(_, k) => edge_of(it, k).map(|(a, b)| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]),
+    }
+}
+
+/// Whether a person can pick `anchor` in the dimension mode, or why not (for a message): the shape
+/// is there, shown and not locked, it has that point or line, and an open vector offers only its
+/// own segments, not the sides of its box (as [`pick`] does).
+pub fn pickable(items: &[Item], anchor: Anchor) -> Result<(), String> {
+    let id = anchor.shape();
+    let it = find(items, id).ok_or_else(|| format!("no shape with id {id}"))?;
+    if it.hidden || it.frozen {
+        return Err(format!("shape {id} is hidden or locked"));
+    }
+    match anchor {
+        Anchor::Point(_, k) if k < point_count(it) && point_of(it, k).is_some() => Ok(()),
+        Anchor::Point(..) => Err(format!("shape {id} has no such point (a node number past its last node?)")),
+        Anchor::Edge(_, k) if k < 4 && it.selection_style() == crate::SelectionStyle::Polyline => {
+            Err(format!("shape {id} is an open line: it has no sides, only its segments (segment1, segment2 …)"))
+        }
+        Anchor::Edge(_, k) if edge_of(it, k).is_some() => Ok(()),
+        Anchor::Edge(..) => Err(format!("shape {id} has no such line (a segment number past its last segment?)")),
+    }
+}
+
+/// Where to place a dimension between the measured ends `m`, `off` away from what it measures
+/// (`flip`: on the other side). Between two `points` the place decides the axis (see
+/// [`axis_for_placement`]), so it is chosen to give `axis`: above (below) them for horizontal,
+/// right (left) of them for vertical, diagonally off both for straight. A dimension at a line is
+/// placed beside the middle, across the measuring direction.
+pub fn placement_for(m: &Measured, axis: Axis, points: bool, off: f64, flip: bool) -> Pt {
+    let (a, b) = (m.a, m.b);
+    let mid = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+    let (x_side, y_side) = if flip { (a[0].min(b[0]) - off, a[1].min(b[1]) - off) } else { (a[0].max(b[0]) + off, a[1].max(b[1]) + off) };
+    if !points {
+        let s = if flip { -off } else { off };
+        return [mid[0] - m.dir[1] * s, mid[1] + m.dir[0] * s];
+    }
+    match axis {
+        Axis::Horizontal => [mid[0], y_side],
+        Axis::Vertical => [x_side, mid[1]],
+        Axis::Aligned => [x_side, y_side],
     }
 }
 
@@ -1477,6 +1559,67 @@ mod tests {
 
     fn item(id: u64, cx: f64, cy: f64, w: f64, h: f64) -> Item {
         Item::new(id, Rect::new([cx, cy], w, h))
+    }
+
+    #[test]
+    fn a_script_names_the_sides_corners_centre_nodes_and_segments() {
+        assert_eq!(Anchor::named(7, "left"), Some(Anchor::Edge(7, 3)));
+        assert_eq!(Anchor::named(7, "Bottom"), Some(Anchor::Edge(7, 0)));
+        assert_eq!(Anchor::named(7, "center"), Some(Anchor::Point(7, 4)));
+        assert_eq!(Anchor::named(7, "top_right"), Some(Anchor::Point(7, 2)));
+        assert_eq!(Anchor::named(7, "node1"), Some(Anchor::Point(7, 5)), "the first node is point 5");
+        assert_eq!(Anchor::named(7, "segment2"), Some(Anchor::Edge(7, 5)), "the second segment is line 5");
+        assert_eq!(Anchor::named(7, "node0"), None, "counted from 1");
+        assert_eq!(Anchor::named(7, "middle"), None);
+        for name in ANCHOR_NAMES {
+            assert!(Anchor::named(1, name).is_some(), "{name} is known");
+        }
+        // the named sides are what they say: the left side of a box is its left line
+        let it = item(1, 50.0, 50.0, 20.0, 10.0);
+        let Some(Anchor::Edge(_, k)) = Anchor::named(1, "left") else { panic!() };
+        let (a, b) = edge_of(&it, k).unwrap();
+        assert!((a[0] - 40.0).abs() < 1e-9 && (b[0] - 40.0).abs() < 1e-9, "x = 40 on both ends");
+    }
+
+    #[test]
+    fn a_scripted_end_is_clicked_where_a_person_would_pick_it() {
+        let items = vec![item(1, 50.0, 50.0, 20.0, 10.0), Item::new(2, crate::Path::new(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], false))];
+        // a corner on itself, a side at its middle
+        assert_eq!(anchor_spot(&items, Anchor::Point(1, 2)), Some([60.0, 55.0]));
+        assert_eq!(anchor_spot(&items, Anchor::Edge(1, 3)), Some([40.0, 50.0]));
+        assert_eq!(anchor_spot(&items, Anchor::Edge(2, 5)), Some([10.0, 5.0]), "the second segment");
+        // and the click there picks exactly that end
+        for a in [Anchor::Point(1, 2), Anchor::Edge(1, 3), Anchor::Point(1, 4), Anchor::Edge(2, 4)] {
+            assert_eq!(pick(&items, anchor_spot(&items, a).unwrap(), 0.5), Some(a), "{a:?}");
+        }
+        // … but a node on a corner of its own box is the same spot as that corner: the click alone
+        // can't tell them apart (so a scripted dimension sets its picks after each click)
+        assert_eq!(pick(&items, anchor_spot(&items, Anchor::Point(2, 6)).unwrap(), 0.5), Some(Anchor::Point(2, 1)));
+        assert!(pickable(&items, Anchor::Edge(1, 0)).is_ok());
+        assert!(pickable(&items, Anchor::Edge(2, 3)).is_err(), "an open line has no box sides");
+        assert!(pickable(&items, Anchor::Edge(2, 6)).is_err(), "two segments only");
+        assert!(pickable(&items, Anchor::Point(2, 8)).is_err(), "three nodes only");
+        assert!(pickable(&items, Anchor::Point(9, 0)).is_err(), "no such shape");
+    }
+
+    #[test]
+    fn a_scripted_dimension_is_placed_so_it_measures_the_way_asked() {
+        let items = vec![item(1, 10.0, 10.0, 10.0, 10.0), item(2, 50.0, 30.0, 10.0, 10.0)];
+        let c = d(Anchor::Point(1, 4), Anchor::Point(2, 4), Axis::Aligned);
+        let m = c.measure(&items).unwrap();
+        for axis in [Axis::Horizontal, Axis::Vertical, Axis::Aligned] {
+            for flip in [false, true] {
+                let at = placement_for(&m, axis, true, 5.0, flip);
+                assert_eq!(axis_for_placement(m.a, m.b, at), axis, "{axis:?} flip={flip}: {at:?}");
+            }
+        }
+        // a line: beside the middle, across the measuring direction
+        let c = d(Anchor::Edge(1, 1), Anchor::Edge(2, 3), Axis::Aligned);
+        let m = c.measure(&items).unwrap();
+        let at = placement_for(&m, Axis::Aligned, false, 5.0, false);
+        let mid = [(m.a[0] + m.b[0]) / 2.0, (m.a[1] + m.b[1]) / 2.0];
+        assert!((dist(at, mid) - 5.0).abs() < 1e-9);
+        assert!(dot([at[0] - mid[0], at[1] - mid[1]], m.dir).abs() < 1e-9, "across the direction");
     }
 
     #[test]

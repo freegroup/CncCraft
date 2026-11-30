@@ -262,7 +262,8 @@ impl App {
     /// The shapes without any pattern children, for saving: children are references to their
     /// source, so they are not stored but rebuilt from the source and the pattern on load.
     pub(super) fn shapes_without_pattern_children(&self) -> Vec<Item> {
-        self.shapes.iter().filter(|s| self.pattern_of_child(s.id).is_none()).cloned().collect()
+        // offset ghosts are left out too: they are rebuilt from their relation on load (sync_offsets)
+        self.shapes.iter().filter(|s| self.pattern_of_child(s.id).is_none() && !self.is_offset_ghost(s.id)).cloned().collect()
     }
 
     /// `ids` with every pattern source's children added (no duplicates). A free function so it can

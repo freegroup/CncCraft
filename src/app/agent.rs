@@ -449,6 +449,145 @@ impl App {
         Ok(format!("{name} = {expression}"))
     }
 
+    // ---------------- constraints ----------------
+
+    /// Set a distance (a "D" dimension) the way a person does, all with the visible mouse: press D,
+    /// click the first end (`shape1`'s `location1`, the reference), click the second (`shape2`'s
+    /// `location2`, whose shape moves), click beside them to place the dimension, type `value` (a
+    /// number, formula or variable; none keeps the distance as it is) into the field that opens,
+    /// Enter, and D again to leave the mode. A shape is its id, or `plate` for the material plate
+    /// (which never moves, so it is always the reference). `axis` (horizontal, vertical, aligned)
+    /// is for two points only — a line sets the direction itself; without it two points are measured
+    /// across the way they lie farther apart. Everything is checked first, so a wrong end or value
+    /// fails here and nothing is clicked. Returns {"from", "to", "axis", "value"}.
+    pub(crate) fn agent_dimension(&mut self, shape1: &str, location1: &str, shape2: &str, location2: &str, value: Option<String>, axis: Option<&str>) -> Result<String, String> {
+        use shape_edit::constraints::{anchor_spot, pickable, placement_for, Anchor, Axis, Distance, ANCHOR_NAMES, PLATE};
+        if self.start_page {
+            return Err("no drawing is open: run new_job first".into());
+        }
+        let shape_id = |s: &str| -> Result<u64, String> {
+            let s = s.trim();
+            if s.eq_ignore_ascii_case("plate") {
+                Ok(PLATE)
+            } else {
+                s.parse::<u64>().map_err(|_| format!("`{s}` is not a shape: give a shape id or plate"))
+            }
+        };
+        let anchor = |shape: &str, location: &str| -> Result<Anchor, String> {
+            Anchor::named(shape_id(shape)?, location).ok_or_else(|| format!("unknown location `{location}`: use {}, node<N> or segment<N>", ANCHOR_NAMES.join(", ")))
+        };
+        let (mut from, mut to) = (anchor(shape1, location1)?, anchor(shape2, location2)?);
+        let items = self.with_plate();
+        pickable(&items, from)?;
+        pickable(&items, to)?;
+        // the plate never moves: it is always the reference (as the dimension mode does it)
+        let swapped = to.shape() == PLATE && from.shape() != PLATE;
+        if swapped {
+            std::mem::swap(&mut from, &mut to);
+        }
+        let points = matches!((from, to), (Anchor::Point(..), Anchor::Point(..)));
+        let asked = match axis.map(|a| a.trim().to_ascii_lowercase()) {
+            None => None,
+            Some(a) => Some(match a.as_str() {
+                "horizontal" => Axis::Horizontal,
+                "vertical" => Axis::Vertical,
+                "aligned" => Axis::Aligned,
+                _ => return Err(format!("unknown axis `{a}`: use horizontal, vertical or aligned")),
+            }),
+        };
+        if asked.is_some() && !points {
+            return Err("axis is for a distance between two points; at a line the distance is measured across the line".into());
+        }
+        let probe = Distance { from, to, axis: Axis::Aligned, expr: String::new(), place: [0.0, 0.0], offset: None };
+        probe.check(&items)?;
+        let m = probe.measure(&items).ok_or("the two ends cannot be measured")?;
+        let axis = match asked {
+            Some(a) => a,
+            None if points && (m.b[0] - m.a[0]).abs() >= (m.b[1] - m.a[1]).abs() => Axis::Horizontal,
+            None if points => Axis::Vertical,
+            None => Axis::Aligned,
+        };
+        Distance { axis, ..probe.clone() }.check(&items)?;
+        // the value is checked now, so a wrong one fails here rather than in the open field
+        let value = value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+        if let Some(v) = &value {
+            let n = shape_edit::calc::eval(v, &self.vars_resolved).map_err(|e| format!("value `{v}`: {}", crate::lang::calc_message(&e)))?;
+            if n <= 0.0 {
+                return Err(format!("value `{v}` must be greater than 0"));
+            }
+        }
+        // where the mouse clicks: both ends, and beside them where the dimension goes (the other side
+        // when that one is outside the view)
+        let off = 30.0 / self.zoom as f64;
+        let ends = [anchor_spot(&items, from), anchor_spot(&items, to)];
+        let [Some(end1), Some(end2)] = ends.map(|p| p.map(|p| self.to_screen(p))) else {
+            return Err("one of the ends cannot be found".into());
+        };
+        if !self.canvas_rect.contains(end1) || !self.canvas_rect.contains(end2) {
+            return Err("an end is outside the visible drawing; run view_fit first".into());
+        }
+        let place = [false, true]
+            .into_iter()
+            .map(|flip| self.to_screen(placement_for(&m, axis, points, off, flip)))
+            .find(|p| self.canvas_rect.contains(*p))
+            .ok_or("there is no room for the dimension in the visible drawing; run view_fit first")?;
+
+        let mut script = super::agent_script::Script::new()
+            // the dimension mode starts fresh: leave it first if it is on
+            .act(|app, _| {
+                app.mode = ViewMode::TwoD;
+                if app.dim_mode.is_some() {
+                    app.dim_mode = None;
+                    app.distance_edit = None;
+                }
+            })
+            .key(Key::D)
+            .act(|app, _| {
+                if app.dim_mode.is_none() {
+                    app.abort_script("dimension: D did not start the dimension mode");
+                }
+            })
+            .move_to(end1)
+            .click()
+            // the clicks land on the ends; where another point shares the spot, the pick is made sure
+            .act(move |app, _| app.set_dimension_picks(Some(from), None))
+            .move_to(end2)
+            .click()
+            .act(move |app, _| app.set_dimension_picks(Some(from), Some(to)))
+            .move_to(place)
+            .click()
+            .act(|app, _| {
+                if app.distance_edit.is_none() {
+                    let why = format!("dimension: the value field did not open ({})", app.status);
+                    app.abort_script(why);
+                }
+            });
+        script = match &value {
+            Some(v) => script.type_replacing(v.clone()),
+            None => script.enter(),
+        };
+        script = script.act(|app, _| {
+            // a value the field refused (the variables changed meanwhile): close it, say why
+            if app.distance_edit.take().is_some() {
+                app.status = "dimension: the value was not taken".into();
+            }
+            // the mode stays on after a dimension: D leaves it, visibly
+            if app.dim_mode.is_some() {
+                app.run_script_next(super::agent_script::Script::new().key(Key::D));
+            }
+        });
+        self.run_script(script);
+        let shape_name = |id: u64| if id == PLATE { serde_json::json!("plate") } else { serde_json::json!(id) };
+        let end = |a: Anchor, location: &str| serde_json::json!({"shape": shape_name(a.shape()), "location": location.trim().to_ascii_lowercase()});
+        let (loc_from, loc_to) = if swapped { (location2, location1) } else { (location1, location2) };
+        let axis_name = match axis {
+            Axis::Horizontal => "horizontal",
+            Axis::Vertical => "vertical",
+            Axis::Aligned => "aligned",
+        };
+        Ok(serde_json::json!({"from": end(from, loc_from), "to": end(to, loc_to), "axis": axis_name, "value": value.unwrap_or_else(|| super::fields::fmt(m.d.abs()))}).to_string())
+    }
+
     // ---------------- toolpaths ----------------
 
     /// Add a milling toolpath the way a person does — all through the UI, nothing in the background:
