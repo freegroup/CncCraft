@@ -8,21 +8,29 @@
 //! rings); a turn whose blend would leave the area the cutter may go is cut as a ring instead.
 
 use super::pocket::Pocket;
-use super::pocket_offset::cut_levels;
 use crate::geom::{dist, perimeter, Pt};
 use crate::toolpath::{ring_dir, start_nearest, CutContext, Out};
 
 pub(super) fn cut(out: &mut Out, cx: &CutContext, pocket: &Pocket, depths: &[f64]) {
-    let levels = pocket.offset_levels();
-    // the outer levels that are one plain ring each make the spiral
-    let run = levels.iter().take_while(|l| l.len() == 1 && !l[0].hole).count();
-    let rings: Vec<Vec<Pt>> = levels[..run].iter().map(|l| ring_dir(&l[0], pocket.climb)).collect();
-    let stay = |a, b| pocket.stay_down(a, b);
+    let tree = pocket.offset_tree();
+    // from the outside in, the areas that are one plain ring each make the spiral; whatever lies
+    // inside the last of them (it splits, or has islands) is cleared ring by ring first
+    let mut run: Vec<usize> = vec![];
+    let mut inner: Vec<usize> = tree.roots.clone();
+    while let [id] = inner[..] {
+        let node = &tree.nodes[id];
+        if node.rings.len() != 1 || node.rings[0].hole {
+            break;
+        }
+        run.push(id);
+        inner = node.inner.clone();
+    }
+    let rings: Vec<Vec<Pt>> = run.iter().map(|&id| ring_dir(&tree.nodes[id].rings[0], pocket.climb)).collect();
     for (i, &z) in depths.iter().enumerate() {
         out.set_top(cx.top_of(depths, i));
-        cut_levels(out, pocket, &levels[run..], z);
+        tree.cut(out, pocket, &inner, z);
         if let Some(inner) = rings.last() {
-            out.cut_ring_linked(inner, z, &stay);
+            out.cut_ring_linked(inner, z, pocket);
             for k in (1..rings.len()).rev() {
                 let cur = out.cur();
                 let from = start_nearest(&rings[k], [cur[0], cur[1]]);
@@ -31,12 +39,12 @@ pub(super) fn cut(out: &mut Out, cx: &CutContext, pocket: &Pocket, depths: &[f64
                 if out.is_down_at(z) && turn.iter().all(|p| pocket.may_go(*p)) {
                     out.feed_along(&turn, z);
                 } else {
-                    out.cut_ring_linked(&rings[k - 1], z, &stay);
+                    out.cut_ring_linked(&rings[k - 1], z, pocket);
                 }
             }
             if rings.len() > 1 {
                 // the turns only touch the wall at their end: one round along it to finish
-                out.cut_ring_linked(&rings[0], z, &stay);
+                out.cut_ring_linked(&rings[0], z, pocket);
             }
         }
         out.retract();

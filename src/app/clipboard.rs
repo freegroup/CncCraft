@@ -11,13 +11,15 @@ impl App {
         let aligns = self.aligns.iter().filter(|c| own(c.a.shape(), c.b.shape())).cloned().collect();
         let on_lines = self.on_lines.iter().filter(|c| own(c.point.shape(), c.line.shape())).cloned().collect();
         let tangents = self.tangents.iter().filter(|c| own(c.line.shape(), c.round)).cloned().collect();
+        // a poured text comes along with its pouring only when its outline is copied too
+        let text_fits = self.text_fits.iter().filter(|f| ids.contains(&f.text) && ids.contains(&f.outline)).cloned().collect();
         let toolpaths = self
             .toolpaths
             .iter()
             .filter(|tp| tp.shape_ids.iter().any(|id| ids.contains(id)))
             .map(|tp| Toolpath { shape_ids: tp.shape_ids.iter().copied().filter(|id| ids.contains(id)).collect(), ..tp.clone() })
             .collect();
-        Clip { items, distances, aligns, on_lines, tangents, toolpaths }
+        Clip { items, distances, aligns, on_lines, tangents, text_fits, toolpaths }
     }
 
     /// Give the copies (old id → new id) the constraints and toolpaths of what they were copied from;
@@ -41,6 +43,11 @@ impl App {
         for c in &clip.on_lines {
             if let (Some(point), Some(line)) = (anchor(c.point), anchor(c.line)) {
                 self.on_lines.push(shape_edit::OnLine { point, line, moves_line: c.moves_line });
+            }
+        }
+        for f in &clip.text_fits {
+            if let (Some(text), Some(outline)) = (new(f.text), new(f.outline)) {
+                self.text_fits.push(shape_edit::vector::envelope::TextFit { text, outline });
             }
         }
         for c in &clip.tangents {

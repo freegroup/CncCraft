@@ -39,6 +39,7 @@ mod guides_delete_all;
 mod guides_list;
 mod guides_lock_all;
 mod guides_unlock_all;
+mod list_fonts;
 mod list_materials;
 mod list_tools;
 mod long_press;
@@ -55,6 +56,7 @@ mod script_window;
 mod select;
 mod set_variable;
 mod state;
+mod text_fit;
 mod text_overlay;
 mod type_text;
 mod view;
@@ -71,6 +73,7 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(state::State),
         Box::new(list_materials::ListMaterials),
         Box::new(list_tools::ListTools),
+        Box::new(list_fonts::ListFonts),
         Box::new(window::Window),
         // high-level builders
         Box::new(new_job::NewJob),
@@ -124,6 +127,7 @@ pub fn all() -> Vec<Box<dyn Tool>> {
         Box::new(clear_overlays::ClearOverlays),
         Box::new(recording_start::RecordingStart),
         Box::new(recording_stop::RecordingStop),
+        Box::new(text_fit::TextFit),
     ]);
     tools
 }

@@ -17,6 +17,8 @@ mod align;
 mod on_line;
 #[path = "app/constraints/tangent.rs"]
 mod tangent;
+#[path = "app/constraints/text_fit.rs"]
+mod text_fit;
 #[path = "dialogs/mod.rs"]
 mod dialogs;
 use dialogs::{dialog_buttons, dialog_group};
@@ -248,6 +250,7 @@ struct Clip {
     aligns: Vec<shape_edit::Align>,
     on_lines: Vec<shape_edit::OnLine>,
     tangents: Vec<shape_edit::Tangent>,
+    text_fits: Vec<shape_edit::vector::envelope::TextFit>,
     toolpaths: Vec<Toolpath>,
 }
 
@@ -306,6 +309,9 @@ struct Project {
     /// Tangent constraints (a line touching a circle/arc). Old project files have none.
     #[serde(default)]
     tangents: Vec<shape_edit::Tangent>,
+    /// Texts poured into a closed outline ("Envelope"). Old project files have none.
+    #[serde(default)]
+    text_fits: Vec<shape_edit::vector::envelope::TextFit>,
     /// The layers and which one is active. Old project files have one layer with everything on it.
     #[serde(default)]
     layers: crate::layers::Layers,
@@ -674,6 +680,16 @@ pub struct App {
     tangents: Vec<shape_edit::Tangent>,
     tangent_mode: Option<tangent::TangentMode>,
     tangent_labels: Vec<(usize, Rect)>,
+    /// Texts poured into a closed outline ("Envelope", see `constraints/text_fit.rs`), the text
+    /// whose outline is being picked right now, and the last poured letters per relation (so a fit
+    /// is only worked out again when the text or its outline changed).
+    text_fits: Vec<shape_edit::vector::envelope::TextFit>,
+    text_fit_pick: Option<u64>,
+    text_fit_cache: Vec<text_fit::Fitted>,
+    /// The font field of a text's properties: its search words and the font previews drawn so far.
+    font_picker: crate::widgets::FontPicker,
+    /// Where each Envelope symbol was drawn last frame (index into `text_fits`, its rect).
+    text_fit_labels: Vec<(usize, Rect)>,
     /// Construction lines and the shapes soft-attached to each (see `guides`). The guide a shape
     /// is being dragged along, while a ruler drag lasts.
     guides: Vec<crate::guides::Guide>,
@@ -944,6 +960,11 @@ impl App {
             on_line_mode: None,
             on_line_labels: Vec::new(),
             tangents: Vec::new(),
+            text_fits: Vec::new(),
+            text_fit_pick: None,
+            text_fit_cache: Vec::new(),
+            font_picker: Default::default(),
+            text_fit_labels: Vec::new(),
             tangent_mode: None,
             tangent_labels: Vec::new(),
             guides: Vec::new(),
@@ -1190,6 +1211,15 @@ impl App {
         if app.shot.is_none() && app.selftest.is_none() {
             app.update.check();
         }
+        // find the installed fonts in the background, so the font list opens at once and a project's
+        // texts in an installed font are not held up by the search
+        std::thread::Builder::new()
+            .name("font list".into())
+            .spawn(|| {
+                shape_edit::fonts::installed();
+                shape_edit::fonts::families();
+            })
+            .ok();
         // a change that is not saved and the question about it, to review them
         if app.shot.is_some() && std::env::var("CNCCRAFT_SHOW_UNSAVED").is_ok() {
             app.add_shape(RectShape::new([60.0, 150.0], 30.0, 20.0));
@@ -1217,6 +1247,7 @@ impl App {
             aligns: self.aligns.clone(),
             on_lines: self.on_lines.clone(),
             tangents: self.tangents.clone(),
+            text_fits: self.text_fits.clone(),
         }
     }
 
@@ -1226,6 +1257,7 @@ impl App {
         self.aligns = c.aligns;
         self.on_lines = c.on_lines;
         self.tangents = c.tangents;
+        self.text_fits = c.text_fits;
     }
 
     fn push_undo(&mut self) {
@@ -1323,6 +1355,9 @@ impl App {
         self.align_mode = None;
         self.on_line_mode = None;
         self.tangent_mode = None;
+        self.text_fit_pick = None;
+        self.text_fits.clear();
+        self.text_fit_cache.clear();
         self.dim_mode = None;
         self.distance_edit = None;
         self.calibrate_mode = None;
@@ -1339,7 +1374,7 @@ impl App {
 
     /// The document as project text, to tell whether it changed since it was last saved.
     fn project_text(&self) -> String {
-        let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.distances.clone(), aligns: self.aligns.clone(), on_lines: self.on_lines.clone(), tangents: self.tangents.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
+        let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.distances.clone(), aligns: self.aligns.clone(), on_lines: self.on_lines.clone(), tangents: self.tangents.clone(), text_fits: self.text_fits.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
         serde_json::to_string(&proj).unwrap_or_default()
     }
 
@@ -1635,7 +1670,7 @@ impl App {
     /// Whether a mode that picks points and lines is on — the dimension (D), level/upright (H),
     /// point-on-line (K) or tangent (G) mode. Its clicks pick; nothing can be moved or resized.
     fn picking_mode(&self) -> bool {
-        self.dim_mode.is_some() || self.align_mode.is_some() || self.on_line_mode.is_some() || self.tangent_mode.is_some()
+        self.dim_mode.is_some() || self.align_mode.is_some() || self.on_line_mode.is_some() || self.tangent_mode.is_some() || self.text_fit_pick.is_some()
     }
 
     fn update_snapping(&mut self) {
@@ -1713,12 +1748,16 @@ impl App {
         let id = self.edit.selection[0];
         let Some(idx) = self.shapes.iter().position(|s| s.id == id) else { return };
         let before = self.snapshot();
-        if crate::props::edit(ui, &mut self.shapes[idx].shape) {
+        if crate::props::edit(ui, &mut self.shapes[idx].shape, &mut self.font_picker) {
             // typed in the panel: a plain number now, a formula would only undo it
             self.shapes[idx].bound.clear();
             if !ui.ctx().input(|i| i.pointer.any_down()) {
                 self.push_undo_from(before);
             }
+        }
+        // a text can be poured into a closed outline ("Envelope")
+        if matches!(self.shapes[idx].shape, shape_edit::Shape::Text(_)) {
+            self.text_fit_section(ui, id);
         }
     }
 
@@ -1920,7 +1959,7 @@ impl App {
             let base = if mark_free { free_edge } else { Color32::BLACK };
             let col = if sel { SELECT } else if Some(s.id) == hover_id { Color32::from_rgb(0xd0, 0x40, 0x40) } else { base };
             let col = col.gamma_multiply(layer_alpha);
-            for c in s.shape.contours() {
+            for c in s.outlines() {
                 let mut pts: Vec<Pos2> = c.pts.iter().map(|p| self.to_screen(*p)).collect();
                 if c.closed && !pts.is_empty() {
                     pts.push(pts[0]);
@@ -2181,6 +2220,7 @@ impl App {
         self.draw_aligns(&painter);
         self.draw_on_lines(&painter);
         self.draw_tangents(&painter);
+        self.draw_text_fits(&painter);
         self.draw_corners(&painter);
         self.draw_pattern_markers(&painter, resp.hover_pos());
         self.distance_edit_ui(ui.ctx(), &painter);
@@ -2262,6 +2302,8 @@ impl App {
                 self.on_line_input(resp, mouse);
             } else if self.tangent_mode.is_some() {
                 self.tangent_input(resp, mouse);
+            } else if self.text_fit_pick.is_some() {
+                self.text_fit_input(resp, mouse);
             } else {
                 self.dimension_input(resp, mouse);
             }
@@ -2662,6 +2704,7 @@ impl App {
         self.align_mode = None;
         self.on_line_mode = None;
         self.tangent_mode = None;
+        self.text_fit_pick = None;
         self.distance_edit = None;
         self.selected_constraint = None;
         self.column_click(Icon::Draw(tool));
@@ -2703,6 +2746,9 @@ impl App {
             return;
         }
         if self.cancel_tangent_mode() {
+            return;
+        }
+        if self.cancel_text_fit_pick() {
             return;
         }
         if self.cancel_dim_mode() {

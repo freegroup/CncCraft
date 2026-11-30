@@ -2,7 +2,7 @@
 
 use crate::forms::{Compound, Dim, Grip, GripKind, Path, Shape, Spline, SplineNode};
 use crate::snap::SnapKind;
-use crate::geometry::{dist_to_segment, point_in_ring};
+use crate::geometry::{dist_to_segment, point_in_ring, Contour};
 use crate::{Editable, Pt};
 use serde::{Deserialize, Serialize};
 
@@ -58,6 +58,12 @@ pub struct Item {
     /// selecting, snapping). Set by the app like `hidden`, never saved.
     #[serde(skip)]
     pub frozen: bool,
+    /// The outlines the shape shows and is milled along while a relation bends it — a text poured
+    /// into a closed outline ([`crate::vector::envelope`]): set by the app every frame from the
+    /// relation, never saved. The shape itself stays as it is, so removing the relation brings it
+    /// back unchanged. `None`: the shape's own outlines.
+    #[serde(skip)]
+    pub fitted: Option<Vec<Contour>>,
 }
 
 fn first_layer() -> u32 {
@@ -177,7 +183,13 @@ impl Item {
     }
 
     pub fn new(id: u64, shape: impl Into<Shape>) -> Self {
-        Item { id, shape: shape.into(), source: None, groups: vec![], bound: vec![], dim_offsets: vec![], locked: (false, false), layer: 1, hidden: false, frozen: false }
+        Item { id, shape: shape.into(), source: None, groups: vec![], bound: vec![], dim_offsets: vec![], locked: (false, false), layer: 1, hidden: false, frozen: false, fitted: None }
+    }
+
+    /// The outlines the shape shows and is milled along: bent ones while a relation bends it (see
+    /// [`Item::fitted`]), else its own. Everything that draws, picks or mills a shape reads these.
+    pub fn outlines(&self) -> Vec<Contour> {
+        self.fitted.clone().unwrap_or_else(|| self.shape.contours())
     }
 
     /// Toggle a spline node between smooth and corner. `index` is the editor node index
@@ -279,7 +291,10 @@ impl Editable for Item {
     }
 
     fn bounds(&self) -> Option<(Pt, Pt)> {
-        self.shape.bounds()
+        match &self.fitted {
+            Some(fitted) => crate::vector::envelope::bounds(fitted),
+            None => self.shape.bounds(),
+        }
     }
 
     fn centre_point(&self) -> Option<Pt> {
@@ -310,7 +325,7 @@ impl Editable for Item {
         if self.hidden || self.frozen {
             return false;
         }
-        let contours = self.shape.contours();
+        let contours = self.outlines();
         if contours.iter().any(|c| c.segments().any(|(a, b)| dist_to_segment(p, a, b) <= tol)) {
             return true;
         }
@@ -332,7 +347,7 @@ impl Editable for Item {
 
     /// Whether `p` lies inside the shape's filled area (even-odd), e.g. for "click inside" tools.
     fn contains(&self, p: Pt) -> bool {
-        self.shape.contours().iter().filter(|c| c.closed).filter(|c| point_in_ring(p, &c.pts)).count() % 2 == 1
+        self.outlines().iter().filter(|c| c.closed).filter(|c| point_in_ring(p, &c.pts)).count() % 2 == 1
     }
 
     fn translated(&self, dx: f64, dy: f64) -> Self {

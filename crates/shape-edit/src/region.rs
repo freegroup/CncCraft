@@ -130,6 +130,33 @@ impl Region {
         self.0.contains(&geo::Point::new(p[0], p[1]))
     }
 
+    /// Whether the whole straight line from `a` to `b` lies in the area — exactly: it crosses no
+    /// edge and doesn't pass over a hole (a line along an edge counts as inside).
+    pub fn contains_segment(&self, a: Pt, b: Pt) -> bool {
+        use geo::Intersects;
+        let line = geo::Line::new(Coord { x: a[0], y: a[1] }, Coord { x: b[0], y: b[1] });
+        let inside = |q: Pt| self.0.intersects(&geo::Point::new(q[0], q[1]));
+        if !inside(a) || !inside(b) {
+            return false;
+        }
+        // an edge crossed strictly between the ends leaves the area
+        self.0.0.iter().all(|poly| {
+            std::iter::once(poly.exterior()).chain(poly.interiors()).all(|ring| {
+                ring.lines().all(|edge| match geo::line_intersection::line_intersection(line, edge) {
+                    Some(geo::line_intersection::LineIntersection::SinglePoint { is_proper, .. }) => !is_proper,
+                    // running along an edge, or touching a corner: still inside if the middle is
+                    _ => true,
+                })
+            })
+        }) && inside([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0])
+    }
+
+    /// The region's separate pieces: every connected area (an outer edge with its holes) as a region
+    /// of its own.
+    pub fn parts(&self) -> Vec<Region> {
+        self.0 .0.iter().filter(|p| p.unsigned_area() >= 1e-12).map(|p| Region(MultiPolygon::new(vec![p.clone()]))).collect()
+    }
+
     /// Outer edges and hole edges.
     pub fn rings(&self) -> Vec<Ring> {
         let mut out = Vec::new();
@@ -176,6 +203,35 @@ mod tests {
 
     fn near(a: f64, b: f64, tol: f64) -> bool {
         (a - b).abs() <= tol
+    }
+
+    #[test]
+    fn a_line_lies_in_the_area_only_when_it_crosses_no_edge() {
+        // a "U": two posts 0..2 and 8..10 wide, joined at the bottom 0..2 high, up to 10 (the cut-out
+        // reaches past the top, so the U is open there)
+        let u = Region::of(&square(0.0, 0.0, 10.0)).difference(&Region::of(&Rect::new([5.0, 6.5], 6.0, 9.0).into()));
+        assert!(u.contains_segment([1.0, 1.0], [9.0, 1.0]), "along the bottom bar");
+        assert!(u.contains_segment([1.0, 1.0], [1.0, 9.0]), "up one post");
+        assert!(!u.contains_segment([1.0, 9.0], [9.0, 9.0]), "across the gap between the posts");
+        assert!(!u.contains_segment([1.0, 5.0], [5.0, 5.0]), "out into the gap");
+        assert!(u.contains_segment([0.0, 0.0], [10.0, 0.0]), "along the edge counts as inside");
+        // a ring with a hole: a line over the hole is out
+        let ring = Region::of(&square(0.0, 0.0, 10.0)).difference(&Region::of(&square(4.0, 4.0, 2.0)));
+        assert!(!ring.contains_segment([1.0, 5.0], [9.0, 5.0]), "over the hole");
+        assert!(ring.contains_segment([1.0, 1.0], [9.0, 1.0]));
+    }
+
+    #[test]
+    fn a_region_falls_into_its_separate_pieces_each_with_its_holes() {
+        // two squares apart, the second with a hole: two pieces, the hole stays with its square
+        let ring = Region::of(&square(20.0, 0.0, 10.0)).difference(&Region::of(&square(23.0, 3.0, 4.0)));
+        let both = Region::of(&square(0.0, 0.0, 10.0)).union(&ring);
+        let parts = both.parts();
+        assert_eq!(parts.len(), 2);
+        let areas: Vec<f64> = parts.iter().map(|p| p.area()).collect();
+        assert!(areas.iter().any(|a| near(*a, 100.0, 1e-6)) && areas.iter().any(|a| near(*a, 84.0, 1e-6)), "{areas:?}");
+        assert!(parts.iter().any(|p| p.rings().iter().any(|r| r.hole)), "the hole is kept");
+        assert!(Region::empty().parts().is_empty());
     }
 
     #[test]

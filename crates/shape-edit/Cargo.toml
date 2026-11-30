@@ -7,5 +7,6 @@ description = "UI-independent 2D shape classes, boolean operations and select / 
 [dependencies]
 epaint_default_fonts = "0.29.1"
 geo = "0.33"
+memmap2 = "0.9"
 serde = { version = "1", features = ["derive"] }
 ttf-parser = "0.25"

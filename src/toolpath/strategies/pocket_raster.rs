@@ -4,7 +4,7 @@
 
 use super::pocket::Pocket;
 use crate::geom::{dist, Pt, Ring};
-use crate::toolpath::{raster_segments, ring_dir, CutContext, Out};
+use crate::toolpath::{raster_segments, ring_dir, CutContext, Links, Out};
 
 fn rot(p: Pt, s: f64, c: f64) -> Pt {
     [p[0] * c - p[1] * s, p[0] * s + p[1] * c]
@@ -17,7 +17,6 @@ pub(super) fn cut(out: &mut Out, cx: &CutContext, pocket: &Pocket, depths: &[f64
     // the lines are found with the pocket turned so they run along X, then turned back
     let scan_rings: Vec<Ring> = rings.iter().map(|rg| Ring { pts: rg.pts.iter().map(|p| rot(*p, -s, c)).collect(), hole: rg.hole }).collect();
     let segs: Vec<(Pt, Pt)> = raster_segments(&scan_rings, step).into_iter().map(|(a, b)| (rot(a, s, c), rot(b, s, c))).collect();
-    let stay = |a, b| pocket.stay_down(a, b);
     for (i, &z) in depths.iter().enumerate() {
         out.set_top(cx.top_of(depths, i));
         let mut last: Option<Pt> = None;
@@ -25,13 +24,17 @@ pub(super) fn cut(out: &mut Out, cx: &CutContext, pocket: &Pocket, depths: &[f64
             if last.is_some_and(|l| dist(l, a) < step * 1.6 && pocket.stay_down(l, a)) {
                 out.feed([a[0], a[1], z]);
             } else {
+                // over ground the pass before cleared only a short hop, not up to safe height
+                if last.is_some_and(|l| pocket.hop(l, a)) {
+                    out.hop_to(a);
+                }
                 out.enter_along(a, b, z);
             }
             out.feed([b[0], b[1], z]);
             last = Some(b);
         }
         for ring in &rings {
-            out.cut_ring_linked(&ring_dir(ring, pocket.climb), z, &stay);
+            out.cut_ring_linked(&ring_dir(ring, pocket.climb), z, pocket);
         }
         out.retract();
     }

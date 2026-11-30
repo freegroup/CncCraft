@@ -25,6 +25,7 @@
 mod editor;
 pub mod calc;
 pub mod constraints;
+pub mod fonts;
 pub mod forms;
 pub mod geometry;
 mod handles;

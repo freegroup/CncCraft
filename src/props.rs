@@ -1,6 +1,7 @@
 //! The properties panel: editable fields for one selected shape, one block per shape class.
 
 use crate::theme::{ink, muted};
+use crate::widgets::FontPicker;
 use shape_edit::{Circle, Compound, Ellipse, Path, Polygon, Pt, Rect, Shape, Slot, Text};
 
 fn mm(v: &mut f64) -> egui::DragValue<'_> {
@@ -83,10 +84,15 @@ fn polygon(ui: &mut egui::Ui, p: &mut Polygon) {
     });
 }
 
-fn text(ui: &mut egui::Ui, t: &mut Text) {
+fn text(ui: &mut egui::Ui, t: &mut Text, fonts: &mut FontPicker) {
     center(ui, &mut t.center);
     row(ui, &t!("Text"), |ui| {
         ui.add(egui::TextEdit::multiline(&mut t.text).desired_rows(2).desired_width(150.0));
+    });
+    row(ui, &t!("Schrift"), |ui| {
+        ui.vertical(|ui| {
+            fonts.show(ui, &mut t.font, &t.text);
+        });
     });
     row(ui, &t!("Höhe"), |ui| {
         ui.add(mm(&mut t.height).range(1.0..=2000.0));
@@ -132,8 +138,8 @@ fn curves_center(ui: &mut egui::Ui, shape: &mut Shape) {
     }
 }
 
-/// Fields for `shape`. Returns whether anything changed.
-pub fn edit(ui: &mut egui::Ui, shape: &mut Shape) -> bool {
+/// Fields for `shape`; a text's font is chosen with `fonts`. Returns whether anything changed.
+pub fn edit(ui: &mut egui::Ui, shape: &mut Shape, fonts: &mut FontPicker) -> bool {
     let before = shape.clone();
     ui.label(egui::RichText::new(t!(shape.label())).strong().color(ink()));
     egui::Grid::new("props").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
@@ -146,7 +152,7 @@ pub fn edit(ui: &mut egui::Ui, shape: &mut Shape) -> bool {
             Shape::Arc(a) => arc(ui, a),
             Shape::Ellipse(e) => ellipse(ui, e),
             Shape::Polygon(p) => polygon(ui, p),
-            Shape::Text(t) => text(ui, t),
+            Shape::Text(t) => text(ui, t, fonts),
             Shape::Path(p) => path(ui, p),
             Shape::Compound(c) => compound(ui, c),
             Shape::Slot(s) => slot(ui, s),

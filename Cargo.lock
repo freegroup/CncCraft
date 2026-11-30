@@ -2956,6 +2956,7 @@ version = "0.1.0"
 dependencies = [
  "epaint_default_fonts",
  "geo",
+ "memmap2",
  "serde",
  "ttf-parser",
 ]

@@ -17,6 +17,9 @@ pub struct Constraints {
     pub aligns: Vec<Align>,
     pub on_lines: Vec<OnLine>,
     pub tangents: Vec<Tangent>,
+    /// Texts poured into a closed outline ("Envelope"): attached like a constraint, so taking one
+    /// off is undone like any other.
+    pub text_fits: Vec<shape_edit::vector::envelope::TextFit>,
 }
 
 pub trait Command: std::fmt::Debug {

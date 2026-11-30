@@ -32,6 +32,19 @@ pub const RAMP_MIN_LENGTH: f64 = 1.0;
 pub const RAMP_MIN_DEPTH: f64 = 0.01;
 /// A zig-zag ramp gets one more cycle when more than this share of a cycle is left (Spark `0x1012973f4`).
 pub const RAMP_ZIGZAG_REST: f64 = 0.1;
+/// How far over the material still standing the cutter comes down before an entry, and hops over
+/// ground the pass before cleared (mm).
+pub const HOP_CLEARANCE: f64 = 0.5;
+
+/// How a strategy lets the cutter get over to its next cut without going up to safe height.
+pub trait Links {
+    /// Whether it may stay down at depth and feed straight from `a` to `b` (the neighbouring pass,
+    /// through material it has just cleared).
+    fn stay_down(&self, a: Pt, b: Pt) -> bool;
+    /// Whether it may lift just over the floor the pass before left and hop straight from `a` to
+    /// `b`: the whole way must run over ground that pass cleared.
+    fn hop(&self, a: Pt, b: Pt) -> bool;
+}
 
 fn default_ramp_angle() -> f64 {
     RAMP_ANGLE
@@ -232,7 +245,7 @@ impl Toolpath {
 
     pub fn compute(&mut self, job: &Job, shapes: &[Item]) {
         self.warning = None;
-        let contours: Vec<Contour> = shapes.iter().filter(|s| !s.hidden && self.shape_ids.contains(&s.id)).flat_map(|s| s.shape.contours()).collect();
+        let contours: Vec<Contour> = shapes.iter().filter(|s| !s.hidden && self.shape_ids.contains(&s.id)).flat_map(|s| s.outlines()).collect();
         // A toolpath starts at its first cut and ends over its last one, lifted to safe_z. It never
         // visits home or 0/0: the way from home to the first toolpath, and from one toolpath to the
         // next, is the first move of the next one, at safe_z (the job's hooks put the machine at home
@@ -413,7 +426,7 @@ impl Out<'_> {
             }
             _ => {}
         }
-        let over = (self.top + 0.5).min(safe);
+        let over = self.hop_height();
         if (self.cur()[2] - over).abs() > 1e-6 {
             self.rapid([p[0], p[1], over]);
         }
@@ -526,23 +539,50 @@ impl Out<'_> {
     }
 
     /// Cut a closed ring at depth `z`, starting at its point nearest the cutter. When the cutter is
-    /// already down at `z` and `stay_down(from, to)` allows the straight way over to the ring (the
-    /// neighbouring pass, through cleared material), it feeds across and goes round without
-    /// lifting; only a real new entry lifts, travels and comes in again (with the ramp, if set).
-    pub fn cut_ring_linked(&mut self, pts: &[Pt], z: f64, stay_down: &dyn Fn(Pt, Pt) -> bool) {
+    /// already down at `z` and `links` allows the straight way over to the ring (the neighbouring
+    /// pass, through cleared material), it feeds across and goes round without lifting. Where it may
+    /// only hop (the way runs over the floor the pass before left), it lifts just over that floor,
+    /// hops across and comes in again; only a real new entry goes up to safe height.
+    pub fn cut_ring_linked(&mut self, pts: &[Pt], z: f64, links: &dyn Links) {
         if pts.len() < 2 {
             return;
         }
         let cur = self.cur();
         let ring = start_nearest(pts, [cur[0], cur[1]]);
-        if self.is_down_at(z) && stay_down([cur[0], cur[1]], ring[0]) {
+        let (from, to) = ([cur[0], cur[1]], ring[0]);
+        if self.is_down_at(z) && links.stay_down(from, to) {
             for p in ring.iter().chain(std::iter::once(&ring[0])) {
                 self.feed([p[0], p[1], z]);
             }
             self.ring_end = None;
-        } else {
-            self.cut_ring(&ring, z, None);
+            return;
         }
+        if self.is_down() && links.hop(from, to) {
+            self.hop_to(to);
+        }
+        self.cut_ring(&ring, z, None);
+    }
+
+    /// Whether the cutter is down in the material (below just over the floor the pass before left).
+    fn is_down(&self) -> bool {
+        self.moves.last().is_some_and(|m| m.to[2] < self.hop_height() - 1e-9)
+    }
+
+    /// How high the cutter hops between cuts over cleared ground: just over the floor the pass
+    /// before left, as it comes down before an entry (never above safe height).
+    fn hop_height(&self) -> f64 {
+        (self.top + HOP_CLEARANCE).min(self.job.safe_z)
+    }
+
+    /// Lift to just over the floor the pass before left, and go straight across to `p` at that
+    /// height. Only for a way over ground that pass cleared (see [`Links::hop`]).
+    pub fn hop_to(&mut self, p: Pt) {
+        let h = self.hop_height();
+        let c = self.cur();
+        if c[2] < h {
+            self.rapid([c[0], c[1], h]);
+        }
+        self.rapid([p[0], p[1], c[2].max(h)]);
     }
 
     /// Feed along `pts` at depth `z` (the cutter is already down at the first point).
@@ -905,6 +945,83 @@ mod linking_tests {
         // it ramps in: no feed straight down into the material
         let straight = tp.moves.windows(2).filter(|w| !w[1].rapid && w[1].to[2] < w[0].to[2] - 1e-6 && w[1].to[2] < -1e-6 && dist([w[0].to[0], w[0].to[1]], [w[1].to[0], w[1].to[1]]) < 1e-6).count();
         assert_eq!(straight, 0);
+    }
+
+    /// A pocket over the closed outline `pts`, cleared as `clearing`, 2 mm cutter, 1 mm stepover,
+    /// two passes.
+    fn pocket_of(pts: Vec<Pt>, clearing: Clearing) -> (Toolpath, Job) {
+        let lib = ToolLibrary::load();
+        let job = Job::default();
+        let mut tp = default_toolpath("pocket", &lib, &job, vec![1]);
+        let (raster, spiral) = clearing.switches();
+        tp.strategy = Strategy::Pocket { raster, climb: true, raster_angle: 0.0, spiral };
+        tp.tool.diameter = 2.0;
+        tp.tool.stepover = 1.0;
+        tp.tool.stepdown = 1.0;
+        tp.cut_depth = 2.0;
+        tp.compute(&job, &[Item::new(1, Shape::Path(shape_edit::Path::new(pts, true)))]);
+        (tp, job)
+    }
+
+    /// How often the cutter goes over the line x = `x` at safe height or in the air (a rapid).
+    fn rapid_crossings(tp: &Toolpath, x: f64) -> usize {
+        tp.moves.windows(2).filter(|w| w[1].rapid && (w[0].to[0] - x).signum() != (w[1].to[0] - x).signum()).count()
+    }
+
+    #[test]
+    fn separate_pieces_are_cleared_one_after_the_other_at_every_depth() {
+        // two squares far apart, as one selection (like two letters of a word): each is finished,
+        // both passes, before the cutter goes over to the other — never back and forth per pass
+        let lib = ToolLibrary::load();
+        let job = Job::default();
+        for clearing in [Clearing::Offset, Clearing::Raster, Clearing::Spiral] {
+            let mut tp = default_toolpath("pocket", &lib, &job, vec![1, 2]);
+            let (raster, spiral) = clearing.switches();
+            tp.strategy = Strategy::Pocket { raster, climb: true, raster_angle: 0.0, spiral };
+            tp.tool.diameter = 2.0;
+            tp.tool.stepover = 1.0;
+            tp.tool.stepdown = 1.0;
+            tp.cut_depth = 3.0;
+            let items = [Item::new(1, Shape::Rect(Rect::new([40.0, 50.0], 30.0, 30.0))), Item::new(2, Shape::Rect(Rect::new([160.0, 50.0], 30.0, 30.0)))];
+            tp.compute(&job, &items);
+            assert!(tp.moves.iter().any(|m| m.to[0] > 100.0 && m.to[2] <= -3.0 + 1e-9), "{clearing:?}: the second square is cleared");
+            assert_eq!(rapid_crossings(&tp, 100.0), 1, "{clearing:?}: over to the other square once only");
+        }
+    }
+
+    #[test]
+    fn an_area_that_splits_further_in_is_cleared_branch_by_branch() {
+        // a dumbbell: two 20 mm squares joined by a 4 mm bar. Further in the bar is gone and the
+        // area splits; each lobe is finished before the cutter moves over to the other one
+        let bell = vec![[0.0, 0.0], [20.0, 0.0], [20.0, 8.0], [40.0, 8.0], [40.0, 0.0], [60.0, 0.0], [60.0, 20.0], [40.0, 20.0], [40.0, 12.0], [20.0, 12.0], [20.0, 20.0], [0.0, 20.0]];
+        let (tp, _) = pocket_of(bell, Clearing::Offset);
+        // per pass: over from one lobe to the other once in the air, then the rings round both
+        // lobes, which are fed (not crossings in the air)
+        assert!(rapid_crossings(&tp, 30.0) <= 2, "{} crossings in the air for two passes", rapid_crossings(&tp, 30.0));
+    }
+
+    #[test]
+    fn a_hop_over_cleared_ground_lifts_only_just_over_the_floor() {
+        struct HopOnly;
+        impl Links for HopOnly {
+            fn stay_down(&self, _: Pt, _: Pt) -> bool {
+                false
+            }
+            fn hop(&self, _: Pt, _: Pt) -> bool {
+                true
+            }
+        }
+        let job = Job::default();
+        let mut out = Out { moves: vec![], job: &job, ramp_tan: 0.0, top: 0.0, ring_end: None };
+        let ring_a = vec![[10.0, 10.0], [14.0, 10.0], [14.0, 14.0], [10.0, 14.0]];
+        let ring_b = vec![[30.0, 10.0], [34.0, 10.0], [34.0, 14.0], [30.0, 14.0]];
+        out.set_top(-2.0);
+        out.cut_ring_linked(&ring_a, -3.0, &HopOnly);
+        let before = out.moves.len();
+        out.cut_ring_linked(&ring_b, -3.0, &HopOnly);
+        let highest = out.moves[before..].iter().map(|m| m.to[2]).fold(f64::MIN, f64::max);
+        assert!((highest - (-2.0 + HOP_CLEARANCE)).abs() < 1e-9, "hops at {highest}, just over the floor at -2");
+        assert!(out.moves[before..].iter().any(|m| m.to[0] >= 30.0 && (m.to[2] + 3.0).abs() < 1e-9), "and cuts the next ring");
     }
 
     #[test]

@@ -465,7 +465,7 @@ impl App {
 
         for shape in &layer_shapes {
             if matches!(&shape.shape, shape_edit::Shape::RefImage(_)) { continue; }
-            for contour in shape.shape.contours() {
+            for contour in shape.outlines() {
                 if contour.pts.len() < 2 { continue; }
                 let pts: Vec<Pos2> = contour.pts.iter().map(|p| to_thumb(p)).collect();
                 if contour.closed {

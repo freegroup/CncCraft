@@ -949,5 +949,18 @@
  "Klicken, damit Hilfslinien nicht mehr verschoben, bearbeitet oder gelöscht werden können. Formen rasten weiter an ihnen ein.": "Click so guides can no longer be moved, edited or deleted. Shapes still snap to them.",
  "Zeigt die Lineale am Rand. Ein Klick darauf legt eine Hilfslinie an, die man zum Einrasten nutzen kann.": "Shows the rulers at the edge. A click on one adds a guide that shapes can snap to.",
  "G-Code-Fahrt einblenden": "Show G-code motion",
- "G-Code-Fahrt ausblenden": "Hide G-code motion"
+ "G-Code-Fahrt ausblenden": "Hide G-code motion",
+ "Schrift": "Font",
+ "%{name} (eingebaut)": "%{name} (built in)",
+ "Schrift wählen – jede Schrift zeigt deinen Text als Vorschau": "Choose a font – each font shows your text as a preview",
+ "Schrift suchen …": "Search fonts …",
+ "Keine passende Schrift": "No matching font",
+ "Hier nicht verfügbar – gezeigt in %{name}": "Not available here – shown in %{name}",
+ "Die eingebaute Schrift hat nur einen Schnitt – für Fett und Kursiv eine andere Schrift wählen": "The built-in font has one style only – choose another font for bold and italic",
+ "F": "B",
+ "K": "I",
+ "Fett": "Bold",
+ "Kursiv": "Italic",
+ "Diese Schrift hat keinen fetten Schnitt": "This font has no bold style",
+ "Diese Schrift hat keinen kursiven Schnitt": "This font has no italic style"
 }

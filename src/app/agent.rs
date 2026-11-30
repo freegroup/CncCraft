@@ -257,9 +257,24 @@ impl App {
         self.add_and_select(Polygon::new([cx, cy], radius, sides.max(3)))
     }
 
-    /// Add text; returns its id.
-    pub(crate) fn agent_text(&mut self, cx: f64, cy: f64, text: &str, height: f64) -> u64 {
-        self.add_and_select(Text::new([cx, cy], text, height))
+    /// Add text in the font `font` (a full font name or a family; `None` for the built-in font),
+    /// bold and/or italic if asked and the family has it; returns its id, or why the font can't be
+    /// used.
+    pub(crate) fn agent_text(&mut self, cx: f64, cy: f64, text: &str, height: f64, font: Option<&str>, bold: bool, italic: bool) -> Result<u64, String> {
+        let font = shape_edit::fonts::resolve(font.unwrap_or(""), bold, italic).ok_or_else(|| format!("no font named {:?} is installed (list_fonts shows them)", font.unwrap_or("")))?;
+        Ok(self.add_and_select(Text { font, ..Text::new([cx, cy], text, height) }))
+    }
+
+    /// The installed fonts as JSON, by family with their styles; `search` keeps the families whose
+    /// name contains it (any case).
+    pub(crate) fn agent_list_fonts(&self, search: Option<&str>) -> String {
+        let words = search.unwrap_or("").to_lowercase();
+        let families: Vec<serde_json::Value> = shape_edit::fonts::families()
+            .iter()
+            .filter(|f| f.name.to_lowercase().contains(&words))
+            .map(|f| serde_json::json!({"family": f.name, "styles": f.faces.iter().map(|x| serde_json::json!({"font": x.name, "style": x.style, "weight": x.weight, "italic": x.italic})).collect::<Vec<_>>()}))
+            .collect();
+        serde_json::json!({"built_in": shape_edit::fonts::BUILT_IN, "families": families}).to_string()
     }
 
     /// Delete shapes by id.
@@ -284,6 +299,29 @@ impl App {
     /// The move itself is the app's own drag, so the shape snaps to grid and construction lines (and
     /// attaches to a line it lands on) exactly as by hand; the final place can therefore differ a
     /// little from the one asked for. Returns {"id", "from", "to"}.
+    /// Pour the text `text` into the closed outline `outline` ("Envelope"), or take it back out
+    /// when `outline` is `None`.
+    pub(crate) fn agent_text_fit(&mut self, text: u64, outline: Option<u64>) -> Result<String, String> {
+        use shape_edit::vector::envelope::TextFit;
+        let text_item = self.shapes.iter().find(|s| s.id == text).ok_or("no shape with that text id")?;
+        TextFit::check_text(text_item)?;
+        match outline {
+            Some(outline) => {
+                let out_item = self.shapes.iter().find(|s| s.id == outline).ok_or("no shape with that outline id")?;
+                TextFit::check_outline(out_item)?;
+                self.push_undo();
+                self.text_fits.retain(|f| f.text != text);
+                self.text_fits.push(TextFit { text, outline });
+            }
+            None => {
+                self.push_undo();
+                self.text_fits.retain(|f| f.text != text);
+            }
+        }
+        self.apply_text_fits();
+        Ok(serde_json::json!({"text": text, "outline": outline}).to_string())
+    }
+
     /// A point in mm where the mouse can grab shape `id`: its centre when that picks it
     /// (rectangles, circles, ellipses, polygons, text), else the middle of its first outline segment
     /// (vectors are picked on their line). `None` when the shape has no outline.
