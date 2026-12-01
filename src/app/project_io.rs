@@ -169,59 +169,40 @@ impl App {
         if indices.is_empty() {
             return Err("no toolpaths to export".into());
         }
-        let paths: Vec<&Toolpath> = indices.iter().map(|&i| &self.toolpaths[i]).collect();
-        let pp = self.pp().clone();
-        let meta = self.export_meta(indices.len());
         // several tools and no tool change in the post-processor: split per tool into a ZIP
-        if self.export_choice(&indices) && !pp.tool_change {
-            let stem = path.file_stem().map(|s| crate::toolgroups::file_part(&s.to_string_lossy())).filter(|s| !s.is_empty()).unwrap_or_else(|| "werkzeugwege".into());
-            let files: Vec<(String, Vec<u8>)> = crate::toolgroups::files(&self.job, &paths, &pp, &stem, &meta).into_iter().map(|(n, t)| (n, t.into_bytes())).collect();
+        if self.export_choice(&indices) && !self.pp().tool_change {
             let zip = path.with_extension("zip");
-            let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-            std::fs::write(&zip, crate::zipfile::stored(&files, seconds)).map_err(|e| e.to_string())?;
-            return Ok(format!("wrote {} files (one per tool) to {}", files.len(), zip.display()));
+            std::fs::write(&zip, self.export_bytes(&indices, true, &zip)).map_err(|e| e.to_string())?;
+            return Ok(format!("wrote {} files (one per tool) to {}", self.tool_groups(&indices).len(), zip.display()));
         }
-        let text = crate::transform::to_gcode::write_with_meta(&self.job, &paths, &pp, &meta);
-        std::fs::write(path, text).map_err(|e| e.to_string())?;
+        std::fs::write(path, self.export_bytes(&indices, false, path)).map_err(|e| e.to_string())?;
         Ok(format!("wrote {} toolpath(s) to {}", indices.len(), path.display()))
+    }
+
+    /// What goes into the file at `path`: the G-code of all the toolpaths, or a ZIP with one G-code
+    /// file per tool, named after it.
+    fn export_bytes(&self, indices: &[usize], per_tool: bool, path: &std::path::Path) -> Vec<u8> {
+        let paths: Vec<&Toolpath> = indices.iter().map(|&i| &self.toolpaths[i]).collect();
+        let meta = self.export_meta(indices.len());
+        if !per_tool {
+            return crate::transform::to_gcode::write_with_meta(&self.job, &paths, self.pp(), &meta).into_bytes();
+        }
+        let stem = path.file_stem().map(|s| crate::toolgroups::file_part(&s.to_string_lossy())).filter(|s| !s.is_empty()).unwrap_or_else(|| "werkzeugwege".into());
+        let files: Vec<(String, Vec<u8>)> = crate::toolgroups::files(&self.job, &paths, self.pp(), &stem, &meta).into_iter().map(|(n, t)| (n, t.into_bytes())).collect();
+        let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        crate::zipfile::stored(&files, seconds)
     }
 
     fn write_export(&mut self, indices: &[usize], per_tool: bool) {
         if self.selftest.is_some() {
             return;
         }
-        let paths: Vec<&Toolpath> = indices.iter().map(|&i| &self.toolpaths[i]).collect();
-        if per_tool {
-            let Some(file) = rfd::FileDialog::new()
-                .add_filter(t!("ZIP-Archiv"), &["zip"])
-                .set_file_name(format!("{}.zip", self.export_stem()))
-                .save_file()
-            else {
-                return;
-            };
-            let stem = file.file_stem().map(|s| crate::toolgroups::file_part(&s.to_string_lossy())).filter(|s| !s.is_empty()).unwrap_or_else(|| "werkzeugwege".into());
-            let base = self.export_meta(indices.len());
-            let files: Vec<(String, Vec<u8>)> = crate::toolgroups::files(&self.job, &paths, self.pp(), &stem, &base).into_iter().map(|(n, t)| (n, t.into_bytes())).collect();
-            let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-            match std::fs::write(&file, crate::zipfile::stored(&files, seconds)) {
-                Ok(()) => {}
-                Err(e) => self.status = format!("Fehler: {e}"),
-            }
-            return;
-        }
-        let pp = self.pp().clone();
-        let Some(file) = rfd::FileDialog::new()
-            .add_filter(pp.label(), &[&pp.ext])
-            .set_file_name(format!("{}.{}", self.export_stem(), pp.ext))
-            .save_file()
-        else {
+        let (label, ext) = if per_tool { (t!("ZIP-Archiv"), "zip".to_string()) } else { (self.pp().label(), self.pp().ext.clone()) };
+        let Some(file) = rfd::FileDialog::new().add_filter(label, &[&ext]).set_file_name(format!("{}.{ext}", self.export_stem())).save_file() else {
             return;
         };
-        let meta = self.export_meta(indices.len());
-        let text = crate::transform::to_gcode::write_with_meta(&self.job, &paths, &pp, &meta);
-        match std::fs::write(&file, text) {
-            Ok(()) => {}
-            Err(e) => self.status = format!("Fehler: {e}"),
+        if let Err(e) = std::fs::write(&file, self.export_bytes(indices, per_tool, &file)) {
+            self.status = format!("Fehler: {e}");
         }
     }
 }
