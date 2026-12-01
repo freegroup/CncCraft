@@ -107,13 +107,15 @@
 <li><a href="../../../../hilfe/Help/page/version-0-1-0/index.html">Version 0.1.0 – feature set</a></li>
 </ul>
 </nav><main><article><div class="brotkrumen"><a href="../../../../hilfe/Help/page/home/index.html">Help</a><span>›</span>Toolpaths<span>›</span>V-carving toolpath</div><h1>V-carving toolpath </h1><p class="einleitung">In V-carving a V-bit carves lettering and shapes; the wider the line, the deeper it goes.</p>
-<p>Select closed vectors – a piece of text, for example – and click <strong>V-carving toolpath</strong>. The tool is a V-bit; its tip angle and diameter determine the result.</p>
+<p>Select vectors – a piece of text, for example, or single lines – and click <strong>V-carving toolpath</strong>. The tool is a V-bit; its tip angle and diameter determine the result.</p>
 <p>The depth at a point comes from its distance to the edge of the shape, divided by the tangent of half the tip angle. So in wide areas the cutter plunges deeper than in narrow ones.</p>
+<p>For areas such as letters the cutter runs <strong>once along the centre line</strong> of every stroke, always exactly as deep as the stroke is wide there: each stroke becomes one clean V, and sharp corners are carved right into their tips. Where an area is wider than the cutter can reach (its diameter, the max. depth or the depth limit), the bottom is cleared flat at that depth.</p>
+<p>An <strong>open line</strong> (a single selected polyline) is carved right on the line at full depth. Towards both ends the cutter comes up gently, so the groove ends exactly where the line ends and never runs past it – the length of the line comes before the depth, so a short line is carved shallower.</p>
 <table>
 <tr><th>Field</th><th>Meaning</th></tr>
-<tr><td>Cut depth</td><td>The greatest depth the path may reach at all.</td></tr>
+<tr><td>Max. depth</td><td>A hard limit: the cutter never goes deeper than this, however wide a stroke is. The width of the stroke only ever stops it sooner.</td></tr>
 <tr><td>Depth limit</td><td>Limits how deep the tip goes in wide areas (in mm). <strong>0</strong> means: limited only by the cutter diameter.</td></tr>
-<tr><td>Stepover</td><td>Distance between passes.</td></tr>
+<tr><td>Stepover</td><td>Distance between the passes that clear a flat bottom.</td></tr>
 </table>
 <figure><a href="../../../../assets/img/oberflaeche.png"><img src="../../../../assets/img/oberflaeche.png" alt="In the example the “CncCraft” lettering is a V-carving toolpath (orange)" loading="lazy"></a><figcaption>In the example the “CncCraft” lettering is a V-carving toolpath (orange)</figcaption></figure>
 <div class="tipp"><p>Check V-carvings in the 3D preview (<a href="../../../../hilfe/Help/page/vorschau-werkzeugwege/index.html">Toolpath preview</a>): there you see how deep the tips go and whether fine letters come out cleanly.</p></div>

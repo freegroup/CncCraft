@@ -2,7 +2,7 @@
 //! `<g>` elements that Inkscape shows as layers, groups become nested `<g>` elements inside them,
 //! circles stay circles.
 
-use super::{outlines, Drawing, Outline, Piece, Unit};
+use super::{Drawing, Outline, Piece, Unit};
 use std::collections::HashSet;
 use std::fmt::Write;
 
@@ -104,7 +104,7 @@ impl Writer<'_> {
     }
 
     fn shape(&mut self, piece: &Piece, indent: usize) {
-        for outline in outlines(&piece.shape) {
+        for outline in piece.outlines() {
             let pad = "  ".repeat(indent);
             match outline {
                 Outline::Circle { center, radius } => {
@@ -217,7 +217,7 @@ mod tests {
     use shape_edit::{Circle, Rect, Shape};
 
     fn piece(shape: Shape, layer: &str, groups: Vec<u64>) -> Piece {
-        Piece { shape, layer: layer.into(), groups }
+        Piece::new(shape, layer, groups)
     }
 
     fn drawing() -> Drawing {

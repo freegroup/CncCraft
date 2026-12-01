@@ -1,7 +1,7 @@
 //! Writing DXF drawings (ASCII): AutoCAD R12 with POLYLINE entities, or R14 with LWPOLYLINE and
 //! the tables, blocks and objects a newer reader expects. Circles stay true circles.
 
-use super::{outlines, Drawing, Outline, Unit};
+use super::{Drawing, Outline, Unit};
 use std::fmt::Write;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -153,7 +153,7 @@ pub fn write(drawing: &Drawing, o: &Options) -> String {
     }
     for piece in &drawing.pieces {
         let layer = if o.layers { layer_name(&piece.layer) } else { "0".into() };
-        for outline in outlines(&piece.shape) {
+        for outline in piece.outlines() {
             entity(&mut out, &outline, &layer, k, model.as_deref());
         }
     }
@@ -373,8 +373,8 @@ mod tests {
     fn drawing() -> Drawing {
         Drawing {
             pieces: vec![
-                Piece { shape: Shape::Rect(Rect::new([50.0, 40.0], 60.0, 30.0)), layer: "Ebene 1".into(), groups: vec![] },
-                Piece { shape: Shape::Circle(Circle::new([120.0, 40.0], 10.0)), layer: "Löcher".into(), groups: vec![] },
+                Piece::new(Shape::Rect(Rect::new([50.0, 40.0], 60.0, 30.0)), "Ebene 1", vec![]),
+                Piece::new(Shape::Circle(Circle::new([120.0, 40.0], 10.0)), "Löcher", vec![]),
             ],
             layers: vec!["Ebene 1".into(), "Löcher".into()],
             plate: [200.0, 100.0],
@@ -426,7 +426,7 @@ mod tests {
         let mut square = shape_edit::Path::new(vec![[0.0, 0.0], [40.0, 0.0], [40.0, 30.0], [0.0, 30.0]], true);
         square.set_corner(1, Some((shape_edit::CornerKind::Round, 5.0, None)));
         square.set_corner(3, Some((shape_edit::CornerKind::Ear, 3.0, None)));
-        let drawing = Drawing { pieces: vec![Piece { shape: Shape::Path(square.clone()), layer: "0".into(), groups: vec![] }], layers: vec!["0".into()], plate: [100.0, 100.0] };
+        let drawing = Drawing { pieces: vec![Piece::new(Shape::Path(square.clone()), "0", vec![])], layers: vec!["0".into()], plate: [100.0, 100.0] };
         for version in Version::ALL {
             let text = write(&drawing, &Options { version, ..Options::default() });
             // in the entities (the text style table has a code 42 of its own)

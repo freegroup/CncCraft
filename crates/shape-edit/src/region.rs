@@ -190,6 +190,21 @@ impl Region {
         }
         out
     }
+
+    /// The region as triangles whose edges include every boundary edge, cut so that no boundary
+    /// edge is longer than `max_edge` (a constrained Delaunay triangulation of the densified edges).
+    /// Fine, well-shaped triangles across the area: the base for its centre lines
+    /// ([`crate::medial`]). Pieces that can't be triangulated are left out.
+    pub fn constrained_triangles(&self, max_edge: f64) -> Vec<[Pt; 3]> {
+        use geo::{Densify, Euclidean, TriangulateDelaunay};
+        let mut out = Vec::new();
+        for poly in &self.0 .0 {
+            let dense = Euclidean.densify(poly, max_edge.max(1e-6));
+            let Ok(tris) = dense.constrained_triangulation(Default::default()) else { continue };
+            out.extend(tris.into_iter().map(|t| [[t.v1().x, t.v1().y], [t.v2().x, t.v2().y], [t.v3().x, t.v3().y]]));
+        }
+        out
+    }
 }
 
 #[cfg(test)]

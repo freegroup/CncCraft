@@ -162,14 +162,22 @@ assistant sees in <code>agent.md</code>.</p>
 <p>List the cutters available for the current job's material (name, kind, diameter in mm).</p>
 <p><em>No parameters.</em></p>
 <p><em>Returns:</em> JSON {"material", "tools": [{"name", "kind", "diameter"}]}.</p>
-<h3 id="cmd-window"><code>window</code></h3>
-<p>Report the window size, whether the cursor is still playing (busy), the MCP port, which side panels are open, the view (2d or 3d), the replay speed and the recording. With width and/or height (logical points), it resizes the window first — set a steady size before recording_start.</p>
+<h3 id="cmd-list_fonts"><code>list_fonts</code></h3>
+<p>List the fonts a text can be set in: the built-in font and every installed font family with its styles (regular, bold, italic …). `search` keeps the families whose name contains it.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
+<tr><td><code>search</code></td><td>string</td><td>no</td><td></td><td>Only families whose name contains this (any case).</td></tr>
+</table>
+<p><em>Returns:</em> JSON {"built_in", "families": [{"family", "styles": [{"font", "style", "weight", "italic"}]}]}.</p>
+<h3 id="cmd-window"><code>window</code></h3>
+<p>Report the window size, whether the cursor is still playing (busy), the MCP port, which side panels are open, the view (2d or 3d), the replay speed and the recording. With width and/or height (logical points), it resizes the window first — set a steady size before recording_start. With format it sets the window to the shape a platform prefers and a following recording_start records at that platform's size (a screen too small for it gives a smaller video of the same shape).</p>
+<table>
+<tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
+<tr><td><code>format</code></td><td>string</td><td>no</td><td>youtube, 4k, tiktok, insta, pinterest</td><td>Set the window to a platform's video format (instead of width/height): youtube = YouTube: 16:9, 1920 × 1080 (Full HD); 4k = 4K: 16:9, 3840 × 2160 (YouTube's top size); tiktok = TikTok, Reels, Shorts: 9:16 upright, 1080 × 1920; insta = Instagram feed: 4:5 upright, 1080 × 1350; pinterest = Pinterest: 2:3 upright, 1000 × 1500.</td></tr>
 <tr><td><code>height</code></td><td>number</td><td>no</td><td></td><td>New window height in points (optional; keeps the current height if left out).</td></tr>
 <tr><td><code>width</code></td><td>number</td><td>no</td><td></td><td>New window width in points (optional; keeps the current width if left out).</td></tr>
 </table>
-<p><em>Returns:</em> JSON {"width", "height", "busy", "port", "panels": {"tools", "milling"}, "view", "replay_speed", "recording": path or null}.</p>
+<p><em>Returns:</em> JSON {"width", "height" (the size asked for, in points), "video": {"format", "width", "height"} or null (the size a recording will have), "busy", "port", "panels": {"tools", "milling"}, "view", "replay_speed", "recording": path or null}.</p>
 <h3 id="cmd-new_job"><code>new_job</code></h3>
 <p>Start a new job with a size (mm), thickness (mm) and material key (e.g. Softwood, Hardwood, Plywood, MDF, Acrylic, Aluminium).</p>
 <table>
@@ -221,13 +229,16 @@ assistant sees in <code>agent.md</code>.</p>
 </table>
 <p><em>Returns:</em> JSON {"id": N} — the new polygon's shape id.</p>
 <h3 id="cmd-add_text"><code>add_text</code></h3>
-<p>Add text by centre (cx, cy in mm), the text and the letter height (mm, default 20). Returns {"id": ...}.</p>
+<p>Add text by centre (cx, cy in mm), the text and the letter height (mm, default 20), optionally in an installed font (see list_fonts) and bold/italic. Returns {"id": ...}.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
 <tr><td><code>cx</code></td><td>number</td><td>yes</td><td></td><td>Centre x in mm (from the left edge of the material).</td></tr>
 <tr><td><code>cy</code></td><td>number</td><td>yes</td><td></td><td>Centre y in mm (from the bottom edge of the material).</td></tr>
 <tr><td><code>text</code></td><td>string</td><td>yes</td><td></td><td>The text to write.</td></tr>
+<tr><td><code>bold</code></td><td>boolean</td><td>no</td><td></td><td>Bold, if the font's family has a bold style (default false).</td></tr>
+<tr><td><code>font</code></td><td>string</td><td>no</td><td></td><td>A font family ("Arial") or full font name ("Arial Bold") from list_fonts; default: the built-in font.</td></tr>
 <tr><td><code>height</code></td><td>number</td><td>no</td><td></td><td>Letter height in mm (default 20).</td></tr>
+<tr><td><code>italic</code></td><td>boolean</td><td>no</td><td></td><td>Italic, if the font's family has an italic style (default false).</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"id": N} — the new text's shape id.</p>
 <h3 id="cmd-drag_shape"><code>drag_shape</code></h3>
@@ -261,6 +272,18 @@ assistant sees in <code>agent.md</code>.</p>
 <tr><td><code>expression</code></td><td>string</td><td>yes</td><td></td><td>A number or formula, e.g. 120 or plate_w/2.</td></tr>
 </table>
 <p><em>Returns:</em> Text "NAME = EXPRESSION".</p>
+<h3 id="cmd-dimension"><code>dimension</code></h3>
+<p>Set a distance constraint (a "D" dimension) between two shapes, the way a person does it, with the visible mouse: press D, click location1 on shape1, click location2 on shape2, click beside them to place the dimension, type the value into the field that opens, Enter, and D to leave the mode. shape1 is the reference; shape2 is the one that moves until the distance holds (and keeps it from then on). A shape is its id, or plate for the material plate — the plate never moves, so it is always the reference. Two lines must be parallel; between a point and a line, or two lines, the distance is measured across the line. Both ends must be visible (else view_fit first). Returns {"from", "to", "axis", "value"}.</p>
+<table>
+<tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
+<tr><td><code>shape1</code></td><td>string</td><td>yes</td><td></td><td>The reference shape: its id (from a drawing tool's result or the state tool), or plate.</td></tr>
+<tr><td><code>location1</code></td><td>string</td><td>yes</td><td></td><td>Where on shape1 the dimension hangs: a side (left, right, top, bottom — lines), the center, a corner (bottom_left, bottom_right, top_right, top_left), or on a vector node&lt;N&gt; / segment&lt;N&gt; (counted from 1). The sides and corners are those of the shape's outline box. One of: left, right, top, bottom, center, bottom_left, bottom_right, top_right, top_left, node&lt;N&gt;, segment&lt;N&gt;.</td></tr>
+<tr><td><code>shape2</code></td><td>string</td><td>yes</td><td></td><td>The shape that moves: its id, or plate (then the two ends swap — the plate never moves).</td></tr>
+<tr><td><code>location2</code></td><td>string</td><td>yes</td><td></td><td>Where on shape2 the dimension hangs: a side (left, right, top, bottom — lines), the center, a corner (bottom_left, bottom_right, top_right, top_left), or on a vector node&lt;N&gt; / segment&lt;N&gt; (counted from 1). The sides and corners are those of the shape's outline box. One of: left, right, top, bottom, center, bottom_left, bottom_right, top_right, top_left, node&lt;N&gt;, segment&lt;N&gt;.</td></tr>
+<tr><td><code>axis</code></td><td>string</td><td>no</td><td>horizontal, vertical, aligned</td><td>Only between two points: measure across (horizontal), up (vertical) or straight (aligned). Default: the way the two points lie farther apart.</td></tr>
+<tr><td><code>value</code></td><td>string</td><td>no</td><td></td><td>The distance in mm: a number, or a formula or variable (e.g. 20, rand*2). Without it the distance is kept as it is now.</td></tr>
+</table>
+<p><em>Returns:</em> JSON {"from": {"shape", "location"}, "to": {"shape", "location"}, "axis", "value"} — the reference end, the end whose shape moves, how it is measured and the value set (the current distance when no value was given).</p>
 <h3 id="cmd-add_toolpath"><code>add_toolpath</code></h3>
 <p>Create a milling toolpath, all through the UI: the visible mouse clicks the shapes to select them (Shift for the extra ones), opens the milling panel if needed, clicks the operation's button, types the depths into the editor's fields when given, and clicks Anwenden. Fields left out keep the material's standard value. All shapes must be on screen (run view_fit first if needed).</p>
 <table>
@@ -338,6 +361,22 @@ assistant sees in <code>agent.md</code>.</p>
 <tr><td><code>mode</code></td><td>string</td><td>yes</td><td>2d, 3d</td><td>2d: the drawing; 3d: the board in 3D (the cuts show once the preview runs: toolpath_preview).</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"mode": "2d"|"3d", "changed": true|false}.</p>
+<h3 id="cmd-decoration"><code>decoration</code></h3>
+<p>Show or hide a decoration of the drawing with the visible mouse, as the "Dekoration" buttons in the toolbar do: origin (the axis cross, in 2D and 3D), grid (snap to the grid), dimensions ("Maße anzeigen": the sizes and constraint values), rulers (the rulers at the edge, with the construction lines). The mouse clicks the button only when the switch is not already as asked. Returns {"name", "on", "changed"}.</p>
+<table>
+<tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
+<tr><td><code>name</code></td><td>string</td><td>yes</td><td>origin, grid, dimensions, rulers</td><td>Which decoration: origin, grid, dimensions or rulers.</td></tr>
+<tr><td><code>on</code></td><td>boolean</td><td>no</td><td></td><td>true (default) turns it on, false turns it off.</td></tr>
+</table>
+<p><em>Returns:</em> JSON {"name", "on", "changed"} — the switch, how it is now, and whether the mouse had to click it.</p>
+<h3 id="cmd-snap"><code>snap</code></h3>
+<p>Turn a snap of the toolbar's "Einrasten" group on or off with the visible mouse: geometry (a shape snaps with its outline box to edges, corners and nodes of others), center (its centre to another's centre), gap (to an equal gap to a neighbour). The mouse clicks the button only when the switch is not already as asked. Returns {"name", "on", "changed"}.</p>
+<table>
+<tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
+<tr><td><code>name</code></td><td>string</td><td>yes</td><td>geometry, center, gap</td><td>Which snap: geometry, center or gap.</td></tr>
+<tr><td><code>on</code></td><td>boolean</td><td>no</td><td></td><td>true (default) turns it on, false turns it off.</td></tr>
+</table>
+<p><em>Returns:</em> JSON {"name", "on", "changed"} — the switch, how it is now, and whether the mouse had to click it.</p>
 <h3 id="cmd-panel_tools_open"><code>panel_tools_open</code></h3>
 <p>Open the tool column on the left: the visible mouse moves to the panel's fold button (the chevron) and clicks it. Nothing is clicked if it already is open. Returns {"panel", "open", "changed"}.</p>
 <p><em>No parameters.</em></p>
@@ -608,12 +647,30 @@ assistant sees in <code>agent.md</code>.</p>
 </table>
 <p><em>Returns:</em> Text "key"; the keys show as keycaps next to the big mouse.</p>
 <h3 id="cmd-wait"><code>wait</code></h3>
-<p>Pause for a number of seconds (a beat for the viewer).</p>
+<p>Pause the script. time=&lt;seconds&gt;: a beat for the viewer. key=…: until the presenter presses Enter or Space, clicks the left or right mouse button, or clicks the "Weiter" button the teleprompter shows (key=button) — the teleprompter shows that the script waits, they can go on speaking; a key or click is taken for this only (it does nothing else in the app). "Skript abbrechen" in the teleprompter ends the script at any time. Give either time or key.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
-<tr><td><code>seconds</code></td><td>number</td><td>yes</td><td></td><td>How long to pause, in seconds (decimals allowed).</td></tr>
+<tr><td><code>key</code></td><td>string</td><td>no</td><td>enter, space, maus_left, maus_right, button</td><td>Wait until the presenter gives this input: enter, space, maus_left (left click), maus_right (right click) or button (a "Weiter" button in the teleprompter).</td></tr>
+<tr><td><code>seconds</code></td><td>number</td><td>no</td><td></td><td>The same as time (the older name).</td></tr>
+<tr><td><code>time</code></td><td>number</td><td>no</td><td></td><td>How long to pause, in seconds (decimals allowed).</td></tr>
 </table>
-<p><em>Returns:</em> Text "waiting".</p>
+<p><em>Returns:</em> Text "waiting" (for a time) or "waiting for KEY".</p>
+<h3 id="cmd-teleprompt"><code>teleprompt</code></h3>
+<p>Show the text the presenter is to speak now, large and easy to read, in the teleprompter (while a script plays, the script window turns into it; it is a window of its own, so it is not recorded). It is an implicit wait: the FIRST teleprompt of a run shows at once, but every later one holds the script on the text still showing (the teleprompter shows "Weiter") until the presenter clicks it, then shows this text — so they read a line, press Weiter, read the next. The coming texts show faint underneath. An empty text takes it off.</p>
+<table>
+<tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
+<tr><td><code>text</code></td><td>string</td><td>yes</td><td></td><td>What to speak now.</td></tr>
+</table>
+<p><em>Returns:</em> Text "teleprompter shows the text", "teleprompter waits for Weiter, then shows the text" (a later one), or "teleprompter cleared".</p>
+<h3 id="cmd-avatar"><code>avatar</code></h3>
+<p>Show the presenter's camera picture, round and mirrored, in a corner of the window, over everything (the virtual mouse included) — so it is in the recording. show=&lt;position&gt; shows it, or moves it there while the camera keeps running; camera=&lt;n&gt; picks the camera (0 the first, default). hide takes it away; a recording goes on. When a script that showed it ends, it goes too. In a script: `avatar show=bottom_right`, `avatar hide`.</p>
+<table>
+<tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
+<tr><td><code>camera</code></td><td>number</td><td>no</td><td></td><td>Which camera: 0 is the first (the built-in one on a laptop), 1 the next …; default 0.</td></tr>
+<tr><td><code>hide</code></td><td>boolean</td><td>no</td><td></td><td>Take the avatar away (in a script just: avatar hide).</td></tr>
+<tr><td><code>show</code></td><td>string</td><td>no</td><td>bottom_right, bottom_left, top_left, top_right</td><td>Where: bottom_right, bottom_left, top_left or top_right.</td></tr>
+</table>
+<p><em>Returns:</em> Text "avatar shows camera N at POSITION", "avatar moved to POSITION", "avatar hidden" or "no avatar was shown". Whether the camera runs is in the window report (avatar.status: starting, live or failed: why).</p>
 <h3 id="cmd-replay_speed"><code>replay_speed</code></h3>
 <p>Set how fast the visible cursor plays its moves, clicks and pauses: 1 is normal, 2 twice as fast, 0.5 half as fast (0.25 to 4). A long press is never made shorter than it must be. Without speed, it reports the current one. Returns {"speed": ...}.</p>
 <table>
@@ -654,18 +711,26 @@ assistant sees in <code>agent.md</code>.</p>
 <p><em>No parameters.</em></p>
 <p><em>Returns:</em> JSON {"cleared": true}.</p>
 <h3 id="cmd-recording_start"><code>recording_start</code></h3>
-<p>Start recording the window to an .mp4 video (H.264, encoded inside the app). Everything shown is captured, including the virtual mouse and captions. Stop it with recording_stop. Set the window size with window first, since the video keeps the size it starts with.</p>
+<p>Start recording the window to an .mp4 video (H.264, encoded inside the app). Everything shown is captured, including the virtual mouse, the avatar and captions. The sound comes from the avatar: if the avatar is shown (avatar show=…) its microphone is recorded into the video's audio track, lip-synced to the picture; with no avatar the video has no sound. So show the avatar before (or during) recording to get a voice-over. Stop it with recording_stop. Set the window size with window first, since the video keeps the size it starts with.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
 <tr><td><code>file</code></td><td>string</td><td>yes</td><td></td><td>Absolute path of the .mp4 file to write.</td></tr>
 <tr><td><code>fps</code></td><td>number</td><td>no</td><td></td><td>Frames per second (default 30, 1 to 60).</td></tr>
-<tr><td><code>max_side</code></td><td>number</td><td>no</td><td></td><td>Largest side of the video in pixels (default 1920); a bigger window is scaled down by a whole factor.</td></tr>
+<tr><td><code>max_side</code></td><td>number</td><td>no</td><td></td><td>Largest side of the video in pixels (default 3840, so a Retina window keeps its full sharpness). A bigger window is shrunk just enough, keeping its proportions; the video never exceeds 4K (3840 × 2160, or 2160 × 3840 upright), the most the encoder takes.</td></tr>
 </table>
-<p><em>Returns:</em> JSON {"recording": path, "fps": N}.</p>
+<p><em>Returns:</em> JSON {"recording": path, "fps": N, "sound": bool}.</p>
 <h3 id="cmd-recording_stop"><code>recording_stop</code></h3>
 <p>Stop the video recording and close the .mp4 file. Returns where it was written and how long it is.</p>
 <p><em>No parameters.</em></p>
-<p><em>Returns:</em> JSON {"file", "frames", "seconds", "width", "height"}.</p>
+<p><em>Returns:</em> JSON {"file", "frames", "pictures" (distinct pictures; fewer than frames means the video stutters where pictures were held), "seconds", "width", "height"}.</p>
+<h3 id="cmd-text_fit"><code>text_fit</code></h3>
+<p>Pour a text into a closed outline so it fills it ("Envelope"): the text bends and stretches to the shape and follows every change of it. Give the text's id and the outline's id (a closed polyline, spline, circle, ellipse, rectangle or polygon). Leave outline out to take the text back out again.</p>
+<table>
+<tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
+<tr><td><code>text</code></td><td>number</td><td>yes</td><td></td><td>The id of the text shape.</td></tr>
+<tr><td><code>outline</code></td><td>number</td><td>no</td><td></td><td>The id of the closed shape to pour it into; leave out to release the text.</td></tr>
+</table>
+<p><em>Returns:</em> JSON {"text": id, "outline": id or null}.</p>
 
 </article><div class="blaettern"><a href="../../../../hilfe/Help/page/materialien/index.html"><small>Back</small>Materials and limits</a><a class="weiter" href="../../../../hilfe/Help/page/version-0-1-0/index.html"><small>Next</small>Version 0.1.0 – feature set</a></div></main></div><footer class="fuss"><div class="innen">
 <div><strong>CncCraft</strong> · Design, generate toolpaths, mill.</div>

@@ -261,6 +261,16 @@ impl Toolpath {
         }
         out.retract();
         self.moves = out.moves;
+        self.keep_above_cut_depth();
+    }
+
+    /// The set depth is a hard limit: whatever a strategy works out (a V-bit's depth from the
+    /// stroke's width, a ramp, a tab), no move ever goes below it.
+    fn keep_above_cut_depth(&mut self) {
+        let floor = -self.cut_depth.max(0.0);
+        for m in &mut self.moves {
+            m.to[2] = m.to[2].max(floor);
+        }
     }
 
     /// How long the machine takes for move `i`, in seconds, by the same estimates as `stats`: the
@@ -1100,5 +1110,33 @@ mod linking_tests {
         assert_eq!(bottoms, vec![-1.75, -3.5, -5.25, -7.0], "Spark 0x10124baec: 7 mm in round(7/2) = 4 equal steps");
         let outs = tp.moves.iter().filter(|m| m.rapid && (m.to[2] - RETRACT_GAP).abs() < 1e-9).count();
         assert_eq!(outs, 3, "out of the hole between the four steps");
+    }
+}
+
+#[cfg(test)]
+mod depth_limit_tests {
+    use super::*;
+    use shape_edit::{Circle, Path, Rect, Text};
+
+    #[test]
+    fn no_toolpath_ever_cuts_below_its_set_depth() {
+        let lib = ToolLibrary::load();
+        let job = Job::default();
+        let shapes = [
+            Item::new(1, Rect::new([60.0, 60.0], 60.0, 40.0)),
+            Item::new(2, Circle::new([160.0, 60.0], 15.0)),
+            Item::new(3, Path::new(vec![[20.0, 150.0], [120.0, 150.0]], false)),
+            Item::new(4, Text::new([200.0, 150.0], "Te", 60.0)),
+        ];
+        for kind in ["profile", "pocket", "drill", "vcarve", "slot", "cutout"] {
+            for depth in [1.5, 4.0] {
+                let mut tp = default_toolpath(kind, &lib, &job, vec![1, 2, 3, 4]);
+                tp.cut_depth = depth;
+                tp.ramp_angle = 5.0;
+                tp.compute(&job, &shapes);
+                let deepest = tp.moves.iter().map(|m| m.to[2]).fold(0.0, f64::min);
+                assert!(deepest >= -depth - 1e-9, "{kind}, {depth} mm set: cut to {deepest}");
+            }
+        }
     }
 }

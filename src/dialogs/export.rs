@@ -26,7 +26,7 @@ impl App {
                 if self.export_scope == ExportScope::Selected && !self.edit.selection.contains(&item.id) {
                     continue;
                 }
-                pieces.push(Piece { shape: item.shape.clone(), layer: layer.name.clone(), groups: item.groups.iter().rev().copied().collect() });
+                pieces.push(Piece::of_item(item, layer.name.clone()));
             }
         }
         Drawing { pieces, layers: self.layers.list.iter().filter(|l| l.visible).map(|l| l.name.clone()).collect(), plate: [self.job.width, self.job.height] }

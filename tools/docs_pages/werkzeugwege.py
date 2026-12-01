@@ -289,25 +289,29 @@ PAGES = [
         "lead": "Beim V-Carving schnitzt ein V-Fräser Schrift und Formen; je breiter die Linie, desto tiefer geht er.",
         "lead_en": "In V-carving a V-bit carves lettering and shapes; the wider the line, the deeper it goes.",
         "body_en": """
-<p>Select closed vectors – a piece of text, for example – and click <strong>V-carving toolpath</strong>. The tool is a V-bit; its tip angle and diameter determine the result.</p>
+<p>Select vectors – a piece of text, for example, or single lines – and click <strong>V-carving toolpath</strong>. The tool is a V-bit; its tip angle and diameter determine the result.</p>
 <p>The depth at a point comes from its distance to the edge of the shape, divided by the tangent of half the tip angle. So in wide areas the cutter plunges deeper than in narrow ones.</p>
+<p>For areas such as letters the cutter runs <strong>once along the centre line</strong> of every stroke, always exactly as deep as the stroke is wide there: each stroke becomes one clean V, and sharp corners are carved right into their tips. Where an area is wider than the cutter can reach (its diameter, the max. depth or the depth limit), the bottom is cleared flat at that depth.</p>
+<p>An <strong>open line</strong> (a single selected polyline) is carved right on the line at full depth. Towards both ends the cutter comes up gently, so the groove ends exactly where the line ends and never runs past it – the length of the line comes before the depth, so a short line is carved shallower.</p>
 <table>
 <tr><th>Field</th><th>Meaning</th></tr>
-<tr><td>Cut depth</td><td>The greatest depth the path may reach at all.</td></tr>
+<tr><td>Max. depth</td><td>A hard limit: the cutter never goes deeper than this, however wide a stroke is. The width of the stroke only ever stops it sooner.</td></tr>
 <tr><td>Depth limit</td><td>Limits how deep the tip goes in wide areas (in mm). <strong>0</strong> means: limited only by the cutter diameter.</td></tr>
-<tr><td>Stepover</td><td>Distance between passes.</td></tr>
+<tr><td>Stepover</td><td>Distance between the passes that clear a flat bottom.</td></tr>
 </table>
 {{img:oberflaeche.png|In the example the “CncCraft” lettering is a V-carving toolpath (orange)}}
 <div class="tipp"><p>Check V-carvings in the 3D preview ([[vorschau-werkzeugwege]]): there you see how deep the tips go and whether fine letters come out cleanly.</p></div>
 """,
         "body": """
-<p>Wählen Sie geschlossene Vektoren – zum Beispiel einen Text – und klicken Sie auf <strong>V-Carving-Werkzeugweg</strong>. Das Werkzeug ist ein V-Fräser; seine Spitzenwinkel und sein Durchmesser bestimmen das Ergebnis.</p>
+<p>Wählen Sie Vektoren – zum Beispiel einen Text oder einzelne Linien – und klicken Sie auf <strong>V-Carving-Werkzeugweg</strong>. Das Werkzeug ist ein V-Fräser; seine Spitzenwinkel und sein Durchmesser bestimmen das Ergebnis.</p>
 <p>Die Tiefe an einem Punkt ergibt sich aus seinem Abstand zum Rand der Form, geteilt durch den Tangens des halben Spitzenwinkels. In breiten Bereichen taucht der Fräser also tiefer ein als in schmalen.</p>
+<p>Bei Flächen wie Buchstaben fährt der Fräser <strong>einmal die Mittellinie</strong> jedes Strichs ab, überall genau so tief, wie der Strich dort breit ist: Jeder Strich wird eine saubere V-Nut, und spitze Ecken werden bis in die Spitze ausgefräst. Wo eine Fläche breiter ist, als der Fräser reicht (sein Durchmesser, die max. Tiefe oder die Tiefenbegrenzung), wird der Boden in dieser Tiefe flach ausgeräumt.</p>
+<p>Eine <strong>offene Linie</strong> (eine einzelne ausgewählte Polylinie) wird direkt auf der Linie in voller Tiefe gefräst. Zu beiden Enden hin fährt der Fräser sanft hoch, sodass die Nut genau am Linienende aufhört und nie darüber hinaus fräst – die Länge der Linie geht vor der Frästiefe; eine kurze Linie wird also flacher gefräst.</p>
 <table>
 <tr><th>Feld</th><th>Bedeutung</th></tr>
-<tr><td>Schnitttiefe</td><td>Die größte Tiefe, die der Weg überhaupt erreichen darf.</td></tr>
+<tr><td>Max. Tiefe</td><td>Eine feste Grenze: Der Fräser geht nie tiefer, egal wie breit ein Strich ist. Die Breite des Strichs lässt ihn höchstens früher aufhören.</td></tr>
 <tr><td>Tiefenbegrenzung</td><td>Begrenzt, wie tief die Spitze in breiten Bereichen geht (in mm). <strong>0</strong> bedeutet: nur durch den Durchmesser des Fräsers begrenzt.</td></tr>
-<tr><td>Querzustellung</td><td>Abstand der Bahnen.</td></tr>
+<tr><td>Querzustellung</td><td>Abstand der Bahnen, die einen flachen Boden ausräumen.</td></tr>
 </table>
 {{img:oberflaeche.png|Im Beispiel ist die Schrift „CncCraft“ ein V-Carving-Werkzeugweg (orange)}}
 <div class="tipp"><p>Prüfen Sie V-Carvings in der 3D-Vorschau ([[vorschau-werkzeugwege]]): Dort sehen Sie, wie tief die Spitzen gehen und ob feine Buchstaben sauber werden.</p></div>
