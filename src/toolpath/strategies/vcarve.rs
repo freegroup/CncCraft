@@ -10,10 +10,12 @@
 //!   each end, so the groove ends exactly where the line ends and never runs past it — the line's
 //!   length comes before the depth (a short line is carved shallower).
 //!
+//! Like every cutter it goes down in passes no deeper than its stepdown, until the depth is reached.
+//!
 //! Parts and lines are cut one after the other, each starting near where the last one ended.
 
 use crate::geom::{dist, Contour, Pt, Region};
-use crate::toolpath::{ring_dir, CutContext, Out, ToolpathKind};
+use crate::toolpath::{pass_depths, ring_dir, CutContext, Out, ToolpathKind};
 use serde::{Deserialize, Serialize};
 use shape_edit::medial::{centre_lines, CentreLine};
 
@@ -43,7 +45,8 @@ pub enum VMode {
     #[default]
     Fill,
     /// Follow the outline: the cutter runs right on the line (centre of the groove on the outline),
-    /// at full depth, like engraving a contour — for cutting a circle or a shape's edge, not its area.
+    /// pass after pass down to full depth, like engraving a contour — for cutting a circle or a
+    /// shape's edge, not its area.
     OnLine,
 }
 
@@ -55,7 +58,7 @@ impl ToolpathKind for VCarveTool {
     fn cut(&self, out: &mut Out, cx: &CutContext) -> Option<String> {
         let carve = Carve::of(self, cx);
         out.set_top(carve.top);
-        // follow the outline: the cutter runs on every contour (closed or open) at full depth, the
+        // follow the outline: the cutter runs on every contour (closed or open) down to full depth, the
         // groove centred on the line — no area fill, no floor clearing
         if self.mode == VMode::OnLine {
             for c in cx.contours.iter().filter(|c| c.pts.len() >= 2) {
@@ -85,6 +88,7 @@ impl ToolpathKind for VCarveTool {
 }
 
 /// How deep the cutter goes for a given distance to the edge.
+#[derive(Clone, Copy)]
 struct Carve<'a> {
     /// tan(half the tip angle): horizontal reach per mm of depth.
     tan: f64,
@@ -109,6 +113,20 @@ impl<'a> Carve<'a> {
         Carve { tan, top, deepest, tool: cx.tool }
     }
 
+    /// The passes down to `deepest`, each no deeper than the stepdown: the carve limited to the
+    /// pass's depth, and the depth the passes before it reached.
+    fn passes(&self) -> Vec<(Carve<'a>, f64)> {
+        let mut done = 0.0;
+        pass_depths(0.0, self.deepest, self.tool.stepdown)
+            .into_iter()
+            .map(|z| {
+                let pass = (Carve { deepest: -z, ..*self }, done);
+                done = -z;
+                pass
+            })
+            .collect()
+    }
+
     /// The cutter's height where the nearest edge is `reach` away.
     fn z(&self, reach: f64) -> f64 {
         self.top - (reach / self.tan).min(self.deepest)
@@ -118,28 +136,32 @@ impl<'a> Carve<'a> {
     fn area(&self, out: &mut Out, part: &Region) {
         let (lo, hi) = part.rings().iter().flat_map(|r| r.pts.iter()).fold(([f64::MAX; 2], [f64::MIN; 2]), |(lo, hi), p| ([lo[0].min(p[0]), lo[1].min(p[1])], [hi[0].max(p[0]), hi[1].max(p[1])]));
         let spacing = (dist(lo, hi) * SPACING_SHARE).clamp(MIN_SPACING, MAX_SPACING);
-        let mut lines = centre_lines(part, spacing);
-        while !lines.is_empty() {
-            let here = [out.cur()[0], out.cur()[1]];
-            let (i, _) = lines.iter().enumerate().map(|(i, l)| (i, near_dist(&l.pts, here))).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
-            let line = lines.remove(i);
-            self.follow(out, &line, here);
-        }
-        let flat = self.deepest * self.tan;
-        let step = self.tool.stepover.max(0.1);
-        let mut d = flat;
-        let floor = self.top - self.deepest;
+        let lines = centre_lines(part, spacing);
+        // the rings that clear the floor, the same in every pass
+        let mut floor: Vec<Vec<Pt>> = vec![];
+        let mut d = self.deepest * self.tan;
         loop {
             let rings = part.offset(-d).rings();
             if rings.is_empty() {
                 break;
             }
-            for ring in &rings {
-                out.cut_ring(&ring_dir(ring, true), floor, None);
-            }
-            d += step;
+            floor.extend(rings.iter().map(|r| ring_dir(r, true)));
+            d += self.tool.stepover.max(0.1);
         }
-        out.retract();
+        for (pass, done) in self.passes() {
+            out.set_top(self.top - done);
+            // a line the passes before already cut to its full depth is finished
+            let mut left: Vec<&CentreLine> = lines.iter().filter(|l| l.reach.iter().any(|r| r / self.tan > done + 1e-9)).collect();
+            while !left.is_empty() {
+                let here = [out.cur()[0], out.cur()[1]];
+                let (i, _) = left.iter().enumerate().map(|(i, l)| (i, near_dist(&l.pts, here))).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+                pass.follow(out, left.remove(i), here);
+            }
+            for ring in &floor {
+                out.cut_ring(ring, pass.top - pass.deepest, None);
+            }
+            out.retract();
+        }
     }
 
     /// Run along one centre line at the depth its reach allows, from its end nearest `here`.
@@ -155,9 +177,19 @@ impl<'a> Carve<'a> {
         self.cut_along(out, &pts);
     }
 
-    /// An open line: right on it, full depth in the middle, coming up to the top at both ends so
-    /// the groove (as wide as it is deep) ends exactly at the line's ends.
+    /// An open line in passes, as far down as its length allows.
     fn line(&self, out: &mut Out, line: &[Pt]) {
+        let half: f64 = line.windows(2).map(|w| dist(w[0], w[1])).sum::<f64>() / 2.0;
+        for (pass, done) in self.passes() {
+            if half / self.tan > done + 1e-9 {
+                pass.line_pass(out, line);
+            }
+        }
+    }
+
+    /// One pass of an open line: right on it, the pass's depth in the middle, coming up to the top
+    /// at both ends so the groove (as wide as it is deep) ends exactly at the line's ends.
+    fn line_pass(&self, out: &mut Out, line: &[Pt]) {
         let here = [out.cur()[0], out.cur()[1]];
         let mut line = line.to_vec();
         if dist(*line.last().unwrap(), here) < dist(line[0], here) {
@@ -202,21 +234,29 @@ impl<'a> Carve<'a> {
         // the next line starts where the last one ended (a junction): go on without lifting
         if !(dist([cur[0], cur[1]], p) < 1e-6 && cur[2] <= self.top + 1e-6) {
             out.go_to([p[0], p[1], z]);
+        } else if (cur[2] - z).abs() > 1e-9 {
+            // the next pass starts here: down to its depth first, not sloping along the line
+            out.feed([p[0], p[1], z]);
         }
         for &(p, z) in &pts[1..] {
             out.feed([p[0], p[1], z]);
         }
     }
 
-    /// Follow a contour: the cutter runs right on it at full depth, the V-groove centred on the
-    /// line. A closed contour is cut round (back to its first point); an open one end to end.
+    /// Follow a contour: the cutter runs right on it, pass after pass down to full depth, the
+    /// V-groove centred on the line. A closed contour is cut round (back to its first point); an
+    /// open one end to end, back and forth.
     fn on_line(&self, out: &mut Out, pts: &[Pt], closed: bool) {
-        let z = self.top - self.deepest;
-        let mut ring: Vec<(Pt, f64)> = pts.iter().map(|&p| (p, z)).collect();
-        if closed {
-            ring.push((pts[0], z));
+        for (i, (pass, _)) in self.passes().into_iter().enumerate() {
+            let z = pass.top - pass.deepest;
+            let mut ring: Vec<(Pt, f64)> = pts.iter().map(|&p| (p, z)).collect();
+            if closed {
+                ring.push((pts[0], z));
+            } else if i % 2 == 1 {
+                ring.reverse();
+            }
+            self.cut_along(out, &ring);
         }
-        self.cut_along(out, &ring);
     }
 }
 
@@ -330,6 +370,26 @@ mod tests {
     }
 
     #[test]
+    fn both_modes_go_down_in_passes_of_the_stepdown() {
+        // 5 mm with a 2 mm stepdown: three equal passes
+        let levels = [-5.0 / 3.0, -10.0 / 3.0, -5.0];
+        let circle = shape_edit::Circle::new([50.0, 50.0], 20.0);
+        for mode in [VMode::OnLine, VMode::Fill] {
+            let tp = carve_mode(circle.clone(), 5.0, 0.0, mode);
+            let c = cuts(&tp);
+            let first = |z: f64| c.iter().position(|p| p[2] < z + 1e-6).unwrap_or_else(|| panic!("{mode:?}: never down to {z}"));
+            assert!(first(levels[0]) < first(levels[1]) && first(levels[1]) < first(levels[2]), "{mode:?}: level after level");
+            assert!(c.iter().all(|p| p[2] >= -5.0 - 1e-9), "{mode:?}");
+            // before a level is reached, the one above it was cut
+            let (a, b) = (first(levels[0]), first(levels[1]));
+            assert!(c[a..b].iter().filter(|p| (p[2] - levels[0]).abs() < 1e-6).count() > 20, "{mode:?}: the first pass goes all round");
+        }
+        // on the line every pass runs round completely, without sloping into the next one
+        let c = cuts(&carve_mode(circle, 5.0, 0.0, VMode::OnLine));
+        assert!(c.iter().all(|p| levels.iter().any(|z| (p[2] - z).abs() < 1e-6)));
+    }
+
+    #[test]
     fn on_line_follows_the_outline_at_full_depth_instead_of_filling() {
         // a circle of radius 20: "fill" carves its area (the cutter stays well inside the rim);
         // "on the line" runs the cutter right on the rim at full depth
@@ -343,7 +403,7 @@ mod tests {
         // on the line: every cut sits on the rim (r ≈ 20)
         let (lo, hi) = radius(&line);
         assert!(lo > 19.5 && hi < 20.5, "on-line cuts hug the rim: {lo}..{hi}");
-        assert!(line.moves.iter().filter(|m| !m.rapid).all(|m| (m.to[2] + 4.0).abs() < 1e-6), "on-line cuts at full depth");
+        assert!(cuts(&line).iter().all(|p| [-2.0, -4.0].iter().any(|z| (p[2] - z).abs() < 1e-6)), "two passes of 2 mm");
         // fill: the cutter reaches the centre area (small radii appear)
         let (flo, _) = radius(&fill);
         assert!(flo < 10.0, "fill reaches inward, min radius {flo}");
