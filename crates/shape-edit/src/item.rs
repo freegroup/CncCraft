@@ -129,7 +129,7 @@ impl Item {
     /// Whether one of this shape's bound sizes uses the variable.
     pub fn uses_variable(&self, name: &str) -> bool {
         let uses = |e: &str| crate::calc::names_in(e).iter().any(|n| n == name);
-        self.bound.iter().any(|(_, e)| uses(e)) || self.corner_exprs().any(uses)
+        self.bound.iter().any(|(_, e)| uses(e)) || self.corner_exprs().any(uses) || matches!(&self.shape, Shape::Generated(g) if g.uses_variable(name))
     }
 
     /// The formulas of the corner radii (rounded corners and ears).
@@ -165,6 +165,9 @@ impl Item {
     pub fn rename_variable(&mut self, from: &str, to: &str) -> bool {
         let used = self.uses_variable(from);
         if used {
+            if let Shape::Generated(g) = &mut self.shape {
+                g.rename_variable(from, to);
+            }
             for (_, e) in &mut self.bound {
                 *e = crate::calc::rename_in(e, from, to);
             }
@@ -191,7 +194,11 @@ impl Item {
             }
             uses
         });
-        self.bound.len() != before || corners
+        let generated = match &mut self.shape {
+            Shape::Generated(g) => g.release_variable(name),
+            _ => false,
+        };
+        self.bound.len() != before || corners || generated
     }
 
     pub fn new(id: u64, shape: impl Into<Shape>) -> Self {
@@ -239,6 +246,7 @@ fn rotation_of(shape: &Shape) -> f64 {
         Shape::Ellipse(s) => s.rotation,
         Shape::Polygon(s) => s.rotation,
         Shape::Text(s) => s.rotation,
+        Shape::Generated(s) => s.rotation,
         Shape::Circle(_) | Shape::Arc(_) | Shape::Path(_) | Shape::Compound(_) | Shape::Spline(_) | Shape::Slot(_) | Shape::RefImage(_) => 0.0,
     }
 }
@@ -424,6 +432,7 @@ impl Editable for Item {
             Shape::Polygon(p) => Some(p.center),
             Shape::Text(t) => Some(t.center),
             Shape::RefImage(r) => Some(r.center),
+            Shape::Generated(g) => Some(g.origin),
             Shape::Path(_) | Shape::Compound(_) | Shape::Spline(_) | Shape::Slot(_) => None,
         };
         out.extend(centre.map(|c| (c, SnapKind::Centre)));
@@ -438,6 +447,12 @@ impl Editable for Item {
             for c in self.shape.contours() {
                 out.extend(c.pts.iter().map(|p| (*p, SnapKind::Node)));
                 out.extend(c.segments().map(|(a, b)| ([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0], SnapKind::MidPoint)));
+            }
+        }
+        // a plugin's shape offers the corners of its outlines, as the lines and splines they are
+        if let Shape::Generated(g) = &self.shape {
+            for shape in g.shapes() {
+                out.extend(Item::new(self.id, shape).snap_points());
             }
         }
         if let Shape::Spline(s) = &self.shape {
@@ -484,6 +499,8 @@ impl Editable for Item {
             Shape::Path(p) if !p.closed && p.points.len() >= 2 => crate::SelectionStyle::Polyline,
             // a slot is edited by its centre-line, exactly like an open polyline
             Shape::Slot(_) => crate::SelectionStyle::Polyline,
+            // its size follows from the plugin's values, so there is nothing to pull
+            Shape::Generated(_) => crate::SelectionStyle::Driven,
             _ => crate::SelectionStyle::Box,
         }
     }

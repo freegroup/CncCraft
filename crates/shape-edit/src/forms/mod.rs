@@ -7,6 +7,7 @@ mod arc;
 mod circle;
 mod compound;
 mod ellipse;
+mod generated;
 mod path;
 mod polygon;
 mod rect;
@@ -19,6 +20,7 @@ pub use arc::Arc;
 pub use circle::Circle;
 pub use compound::Compound;
 pub use ellipse::Ellipse;
+pub use generated::{Generated, Outline, Vertex};
 pub use path::Path;
 pub use polygon::Polygon;
 pub use rect::Rect;
@@ -130,6 +132,7 @@ pub enum Shape {
     Spline(Spline),
     Slot(Slot),
     RefImage(RefImage),
+    Generated(Generated),
 }
 
 /// Run `$body` with `$f` bound to the inner class, whatever it is.
@@ -147,6 +150,7 @@ macro_rules! each {
             Shape::Spline($f) => $body,
             Shape::Slot($f) => $body,
             Shape::RefImage($f) => $body,
+            Shape::Generated($f) => $body,
         }
     };
 }
@@ -160,7 +164,7 @@ macro_rules! from_class {
         })*
     };
 }
-from_class!(Rect, Circle, Arc, Ellipse, Polygon, Path, Compound, Text, Spline, Slot, RefImage);
+from_class!(Rect, Circle, Arc, Ellipse, Polygon, Path, Compound, Text, Spline, Slot, RefImage, Generated);
 
 impl Shape {
     pub fn label(&self) -> &'static str {
@@ -199,6 +203,7 @@ impl Shape {
     pub fn to_curves(&self) -> Shape {
         match self {
             Shape::Path(_) | Shape::Compound(_) | Shape::Spline(_) | Shape::RefImage(_) => self.clone(),
+            Shape::Generated(g) => g.to_curves(),
             _ => curves_from(self.contours()),
         }
     }
@@ -225,6 +230,7 @@ impl Shape {
             }
             Shape::Slot(s) => s.with_line(path(&s.line)).into(),
             Shape::RefImage(r) => RefImage { center: turn(r.center), ..r.clone() }.into(),
+            Shape::Generated(g) => g.rotated(about, deg).into(),
         }
     }
 

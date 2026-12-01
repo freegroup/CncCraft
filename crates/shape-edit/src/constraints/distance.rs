@@ -64,6 +64,9 @@ impl Distance {
         if self.to.shape() == PLATE {
             return Err("Die Platte bleibt, wo sie ist: zuerst die Form, dann die Platte wählen".into());
         }
+        if self.from.shape() == self.to.shape() && fa.is_some_and(|i| matches!(i.shape, crate::Shape::Generated(_))) {
+            return Err("Die Größe einer Plugin-Form folgt aus ihren Eigenschaften und lässt sich nicht bemaßen".into());
+        }
         if self.from.shape() == PLATE && self.to.shape() == PLATE {
             return Err("Beide Enden liegen auf der Platte".into());
         }

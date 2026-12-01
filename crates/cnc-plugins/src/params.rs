@@ -1,20 +1,10 @@
 //! The values a plugin asks for: what the properties panel shows, and what `draw` is given.
 
 use crate::Problem;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::collections::BTreeMap;
 
-/// A value as it is handed to the plugin.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum Value {
-    Bool(bool),
-    Number(f64),
-    /// A text, an option's key, or — before it is worked out — a formula.
-    Text(String),
-}
-
-pub type Values = BTreeMap<String, Value>;
+pub use shape_edit::{Value, Values};
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -69,16 +59,32 @@ impl Param {
                 return Err(wrong(what));
             }
         }
-        let param: Param = serde_json::from_value(entry).map_err(|e| wrong(e.to_string()))?;
+        let mut param: Param = serde_json::from_value(entry).map_err(|e| wrong(e.to_string()))?;
         if param.kind == Kind::Choice && param.options.is_empty() {
             return Err(wrong(t!("eine Auswahl braucht „options“")));
         }
-        // a formula is worked out, and checked then, where the drawing's variables are known
-        let formula = param.kind.is_number() && matches!(param.default, Value::Text(_));
-        if !formula {
+        // a text in a number's place is a formula: worked out, and checked then, where the drawing's
+        // variables are known
+        if let (true, Value::Text(text)) = (param.kind.is_number(), &param.default) {
+            param.default = Value::formula(text.as_str());
+        } else {
             param.check(&param.default)?;
         }
         Ok(param)
+    }
+
+    /// The value with its formula worked out, checked.
+    pub fn worked_out(&self, value: &Value, vars: &dyn shape_edit::calc::Lookup) -> Result<Value, Problem> {
+        let value = match value {
+            Value::Formula { formula } => {
+                let n = shape_edit::calc::eval(formula, vars).map_err(|_| Problem::new(t!("Feld „%{id}“: %{what}", id = self.label, what = t!("„%{formula}“ lässt sich nicht berechnen", formula = formula))))?;
+                // a whole number may come out of a division a hair off
+                Value::Number(if self.kind == Kind::Int && (n - n.round()).abs() < 1e-9 { n.round() } else { n })
+            }
+            other => other.clone(),
+        };
+        self.check(&value)?;
+        Ok(value)
     }
 
     /// Whether `value` (worked out, no formula) may be handed to the plugin for this field.

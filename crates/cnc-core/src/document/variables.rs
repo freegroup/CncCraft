@@ -61,6 +61,8 @@ impl Document {
         // 3. a new value reaches the shapes bound to it and the toolpaths made from them
         let value_changed = events.iter().any(|e| matches!(e, VarEvent::ValueChanged(_)));
         let bound_changed = (value_changed || users_changed) && self.apply_bindings();
+        // what plugins draw from formulas is drawn again
+        let generated_changed = self.sync_generated();
         // construction lines given as formulas follow, and drag their attached shapes along
         let guides_moved = self.resolve_guides();
         // depths of toolpaths that are formulas ("platte_d/2") follow the variables and the job
@@ -71,8 +73,8 @@ impl Document {
         let needs_initial = self.toolpaths.iter().any(|tp| tp.moves.is_empty() && !tp.shape_ids.is_empty());
         // a changed variable may resize a pattern source or change a pattern's count/distance
         // (both can be formulas), so rebuild the children before recomputing toolpaths
-        let patterns_changed = (bound_changed || value_changed || guides_moved) && !self.patterns.is_empty() && self.sync_patterns();
-        bound_changed || depth_changed || needs_initial || guides_moved || patterns_changed
+        let patterns_changed = (bound_changed || generated_changed || value_changed || guides_moved) && !self.patterns.is_empty() && self.sync_patterns();
+        bound_changed || generated_changed || depth_changed || needs_initial || guides_moved || patterns_changed
     }
 
     /// Set every bound size from its formula. Returns whether any shape changed.

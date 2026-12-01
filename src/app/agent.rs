@@ -846,6 +846,7 @@ impl App {
                 Shape::Slot(_) => "slot",
                 Shape::Compound(_) => "compound",
                 Shape::RefImage(_) => "image",
+                Shape::Generated(_) => "generated",
             };
             let (c, w, h) = match s.bounds() {
                 Some((lo, hi)) => ([(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0], hi[0] - lo[0], hi[1] - lo[1]),

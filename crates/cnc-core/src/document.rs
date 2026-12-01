@@ -8,11 +8,13 @@ use crate::pattern::Pattern;
 use crate::toolpath::{Job, Toolpath};
 use shape_edit::{ConstraintSet, Offset, Resolved, Variables};
 
+mod generated;
 mod offsets;
 mod patterns;
 mod relations;
 mod text_fits;
 mod variables;
+pub use generated::{Plugins, Problems};
 pub use relations::Dropped;
 
 /// The largest grid a pattern builds, so a stray formula can't flood the drawing.
@@ -46,6 +48,10 @@ pub struct Document {
     pub patterns: Vec<Pattern>,
     /// The letters poured so far, kept while their text and outline stay as they are.
     pub text_fit_cache: Vec<text_fits::Fitted>,
+    /// The plugins that are there, by their key. Not part of the project.
+    pub plugins: Plugins,
+    /// What went wrong when a plugin was to draw a shape again, by the shape. Not part of the project.
+    pub plugin_problems: Problems,
 }
 
 impl Default for Document {
@@ -64,6 +70,8 @@ impl Default for Document {
             guides_locked: false,
             patterns: vec![],
             text_fit_cache: vec![],
+            plugins: Plugins::default(),
+            plugin_problems: Problems::default(),
         }
     }
 }
@@ -74,8 +82,10 @@ impl Document {
         self.next_id
     }
 
-    /// Let the shapes that are driven by others follow them: offset outlines and pattern copies.
+    /// Let the shapes that are driven by others follow them: what plugins draw, offset outlines and
+    /// pattern copies.
     pub fn follow_shapes(&mut self) {
+        self.sync_generated();
         self.sync_offsets();
         self.sync_stale_patterns();
     }

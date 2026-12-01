@@ -33,6 +33,11 @@ impl Plugin {
         &self.source
     }
 
+    /// The values to draw with: those given and the defaults of the rest, with their formulas worked out.
+    pub fn worked_out(&self, values: &Values, vars: &dyn shape_edit::calc::Lookup) -> Result<Values, Problem> {
+        self.params.iter().map(|p| Ok((p.id.clone(), p.worked_out(values.get(&p.id).unwrap_or(&p.default), vars)?))).collect()
+    }
+
     /// What it draws with `values` (worked out, no formulas). A field not among them gets its default.
     pub fn draw(&self, values: &Values) -> Result<Vec<Outline>, Problem> {
         let mut all = Values::new();
@@ -62,6 +67,12 @@ mod tests {
         Plugin::load(&format!("export default {{\n  name: \"Test\",\n  params: {{ {params} }},\n  draw(v, cad) {{\n{draw}\n  }},\n}};"))
     }
 
+    /// The outline as the shape it becomes.
+    fn shape(o: &Outline) -> Shape {
+        let g = shape_edit::Generated { plugin: String::new(), values: Values::new(), drawn: Values::new(), outlines: vec![o.clone()], origin: [0.0, 0.0], rotation: 0.0, mirrored: false };
+        g.shapes().remove(0)
+    }
+
     fn drawn(draw: &str) -> Result<Vec<Outline>, Problem> {
         plugin("", draw)?.draw(&Values::new())
     }
@@ -71,7 +82,7 @@ mod tests {
         let p = plugin(r#"teeth: { label: "Zähne", type: "int", default: 20, min: 6, max: 200 }, bore: { label: "Bohrung", type: "length", default: "platte_d / 3" }, kind: { label: "Form", type: "choice", options: { a: "A", b: "B" }, default: "a" }, hub: { label: "Nabe", type: "bool", default: false }"#, "").unwrap();
         assert_eq!(p.params.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["teeth", "bore", "kind", "hub"]);
         assert_eq!((p.params[0].kind, &p.params[0].default, p.params[0].min), (Kind::Int, &Value::Number(20.0), Some(6.0)));
-        assert_eq!(p.params[1].default, Value::Text("platte_d / 3".into()), "a formula is a fine default");
+        assert_eq!(p.params[1].default, Value::formula("platte_d / 3"), "a formula is a fine default");
     }
 
     #[test]
@@ -111,16 +122,16 @@ mod tests {
     #[test]
     fn hard_corners_make_a_path_open_or_closed() {
         let o = drawn(r#"cad.polygon("a", [[0, 0], [10, 0], [10, 10], [0, 0]]); cad.polyline("b", [[0, 0], [5, 5]]);"#).unwrap();
-        let Shape::Path(a) = o[0].shape() else { panic!("a path") };
+        let Shape::Path(a) = shape(&o[0]) else { panic!("a path") };
         assert!(a.closed && a.points.len() == 3, "the repeated first point is taken out: {:?}", a.points);
-        let Shape::Path(b) = o[1].shape() else { panic!("a path") };
+        let Shape::Path(b) = shape(&o[1]) else { panic!("a path") };
         assert!(!b.closed && b.points == [[0.0, 0.0], [5.0, 5.0]]);
     }
 
     #[test]
     fn each_corner_is_hard_or_bezier_on_its_own() {
         let o = drawn(r#"cad.polygon("a", [[0, 0], { x: 10, y: 0, tension: 0.5 }, [10, 10], { x: 0, y: 10, in: [2, 1], out: [0, -3] }]);"#).unwrap();
-        let Shape::Spline(s) = o[0].shape() else { panic!("a spline") };
+        let Shape::Spline(s) = shape(&o[0]) else { panic!("a spline") };
         assert!(s.closed);
         assert!(!s.nodes[0].smooth && s.nodes[0].cp_in == s.nodes[0].pos && s.nodes[0].cp_out == s.nodes[0].pos, "hard");
         // along [0, 0] → [10, 10], half of the 10 mm to each neighbour
@@ -130,7 +141,7 @@ mod tests {
         assert!(!s.nodes[3].smooth && near(s.nodes[3].cp_in, [2.0, 11.0]) && near(s.nodes[3].cp_out, [0.0, 7.0]), "its own handles: {:?}", s.nodes[3]);
         // the ends of an open line have one neighbour only
         let o = drawn(r#"cad.polyline("a", [{ x: 0, y: 0, tension: 0.3 }, { x: 10, y: 0, tension: 0.3 }]);"#).unwrap();
-        let Shape::Spline(s) = o[0].shape() else { panic!("a spline") };
+        let Shape::Spline(s) = shape(&o[0]) else { panic!("a spline") };
         assert!(!s.closed && near(s.nodes[0].cp_out, [3.0, 0.0]) && near(s.nodes[0].cp_in, [0.0, 0.0]), "{:?}", s.nodes[0]);
     }
 

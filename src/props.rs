@@ -156,6 +156,7 @@ pub fn edit(ui: &mut egui::Ui, shape: &mut Shape, fonts: &mut FontPicker) -> boo
             Shape::Path(p) => path(ui, p),
             Shape::Compound(c) => compound(ui, c),
             Shape::Slot(s) => slot(ui, s),
+            Shape::Generated(g) => center(ui, &mut g.origin),
             Shape::Spline(_) | Shape::RefImage(_) => {}
         }
     });

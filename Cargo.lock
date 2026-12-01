@@ -659,6 +659,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
+ "cnc-plugins",
  "rust-i18n",
  "serde",
  "serde_json",

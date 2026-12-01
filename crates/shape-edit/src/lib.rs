@@ -36,19 +36,21 @@ pub mod offset;
 pub mod ops;
 pub mod region;
 pub mod snap;
+pub mod values;
 pub mod vars;
 pub mod vector;
 
 pub use constraint_set::ConstraintSet;
 pub use constraints::{Align, Anchor, Axis, Constrains, ConstraintView, Distance, OnLine, Orient, SizeConstraint, Tangent};
 pub use editor::{Editor, Gesture, Outcome, Started, Tool, View};
-pub use forms::{Arc, Circle, Compound, Dim, DimLine, Draw, Ellipse, Flip, Form, Grip, GripKind, Path, Polygon, Rect, RefImage, Shape, Slot, SLOT_DEFAULT_RADIUS, Spline, SplineNode, Text};
+pub use forms::{Arc, Circle, Compound, Dim, DimLine, Draw, Ellipse, Flip, Form, Generated, Grip, GripKind, Outline, Path, Polygon, Rect, RefImage, Shape, Slot, SLOT_DEFAULT_RADIUS, Spline, SplineNode, Text, Vertex};
 pub use geometry::Contour;
 pub use handles::{anchor_for, handle_at, handle_point, selection_bounds, Handle};
 pub use item::{can_group, group_items, ungroup_items, Item, Source};
 pub use offset::Offset;
 pub use region::{Region, Ring};
 pub use snap::{snap_angle, GapGuide, MoveSnap, SnapKind, SnapPolicies, Snapping};
+pub use values::{Value, Values};
 pub use vars::{Resolved, VarEvent, Variable, Variables};
 pub use vector::{Corner, CornerKind};
 

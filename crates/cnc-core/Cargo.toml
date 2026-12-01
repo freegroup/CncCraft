@@ -5,6 +5,7 @@ edition = "2021"
 description = "The document core of CncCraft: tools, materials, toolpaths and G-code, without a window"
 
 [dependencies]
+cnc-plugins = { path = "../cnc-plugins" }
 base64 = "0.22"
 shape-edit = { path = "../shape-edit" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
