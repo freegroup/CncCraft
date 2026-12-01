@@ -148,7 +148,7 @@ mod tests {
         assert!(list[1].0.starts_with("schild_02_V-Fraeser") && list[1].0.ends_with(".nc"), "{}", list[1].0);
         // each file's header says which file of how many it is, and only its own tool
         assert!(list[0].1.contains("1 von 2") && list[1].1.contains("2 von 2"));
-        assert!(list[0].1.contains("T1  ") && !list[0].1.contains("V-Fräser"));
+        assert!(list[0].1.contains("T1  ") && !list[0].1.contains("V-Fraeser"));
         assert!(list[0].1.contains("M6") && list[1].1.contains("M6"));
     }
 

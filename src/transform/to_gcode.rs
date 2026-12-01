@@ -376,7 +376,35 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
     }
 
     s.push_str("M30\n");
-    (s, sections)
+    (ascii(&s), sections)
+}
+
+/// The text in plain ASCII: GRBL takes every byte from 0x80 up as a realtime command (feed and
+/// spindle overrides, safety door), even inside a comment. The line breaks stay, so line numbers do.
+fn ascii(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            c if c.is_ascii() => out.push(c),
+            'ä' => out.push_str("ae"),
+            'ö' => out.push_str("oe"),
+            'ü' => out.push_str("ue"),
+            'Ä' => out.push_str("Ae"),
+            'Ö' => out.push_str("Oe"),
+            'Ü' => out.push_str("Ue"),
+            'ß' => out.push_str("ss"),
+            '×' => out.push('x'),
+            '·' | '–' | '—' => out.push('-'),
+            '→' => out.push_str("->"),
+            '°' => out.push_str("deg"),
+            'Ø' => out.push('D'),
+            '…' => out.push_str("..."),
+            '„' | '“' | '”' => out.push('"'),
+            '‚' | '‘' | '’' => out.push('\''),
+            _ => out.push('?'),
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -512,10 +540,10 @@ mod tests {
         let code = write_with_meta(&j, &[&tp], &pp, &meta);
         println!("{code}");
         assert!(code.lines().all(|l| !l.contains('(') || l.trim_start().starts_with(';') || l.contains(" ; ")), "a parenthesis comment is left:\n{code}");
-        for needle in ["https://github.com/freegroup/CncCraft", env!("CARGO_PKG_VERSION"), "Erstellt", "300.0 × 200.0 × 18.0 mm", "Mitte", "T1", "Drehzahl", "18000", "1 von 2", "Sichtbare Werkzeugwege (1)"] {
+        for needle in ["https://github.com/freegroup/CncCraft", env!("CARGO_PKG_VERSION"), "Erstellt", "300.0 x 200.0 x 18.0 mm", "Mitte", "T1", "Drehzahl", "18000", "1 von 2", "Sichtbare Werkzeugwege (1)"] {
             assert!(code.contains(needle), "header lacks {needle}:\n{code}");
         }
-        assert!(code.contains("M8 ; Kühlung") && code.contains("\n; Vor dem Weg\n"), "{code}");
+        assert!(code.contains("M8 ; Kuehlung") && code.contains("\n; Vor dem Weg\n"), "{code}");
     }
 
     #[test]
@@ -526,6 +554,17 @@ mod tests {
     }
 
     #[test]
+    fn the_file_is_plain_ascii() {
+        let mut tp = simple_toolpath();
+        tp.name = "Ärger – süß „90°“ 中".into();
+        for pp in builtins() {
+            let code = write(&job(), &[&tp], &pp);
+            assert!(code.is_ascii(), "{code}");
+            assert!(code.contains("; Aerger - suess \"90deg\" ?"), "{code}");
+        }
+    }
+
+    #[test]
     fn hooks_are_injected() {
         let j = job();
         let tp = simple_toolpath();
@@ -533,8 +572,8 @@ mod tests {
         pp.job_start = "M8 (Kühlung an)".into();
         pp.job_end = "M9 (Kühlung aus)".into();
         let code = write(&j, &[&tp], &pp);
-        assert!(code.contains("M8 ; Kühlung an"), "job_start hook missing");
-        assert!(code.contains("M9 ; Kühlung aus"), "job_end hook missing");
+        assert!(code.contains("M8 ; Kuehlung an"), "job_start hook missing");
+        assert!(code.contains("M9 ; Kuehlung aus"), "job_end hook missing");
     }
 
     #[test]
@@ -565,7 +604,7 @@ mod tests {
         let text = write_with_meta(&job(), &[&tp], &builtins()[0], &meta);
         assert!(text.contains(&alu.shown_name()));
         assert!(text.contains("ZU SCHNELL") && text.contains("Vorschub 1000 mm/min"), "{text}");
-        assert!(text.contains("Zustellung 2.0 mm (höchstens 1.5 mm)"), "2 mm with a 6 mm cutter is too deep for aluminium: {text}");
+        assert!(text.contains("Zustellung 2.0 mm (hoechstens 1.5 mm)"), "2 mm with a 6 mm cutter is too deep for aluminium: {text}");
         assert!(!text.contains("Eintauchen 300"), "a plunge within the limit is not named");
         let mut slow = simple_toolpath();
         slow.tool.feed = 500.0;
