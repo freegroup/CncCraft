@@ -24,9 +24,7 @@ mod app;
 mod appicon;
 mod camera;
 mod commandstack;
-mod layers;
 mod export;
-mod guides;
 mod import;
 mod lang;
 mod mcp;
@@ -44,7 +42,7 @@ mod widgets;
 mod zipfile;
 
 // the document core is its own crate, without a window; the paths stay `crate::toolpath` and so on
-pub(crate) use cnc_core::{gcode, geom, materials, toolgroups, toolpath, tools, transform};
+pub(crate) use cnc_core::{gcode, geom, guides, layers, materials, toolgroups, toolpath, tools, transform};
 
 use std::path::PathBuf;
 

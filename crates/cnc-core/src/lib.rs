@@ -12,7 +12,10 @@ macro_rules! t {
 
 pub mod gcode;
 pub mod geom;
+pub mod guides;
+pub mod layers;
 pub mod materials;
+pub mod pattern;
 pub mod toolgroups;
 pub mod toolpath;
 pub mod tools;
