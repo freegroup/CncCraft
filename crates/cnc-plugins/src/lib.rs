@@ -39,7 +39,7 @@ pub use outline::{Outline, Vertex};
 pub use params::{Kind, Param, Value, Values};
 pub use plugin::Plugin;
 
-/// The plugins that come with the program: their key and their text.
+/// The first plugins, put into the folder when it is first used: their key and their text.
 pub const BUILTIN: &[(&str, &str)] = &[("sign", include_str!("../plugins/sign.js"))];
 
 /// The same, ready to draw.

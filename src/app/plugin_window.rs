@@ -5,7 +5,7 @@
 use super::*;
 use crate::plugin_editor::{code_ui, Code};
 use crate::theme::{ink, muted};
-use cnc_plugins::library::{self, Checked, Own};
+use cnc_plugins::library::{self, Checked, File};
 use cnc_plugins::{Kind, Outline, Param, Plugin, Value, Values};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -20,9 +20,9 @@ const NEW: &str = "";
 
 pub(super) struct PluginWindow {
     pub(super) open: bool,
-    /// Where the person's own plugins are. None where there is no such place (the tests, the reviews).
+    /// Where the plugins are. None where there is no such place (the tests, the reviews).
     dir: Option<PathBuf>,
-    own: Vec<Own>,
+    files: Vec<File>,
     looked: Instant,
     /// The plugin in the editor, and the texts that were changed and not saved, by key.
     key: Option<String>,
@@ -44,24 +44,20 @@ pub(super) struct PluginWindow {
 
 impl PluginWindow {
     pub(super) fn new(dir: Option<PathBuf>) -> PluginWindow {
-        let own = dir.as_deref().map(library::read).unwrap_or_default();
-        PluginWindow { open: false, dir, own, looked: Instant::now(), key: None, drafts: BTreeMap::new(), text: String::new(), code: Code::default(), values: Values::new(), plugin: None, drawn: vec![], problem: None, stale: None, checking: None, doomed: None, message: String::new() }
+        // a folder that can't be written leaves the first plugins usable all the same
+        let dir = dir.filter(|d| library::place_first(d).is_ok());
+        let files = dir.as_deref().map_or_else(library::first, library::read);
+        PluginWindow { open: false, dir, files, looked: Instant::now(), key: None, drafts: BTreeMap::new(), text: String::new(), code: Code::default(), values: Values::new(), plugin: None, drawn: vec![], problem: None, stale: None, checking: None, doomed: None, message: String::new() }
     }
 
-    /// The plugins there are: those that come along, and the person's own that load.
+    /// The plugins that load.
     pub(super) fn plugins(&self) -> cnc_core::document::Plugins {
-        let own = self.own.iter().filter_map(|o| Some((o.key.clone(), Plugin::load(&o.source).ok()?)));
-        // what comes along is never replaced by a file of the same name
-        own.chain(cnc_plugins::builtin()).collect()
-    }
-
-    fn is_own(&self, key: &str) -> bool {
-        key == NEW || self.own.iter().any(|o| o.key == key)
+        self.files.iter().filter_map(|f| Some((f.key.clone(), Plugin::load(&f.source).ok()?))).collect()
     }
 
     /// The text as it is saved.
     fn saved(&self, key: &str) -> Option<String> {
-        self.own.iter().find(|o| o.key == key).map(|o| o.source.clone()).or_else(|| cnc_plugins::builtin().get(key).map(|p| p.source().to_string()))
+        self.files.iter().find(|f| f.key == key).map(|f| f.source.clone())
     }
 
     /// Show plugin `key`; what was typed in another one is kept.
@@ -83,7 +79,7 @@ impl PluginWindow {
         let Some(key) = self.key.clone() else { return };
         if self.saved(&key).as_ref() == Some(&self.text) {
             self.drafts.remove(&key);
-        } else if self.is_own(&key) {
+        } else {
             self.drafts.insert(key, self.text.clone());
         }
     }
@@ -134,11 +130,11 @@ impl PluginWindow {
         let Some(dir) = self.dir.clone().filter(|_| self.looked.elapsed() > LOOK) else { return vec![] };
         self.looked = Instant::now();
         let now = library::read(&dir);
-        let mut changed: Vec<String> = now.iter().filter(|n| self.own.iter().all(|o| o.key != n.key || o.written != n.written)).map(|n| n.key.clone()).collect();
-        changed.extend(self.own.iter().filter(|o| now.iter().all(|n| n.key != o.key)).map(|o| o.key.clone()));
+        let mut changed: Vec<String> = now.iter().filter(|n| self.files.iter().all(|o| o.key != n.key || o.written != n.written)).map(|n| n.key.clone()).collect();
+        changed.extend(self.files.iter().filter(|o| now.iter().all(|n| n.key != o.key)).map(|o| o.key.clone()));
         if !changed.is_empty() {
             self.keep();
-            self.own = now;
+            self.files = now;
             // what is open and was not changed here shows the new text
             if let Some(key) = self.key.clone().filter(|k| changed.contains(k) && !self.drafts.contains_key(k)) {
                 self.key = None;
@@ -193,11 +189,10 @@ impl App {
         egui::SidePanel::left("plugins_list").resizable(true).default_width(190.0).frame(egui::Frame::none()).show_inside(ui, |ui| self.plugin_list(ui));
         egui::SidePanel::right("plugins_preview").resizable(true).default_width(300.0).frame(egui::Frame::none().inner_margin(egui::Margin { left: 8.0, ..Default::default() })).show_inside(ui, |ui| self.plugin_preview(ui));
         let w = &mut self.plugin_window;
-        let Some(key) = w.key.clone() else {
+        if w.key.is_none() {
             ui.label(egui::RichText::new(t!("Links ein Plugin wählen oder ein neues anlegen.")).color(muted()));
             return;
-        };
-        let own = w.is_own(&key);
+        }
         egui::TopBottomPanel::bottom("plugins_problems").frame(egui::Frame::none().inner_margin(egui::Margin::symmetric(0.0, 6.0))).show_inside(ui, |ui| {
             ui.label(egui::RichText::new(w.code.hint.as_deref().unwrap_or(" ")).monospace().small().color(muted()));
             match &w.problem {
@@ -217,14 +212,9 @@ impl App {
                 ui.label(egui::RichText::new(&w.message).small().color(muted()));
             }
         });
-        if !own {
-            egui::TopBottomPanel::top("plugins_note").frame(egui::Frame::none().inner_margin(egui::Margin::symmetric(0.0, 4.0))).show_inside(ui, |ui| {
-                ui.label(egui::RichText::new(t!("Dieses Plugin gehört zu CncCraft und ist schreibgeschützt. „Kopieren“ legt ein eigenes davon an.")).color(muted()));
-            });
-        }
         let error = w.problem.as_ref().and_then(|p| p.line).map(|l| l as usize);
         egui::CentralPanel::default().frame(egui::Frame::none().fill(crate::theme::field_bg())).show_inside(ui, |ui| {
-            if code_ui(ui, egui::Id::new("plugin_code"), &mut w.text, &mut w.code, error, own) {
+            if code_ui(ui, egui::Id::new("plugin_code"), &mut w.text, &mut w.code, error) {
                 w.stale = Some(Instant::now());
                 w.message.clear();
                 w.doomed = None;
@@ -246,14 +236,13 @@ impl App {
                 let text = self.plugin_window.text.replacen(&format!("\"{name}\""), &format!("\"{copy}\""), 1);
                 self.plugin_window.start(text);
             }
-            let own = current.as_deref().is_some_and(|k| self.plugin_window.is_own(k));
             let dirty = current.as_deref().is_some_and(|k| self.plugin_window.drafts.contains_key(k));
-            if ui.add_enabled(own && dirty && has_folder, egui::Button::new(t!("Speichern"))).clicked() {
+            if ui.add_enabled(dirty && has_folder, egui::Button::new(t!("Speichern"))).clicked() {
                 self.save_plugin();
             }
             let sure = current.is_some() && self.plugin_window.doomed == current;
             let label = if sure { t!("Wirklich löschen?") } else { t!("Löschen") };
-            if ui.add_enabled(own, egui::Button::new(label)).clicked() {
+            if ui.add_enabled(current.is_some() && has_folder, egui::Button::new(label)).clicked() {
                 match current.clone() {
                     Some(key) if sure => self.delete_plugin(&key),
                     key => self.plugin_window.doomed = key,
@@ -262,7 +251,6 @@ impl App {
         });
         ui.add_space(6.0);
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            let builtin = cnc_plugins_keys();
             let mut pick = None;
             let w = &self.plugin_window;
             let mut row = |ui: &mut egui::Ui, key: &str, name: String| {
@@ -271,18 +259,12 @@ impl App {
                     pick = Some(key.to_string());
                 }
             };
-            ui.label(egui::RichText::new(t!("Eigene")).small().color(muted()));
             if w.drafts.contains_key(NEW) {
                 row(ui, NEW, t!("Neu, nicht gespeichert"));
             }
-            for o in &w.own {
+            for f in &w.files {
                 // one that does not load is there to be put right
-                row(ui, &o.key, self.doc.plugins.get(&o.key).map_or_else(|| format!("⚠ {}", o.key), |p| t!(p.name.as_str())));
-            }
-            ui.add_space(6.0);
-            ui.label(egui::RichText::new(t!("Mitgeliefert")).small().color(muted()));
-            for key in builtin {
-                row(ui, &key, self.doc.plugins.get(&key).map_or_else(|| key.clone(), |p| t!(p.name.as_str())));
+                row(ui, &f.key, self.doc.plugins.get(&f.key).map_or_else(|| format!("⚠ {}", f.key), |p| t!(p.name.as_str())));
             }
             if let Some(key) = pick {
                 self.plugin_window.show(&key);
@@ -335,19 +317,15 @@ impl App {
     fn save_plugin(&mut self) {
         let w = &mut self.plugin_window;
         let (Some(dir), Some(key)) = (w.dir.clone(), w.key.clone()) else { return };
-        if !w.is_own(&key) {
-            return;
-        }
         let name = Plugin::load(&w.text).map(|p| p.name).unwrap_or_default();
-        let builtin = cnc_plugins_keys();
-        let to = if key == NEW { library::key_for(&name, &|k| builtin.iter().any(|b| b == k) || library::file(&dir, k).exists()) } else { key.clone() };
+        let to = if key == NEW { library::key_for(&name, &|k| library::file(&dir, k).exists()) } else { key.clone() };
         let done = std::fs::create_dir_all(&dir).and_then(|()| crate::safefile::write(&library::file(&dir, &to), w.text.as_bytes()));
         if let Err(e) = done {
             w.message = t!("Speichern fehlgeschlagen: %{e}", e = e);
             return;
         }
         w.drafts.remove(&key);
-        w.own = library::read(&dir);
+        w.files = library::read(&dir);
         w.key = Some(to.clone());
         w.doomed = None;
         w.message = t!("Gespeichert: %{file}", file = library::file(&dir, &to).display());
@@ -362,7 +340,7 @@ impl App {
                 w.message = t!("Löschen fehlgeschlagen: %{e}", e = e);
                 return;
             }
-            w.own = library::read(&dir);
+            w.files = library::read(&dir);
         }
         (w.key, w.doomed) = (None, None);
         w.text.clear();
@@ -376,7 +354,7 @@ impl App {
         let mut now = self.plugin_window.plugins();
         for key in keys {
             // a file with a mistake in it: the last good one stays in use
-            if !now.contains_key(key) && self.plugin_window.own.iter().any(|o| o.key == *key) {
+            if !now.contains_key(key) && self.plugin_window.files.iter().any(|o| o.key == *key) {
                 if let Some(old) = self.doc.plugins.get(key) {
                     now.insert(key.clone(), old.clone());
                 }
@@ -397,10 +375,6 @@ impl App {
             self.tool = DrawTool::Select;
         }
     }
-}
-
-fn cnc_plugins_keys() -> Vec<String> {
-    cnc_plugins::BUILTIN.iter().map(|(k, _)| k.to_string()).collect()
 }
 
 /// One field of the preview; returns whether its value changed.

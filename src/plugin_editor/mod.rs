@@ -152,7 +152,7 @@ fn select(ctx: &egui::Context, id: Id, sel: &Range<usize>) {
 }
 
 /// The field, filling `ui`. `error` is the line (from 1) something is wrong in.
-pub fn code_ui(ui: &mut egui::Ui, id: Id, text: &mut String, code: &mut Code, error: Option<usize>, editable: bool) -> bool {
+pub fn code_ui(ui: &mut egui::Ui, id: Id, text: &mut String, code: &mut Code, error: Option<usize>) -> bool {
     let ctx = ui.ctx().clone();
     let mut asked = false;
     let mut changed = false;
@@ -167,7 +167,7 @@ pub fn code_ui(ui: &mut egui::Ui, id: Id, text: &mut String, code: &mut Code, er
         // Escape closes the list; egui has taken the focus from the field for it already
         code.popup = None;
         ctx.memory_mut(|m| m.request_focus(id));
-    } else if editable && ctx.memory(|m| m.has_focus(id)) {
+    } else if ctx.memory(|m| m.has_focus(id)) {
         (changed, asked) = keys(&ctx, id, text, code);
     }
     // a line the caret is sent to
@@ -180,19 +180,16 @@ pub fn code_ui(ui: &mut egui::Ui, id: Id, text: &mut String, code: &mut Code, er
     egui::ScrollArea::both().id_salt(id.with("scroll")).auto_shrink([false, false]).show(ui, |ui| {
         let mut layouter = |ui: &egui::Ui, s: &str, _: f32| ui.fonts(|f| f.layout_job(js::highlight(s, FontId::monospace(FONT))));
         let size = ui.available_size();
-        let edit = |buffer: &mut dyn egui::TextBuffer, ui: &mut egui::Ui, layouter: &mut dyn FnMut(&egui::Ui, &str, f32) -> std::sync::Arc<egui::Galley>| {
-            egui::TextEdit::multiline(buffer)
-                .id(id)
-                .font(FontId::monospace(FONT))
-                .margin(egui::Margin { left: GUTTER, right: 8.0, top: 6.0, bottom: 6.0 })
-                .frame(false)
-                .desired_width(size.x.max(200.0))
-                .min_size(size)
-                .lock_focus(true)
-                .layouter(layouter)
-                .show(ui)
-        };
-        let out = if editable { edit(text, ui, &mut layouter) } else { edit(&mut text.as_str(), ui, &mut layouter) };
+        let out = egui::TextEdit::multiline(text)
+            .id(id)
+            .font(FontId::monospace(FONT))
+            .margin(egui::Margin { left: GUTTER, right: 8.0, top: 6.0, bottom: 6.0 })
+            .frame(false)
+            .desired_width(size.x.max(200.0))
+            .min_size(size)
+            .lock_focus(true)
+            .layouter(&mut layouter)
+            .show(ui);
         changed |= out.response.changed();
         paint_lines(ui, &out, error);
         if let Some(line) = jump {
@@ -202,9 +199,6 @@ pub fn code_ui(ui: &mut egui::Ui, id: Id, text: &mut String, code: &mut Code, er
         }
         let caret = out.cursor_range.map(|r| byte(text, r.primary.ccursor.index));
         code.hint = caret.and_then(|c| complete::hint(text, c));
-        if !editable {
-            return;
-        }
         // the list follows what is typed
         if let (Some(caret), true) = (caret, asked || changed) {
             let typed = asked || text[..caret].ends_with(|c: char| js::is_name(c) || matches!(c, '.' | '"' | '{' | ' '));
@@ -388,7 +382,7 @@ mod tests {
             let (text, code) = (&mut self.text, &mut self.code);
             let _ = self.ctx.run(raw, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    code_ui(ui, Id::new("code"), text, code, Some(1), true);
+                    code_ui(ui, Id::new("code"), text, code, Some(1));
                 });
             });
         }
