@@ -551,7 +551,6 @@ pub struct App {
     /// and the last poured letters per relation (so a fit is only worked out again when the text or
     /// its outline changed).
     text_fit_pick: Option<u64>,
-    text_fit_cache: Vec<text_fit::Fitted>,
     /// While the O tool is placing an offset: the source picked, and the value being typed (+/−
     /// millimetres, like a dimension). No property panel — just this field.
     offset_edit: Option<offset::OffsetEdit>,
@@ -813,7 +812,6 @@ impl App {
             on_line_mode: None,
             on_line_labels: Vec::new(),
             text_fit_pick: None,
-            text_fit_cache: Vec::new(),
             offset_edit: None,
             offset_labels: Vec::new(),
             font_picker: Default::default(),
@@ -1085,8 +1083,7 @@ impl App {
     // ---------------- document ----------------
 
     fn new_id(&mut self) -> u64 {
-        self.doc.next_id += 1;
-        self.doc.next_id
+        self.doc.new_id()
     }
 
     /// A snapshot of everything the undo system restores: the shapes, the layers and the patterns.
@@ -1130,7 +1127,7 @@ impl App {
         // whatever was loaded before (a stale text-fit would leave a shape marked "poured" and so
         // only clickable on its letters)
         self.doc.cons = shape_edit::ConstraintSet::default();
-        self.text_fit_cache.clear();
+        self.doc.text_fit_cache.clear();
         self.doc.patterns.clear();
         self.doc.layers = crate::layers::Layers::default();
         // the example's layer is marker-yellow, so the "Show G-code motion" bands read nicely
@@ -1191,7 +1188,7 @@ impl App {
         self.on_line_mode = None;
         self.tangent_mode = None;
         self.text_fit_pick = None;
-        self.text_fit_cache.clear();
+        self.doc.text_fit_cache.clear();
         self.dim_mode = None;
         self.distance_edit = None;
         self.calibrate_mode = None;

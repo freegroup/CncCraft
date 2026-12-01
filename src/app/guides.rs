@@ -348,21 +348,6 @@ impl App {
         self.move_guide_with(e.id, v, expr);
     }
 
-    /// Lines given as formulas follow their variables (and the job's size): each is worked out
-    /// again and moved there, its attached shapes with it. Returns whether any line moved.
-    pub(super) fn resolve_guides(&mut self) -> bool {
-        let wanted: Vec<(u64, f64)> = self
-            .doc.guides
-            .iter()
-            .filter_map(|g| g.expr.as_ref().and_then(|e| shape_edit::calc::eval(e, &self.doc.vars_resolved).ok()).map(|v| (g.id, v)))
-            .filter(|(id, v)| self.doc.guides.iter().any(|g| g.id == *id && (g.offset - v).abs() > 1e-9))
-            .collect();
-        for (id, v) in &wanted {
-            self.apply_guide_move(*id, *v);
-        }
-        !wanted.is_empty()
-    }
-
     pub(super) fn guide_ruler_interact(&mut self, resp: &egui::Response) -> bool {
         if !self.rulers_shown() {
             return false;
@@ -490,26 +475,9 @@ impl App {
         }
     }
 
-    /// Move a guide without an undo step: used when variables or the job size change, so the whole
-    /// recompute is one action. Its attached shapes move with it.
+    /// See [`cnc_core::document::Document::apply_guide_move`].
     fn apply_guide_move(&mut self, id: u64, offset: f64) {
-        let Some(g) = self.doc.guides.iter().find(|g| g.id == id) else { return };
-        let (axis, old, attached) = (g.axis, g.offset, g.attached.clone());
-        let delta = offset - old;
-        if delta == 0.0 {
-            return;
-        }
-        let (dx, dy) = if axis == GuideAxis::Vertical { (delta, 0.0) } else { (0.0, delta) };
-        for a in &attached {
-            if let Some(item) = self.doc.shapes.iter_mut().find(|s| s.id == a.shape) {
-                *item = item.translated(dx, dy);
-            }
-        }
-        if let Some(g) = self.doc.guides.iter_mut().find(|g| g.id == id) {
-            g.offset = offset;
-        }
-        // an attached shape that is a pattern source takes its children along
-        self.sync_patterns();
+        self.doc.apply_guide_move(id, offset)
     }
 
     /// Delete the selected guide through the command stack (undoable); its shapes stay put.

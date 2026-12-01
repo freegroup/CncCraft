@@ -216,18 +216,7 @@ impl App {
     pub(super) fn settle_document(&mut self) {
         self.refresh_vars();
         self.apply_constraints();
-        self.sync_offsets();
-        let moved = |id: u64| {
-            let find = |list: &[Item]| list.iter().position(|s| s.id == id);
-            let Some((_, old, _)) = &self.recalc.published else { return true };
-            match (find(old), find(&self.doc.shapes)) {
-                (Some(i), Some(k)) => !same_outlines(&old[i], &self.doc.shapes[k]),
-                (before, now) => before.is_some() != now.is_some(),
-            }
-        };
-        if self.doc.patterns.iter().any(|p| moved(p.source)) {
-            self.sync_patterns();
-        }
+        self.doc.follow_shapes();
     }
 
     /// The listener on the document, at the end of every frame: when the history's revision moved

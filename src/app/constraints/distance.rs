@@ -98,11 +98,9 @@ fn distance_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
 }
 
 impl App {
-    /// The shapes and, last, the material plate: what constraints look at.
+    /// See [`cnc_core::document::Document::with_plate`].
     pub(super) fn with_plate(&self) -> Vec<Item> {
-        let mut items = self.doc.shapes.clone();
-        items.push(constraints::plate_item(self.doc.job.width, self.doc.job.height));
-        items
+        self.doc.with_plate()
     }
 
     /// For a scripted dimension (`dimension …`): after each visible click, the dimension mode's picks
@@ -187,51 +185,13 @@ impl App {
     /// Keep every distance: forget those whose shapes are gone, then move shapes until they hold.
     /// Toolpaths are made again once no drag is going on.
     pub(super) fn apply_constraints(&mut self) {
-        // texts poured into an outline follow it at once (every frame, so also during a drag)
-        self.apply_text_fits();
-        // the sides a shape's size constraints hold, for the editor (their handles do nothing)
-        let list = &self.doc.cons.distances;
-        for it in &mut self.doc.shapes {
-            it.locked = shape_edit::constraints::locked_sides(it, list);
-        }
-        if self.doc.cons.distances.is_empty() && self.doc.cons.aligns.is_empty() && self.doc.cons.on_lines.is_empty() && self.doc.cons.tangents.is_empty() {
-            // nothing to solve (a poured text, if any, was already updated above)
-            return;
-        }
-        // level/upright, point-on-line and tangent constraints whose shapes are gone are forgotten
-        {
-            let shapes = &self.doc.shapes;
-            let there = |id: u64| id == constraints::PLATE || shapes.iter().any(|s| s.id == id);
-            self.doc.cons.aligns.retain(|al| there(al.a.shape()) && there(al.b.shape()));
-            self.doc.cons.on_lines.retain(|ol| there(ol.point.shape()) && there(ol.line.shape()));
-            self.doc.cons.tangents.retain(|tg| there(tg.line.shape()) && there(tg.round));
-        }
-        let before = self.doc.cons.distances.len();
-        let shapes = &self.doc.shapes;
-        let there = |id: u64| id == constraints::PLATE || shapes.iter().any(|s| s.id == id);
-        self.doc.cons.distances.retain(|c| there(c.from.shape()) && there(c.to.shape()));
-        if self.doc.cons.distances.len() != before {
+        let dropped = self.doc.apply_constraints();
+        if dropped.gone {
             self.status = "Abstand entfernt: eine der Formen gibt es nicht mehr".into();
         }
-        // a line↔line distance only holds while the two lines are parallel. When an edit (or an
-        // undo/redo) leaves them no longer parallel, the constraint can no longer be measured, so it
-        // is dropped. Because `distances` is part of the undo snapshot, a following undo brings the
-        // lines back parallel AND restores this constraint (the removal is part of the undo).
-        let before_parallel = self.doc.cons.distances.len();
-        let items = self.with_plate();
-        self.doc.cons.distances.retain(|c| c.measure(&items).is_some());
-        if self.doc.cons.distances.len() != before_parallel {
+        if dropped.not_parallel {
             self.status = "Abstand entfernt: die beiden Linien sind nicht mehr parallel (Rückgängig stellt beides wieder her)".into();
         }
-        let vars = &self.doc.vars_resolved;
-        let value = |e: &str| calc::eval(e, vars).ok().filter(|v| *v > 0.0);
-        // the plate takes part for a moment, as the last item
-        self.doc.shapes.push(constraints::plate_item(self.doc.job.width, self.doc.job.height));
-        self.doc.cons.solve(&mut self.doc.shapes, &value);
-        self.doc.shapes.pop();
-        // keeping the solved shapes for display is all this does — it never asks for a recompute.
-        // The command that caused the change already bumped the history revision, which is the one
-        // trigger; a live drag updates the shapes here and recomputes once, on the command at its end.
         // distances that can't hold together are drawn red; say so once when it starts
         let items = self.with_plate();
         let off = self.doc.cons.distances.iter().filter(|c| calc::eval(&c.expr, &self.doc.vars_resolved).ok().is_some_and(|w| constraints::shortfall(c, &items, w).is_some_and(|s| s > 1e-6 * w.abs().max(1.0)))).count();

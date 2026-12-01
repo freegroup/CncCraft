@@ -53,7 +53,7 @@ impl App {
                 self.doc.toolpaths = p.toolpaths;
                 self.doc.vars = p.vars;
                 self.doc.cons = p.constraints;
-                self.text_fit_cache.clear();
+                self.doc.text_fit_cache.clear();
                 self.doc.guides = p.guides;
                 self.doc.guides_locked = p.guides_locked;
                 self.doc.patterns = p.patterns;
@@ -65,8 +65,7 @@ impl App {
                 // pattern children are not saved (they are references to the source): rebuild them
                 // from each source and its pattern record now. Resolve the variables first so
                 // formula-based counts/distances build right away.
-                let job = [self.doc.job.width, self.doc.job.height, self.doc.job.thickness];
-                self.doc.vars_resolved = self.doc.vars.resolve(&[(super::variables::FROM_JOB[0].0, job[0]), (super::variables::FROM_JOB[1].0, job[1]), (super::variables::FROM_JOB[2].0, job[2])]);
+                self.doc.vars_resolved = self.doc.vars.resolve(&self.doc.job_vars());
                 let groups: Vec<u64> = self.doc.patterns.iter().map(|p| p.group).collect();
                 for g in groups {
                     self.regenerate_pattern(g);

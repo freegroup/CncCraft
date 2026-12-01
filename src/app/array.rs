@@ -14,10 +14,8 @@
 //! Everything goes through the shapes+patterns snapshot, so it is all undo/redo.
 
 use super::*;
+use cnc_core::document::MAX_CELLS;
 use crate::theme::{ink, muted};
-
-/// The largest grid a pattern builds, so a stray formula can't flood the drawing.
-const MAX_CELLS: usize = 2000;
 
 /// Diameter of the round pattern marker button, in screen points.
 const MARKER: f32 = 16.0;
@@ -126,10 +124,9 @@ impl App {
         self.status = t!("Muster angelegt");
     }
 
-    /// Which pattern a shape is a child of (not the source), if any.
+    /// See [`cnc_core::document::Document::pattern_of_child`].
     pub(super) fn pattern_of_child(&self, id: u64) -> Option<&Pattern> {
-        let item = self.doc.shapes.iter().find(|s| s.id == id)?;
-        self.doc.patterns.iter().find(|p| p.source != id && item.groups.contains(&p.group))
+        self.doc.pattern_of_child(id)
     }
 
     /// If `id` is a pattern child, the id of its source; otherwise `None`.
@@ -137,13 +134,9 @@ impl App {
         self.pattern_of_child(id).map(|p| p.source)
     }
 
-    /// The ids of every pattern child (a group member that is not the source). Pattern children are
-    /// passive ghosts: frozen so only the source is picked, selected and shows edit handles.
+    /// See [`cnc_core::document::Document::pattern_child_ids`].
     pub(super) fn pattern_child_ids(&self) -> std::collections::HashSet<u64> {
-        self.doc.patterns
-            .iter()
-            .flat_map(|p| self.doc.shapes.iter().filter(move |s| s.id != p.source && s.groups.contains(&p.group)).map(|s| s.id))
-            .collect()
+        self.doc.pattern_child_ids()
     }
 
     /// Mark every pattern child frozen now (used where there is no layer sync to carry it, e.g. a
@@ -210,96 +203,29 @@ impl App {
         resp.clicked() || resp.drag_started_by(egui::PointerButton::Primary)
     }
 
-    /// Rebuild the children of the pattern with group `group` so each is the current source shape,
-    /// translated to its cell. Children behave like references to the source: on every rebuild they
-    /// take the source's shape afresh (its type, size and nodes), so changing the source changes
-    /// every child. Child ids are kept across a rebuild as long as the cell still exists, so their
-    /// toolpath bindings and selection survive a source edit; cells added by a larger count get new
-    /// ids, cells removed by a smaller count drop out. Assumes the caller wraps this in an undo
-    /// step. Does not recompute toolpaths.
+    /// See [`cnc_core::document::Document::regenerate_pattern`].
     pub(super) fn regenerate_pattern(&mut self, group: u64) {
-        let Some(pattern) = self.doc.patterns.iter().find(|p| p.group == group).cloned() else { return };
-        let Some((cols, rows, dist_x, dist_y)) = pattern.resolved(&self.doc.vars_resolved) else { return };
-        if cols.saturating_mul(rows) > MAX_CELLS {
-            return; // a variable change blew the grid up past the cap: leave the children as they were
-        }
-        let Some(src) = self.doc.shapes.iter().find(|s| s.id == pattern.source).cloned() else { return };
-        // the ids of the current children, in reading order, to reuse cell by cell
-        let mut free: std::collections::VecDeque<u64> = self.doc.shapes.iter().filter(|s| s.groups.contains(&group) && s.id != pattern.source).map(|s| s.id).collect();
-        // drop the current children; we add them back (reusing ids) so positions stay in order
-        self.doc.shapes.retain(|s| !(s.groups.contains(&group) && s.id != pattern.source));
-        for r in 0..rows {
-            for c in 0..cols {
-                if c == 0 && r == 0 {
-                    continue; // cell (0, 0) is the source itself
-                }
-                // rows grow downward (−Y), columns to the right (+X), centre to centre
-                let shift = [c as f64 * dist_x, -(r as f64) * dist_y];
-                let id = free.pop_front().unwrap_or_else(|| self.new_id());
-                let mut child = src.translated(shift[0], shift[1]);
-                child.id = id;
-                child.source = None; // a child is not an imported shape
-                child.bound.clear(); // its size is the source's, not its own binding
-                child.dim_offsets.clear();
-                if !child.groups.contains(&group) {
-                    child.groups.push(group);
-                }
-                self.doc.shapes.push(child);
-            }
-        }
-        // any ids left over (the count shrank) belonged to cells that no longer exist; their
-        // toolpaths fall away with them on the next recompute
-        let _ = free;
+        self.doc.regenerate_pattern(group)
     }
 
-    /// A copy of `tp` whose `shape_ids` also list the pattern children of each source it cuts, so
-    /// one toolpath covers the whole grid when its moves are worked out.
-    pub(super) fn with_pattern_children(&self, mut tp: Toolpath) -> Toolpath {
-        tp.shape_ids = Self::toolpath_ids_with_children(&tp.shape_ids, &self.doc.patterns, &self.doc.shapes);
-        tp
+    /// See [`cnc_core::document::Document::with_pattern_children`].
+    pub(super) fn with_pattern_children(&self, tp: Toolpath) -> Toolpath {
+        self.doc.with_pattern_children(tp)
     }
 
-    /// The shapes without any pattern children, for saving: children are references to their
-    /// source, so they are not stored but rebuilt from the source and the pattern on load.
+    /// See [`cnc_core::document::Document::shapes_without_pattern_children`].
     pub(super) fn shapes_without_pattern_children(&self) -> Vec<Item> {
-        // offset ghosts are left out too: they are rebuilt from their relation on load (sync_offsets)
-        self.doc.shapes.iter().filter(|s| self.pattern_of_child(s.id).is_none() && !self.is_offset_ghost(s.id)).cloned().collect()
+        self.doc.shapes_without_pattern_children()
     }
 
-    /// `ids` with every pattern source's children added (no duplicates). A free function so it can
-    /// run on the background compute thread, which has only the patterns and shapes, not the App.
+    /// See [`cnc_core::document::Document::toolpath_ids_with_children`].
     pub(super) fn toolpath_ids_with_children(ids: &[u64], patterns: &[Pattern], shapes: &[Item]) -> Vec<u64> {
-        let mut out = ids.to_vec();
-        for &id in ids {
-            if let Some(p) = patterns.iter().find(|p| p.source == id) {
-                for s in shapes.iter().filter(|s| s.id != id && s.groups.contains(&p.group)) {
-                    if !out.contains(&s.id) {
-                        out.push(s.id);
-                    }
-                }
-            }
-        }
-        out
+        Document::toolpath_ids_with_children(ids, patterns, shapes)
     }
 
-    /// When the source of a pattern has moved or changed, rebuild every pattern whose source still
-    /// exists; patterns whose source is gone are dropped (with their children). Call after a shape
-    /// edit. Returns whether anything changed.
+    /// See [`cnc_core::document::Document::sync_patterns`].
     pub(super) fn sync_patterns(&mut self) -> bool {
-        let groups: Vec<u64> = self.doc.patterns.iter().map(|p| p.group).collect();
-        // drop patterns whose source vanished, and their children
-        let gone: Vec<u64> = self.doc.patterns.iter().filter(|p| !self.doc.shapes.iter().any(|s| s.id == p.source)).map(|p| p.group).collect();
-        if !gone.is_empty() {
-            self.doc.shapes.retain(|s| !s.groups.iter().any(|g| gone.contains(g)));
-            self.doc.patterns.retain(|p| !gone.contains(&p.group));
-        }
-        let before = self.doc.shapes.clone();
-        for g in groups {
-            if self.doc.patterns.iter().any(|p| p.group == g) {
-                self.regenerate_pattern(g);
-            }
-        }
-        self.doc.shapes != before || !gone.is_empty()
+        self.doc.sync_patterns()
     }
 
     /// Free the pattern with group `group`: the source and all its children stop being one group
