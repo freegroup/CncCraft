@@ -63,7 +63,11 @@ impl ToolpathKind for SlotTool {
             let pts = if off.abs() > 1e-9 {
                 offset_open(&c.pts, off)
             } else {
-                c.pts.clone()
+                Some(c.pts.clone())
+            };
+            let Some(pts) = pts else {
+                warning = Some(t!("Ecke zu spitz für diesen Fräser"));
+                continue;
             };
             let pts = self.apply_caps(&pts, r);
             // nothing is left of the line between its caps: a lone point would be a plunge
@@ -153,10 +157,12 @@ fn trim_ends(pts: &[Pt], radius: f64) -> Vec<Pt> {
 
 /// Offset an open polyline by `d` to the left (positive) or right (negative). Each segment is
 /// shifted perpendicular to its direction; consecutive shifted segments are joined at their
-/// intersection or connected with a bevel.
-fn offset_open(pts: &[Pt], d: f64) -> Vec<Pt> {
+/// intersection — on the outside of a sharp corner, where that lies far off, by an arc round the
+/// corner instead. `None` when the inside of a corner is too narrow for the cutter: the intersection
+/// then lies far behind the line's own segments.
+fn offset_open(pts: &[Pt], d: f64) -> Option<Vec<Pt>> {
     if pts.len() < 2 {
-        return pts.to_vec();
+        return Some(pts.to_vec());
     }
     let normals: Vec<[f64; 2]> = pts
         .windows(2)
@@ -181,14 +187,44 @@ fn offset_open(pts: &[Pt], d: f64) -> Vec<Pt> {
     for i in 0..shifted.len() - 1 {
         let (_, b1) = shifted[i];
         let (a2, _) = shifted[i + 1];
-        if let Some(p) = line_intersect(shifted[i].0, b1, a2, shifted[i + 1].1) {
+        let (u, v) = (normals[i], normals[i + 1]);
+        let (cross, dot) = (u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]);
+        let outside = cross * d <= 0.0;
+        // half of r²: the corner is sharper than 60°, the intersection over twice the radius away
+        if outside && dot < -0.5 * d * d {
+            out.extend(arc(pts[i + 1], u, v, d));
+        } else if let Some(p) = line_intersect(shifted[i].0, b1, a2, shifted[i + 1].1) {
+            let back = dist(p, pts[i + 1]);
+            let shorter = dist(pts[i], pts[i + 1]).min(dist(pts[i + 1], pts[i + 2]));
+            if !outside && back > 2.0 * d.abs() && back > shorter + d.abs() {
+                return None;
+            }
             out.push(p);
         } else {
             out.push(b1);
         }
     }
     out.push(shifted.last().unwrap().1);
-    out
+    Some(out)
+}
+
+/// The points of an arc round `c` from `c + u` to `c + v`, on the outside of a corner offset by `d`.
+fn arc(c: Pt, u: Pt, v: Pt, d: f64) -> Vec<Pt> {
+    let from = u[1].atan2(u[0]);
+    let mut turn = v[1].atan2(v[0]) - from;
+    // an offset to the left goes round clockwise, one to the right counter-clockwise
+    if d > 0.0 && turn > 0.0 {
+        turn -= std::f64::consts::TAU;
+    } else if d < 0.0 && turn < 0.0 {
+        turn += std::f64::consts::TAU;
+    }
+    let n = (turn.abs() / 5_f64.to_radians()).ceil().max(1.0) as usize;
+    (0..=n)
+        .map(|k| {
+            let a = from + turn * k as f64 / n as f64;
+            [c[0] + d.abs() * a.cos(), c[1] + d.abs() * a.sin()]
+        })
+        .collect()
 }
 
 fn line_intersect(a1: Pt, a2: Pt, b1: Pt, b2: Pt) -> Option<Pt> {
@@ -207,6 +243,21 @@ mod tests {
     use super::*;
     use crate::toolpath::{default_toolpath, Job, Strategy};
     use crate::tools::ToolLibrary;
+
+    #[test]
+    fn a_sharp_corner_never_throws_the_cutter_far_outside() {
+        // in to [50, 0] and almost straight back, to either side of the line
+        for back in [[0.0, 2.0], [0.0, -2.0], [0.0, 0.0]] {
+            for d in [3.0, -3.0] {
+                // the inside of such a corner is too narrow: no path at all
+                let Some(pts) = offset_open(&[[0.0, 0.0], [50.0, 0.0], back], d) else { continue };
+                assert!(pts.iter().all(|p| p[0] > -3.1 && p[0] < 53.1 && p[1].abs() < 5.1), "{back:?} {d}: {pts:?}");
+            }
+        }
+        // a right angle keeps its sharp corner
+        assert_eq!(offset_open(&[[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], -3.0).map(|p| p.len()), Some(3));
+        assert!(offset_open(&[[0.0, 0.0], [50.0, 0.0], [0.0, 2.0]], 3.0).is_none(), "too narrow inside");
+    }
 
     #[test]
     fn a_line_shorter_than_its_inner_caps_is_warned_about_and_not_plunged() {
