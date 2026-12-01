@@ -1485,7 +1485,6 @@ impl App {
             self.text_fit_section(ui, id);
         }
         self.plugin_section(ui, id);
-        self.outline_list(ui, id);
     }
 
     fn open_editor(&mut self, kind: &'static str) {
@@ -2127,6 +2126,10 @@ impl App {
                     };
                     let segment = matches!(self.edit.gesture(), Some(Gesture::Segment { .. }));
                     let outcome = self.edit.release(&self.doc.shapes);
+                    // a frame drawn round shapes takes them whole
+                    if outcome == Outcome::Selected {
+                        self.parts.clear();
+                    }
                     if let (Outcome::Moved, Some(orig)) = (outcome, originals) {
                         self.keep_originals(orig);
                         self.status = "Kopie erstellt".into();
@@ -2411,7 +2414,10 @@ impl App {
             }
             Action::Undo => self.do_undo(),
             Action::Redo => self.do_redo(),
-            Action::SelectAll => self.edit.selection = self.doc.shapes.iter().filter(|s| !s.hidden && !s.frozen).map(|s| s.id).collect(),
+            Action::SelectAll => {
+                self.parts.clear();
+                self.edit.selection = self.doc.shapes.iter().filter(|s| !s.hidden && !s.frozen).map(|s| s.id).collect();
+            }
             Action::Group => self.group_selection(),
             Action::Ungroup => self.ungroup_selection(),
             Action::Duplicate => self.duplicate(),

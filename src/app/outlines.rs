@@ -54,29 +54,4 @@ impl App {
             }
         }
     }
-
-    /// The outlines of plugin shape `id` in the properties: the same choice as in the drawing.
-    pub(super) fn outline_list(&mut self, ui: &mut egui::Ui, id: u64) {
-        let names: Vec<String> = self.doc.generated(id).map(|g| g.outlines.iter().map(|o| o.name.clone()).collect()).unwrap_or_default();
-        if names.len() < 2 {
-            return;
-        }
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new(t!("Umrisse")).strong().color(crate::theme::ink()));
-        ui.label(egui::RichText::new(t!("Ein Fräsweg nimmt die gewählten Umrisse, ohne Auswahl die ganze Form.")).small().color(crate::theme::muted()));
-        let chosen = self.chosen_parts();
-        if ui.selectable_label(!chosen.iter().any(|p| p.shape == id), t!("Ganze Form")).clicked() {
-            self.parts.retain(|p| p.shape != id);
-        }
-        for name in names {
-            let part = Part { shape: id, outline: name };
-            let mut on = chosen.contains(&part);
-            if ui.checkbox(&mut on, part.outline.as_str()).changed() {
-                self.parts.retain(|p| *p != part);
-                if on {
-                    self.parts.push(part);
-                }
-            }
-        }
-    }
 }
