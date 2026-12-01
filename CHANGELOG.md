@@ -1,3 +1,27 @@
+## [1.40.6](https://github.com/freegroup/CncCraft/compare/v1.40.5...v1.40.6) (2026-12-01)
+
+
+### Bug Fixes
+
+* build exported files in one place ([6ba9a8e](https://github.com/freegroup/CncCraft/commit/6ba9a8eb0880badcb6d9272e488ec17344bf40da))
+* carve in passes of the stepdown ([b9190ae](https://github.com/freegroup/CncCraft/commit/b9190ae42167d40fca07b1677eab04d2eecdcc35))
+* decide the feed of a move in one place ([8b1a04f](https://github.com/freegroup/CncCraft/commit/8b1a04f4c1a565aa05c6d4e8b89e4c2d17bc05f3))
+* do not plunge on slots shorter than their inner caps ([a210f39](https://github.com/freegroup/CncCraft/commit/a210f396623d0f36a58f1a3efaee910066c8b524))
+* judge a V-carve by its stepdown again ([a8e363e](https://github.com/freegroup/CncCraft/commit/a8e363e729990764883ec52b4819da9e45706ef9))
+* judge a V-carve by the depth it really cuts ([78429f3](https://github.com/freegroup/CncCraft/commit/78429f303e1c1bf1043bf06049d1124e1addc6bf))
+* keep offset slots near the line at sharp corners ([e63d779](https://github.com/freegroup/CncCraft/commit/e63d77933922a3129d090ee3d093352448aa69c0))
+* never start a job below the safe height ([4decb1c](https://github.com/freegroup/CncCraft/commit/4decb1ca27739cd829ee3f4a2aad7cdd8bc01aac))
+* recalculate and export toolpaths from the settled document ([7b45d69](https://github.com/freegroup/CncCraft/commit/7b45d69a43523c7498cc9dec254a8162d8087949))
+* remove a leftover debug dump from the band test ([b5ec090](https://github.com/freegroup/CncCraft/commit/b5ec090891c57b11ef83dab0a2ba58f4530ecd3b))
+* remove the post-processor inch switch that nothing read ([dc8c364](https://github.com/freegroup/CncCraft/commit/dc8c364211f3fcc6a5ab0a07069ef62ba746f0e2))
+* report toolpaths that are left out of the export ([3396cb4](https://github.com/freegroup/CncCraft/commit/3396cb4fb633ee5e23b28c79c1db6bff98faf5e1))
+* stop endless recalculation for offset outlines on locked layers ([effbf5e](https://github.com/freegroup/CncCraft/commit/effbf5e9234cd70dfe22a4bbb8d87853fc71cc3b))
+* survive a failing toolpath computation ([c3d4459](https://github.com/freegroup/CncCraft/commit/c3d445950d6db3810cd322959b8d91ad0a9a91b2))
+* wait for the spindle before cutting with the GRBL post-processor ([0fd461e](https://github.com/freegroup/CncCraft/commit/0fd461eedc1feaa294be6e211bfed5d882744b4a))
+* warn when holding tabs do not fit ([8264d20](https://github.com/freegroup/CncCraft/commit/8264d209da61e581a6dc4353213be753a008740a))
+* write G-code files in plain ASCII ([ee43785](https://github.com/freegroup/CncCraft/commit/ee43785fa10798e359bd164f80353241dba24092))
+* write inch coordinates with four decimals ([0da80ed](https://github.com/freegroup/CncCraft/commit/0da80ede2a48d8ace145f34db0b27b3fa58c5f03))
+
 ## [1.40.5](https://github.com/freegroup/CncCraft/compare/v1.40.4...v1.40.5) (2026-12-01)
 
 
