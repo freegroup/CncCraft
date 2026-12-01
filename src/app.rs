@@ -4,6 +4,7 @@
 mod agent;
 mod agent_script;
 mod array;
+mod recalc;
 mod cursor;
 mod demo;
 mod update;
@@ -81,22 +82,15 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 
-/// A toolpath computation running in the background: either one new/edited toolpath or all of them
-/// recomputed after a shape, layer or parameter change.
-enum BgResult {
-    One { tp: Toolpath, index: Option<usize> },
-    All { tps: Vec<Toolpath>, gen: u64 },
-}
-
-struct BgCompute {
-    rx: mpsc::Receiver<BgResult>,
-    /// Which toolpath indices are being computed: `None` means all of them.
-    computing: Option<usize>,
-    /// Set to `true` to tell the background thread to stop early.
-    cancel: Arc<AtomicBool>,
+/// The developer trace of the compute queue (`CNCCRAFT_TRACE_COMPUTE=1`): who asks for a recompute,
+/// when jobs start and land and how long each toolpath and band takes, with milliseconds since
+/// start. Silent unless the variable is set; the message is only built when it is.
+pub(crate) fn trace_compute(msg: impl FnOnce() -> String) {
+    static START: std::sync::OnceLock<Option<std::time::Instant>> = std::sync::OnceLock::new();
+    if let Some(t0) = START.get_or_init(|| std::env::var("CNCCRAFT_TRACE_COMPUTE").is_ok().then(std::time::Instant::now)) {
+        eprintln!("[{:>8.1} ms] {}", t0.elapsed().as_secs_f64() * 1000.0, msg());
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -484,10 +478,9 @@ pub struct App {
     next_id: u64,
     toolpaths: Vec<Toolpath>,
     editor: Option<Editor>,
-    /// A toolpath being computed in a background thread.
-    bg_compute: Option<BgCompute>,
-    /// Incremented whenever toolpaths are added, removed or reordered; stale batches are dropped.
-    tp_gen: u64,
+    /// The recalculation service: toolpath moves and 2D bands, worked out on one background thread
+    /// whenever the document changes (see `recalc`).
+    recalc: recalc::Recalc,
     lib: ToolLibrary,
     materials: MaterialLibrary,
     tool: DrawTool,
@@ -530,6 +523,8 @@ pub struct App {
     /// thumbnail of the saved file is taken, since the window or the document would be gone by then.
     after_thumb: Option<Pending>,
     thumb_restore_mode: Option<ViewMode>,
+    /// The "Show G-code motion" switch to put back after the thumbnail (taken off for it).
+    thumb_restore_bands: bool,
     /// The moves of the G-code shown over the 3D view (see `gcode_overlay`).
     gcode_overlay: Option<gcode_overlay::GcodeOverlay>,
     /// The selection the toolpath list last scrolled for (it scrolls to the toolpaths of a new selection).
@@ -730,7 +725,6 @@ pub struct App {
     /// The dimension lines of the distances shown without their value (the faint view): they can
     /// be grabbed on the line itself.
     distance_lines: Vec<(usize, [Pos2; 2])>,
-    distances_pending: bool,
     /// Which tool cursor is drawn over the drawing this frame (for the self-test).
     custom_cursor_badge: Option<cursor::Badge>,
     distance_conflicts: usize,
@@ -833,8 +827,7 @@ impl App {
             next_id: 1,
             toolpaths: vec![],
             editor: None,
-            bg_compute: None,
-            tp_gen: 0,
+            recalc: recalc::Recalc::default(),
             lib: cc.storage.and_then(|s| s.get_string("cnccraft_tools")).map_or_else(ToolLibrary::load, |json| ToolLibrary::load_from(&json)),
             materials: cc.storage.and_then(|s| s.get_string("cnccraft_materials")).map_or_else(MaterialLibrary::load, |json| MaterialLibrary::load_from(&json)),
             tool: DrawTool::Select,
@@ -870,6 +863,7 @@ impl App {
             thumb_started: 0.0,
             after_thumb: None,
             thumb_restore_mode: None,
+            thumb_restore_bands: false,
             gcode_overlay: None,
             tp_scrolled_for: Vec::new(),
             import_missing: None,
@@ -979,7 +973,6 @@ impl App {
             distance_edit: None,
             distance_labels: Vec::new(),
             distance_lines: Vec::new(),
-            distances_pending: false,
             custom_cursor_badge: None,
             distance_conflicts: 0,
             distance_tab: false,
@@ -1031,6 +1024,11 @@ impl App {
         }
         if app.shot.is_some() || app.selftest.is_some() {
             app.load_example();
+            // a review run on a given project instead of the example (CNCCRAFT_OPEN=file.cnccraft),
+            // to measure or look at a real document
+            if let Ok(path) = std::env::var("CNCCRAFT_OPEN") {
+                app.open_path(PathBuf::from(path));
+            }
             // the cutter-path overlay starts off for screenshots, so only the shot that asks for it
             // (CNCCRAFT_SHOW_GCODE, applied below) shows the bands and the others stay uncluttered
             app.paths_in_3d = false;
@@ -1264,7 +1262,12 @@ impl App {
         self.job = Job { width: 300.0, height: 200.0, thickness: 18.0, ..Job::default() };
         self.shapes.clear();
         self.toolpaths.clear();
-        self.tp_gen += 1;
+        // start from a blank document: no relations or poured-text/offset caches carried over from
+        // whatever was loaded before (a stale text-fit would leave a shape marked "poured" and so
+        // only clickable on its letters)
+        self.cons = shape_edit::ConstraintSet::default();
+        self.text_fit_cache.clear();
+        self.patterns.clear();
         self.layers = crate::layers::Layers::default();
         // the example's layer is marker-yellow, so the "Show G-code motion" bands read nicely
         if let Some(l) = self.layers.list.first_mut() {
@@ -1302,7 +1305,6 @@ impl App {
         self.job = job;
         self.shapes.clear();
         self.toolpaths.clear();
-        self.tp_gen += 1;
         self.layers = crate::layers::Layers::default();
         self.layer_dialog = None;
         self.vars = shape_edit::Variables::default();
@@ -1496,111 +1498,6 @@ impl App {
         self.paste_clip(&clip);
     }
 
-    fn recompute_all(&mut self) {
-        self.toolpaths.retain(|tp| {
-            tp.shape_ids.iter().any(|sid| self.shapes.iter().any(|s| s.id == *sid))
-        });
-        self.image_textures.retain(|&lid, _| {
-            self.shapes.iter().any(|s| matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == lid))
-        });
-        if self.toolpaths.is_empty() {
-            return;
-        }
-        if let Some(bg) = &self.bg_compute {
-            bg.cancel.store(true, Ordering::Relaxed);
-        }
-        if let Some(ctx) = &self.egui_ctx {
-            let job = self.job.clone();
-            let shapes: Vec<Item> = self.shapes.clone();
-            // compute copies cut the source and all its pattern children; the originals (source id
-            // only) are kept, so the stored list and selection stay unchanged
-            let originals: Vec<Vec<u64>> = self.toolpaths.iter().map(|tp| tp.shape_ids.clone()).collect();
-            let mut tps: Vec<Toolpath> = self.toolpaths.iter().map(|tp| self.with_pattern_children(tp.without_moves())).collect();
-            let gen = self.tp_gen;
-            let cancel = Arc::new(AtomicBool::new(false));
-            let cancel2 = cancel.clone();
-            let (tx, rx) = mpsc::channel();
-            let ctx2 = ctx.clone();
-            std::thread::spawn(move || {
-                for (tp, orig) in tps.iter_mut().zip(originals) {
-                    if cancel2.load(Ordering::Relaxed) { return; }
-                    tp.compute(&job, &shapes);
-                    tp.shape_ids = orig; // keep the stored toolpath on the source only
-                }
-                let _ = tx.send(BgResult::All { tps, gen });
-                ctx2.request_repaint();
-            });
-            self.bg_compute = Some(BgCompute { rx, computing: None, cancel });
-            self.sim = None;
-        } else {
-            let job = self.job.clone();
-            let shapes = self.shapes.clone();
-            for tp in &mut self.toolpaths {
-                let orig = tp.shape_ids.clone();
-                tp.shape_ids = Self::toolpath_ids_with_children(&orig, &self.patterns, &shapes);
-                tp.compute(&job, &shapes);
-                tp.shape_ids = orig;
-            }
-            self.sim = None;
-        }
-    }
-
-    fn compute_in_background(&mut self, mut tp: Toolpath, index: Option<usize>, ctx: &egui::Context) {
-        self.tp_gen += 1;
-        if let Some(bg) = &self.bg_compute {
-            bg.cancel.store(true, Ordering::Relaxed);
-        }
-        tp.moves.clear();
-        let job = self.job.clone();
-        let shapes: Vec<Item> = self.shapes.clone();
-        // cut the source and its pattern children, but keep the stored toolpath on the source only
-        let orig_ids = tp.shape_ids.clone();
-        let compute_ids = Self::toolpath_ids_with_children(&orig_ids, &self.patterns, &shapes);
-        let cancel = Arc::new(AtomicBool::new(false));
-        let (tx, rx) = mpsc::channel();
-        let ctx2 = ctx.clone();
-        std::thread::spawn(move || {
-            tp.shape_ids = compute_ids;
-            tp.compute(&job, &shapes);
-            tp.shape_ids = orig_ids;
-            let _ = tx.send(BgResult::One { tp, index });
-            ctx2.request_repaint();
-        });
-        self.bg_compute = Some(BgCompute { rx, computing: index, cancel });
-        self.status = t!("Berechne Werkzeugweg…");
-    }
-
-    fn poll_bg_compute(&mut self) {
-        let Some(bg) = &self.bg_compute else { return };
-        match bg.rx.try_recv() {
-            Ok(BgResult::One { tp, index }) => {
-                let st = tp.stats();
-                self.status = format!("{} berechnet: {} Bewegungen, ca. {}", tp.name, tp.moves.len(), fmt_time(st.minutes));
-                self.bg_compute = None;
-                self.tp_gen += 1;
-                match index {
-                    Some(i) if i < self.toolpaths.len() => self.toolpaths[i] = tp,
-                    _ => self.toolpaths.push(tp),
-                }
-                self.sim = None;
-            }
-            Ok(BgResult::All { tps, gen }) => {
-                self.bg_compute = None;
-                if gen == self.tp_gen {
-                    self.toolpaths = tps;
-                    self.sim = None;
-                } else {
-                    self.recompute_all();
-                }
-            }
-            Err(mpsc::TryRecvError::Empty) => {}
-            Err(mpsc::TryRecvError::Disconnected) => {
-                self.status = t!("Berechnung fehlgeschlagen");
-                self.bg_compute = None;
-            }
-        }
-    }
-
     // ---------------- coordinates ----------------
 
     fn to_screen(&self, p: Pt) -> Pos2 {
@@ -1680,7 +1577,6 @@ impl App {
         }
         self.edit.retain_existing(&self.shapes);
         if change.toolpaths_truncated {
-            self.tp_gen += 1;
             self.tp_selected = None;
             self.sim = None;
         }
@@ -2755,16 +2651,18 @@ impl App {
             if let Some(mode) = self.thumb_restore_mode.take() {
                 self.mode = mode;
             }
+            self.paths_in_3d = self.thumb_restore_bands;
             return;
         }
         if self.thumb_pending == 1 {
             self.thumb_started = now;
-            // Switch to 3D and ensure a simulation exists
+            // the thumbnail is the plain 2D drawing: switch to 2D and turn the G-code bands off (a
+            // 3D simulation would carve the whole V-carve through the height map, which takes
+            // seconds and froze "save"). The old mode and band switch are restored below.
             self.thumb_restore_mode = Some(self.mode);
-            self.mode = ViewMode::ThreeD;
-            if self.sim.is_none() {
-                self.start_preview(false);
-            }
+            self.thumb_restore_bands = self.paths_in_3d;
+            self.mode = ViewMode::TwoD;
+            self.paths_in_3d = false;
             self.thumb_pending = 2;
             ctx.request_repaint();
             return;
@@ -2789,10 +2687,11 @@ impl App {
         });
         if let Some(img) = image {
             self.thumb_pending = 0;
-            // Restore the original view mode
+            // Restore the original view mode and the G-code band switch
             if let Some(mode) = self.thumb_restore_mode.take() {
                 self.mode = mode;
             }
+            self.paths_in_3d = self.thumb_restore_bands;
             let Some(path) = &self.path else { return };
             let thumb = thumb_path(path);
             let [w, h] = img.size;
@@ -2862,7 +2761,12 @@ impl App {
         }
         let Some((path, _, close_after)) = &self.shot else { return };
         let close_after = *close_after;
-        if frame == 110 {
+        // wait past frame 110 until the recalculation service has finished, so the picture shows
+        // the toolpath bands and not a half-built frame (but never hang: cap the wait)
+        if frame >= 110 && self.recalc.busy() && frame < 600 {
+            return;
+        }
+        if frame == 110 || (frame > 110 && !self.recalc.busy()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot);
         }
         let image = ctx.input(|i| {
@@ -3024,10 +2928,8 @@ impl eframe::App for App {
         }
         self.refresh_vars();
         self.apply_constraints();
-        self.poll_bg_compute();
-        if self.bg_compute.is_some() {
-            ctx.request_repaint();
-        }
+        // the newest finished recalculation (moves and bands), if one came back since the last frame
+        self.take_recalc_outcome();
         if self.rebase {
             self.rebase = false;
             self.saved_text = self.project_text();
@@ -3105,6 +3007,9 @@ impl eframe::App for App {
         self.demo.draw(ctx, self.canvas_rect);
         self.hand_pointer(ctx);
         self.draw_avatar(ctx);
+        // the listener on the document: whatever this frame changed (a command done, undone or redone,
+        // or a change derived from one) becomes ONE event for the recalculation service
+        self.publish_document_changes();
         self.pump_recording(ctx);
         self.screenshot(ctx);
     }
@@ -3212,90 +3117,6 @@ fn block_sketch(ui: &mut egui::Ui) {
 }
 
 impl App {
-    /// Draw, in the 2D view, the cutter's path of every visible toolpath as a band in the tool's
-    /// colour at 20 % opacity and the width of the cutter — like Estlcam's yellow marker. The width
-    /// is the cutter diameter; for a V-bit it is the engraved width at that depth
-    /// (2·depth·tan(angle/2), capped at the diameter), so a deeper V-cut draws a wider band. Rapid
-    /// moves (the cutter lifted) are not drawn. This shows where the cutter really travels, so an
-    /// overlap with another contour is easy to see.
-    /// Draw, in the 2D view, the area every visible toolpath's cutter sweeps — like Estlcam's
-    /// yellow marker. The real swept area is computed once as a polygon union (so five overlapping
-    /// passes do not stack into dark marker-over-marker artefacts) and filled in the tool's colour
-    /// at 20 %. The band is the cutter's width; for a V-bit it is the engraved width at that depth
-    /// (2·depth·tan(angle/2), capped at the diameter), so a deeper V-cut is wider. Rapid moves
-    /// (cutter lifted) are left out. This shows exactly where the cutter travels and which contours
-    /// it would touch.
-    fn draw_toolpath_bands(&self, painter: &egui::Painter) {
-        for &i in &self.preview_indices() {
-            let tp = &self.toolpaths[i];
-            let half_angle = (tp.tool.angle / 2.0).to_radians();
-            let is_v = tp.tool.kind == crate::tools::ToolKind::VBit && half_angle > 0.0;
-            // the cutter radius at depth `d` below the surface, in mm
-            let radius_at = |d: f64| -> f64 {
-                if is_v {
-                    (d.max(0.0) * half_angle.tan()).min(tp.tool.diameter / 2.0).max(0.1)
-                } else {
-                    tp.tool.diameter / 2.0
-                }
-            };
-            // group the cutting moves into polylines, bucketed by cutter radius (a V-bit's radius
-            // grows with depth; a flat cutter has one bucket). Each bucket's polylines are swept
-            // and the buckets are unioned into one area.
-            let mut buckets: std::collections::BTreeMap<i64, Vec<Vec<shape_edit::Pt>>> = std::collections::BTreeMap::new();
-            let mut run: Vec<shape_edit::Pt> = Vec::new();
-            let mut run_key: Option<i64> = None;
-            let flush = |run: &mut Vec<shape_edit::Pt>, run_key: &mut Option<i64>, buckets: &mut std::collections::BTreeMap<i64, Vec<Vec<shape_edit::Pt>>>| {
-                if run.len() >= 2 {
-                    if let Some(k) = *run_key {
-                        buckets.entry(k).or_default().push(std::mem::take(run));
-                    }
-                }
-                run.clear();
-                *run_key = None;
-            };
-            for pair in tp.moves.windows(2) {
-                let (a, b) = (pair[0], pair[1]);
-                if b.rapid {
-                    flush(&mut run, &mut run_key, &mut buckets);
-                    continue;
-                }
-                let depth = ((-a.to[2]).max(0.0) + (-b.to[2]).max(0.0)) / 2.0;
-                let key = (radius_at(depth) * 50.0).round() as i64; // bucket radii to 0.02 mm
-                if run_key.is_some() && run_key != Some(key) {
-                    // width changed (a V-bit going deeper): close this run, start one at the join
-                    let last = [a.to[0], a.to[1]];
-                    flush(&mut run, &mut run_key, &mut buckets);
-                    run.push(last);
-                }
-                if run.is_empty() {
-                    run.push([a.to[0], a.to[1]]);
-                }
-                run.push([b.to[0], b.to[1]]);
-                run_key = Some(key);
-            }
-            flush(&mut run, &mut run_key, &mut buckets);
-
-            let mut region = shape_edit::Region::empty();
-            for (k, polylines) in &buckets {
-                let r = *k as f64 / 50.0;
-                region = region.union(&shape_edit::Region::swept(polylines, r));
-            }
-            if region.is_empty() {
-                continue;
-            }
-            let col = self.tp_layer_color(tp).gamma_multiply(0.2);
-            let mut mesh = egui::epaint::Mesh::default();
-            for tri in region.triangles() {
-                let base = mesh.vertices.len() as u32;
-                for p in tri {
-                    mesh.colored_vertex(self.to_screen(p), col);
-                }
-                mesh.add_triangle(base, base + 1, base + 2);
-            }
-            painter.add(egui::epaint::Shape::mesh(mesh));
-        }
-    }
-
     fn tp_layer_color(&self, tp: &crate::toolpath::Toolpath) -> Color32 {
         let layer_id = tp.shape_ids.iter()
             .find_map(|&sid| self.shapes.iter().find(|s| s.id == sid))
@@ -3365,4 +3186,5 @@ impl App {
         }
     }
 }
+
 

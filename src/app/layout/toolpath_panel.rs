@@ -308,7 +308,8 @@ impl App {
         // do in Fusion 360; the list scrolls to the first of them when the selection changed
         let related_rows = self.toolpaths_of_selection();
         let selection_changed = self.tp_scrolled_for != self.edit.selection;
-        let bg_computing = self.bg_compute.as_ref().map(|bg| bg.computing);
+        // while the compute queue works (or has work waiting), every row's moves may be about to change
+        let bg_computing = self.recalc.busy();
         let tp_colors: Vec<Color32> = self.toolpaths.iter().map(|tp| self.tp_layer_color(tp)).collect();
         let mut scrolled = false;
         for (i, tp) in self.toolpaths.iter_mut().enumerate() {
@@ -389,7 +390,7 @@ impl App {
                             draw_pencil(ui.painter(), edit_btn.rect.center(), if edit_btn.hovered() { ink() } else { muted() });
                             edit_btn.on_hover_text(t!("Bearbeiten"));
                         }
-                        let computing_this = bg_computing.is_some_and(|idx| idx.is_none() || idx == Some(i));
+                        let computing_this = bg_computing;
                         if computing_this {
                             let (rect, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
                             let c = rect.center();
@@ -438,7 +439,6 @@ impl App {
                 let target = if to > from { to - 1 } else { to };
                 if target != from && from < self.toolpaths.len() {
                     self.execute_command(Box::new(crate::commandstack::ToolpathReorderCommand::new(from, to)));
-                    self.tp_gen += 1;
                     if let Some(ed) = &mut self.editor {
                         if let Some(k) = ed.index {
                             ed.index = Some(if k == from {
@@ -467,7 +467,6 @@ impl App {
         if let Some(i) = remove {
             self.tp_selected = None;
             self.execute_command(Box::new(crate::commandstack::ToolpathDeleteCommand::new(i)));
-            self.tp_gen += 1;
             self.editor = None;
             self.sim = None;
         }

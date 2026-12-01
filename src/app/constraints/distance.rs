@@ -195,8 +195,7 @@ impl App {
             it.locked = shape_edit::constraints::locked_sides(it, list);
         }
         if self.cons.distances.is_empty() && self.cons.aligns.is_empty() && self.cons.on_lines.is_empty() && self.cons.tangents.is_empty() {
-            // nothing to solve, but a poured text may have changed and want its toolpaths again
-            self.recompute_when_settled();
+            // nothing to solve (a poured text, if any, was already updated above)
             return;
         }
         // level/upright, point-on-line and tangent constraints whose shapes are gone are forgotten
@@ -228,11 +227,11 @@ impl App {
         let value = |e: &str| calc::eval(e, vars).ok().filter(|v| *v > 0.0);
         // the plate takes part for a moment, as the last item
         self.shapes.push(constraints::plate_item(self.job.width, self.job.height));
-        let changed = self.cons.solve(&mut self.shapes, &value);
+        self.cons.solve(&mut self.shapes, &value);
         self.shapes.pop();
-        if changed {
-            self.distances_pending = true;
-        }
+        // keeping the solved shapes for display is all this does — it never asks for a recompute.
+        // The command that caused the change already bumped the history revision, which is the one
+        // trigger; a live drag updates the shapes here and recomputes once, on the command at its end.
         // distances that can't hold together are drawn red; say so once when it starts
         let items = self.with_plate();
         let off = self.cons.distances.iter().filter(|c| calc::eval(&c.expr, &self.vars_resolved).ok().is_some_and(|w| constraints::shortfall(c, &items, w).is_some_and(|s| s > 1e-6 * w.abs().max(1.0)))).count();
@@ -252,16 +251,6 @@ impl App {
                     }
                 }
             }
-        }
-        self.recompute_when_settled();
-    }
-
-    /// Work the toolpaths out again once constraints (or a poured text) changed shapes — not in the
-    /// middle of a drag, but as soon as it ends.
-    fn recompute_when_settled(&mut self) {
-        if self.distances_pending && !self.edit.is_busy() {
-            self.distances_pending = false;
-            self.recompute_all();
         }
     }
 

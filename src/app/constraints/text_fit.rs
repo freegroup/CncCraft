@@ -72,10 +72,7 @@ impl App {
             }
         }
         self.text_fit_cache = next;
-        if changed {
-            // the milled letters changed with them: toolpaths again once no drag is going on
-            self.distances_pending = true;
-        }
+        let _ = changed; // the letters are updated for display; a command (not this) triggers recompute
     }
 
     /// The relation the text `text` is poured in by, if any.

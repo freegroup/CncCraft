@@ -95,13 +95,33 @@ fn main() -> eframe::Result<()> {
         }
         return Ok(());
     }
-    let options = eframe::NativeOptions {
+    // a review run (screenshot, self-test) must never get in the way of what the person is doing:
+    // its window opens without taking the focus (on Windows also behind the other windows — a
+    // covered window still draws there; macOS and Linux may stop drawing a covered one, so not there)
+    let review = shot.is_some() || selftest;
+    let mut viewport = egui::ViewportBuilder::default().with_title("CncCraft").with_icon(std::sync::Arc::new(appicon::icon_data(256))).with_inner_size([1400.0, 860.0]).with_min_inner_size([1000.0, 640.0]);
+    if review {
+        viewport = viewport.with_active(false);
+        if cfg!(windows) {
+            viewport = viewport.with_window_level(egui::WindowLevel::AlwaysOnBottom);
+        }
+    }
+    // only macOS adds its event-loop option below
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut options = eframe::NativeOptions {
         persistence_path,
-        viewport: egui::ViewportBuilder::default().with_title("CncCraft").with_icon(std::sync::Arc::new(appicon::icon_data(256))).with_inner_size([1400.0, 860.0]).with_min_inner_size([1000.0, 640.0]),
+        viewport,
         persist_window: false,
         // the 3D preview draws with a depth buffer
         depth_buffer: 24,
         ..Default::default()
     };
+    #[cfg(target_os = "macos")]
+    if review {
+        options.event_loop_builder = Some(Box::new(|builder| {
+            use winit::platform::macos::EventLoopBuilderExtMacOS;
+            builder.with_activate_ignoring_other_apps(false);
+        }));
+    }
     eframe::run_native("CncCraft", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, shot, selftest)))))
 }

@@ -16,4 +16,4 @@ pub use drill::DrillTool;
 pub use pocket::{Clearing, PocketTool};
 pub use profile::ProfileTool;
 pub use slot::{Cap, SlotTool};
-pub use vcarve::VCarveTool;
+pub use vcarve::{VCarveTool, VMode as VCarveMode};

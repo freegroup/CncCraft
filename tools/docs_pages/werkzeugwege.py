@@ -291,6 +291,11 @@ PAGES = [
         "body_en": """
 <p>Select vectors – a piece of text, for example, or single lines – and click <strong>V-carving toolpath</strong>. The tool is a V-bit; its tip angle and diameter determine the result.</p>
 <p>The depth at a point comes from its distance to the edge of the shape, divided by the tangent of half the tip angle. So in wide areas the cutter plunges deeper than in narrow ones.</p>
+<p>Two modes decide how a closed shape is treated:</p>
+<ul>
+<li><strong>Clear the area</strong> — the cutter fills the shape (the default, described below): for lettering, badges and filled shapes.</li>
+<li><strong>On the line</strong> — the cutter runs right on the outline at full depth, the V-groove centred on the line, like engraving a contour. Use it to cut a circle or a shape's edge rather than its area.</li>
+</ul>
 <p>For areas such as letters the cutter runs <strong>once along the centre line</strong> of every stroke, always exactly as deep as the stroke is wide there: each stroke becomes one clean V, and sharp corners are carved right into their tips. Where an area is wider than the cutter can reach (its diameter, the max. depth or the depth limit), the bottom is cleared flat at that depth.</p>
 <p>An <strong>open line</strong> (a single selected polyline) is carved right on the line at full depth. Towards both ends the cutter comes up gently, so the groove ends exactly where the line ends and never runs past it – the length of the line comes before the depth, so a short line is carved shallower.</p>
 <table>
@@ -305,6 +310,11 @@ PAGES = [
         "body": """
 <p>Wählen Sie Vektoren – zum Beispiel einen Text oder einzelne Linien – und klicken Sie auf <strong>V-Carving-Werkzeugweg</strong>. Das Werkzeug ist ein V-Fräser; seine Spitzenwinkel und sein Durchmesser bestimmen das Ergebnis.</p>
 <p>Die Tiefe an einem Punkt ergibt sich aus seinem Abstand zum Rand der Form, geteilt durch den Tangens des halben Spitzenwinkels. In breiten Bereichen taucht der Fräser also tiefer ein als in schmalen.</p>
+<p>Zwei Modi bestimmen, wie eine geschlossene Form behandelt wird:</p>
+<ul>
+<li><strong>Fläche freiräumen</strong> – der Fräser räumt die Fläche aus (die Voreinstellung, unten beschrieben): für Schrift, Schilder und gefüllte Formen.</li>
+<li><strong>Auf der Linie</strong> – der Fräser fährt genau auf dem Umriss in voller Tiefe, die V-Nut mittig auf der Linie, wie beim Gravieren einer Kontur. So fräst man einen Kreis oder den Rand einer Form aus, nicht ihre Fläche.</li>
+</ul>
 <p>Bei Flächen wie Buchstaben fährt der Fräser <strong>einmal die Mittellinie</strong> jedes Strichs ab, überall genau so tief, wie der Strich dort breit ist: Jeder Strich wird eine saubere V-Nut, und spitze Ecken werden bis in die Spitze ausgefräst. Wo eine Fläche breiter ist, als der Fräser reicht (sein Durchmesser, die max. Tiefe oder die Tiefenbegrenzung), wird der Boden in dieser Tiefe flach ausgeräumt.</p>
 <p>Eine <strong>offene Linie</strong> (eine einzelne ausgewählte Polylinie) wird direkt auf der Linie in voller Tiefe gefräst. Zu beiden Enden hin fährt der Fräser sanft hoch, sodass die Nut genau am Linienende aufhört und nie darüber hinaus fräst – die Länge der Linie geht vor der Frästiefe; eine kurze Linie wird also flacher gefräst.</p>
 <table>

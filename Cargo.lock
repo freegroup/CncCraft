@@ -682,6 +682,7 @@ dependencies = [
  "sys-locale",
  "ttf-parser",
  "ureq",
+ "winit",
 ]
 
 [[package]]

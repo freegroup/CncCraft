@@ -14,6 +14,7 @@
 
 use crate::geom::{dist, Contour, Pt, Region};
 use crate::toolpath::{ring_dir, CutContext, Out, ToolpathKind};
+use serde::{Deserialize, Serialize};
 use shape_edit::medial::{centre_lines, CentreLine};
 
 /// The centre lines are worked out on points about this share of a part's size apart, kept
@@ -30,6 +31,20 @@ pub struct VCarveTool {
     /// Flat-depth limit: the deepest the V may go before the floor is cleared flat (0 = no limit,
     /// only the cutter and the toolpath's depth limit it).
     pub max_depth: f64,
+    /// Whether the cutter fills a shape's area or just follows its outline (see [`VMode`]).
+    pub mode: VMode,
+}
+
+/// How a V-carve treats a closed shape.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub enum VMode {
+    /// Fill the area: run the centre lines of every stroke, deepen by the distance to the edge, and
+    /// clear the floor flat where it is wider than the cutter reaches. For lettering and signs.
+    #[default]
+    Fill,
+    /// Follow the outline: the cutter runs right on the line (centre of the groove on the outline),
+    /// at full depth, like engraving a contour — for cutting a circle or a shape's edge, not its area.
+    OnLine,
 }
 
 impl ToolpathKind for VCarveTool {
@@ -39,10 +54,19 @@ impl ToolpathKind for VCarveTool {
 
     fn cut(&self, out: &mut Out, cx: &CutContext) -> Option<String> {
         let carve = Carve::of(self, cx);
+        out.set_top(carve.top);
+        // follow the outline: the cutter runs on every contour (closed or open) at full depth, the
+        // groove centred on the line — no area fill, no floor clearing
+        if self.mode == VMode::OnLine {
+            for c in cx.contours.iter().filter(|c| c.pts.len() >= 2) {
+                carve.on_line(out, &c.pts, c.closed);
+            }
+            out.retract();
+            return None;
+        }
         let region = Region::from_contours(cx.contours);
         let mut parts = region.parts();
         let mut lines: Vec<&Contour> = cx.contours.iter().filter(|c| !c.closed && c.pts.len() >= 2).collect();
-        out.set_top(carve.top);
         // nearest next: a part (all its centre lines and its flat floor), or an open line
         while !parts.is_empty() || !lines.is_empty() {
             let here = [out.cur()[0], out.cur()[1]];
@@ -183,6 +207,17 @@ impl<'a> Carve<'a> {
             out.feed([p[0], p[1], z]);
         }
     }
+
+    /// Follow a contour: the cutter runs right on it at full depth, the V-groove centred on the
+    /// line. A closed contour is cut round (back to its first point); an open one end to end.
+    fn on_line(&self, out: &mut Out, pts: &[Pt], closed: bool) {
+        let z = self.top - self.deepest;
+        let mut ring: Vec<(Pt, f64)> = pts.iter().map(|&p| (p, z)).collect();
+        if closed {
+            ring.push((pts[0], z));
+        }
+        self.cut_along(out, &ring);
+    }
 }
 
 /// The distance from `p` to the nearest of `pts`.
@@ -192,6 +227,7 @@ fn near_dist(pts: &[Pt], p: Pt) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use super::VMode;
     use crate::tools::{Tool, ToolKind, ToolLibrary};
     use crate::toolpath::{default_toolpath, Job, Strategy, Toolpath};
     use shape_edit::{Item, Rect};
@@ -201,9 +237,13 @@ mod tests {
     }
 
     fn carve(shape: impl Into<shape_edit::Shape>, depth: f64, flat: f64) -> Toolpath {
+        carve_mode(shape, depth, flat, VMode::Fill)
+    }
+
+    fn carve_mode(shape: impl Into<shape_edit::Shape>, depth: f64, flat: f64, mode: VMode) -> Toolpath {
         let job = Job::default();
         let mut tp = default_toolpath("vcarve", &ToolLibrary::load(), &job, vec![1]);
-        tp.strategy = Strategy::VCarve { max_depth: flat };
+        tp.strategy = Strategy::VCarve { max_depth: flat, mode };
         tp.tool = vbit();
         tp.start_depth = 0.0;
         tp.cut_depth = depth;
@@ -287,5 +327,25 @@ mod tests {
                 assert!((deepest + depth).abs() < 1e-6, "wide enough to reach {depth}: {deepest}");
             }
         }
+    }
+
+    #[test]
+    fn on_line_follows_the_outline_at_full_depth_instead_of_filling() {
+        // a circle of radius 20: "fill" carves its area (the cutter stays well inside the rim);
+        // "on the line" runs the cutter right on the rim at full depth
+        let circle = shape_edit::Circle::new([50.0, 50.0], 20.0);
+        let fill = carve_mode(circle.clone(), 4.0, 0.0, VMode::Fill);
+        let line = carve_mode(circle, 4.0, 0.0, VMode::OnLine);
+        let radius = |tp: &Toolpath| -> (f64, f64) {
+            let rs: Vec<f64> = tp.moves.iter().filter(|m| !m.rapid).map(|m| ((m.to[0] - 50.0).powi(2) + (m.to[1] - 50.0).powi(2)).sqrt()).collect();
+            (rs.iter().cloned().fold(f64::MAX, f64::min), rs.iter().cloned().fold(0.0, f64::max))
+        };
+        // on the line: every cut sits on the rim (r ≈ 20)
+        let (lo, hi) = radius(&line);
+        assert!(lo > 19.5 && hi < 20.5, "on-line cuts hug the rim: {lo}..{hi}");
+        assert!(line.moves.iter().filter(|m| !m.rapid).all(|m| (m.to[2] + 4.0).abs() < 1e-6), "on-line cuts at full depth");
+        // fill: the cutter reaches the centre area (small radii appear)
+        let (flo, _) = radius(&fill);
+        assert!(flo < 10.0, "fill reaches inward, min radius {flo}");
     }
 }

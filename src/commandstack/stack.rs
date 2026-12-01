@@ -39,11 +39,15 @@ pub struct CommandStack {
     /// paste grew — toolpaths are not part of the edit snapshot, so the history must track this
     /// itself rather than leave it to the host.
     paste_log: Vec<(Vec<u64>, usize)>,
+    /// Counts every change of the document the history records (a command done, undone, redone,
+    /// taken back, the history cleared). The recalculation service listens to it: whenever it moved
+    /// since the last look, the document changed and its toolpaths and bands are worked out again.
+    revision: u64,
 }
 
 impl CommandStack {
     pub fn new(limit: usize) -> Self {
-        Self { undo: Vec::new(), redo: Vec::new(), limit, paste_log: Vec::new() }
+        Self { undo: Vec::new(), redo: Vec::new(), limit, paste_log: Vec::new(), revision: 0 }
     }
 
     /// Record that a paste added `ids` while the toolpath list stood at `toolpaths_before`.
@@ -53,6 +57,7 @@ impl CommandStack {
 
     pub fn execute(&mut self, mut cmd: Box<dyn Command>, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, cons: &mut Constraints) {
         cmd.execute(shapes, layers, toolpaths, guides, patterns, cons);
+        self.revision += 1;
         self.undo.push(cmd);
         if self.undo.len() > self.limit {
             self.undo.remove(0);
@@ -61,6 +66,7 @@ impl CommandStack {
     }
 
     pub fn push_executed(&mut self, cmd: Box<dyn Command>) {
+        self.revision += 1;
         self.undo.push(cmd);
         if self.undo.len() > self.limit {
             self.undo.remove(0);
@@ -71,6 +77,7 @@ impl CommandStack {
     pub fn undo(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, cons: &mut Constraints) -> HistoryChange {
         let Some(mut cmd) = self.undo.pop() else { return HistoryChange::default() };
         cmd.undo(shapes, layers, toolpaths, guides, patterns, cons);
+        self.revision += 1;
         self.redo.push(cmd);
         // undoing may have removed pasted shapes: drop the toolpaths those pastes grew
         let truncated = self.truncate_undone_pastes(shapes, toolpaths);
@@ -80,6 +87,7 @@ impl CommandStack {
     pub fn redo(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, cons: &mut Constraints) -> HistoryChange {
         let Some(mut cmd) = self.redo.pop() else { return HistoryChange::default() };
         cmd.execute(shapes, layers, toolpaths, guides, patterns, cons);
+        self.revision += 1;
         self.undo.push(cmd);
         HistoryChange { changed: true, toolpaths_truncated: false }
     }
@@ -101,10 +109,12 @@ impl CommandStack {
     }
 
     pub fn pop_last(&mut self) -> Option<Box<dyn Command>> {
+        self.revision += 1;
         self.undo.pop()
     }
 
     pub fn clear(&mut self) {
+        self.revision += 1;
         self.undo.clear();
         self.redo.clear();
         self.paste_log.clear();
@@ -116,5 +126,18 @@ impl CommandStack {
 
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
+    }
+
+    /// The document's change counter (see the field): a listener compares it with the value it saw
+    /// last to learn that the document changed.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Mark the document changed without a command (shapes removed by a cleanup, a job resized, a
+    /// variable edited): the recalculation listener then works the toolpaths out again. The history
+    /// stays the only source of "must recompute" — everything funnels through this counter.
+    pub fn touch(&mut self) {
+        self.revision += 1;
     }
 }

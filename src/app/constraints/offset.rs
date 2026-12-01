@@ -289,9 +289,8 @@ impl App {
         // a collapsed offset's relation is kept only if its value can still be edited; here the ghost
         // id is just left without a shape — nothing more to do
         let _ = drop_relations;
-        if changed {
-            self.distances_pending = true;
-        }
+        // the ghost shape is updated for display; the command that moved the source (not this)
+        // triggers the recompute
         changed
     }
 

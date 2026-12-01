@@ -166,7 +166,7 @@ impl App {
                 ui.label(egui::RichText::new(text).monospace().size(12.0).color(ink()));
             });
         });
-        if self.bg_compute.is_some() {
+        if self.recalc.busy() {
             let line = panel.response.rect;
             let rect = egui::Rect::from_min_size(line.min, egui::Vec2::new(line.width(), PROGRESS_H));
             let t = ctx.input(|i| i.time) % 2.0;

@@ -45,6 +45,9 @@ nokhwa-bindings-macos = "0.2.4"
 objc2 = "0.5"
 objc2-app-kit = { version = "0.2", default-features = false, features = ["NSApplication", "NSResponder"] }
 objc2-foundation = { version = "0.2", default-features = false }
+# the review runs (--screenshot, --selftest) open their window without taking the focus away from
+# what the person is doing (the same winit eframe uses, only for its macOS event-loop option)
+winit = { version = "0.30", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 nokhwa = { version = "0.10", features = ["input-msmf"] }

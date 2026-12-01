@@ -40,6 +40,11 @@ fn points(ls: &LineString<f64>) -> Vec<Pt> {
     v
 }
 
+/// Longest run (in points) handed to the line buffer at once; longer runs are split into
+/// overlapping chunks of this many points, because geo's buffer scales very badly on a long
+/// self-overlapping line (see [`Region::swept`]). ~60 keeps each buffer in single-digit ms.
+const SWEEP_CHUNK: usize = 60;
+
 impl Region {
     pub fn empty() -> Self {
         Region(MultiPolygon::new(vec![]))
@@ -69,21 +74,35 @@ impl Region {
     /// each polyline is buffered by `r` (a capsule with round caps and joins) and the results are
     /// unioned into one real area. Drawing this once avoids the stacked-transparency artefacts of
     /// painting many overlapping strokes. Empty when `r <= 0` or there are no segments.
+    ///
+    /// A long self-overlapping polyline (a cut-out spiralling inward over many passes) is split into
+    /// overlapping chunks of at most [`SWEEP_CHUNK`] points before buffering: `geo`'s line buffer
+    /// scales very badly on such a line — one real cut-out run of 667 points took 21 s whole, but
+    /// about 15 ms in chunks, with the same area (the chunks overlap by a point, so the union has no
+    /// seam).
     pub fn swept(polylines: &[Vec<Pt>], r: f64) -> Self {
         if r <= 0.0 {
             return Region::empty();
         }
-        let lines: Vec<LineString<f64>> = polylines
-            .iter()
-            .filter(|p| p.len() >= 2)
-            .map(|p| LineString::new(p.iter().map(|q| Coord { x: q[0], y: q[1] }).collect()))
-            .collect();
-        if lines.is_empty() {
-            return Region::empty();
+        let mut region = Region::empty();
+        for p in polylines {
+            // drop coincident consecutive points (a plunge or dwell repeats a point; geo's buffer
+            // degenerates on a zero-length segment)
+            let mut pts: Vec<Pt> = Vec::with_capacity(p.len());
+            for &q in p {
+                if pts.last().is_none_or(|l: &Pt| (l[0] - q[0]).hypot(l[1] - q[1]) > 1e-6) {
+                    pts.push(q);
+                }
+            }
+            let mut i = 0;
+            while i + 1 < pts.len() {
+                let end = (i + SWEEP_CHUNK).min(pts.len());
+                let line = LineString::new(pts[i..end].iter().map(|q| Coord { x: q[0], y: q[1] }).collect());
+                region = region.union(&Region(line.buffer(r)));
+                i = end - 1; // the next chunk starts at the last point of this one: the union has no gap
+            }
         }
-        // buffer every stroke, then union them all into one area. No simplify: the rounded joins
-        // at corners (the cutter's radius) must survive — a round cutter cannot leave a sharp corner.
-        Region(geo::MultiLineString::new(lines).buffer(r))
+        region
     }
 
     /// Everything covered by any of the shapes.
@@ -307,3 +326,6 @@ mod tests {
         assert!(Region::swept(&[vec![[0.0, 0.0], [10.0, 0.0]]], 0.0).is_empty(), "no radius, no band");
     }
 }
+
+
+

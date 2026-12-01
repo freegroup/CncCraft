@@ -61,7 +61,11 @@ pub(super) struct SelfTest {
     failures: usize,
     /// A stage's reset has run and we are waiting for the view to re-fit (and the layout to settle)
     /// before the stage's setup turns world points into screen clicks.
-    resetting: bool
+    resetting: bool,
+    /// Since when the current check has waited for the background work (toolpaths, bands) to land.
+    /// A check runs only once that is done — the test's frames take about a millisecond, so a fixed
+    /// number of frames was far too short for a job and its bands and made stages fail at random.
+    busy_since: Option<std::time::Instant>
 }
 
 const STAGES: &[Stage] = &[
@@ -105,6 +109,9 @@ const STAGES: &[Stage] = &[
     feature("Tangente + Segment löschen: der Kreis bleibt, die Tangente geht weg, Undo bringt beides zurück", tangent_segment_delete_and_undo),
     stage("Undo nach dem Löschen: die Tangente ist wieder da", tangent_delete_undo_restores),
     feature_on_example("Werkzeugweg-Liste: per Ziehen am Griff an eine andere Stelle", toolpath_list_drag),
+    feature_on_example("Cutout hinzufügen, während gleich wieder neu gerechnet wird: er bleibt in der Liste und bekommt seine Bahnen", cutout_added_during_recompute),
+    feature("Text in Form + Versatz-Geist: V-Carving auf dem Text und Cutout auf dem Geist werden beide berechnet", poured_text_with_offset_cutout),
+    stage("… die Form vergrößern: beide Werkzeugwege sind in kurzer Zeit neu berechnet, der Cutout bleibt", poured_text_outline_resized),
     stage("Tasten L, C, R wählen Linie, Kreis, Rechteck", tool_keys),
     stage("Taste S wählt den Selektionsmodus", tool_keys_back),
     stage("Abstand zur Plattenkante: senkrecht verschieben bleibt frei", plate_constraint_drag_vertical),
@@ -113,7 +120,7 @@ const STAGES: &[Stage] = &[
     stage("Neue Variable: Dialog mit markiertem Namen, OK legt sie an", new_variable_focus),
     stage("Neue Variable: der Ausdruck vervollständigt vorhandene Variablen", new_variable_autocomplete),
     stage("Abstands-Constraint: der Wert vervollständigt Variablen (Enter, Tab)", distance_value_autocomplete),
-    stage("Ebene ausblenden: Form nicht wählbar, nicht gefräst, nicht exportiert", layer_hidden),
+    feature_on_example("Ebene ausblenden: Form nicht wählbar, nicht gefräst, nicht exportiert", layer_hidden),
     stage("Ebene wieder einblenden: Form wählbar und im Werkzeugweg", layer_shown),
     stage("Ebene sperren: Form bleibt sichtbar, ist aber nicht anklickbar", layer_locked),
     stage("Ebene entsperren: Form lässt sich wieder anklicken", layer_unlocked),
@@ -1385,6 +1392,97 @@ fn align_two_points(app: &mut App) -> (Vec<Event>, Check) {
 }
 
 /// Drag the first toolpath's grip below the last row: it becomes the last one, the others move up.
+/// The person's document (picture-215/217): a text poured into a closed outline, an offset ghost 5 mm
+/// around the outline, a V-carve on the text and a cut-out on the ghost. Both toolpaths must be
+/// worked out — the cut-out hangs on a shape that is rebuilt every frame, not stored.
+fn poured_text_with_offset_cutout(app: &mut App) -> (Vec<Event>, Check) {
+    let text = app.add_shape(shape_edit::Text::new([150.0, 110.0], "CncCraft", 30.0));
+    let outline = app.add_shape(shape_edit::Path::new(vec![[20.0, 95.0], [150.0, 85.0], [280.0, 95.0], [280.0, 125.0], [150.0, 135.0], [20.0, 125.0]], true));
+    app.cons.text_fits.push(shape_edit::vector::envelope::TextFit { text, outline });
+    let ghost = app.new_id();
+    app.cons.offsets.push(shape_edit::Offset { source: outline, ghost, dist: 5.0, expr: "5".into() });
+    let mut v = crate::toolpath::default_toolpath("vcarve", &app.lib, &app.job, vec![text]);
+    v.name = "Selbsttest-V-Carving".into();
+    let mut c = crate::toolpath::default_toolpath("cutout", &app.lib, &app.job, vec![ghost]);
+    c.name = "Selbsttest-Cutout".into();
+    app.toolpaths.push(v);
+    app.toolpaths.push(c);
+    app.selftest_pair = Some((outline, ghost));
+    // the way a project is opened: the toolpaths are asked for before the ghost exists
+    app.recompute_all();
+    let check: Check = Box::new(move |app| {
+        let moves = |name: &str| app.toolpaths.iter().find(|t| t.name == name).map(|t| t.moves.len());
+        let (v, c) = (moves("Selbsttest-V-Carving"), moves("Selbsttest-Cutout"));
+        let msg = format!("V-Carving {v:?} Bahnen, Cutout {c:?} Bahnen, Geist da: {}", app.shapes.iter().any(|s| s.id == ghost));
+        if v.is_some_and(|n| n > 0) && c.is_some_and(|n| n > 0) {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (let_frames_pass(app, 60), check)
+}
+
+/// The outline is made 20 % wider (as a finished resize gesture leaves it): the poured text and the
+/// ghost follow, and within a second both toolpaths carry the new geometry.
+fn poured_text_outline_resized(app: &mut App) -> (Vec<Event>, Check) {
+    let (outline, _ghost) = app.selftest_pair.expect("made by the stage before");
+    let x_extent = |app: &App, name: &str| -> Option<f64> {
+        let tp = app.toolpaths.iter().find(|t| t.name == name)?;
+        let (lo, hi) = tp.moves.iter().filter(|m| !m.rapid).map(|m| m.to[0]).fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)));
+        (hi > lo).then_some(hi - lo)
+    };
+    let before_cut = x_extent(app, "Selbsttest-Cutout");
+    let before_v = x_extent(app, "Selbsttest-V-Carving");
+    // scale the outline as a finished resize gesture would — recorded as a command, so the history
+    // revision moves and the recalculation service recomputes both toolpaths
+    let snap = app.snapshot();
+    if let Some(it) = app.shapes.iter_mut().find(|s| s.id == outline) {
+        *it = it.scaled([150.0, 110.0], 1.2, 1.0);
+    }
+    app.push_undo_from(snap);
+    let check: Check = Box::new(move |app| {
+        let (cut, v) = (x_extent(app, "Selbsttest-Cutout"), x_extent(app, "Selbsttest-V-Carving"));
+        let msg = format!("Cutout-Breite {before_cut:?} → {cut:?}, V-Carving-Breite {before_v:?} → {v:?}");
+        let grew = |b: Option<f64>, a: Option<f64>| matches!((b, a), (Some(b), Some(a)) if a > b * 1.1);
+        if grew(before_cut, cut) && grew(before_v, v) {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (let_frames_pass(app, 60), check)
+}
+
+/// A cut-out is added through the editor's path, and right after it something asks for the
+/// toolpaths again (a shape moved, a constraint settled). The old queue cancelled the new toolpath's
+/// own computation and dropped it until everything went quiet (picture-217: ~30 s). Now it is in the
+/// list at once and gets its moves within a few frames.
+fn cutout_added_during_recompute(app: &mut App) -> (Vec<Event>, Check) {
+    let frame = app.shapes.iter().find(|s| matches!(&s.shape, Shape::Rect(r) if r.corner_radius > 0.0)).map(|s| s.id).expect("example has the cut-out frame");
+    let before = app.toolpaths.len();
+    let mut tp = crate::toolpath::default_toolpath("cutout", &app.lib, &app.job, vec![frame]);
+    tp.name = "Selbsttest-Cutout".into();
+    let ctx = app.egui_ctx.clone().expect("the window has drawn a frame");
+    app.compute_in_background(tp, None, &ctx);
+    // and straight away another reason to recompute everything, several times
+    for _ in 0..5 {
+        app.recompute_all();
+    }
+    let in_list_at_once = app.toolpaths.len() == before + 1;
+    let check: Check = Box::new(move |app| {
+        let cut = app.toolpaths.iter().find(|t| t.name == "Selbsttest-Cutout");
+        let moves = cut.map_or(0, |t| t.moves.len());
+        let msg = format!("sofort in der Liste: {in_list_at_once}, Werkzeugwege {} (vorher {before}), Bahnen des Cutouts: {moves}", app.toolpaths.len());
+        if in_list_at_once && app.toolpaths.len() == before + 1 && moves > 0 {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (let_frames_pass(app, 30), check)
+}
+
 fn toolpath_list_drag(app: &mut App) -> (Vec<Event>, Check) {
     app.vars_open = false;
     let before: Vec<String> = app.toolpaths.iter().map(|t| t.name.clone()).collect();
@@ -1721,7 +1819,7 @@ fn draw_snapped_rect(app: &mut App) -> (Vec<Event>, Check) {
 
 impl SelfTest {
     pub(super) fn new() -> Self {
-        SelfTest { frame: 0, stable: 0, last_view: None, stage: 0, queue: VecDeque::new(), check: None, settle: 0, failures: 0, resetting: false }
+        SelfTest { frame: 0, stable: 0, last_view: None, stage: 0, queue: VecDeque::new(), check: None, settle: 0, failures: 0, resetting: false, busy_since: None }
     }
 }
 
@@ -1886,10 +1984,16 @@ impl App {
             if let Some(e) = t.queue.pop_front() {
                 raw.events.push(e);
             } else if let Some(check) = t.check.take() {
-                if t.settle < 3 {
+                // the background work this stage set off must have landed first (at most 15 s)
+                // busy = work is on its way through the recalc service, OR a change is noted but
+                // not yet published this frame (the stage's setup just marked the document changed)
+                let busy = self.recalc.busy() || self.recalc.published_revision() != self.undo.revision();
+                let waited_out = t.busy_since.get_or_insert_with(std::time::Instant::now).elapsed().as_secs_f64() > 15.0;
+                if t.settle < 3 || (busy && !waited_out) {
                     t.settle += 1;
                     t.check = Some(check);
                 } else {
+                    t.busy_since = None;
                     t.settle = 0;
                     let name = STAGES[t.stage - 1].name;
                     match check(self) {

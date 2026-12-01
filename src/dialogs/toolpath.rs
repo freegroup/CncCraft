@@ -277,7 +277,16 @@ impl App {
                                 ui.end_row();
                             }
                             Strategy::Drill => {} // drilling has no strategy choices; the section is not shown
-                            Strategy::VCarve { max_depth } => {
+                            Strategy::VCarve { max_depth, mode } => {
+                                use crate::toolpath::VCarveMode;
+                                let fill_tip = Tip::new(t!("Fläche freiräumen"), t!("Die Fläche ausfräsen: der Fräser folgt der Mittellinie jeder Form und taucht so tief, wie sie breit ist — bei Schrift gibt das einen schönen keilförmigen Effekt. Soll nur eine Fläche eben ausgeräumt werden, ist „Tasche“ meist die bessere Wahl.")).icon(Icon::VCarve).big();
+                                let line_tip = Tip::new(t!("Auf der Linie"), t!("Dem Umriss folgen: der Fräser fährt genau auf der Linie in voller Tiefe, die V-Nut mittig auf der Linie — zum Gravieren einer Kontur, z. B. eines Kreises, statt der Fläche.")).icon(Icon::SlotOnLine).big();
+                                ui.label(t!("Modus")).tip(&fill_tip);
+                                ui.horizontal(|ui| {
+                                    ui.radio_value(mode, VCarveMode::Fill, t!("Fläche freiräumen")).tip(&fill_tip);
+                                    ui.radio_value(mode, VCarveMode::OnLine, t!("Auf der Linie")).tip(&line_tip);
+                                });
+                                ui.end_row();
                                 ui.label(t!("Tiefenbegrenzung"));
                                 ui.add(egui::DragValue::new(max_depth).speed(0.1).range(0.0..=100.0).suffix(" mm")).on_hover_text(t!("0 = nur durch den Fräserdurchmesser begrenzt"));
                                 ui.end_row();
