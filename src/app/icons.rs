@@ -300,7 +300,11 @@ fn icon_button_bare(ui: &mut egui::Ui, icon: Icon, selected: bool) -> Response {
 /// A plugin's icon by itself, `size` points large.
 pub(super) fn plugin_icon(ui: &mut egui::Ui, icon: &[cnc_plugins::icon::Stroke], size: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-    Pen { p: ui.painter(), c: rect.center(), k: Colours::normal(), scale: size / BUTTON }.strokes(icon);
+    paint_plugin_icon(ui.painter(), rect.center(), icon, size);
+}
+
+pub(super) fn paint_plugin_icon(p: &Painter, c: Pos2, icon: &[cnc_plugins::icon::Stroke], size: f32) {
+    Pen { p, c, k: Colours::normal(), scale: size / BUTTON }.strokes(icon);
 }
 
 /// The button of a plugin, with the icon it draws itself.

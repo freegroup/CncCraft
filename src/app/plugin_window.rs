@@ -147,6 +147,16 @@ impl PluginWindow {
         self.drawn.clear();
     }
 
+    /// A new plugin from the text of `key`, with a name of its own.
+    fn copy(&mut self, key: &str) {
+        self.keep();
+        let Some(text) = self.drafts.get(key).cloned().or_else(|| self.saved(key)) else { return };
+        let name = Plugin::load(&text).map(|p| p.name).unwrap_or_default();
+        let copy = t!("%{name} (Kopie)", name = name);
+        let text = ['"', '\''].iter().fold(text, |t, q| if name.is_empty() { t } else { t.replacen(&format!("{q}{name}{q}"), &format!("{q}{copy}{q}"), 1) });
+        self.start(text);
+    }
+
     /// A new plugin with this text, not saved yet.
     fn start(&mut self, text: String) {
         self.keep();
@@ -253,7 +263,7 @@ impl App {
         }
         // first, so it runs under everything else
         egui::TopBottomPanel::bottom("plugins_bar").frame(egui::Frame::none()).show_separator_line(false).show_inside(ui, |ui| self.plugin_bar(ui));
-        egui::SidePanel::left("plugins_list").resizable(true).default_width(190.0).frame(egui::Frame::none()).show_inside(ui, |ui| self.plugin_list(ui));
+        egui::SidePanel::left("plugins_list").resizable(true).default_width(230.0).width_range(170.0..=360.0).frame(egui::Frame::none().inner_margin(egui::Margin { right: 8.0, ..Default::default() })).show_inside(ui, |ui| self.plugin_list(ui));
         egui::SidePanel::right("plugins_preview").resizable(true).default_width(300.0).frame(egui::Frame::none().inner_margin(egui::Margin { left: 8.0, ..Default::default() })).show_inside(ui, |ui| self.plugin_preview(ui));
         let w = &mut self.plugin_window;
         if w.key.is_none() {
@@ -273,7 +283,7 @@ impl App {
                     }
                 }
                 None if w.stale.is_some() || w.checking.is_some() => drop(ui.label(egui::RichText::new(t!("Wird geprüft …")).color(muted()))),
-                None => drop(ui.label(egui::RichText::new(t!("✓ Keine Fehler")).color(muted()))),
+                None => drop(ui.label(egui::RichText::new(t!("Keine Fehler")).color(muted()))),
             }
             if !w.message.is_empty() {
                 ui.label(egui::RichText::new(&w.message).small().color(muted()));
@@ -289,54 +299,106 @@ impl App {
         });
     }
 
+    /// The plugins, one row each over the whole width; the last row makes a new one.
     fn plugin_list(&mut self, ui: &mut egui::Ui) {
-        let has_folder = self.plugin_window.dir.is_some();
-        let current = self.plugin_window.key.clone();
         self.plugin_window.keep();
-        ui.horizontal_wrapped(|ui| {
-            if ui.button(t!("Neu")).clicked() {
-                self.plugin_window.start(library::TEMPLATE.to_string());
-            }
-            if ui.add_enabled(current.is_some(), egui::Button::new(t!("Kopieren"))).clicked() {
-                let name = self.plugin_window.plugin.as_ref().map(|p| p.name.clone()).unwrap_or_default();
-                let copy = t!("%{name} (Kopie)", name = name);
-                let text = self.plugin_window.text.replacen(&format!("\"{name}\""), &format!("\"{copy}\""), 1);
-                self.plugin_window.start(text);
-            }
-            let sure = current.is_some() && self.plugin_window.doomed == current;
-            let label = if sure { t!("Wirklich löschen?") } else { t!("Löschen") };
-            if ui.add_enabled(current.is_some() && has_folder, egui::Button::new(label)).clicked() {
-                match current.clone() {
-                    Some(key) if sure => self.delete_plugin(&key),
-                    key => self.plugin_window.doomed = key,
-                }
-            }
-        });
-        ui.add_space(6.0);
+        if let Some(dir) = &self.plugin_window.dir {
+            let path = dir.display().to_string();
+            egui::TopBottomPanel::bottom("plugins_folder").frame(egui::Frame::none().inner_margin(egui::Margin::symmetric(4.0, 6.0))).show_separator_line(false).show_inside(ui, |ui| {
+                ui.add(egui::Label::new(egui::RichText::new(&path).small().color(muted())).truncate()).on_hover_text(&path);
+            });
+        }
+        let w = &self.plugin_window;
+        // by name; one that does not load is there to be put right
+        let name = |key: &str| self.doc.plugins.get(key).map_or_else(|| key.to_string(), |p| t!(p.name.as_str()));
+        let mut rows: Vec<(String, String)> = w.files.iter().map(|f| (f.key.clone(), name(&f.key))).collect();
+        rows.sort_by_key(|(_, name)| name.to_lowercase());
+        if w.drafts.contains_key(NEW) {
+            rows.push((NEW.into(), t!("Neu, nicht gespeichert")));
+        }
+        let mut wish = None;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            let mut pick = None;
-            let w = &self.plugin_window;
-            let mut row = |ui: &mut egui::Ui, key: &str, name: String| {
-                let mark = if w.drafts.contains_key(key) { "● " } else { "" };
-                if ui.selectable_label(current.as_deref() == Some(key), format!("{mark}{name}")).clicked() {
-                    pick = Some(key.to_string());
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for (key, name) in &rows {
+                if let Some(w) = self.plugin_row(ui, key, name) {
+                    wish = Some((key.clone(), w));
                 }
-            };
-            if w.drafts.contains_key(NEW) {
-                row(ui, NEW, t!("Neu, nicht gespeichert"));
             }
-            for f in &w.files {
-                // one that does not load is there to be put right
-                row(ui, &f.key, self.doc.plugins.get(&f.key).map_or_else(|| format!("⚠ {}", f.key), |p| t!(p.name.as_str())));
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::click());
+            let color = if resp.hovered() { ink() } else { muted() };
+            paint_row(ui, rect, false, resp.hovered());
+            let c = Pos2::new(rect.left() + ICON_X, rect.center().y);
+            for d in [Vec2::new(6.0, 0.0), Vec2::new(0.0, 6.0)] {
+                ui.painter().line_segment([c - d, c + d], Stroke::new(1.6_f32, color));
             }
-            if let Some(key) = pick {
-                self.plugin_window.show(&key);
-            }
-            if let Some(dir) = &self.plugin_window.dir {
-                ui.add_space(10.0);
-                ui.label(egui::RichText::new(t!("Ordner: %{dir}", dir = dir.display())).small().color(muted()));
+            ui.painter().text(Pos2::new(rect.left() + TEXT_X, rect.center().y), egui::Align2::LEFT_CENTER, t!("Neues Plugin"), FontId::proportional(14.0), color);
+            if resp.clicked() {
+                wish = Some((String::new(), Wish::New));
             }
         });
+        let w = &mut self.plugin_window;
+        match wish {
+            Some((key, Wish::Show)) => w.show(&key),
+            Some((_, Wish::New)) => w.start(library::TEMPLATE.to_string()),
+            Some((key, Wish::Copy)) => w.copy(&key),
+            Some((key, Wish::Ask)) => w.doomed = Some(key),
+            Some((_, Wish::Spare)) => w.doomed = None,
+            Some((key, Wish::Delete)) => self.delete_plugin(&key),
+            None => {}
+        }
+    }
+
+    /// One plugin: its icon and name, a mark when it is changed or does not load, and under the
+    /// pointer the buttons to copy and to delete it.
+    fn plugin_row(&self, ui: &mut egui::Ui, key: &str, name: &str) -> Option<Wish> {
+        let w = &self.plugin_window;
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::click());
+        let over = ui.rect_contains_pointer(rect);
+        paint_row(ui, rect, w.key.as_deref() == Some(key), over);
+        let mut wish = resp.clicked().then_some(Wish::Show);
+        let right = rect.right() - 6.0;
+        if w.doomed.as_deref() == Some(key) {
+            ui.painter().text(Pos2::new(rect.left() + 10.0, rect.center().y), egui::Align2::LEFT_CENTER, t!("Löschen?"), FontId::proportional(14.0), crate::theme::warning());
+            let yes = Rect::from_min_max(Pos2::new(right - 44.0, rect.top() + 4.0), Pos2::new(right, rect.bottom() - 4.0));
+            let no = yes.translate(Vec2::new(-50.0, 0.0));
+            if ui.put(yes, egui::Button::new(t!("Ja"))).clicked() {
+                wish = Some(Wish::Delete);
+            }
+            if ui.put(no, egui::Button::new(t!("Nein"))).clicked() {
+                wish = Some(Wish::Spare);
+            }
+            return wish;
+        }
+        let broken = !self.doc.plugins.contains_key(key) && key != NEW;
+        let mid = |x: f32| Pos2::new(rect.left() + x, rect.center().y);
+        match self.doc.plugins.get(key) {
+            Some(p) => icons::paint_plugin_icon(ui.painter(), mid(ICON_X), &p.icon, 26.0),
+            None => drop(ui.painter().text(mid(ICON_X), egui::Align2::CENTER_CENTER, if broken { "⚠" } else { "" }, FontId::proportional(15.0), crate::theme::warning())),
+        }
+        // what is to the right takes its place from the name
+        let room = right - if over { 56.0 } else { 14.0 } - (rect.left() + TEXT_X);
+        let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), FontId::proportional(14.0), ink());
+        job.wrap = egui::text::TextWrapping::truncate_at_width(room.max(10.0));
+        let galley = ui.fonts(|f| f.layout_job(job));
+        ui.painter().galley(Pos2::new(rect.left() + TEXT_X, rect.center().y - galley.size().y / 2.0), galley, ink());
+        if over {
+            let bin = Rect::from_center_size(Pos2::new(right - 11.0, rect.center().y), Vec2::splat(22.0));
+            if ui.put(bin, egui::Button::new("🗑").small().frame(false)).on_hover_text(t!("Löschen")).clicked() {
+                wish = Some(Wish::Ask);
+            }
+            let twin = bin.translate(Vec2::new(-26.0, 0.0));
+            let resp = ui.interact(twin, ui.id().with(("plugin_copy", key)), Sense::click()).on_hover_text(t!("Kopieren"));
+            let stroke = Stroke::new(1.3_f32, if resp.hovered() { ink() } else { muted() });
+            let sheet = |d: f32| Rect::from_center_size(twin.center() + Vec2::splat(d), Vec2::new(8.0, 10.0));
+            ui.painter().rect_stroke(sheet(-2.0), 1.5, stroke);
+            ui.painter().rect(sheet(2.0), 1.5, crate::theme::hover(), stroke);
+            if resp.clicked() {
+                wish = Some(Wish::Copy);
+            }
+        } else if w.drafts.contains_key(key) {
+            ui.painter().circle_filled(Pos2::new(right - 6.0, rect.center().y), 4.0, ACCENT);
+        }
+        wish
     }
 
     fn plugin_preview(&mut self, ui: &mut egui::Ui) {
@@ -486,6 +548,31 @@ impl App {
     }
 }
 
+/// What a click in the list asks for.
+enum Wish {
+    Show,
+    New,
+    Copy,
+    /// Delete it, once that is confirmed in the row; and the two answers.
+    Ask,
+    Delete,
+    Spare,
+}
+
+const ROW_HEIGHT: f32 = 38.0;
+/// Where a row's icon has its middle, and where its name starts.
+const ICON_X: f32 = 22.0;
+const TEXT_X: f32 = 44.0;
+
+fn paint_row(ui: &egui::Ui, rect: Rect, chosen: bool, over: bool) {
+    let fill = match (chosen, over) {
+        (true, _) => crate::theme::row_active(),
+        (_, true) => crate::theme::hover(),
+        _ => Color32::TRANSPARENT,
+    };
+    ui.painter().rect_filled(rect, 4.0, fill);
+}
+
 /// One field of the preview; returns whether its value changed.
 fn preview_field(ui: &mut egui::Ui, p: &Param, values: &mut Values, vars: &shape_edit::Resolved) -> bool {
     let now = values.get(&p.id).unwrap_or(&p.default).clone();
@@ -604,6 +691,19 @@ mod tests {
         w.discard();
         assert!(!w.unsaved() && w.key.is_none() && w.text.is_empty(), "a new one is gone");
         assert!(["a", "b"].iter().all(|k| std::fs::read_to_string(library::file(&dir, k)).unwrap() == A));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_copy_has_a_name_of_its_own_and_leaves_the_original() {
+        let (mut w, dir) = window("copy");
+        w.show("b");
+        w.text.push_str("// b");
+        w.copy("a");
+        let copy = Plugin::load(&w.text).unwrap();
+        assert!(copy.name != "Erstes" && copy.name.starts_with("Erstes"), "{}", copy.name);
+        assert!(w.key.as_deref() == Some(NEW) && w.drafts["b"].ends_with("// b"), "what was typed elsewhere is kept");
+        assert_eq!(w.saved("a").as_deref(), Some(A));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
