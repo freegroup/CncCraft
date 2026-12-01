@@ -27,7 +27,7 @@ impl App {
 
     /// Dissolve the outermost group of the shapes `ids`.
     pub(super) fn ungroup(&mut self, ids: &[u64]) {
-        let before = self.snapshot();
+        let (before, toolpaths) = (self.snapshot(), self.doc.toolpaths.clone());
         // a pattern group is freed specially: the children become independent shapes, each gets the
         // source's toolpaths copied onto it, and the pattern record goes away
         let pattern_group = ids.iter().find_map(|id| {
@@ -36,7 +36,8 @@ impl App {
         });
         if let Some(group) = pattern_group {
             self.unlink_pattern(group);
-            self.push_undo_from(before);
+            // each former copy got toolpaths of its own: undo takes them away again
+            self.push_undo_with_toolpaths(before, toolpaths);
             self.recompute_all();
             self.status = t!("Muster aufgelöst: die Kopien stehen jetzt für sich");
             return;

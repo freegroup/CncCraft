@@ -73,10 +73,8 @@ impl App {
         self.parts.clear();
         self.plugin_fields = None;
         if self.doc.shapes != before.0 {
-            // the toolpaths now cut other shapes: undo sets them back with the shapes
-            let mut cmd = crate::commandstack::SnapshotCommand::new("edit", before.0, before.1, before.2, self.doc.cons.clone()).with_toolpaths(toolpaths, self.doc.toolpaths.clone());
-            cmd.capture_after(&self.doc.shapes, &self.doc.layers, &self.doc.patterns, &self.doc.cons);
-            self.undo.push_executed(Box::new(cmd));
+            // the toolpaths now cut other shapes
+            self.push_undo_with_toolpaths(before, toolpaths);
             self.recompute_all();
         }
         self.status = refused.unwrap_or_else(|| t!("Vom Plugin gelöst – jetzt normale Formen"));

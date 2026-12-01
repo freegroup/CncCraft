@@ -1121,6 +1121,14 @@ impl App {
         self.undo.push_executed(Box::new(cmd));
     }
 
+    /// Like [`Self::push_undo_from`], for an edit that changed the toolpaths too (`toolpaths` as they
+    /// were before): undo and redo set them back with the shapes.
+    fn push_undo_with_toolpaths(&mut self, before: crate::commandstack::Snapshot, toolpaths: Vec<Toolpath>) {
+        let mut cmd = crate::commandstack::SnapshotCommand::new("edit", before.0, before.1, before.2, self.doc.cons.clone()).with_toolpaths(toolpaths, self.doc.toolpaths.clone());
+        cmd.capture_after(&self.doc.shapes, &self.doc.layers, &self.doc.patterns, &self.doc.cons);
+        self.undo.push_executed(Box::new(cmd));
+    }
+
     fn execute_command(&mut self, cmd: Box<dyn crate::commandstack::Command>) {
         let mut cons = self.doc.cons.clone();
         self.undo.execute(cmd, &mut self.doc.shapes, &mut self.doc.layers, &mut self.doc.toolpaths, &mut self.doc.guides, &mut self.doc.patterns, &mut cons);
