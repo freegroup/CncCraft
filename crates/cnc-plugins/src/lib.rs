@@ -1,21 +1,50 @@
 //! Shape plugins: JavaScript that turns a few values into outlines. It knows no window.
+//!
+//! A plugin is one file, `plugin.js`, with a default export:
+//!
+//! ```js
+//! export default {
+//!   name: "Platte",
+//!   params: {
+//!     width: { label: "Breite", type: "length", default: 60, min: 1 },
+//!   },
+//!   draw({ width }, cad) {
+//!     cad.polygon("outline", [[0, 0], [width, 0], { x: width, y: 40, tension: 0.3 }, [0, 40]]);
+//!   },
+//! };
+//! ```
+//!
+//! What it draws is always an open polyline or a closed polygon, and every corner is hard or a Bezier
+//! point (see [`outline`]). It never makes toolpaths. The same values always give the same outlines:
+//! there is no clock, no file and no network, and `Math.random` starts from a fixed seed.
 
-#[cfg(test)]
-mod tests {
-    use rquickjs::{Context, Runtime};
-    use std::time::{Duration, Instant};
+// the same texts as the program's: German is the key, the other languages are in locales/
+rust_i18n::i18n!("../../locales", fallback = "de");
 
-    #[test]
-    fn the_engine_runs_and_an_endless_loop_is_stopped() {
-        let rt = Runtime::new().unwrap();
-        rt.set_memory_limit(32 * 1024 * 1024);
-        let ctx = Context::full(&rt).unwrap();
-        assert_eq!(ctx.with(|c| c.eval::<i32, _>("[1, 2, 3].map(x => x * 2).reduce((a, b) => a + b)")).unwrap(), 12);
-        let started = Instant::now();
-        rt.set_interrupt_handler(Some(Box::new(move || started.elapsed() > Duration::from_millis(200))));
-        assert!(ctx.with(|c| c.eval::<(), _>("for (;;) {}")).is_err());
-        assert!(started.elapsed() < Duration::from_secs(2));
-        rt.set_interrupt_handler(None);
-        assert!(ctx.with(|c| c.eval::<(), _>("let a = []; for (;;) a.push(new Array(1000).fill(1))")).is_err(), "out of memory is an error, not a crash");
+macro_rules! t {
+    ($($args:tt)*) => {
+        ::rust_i18n::t!($($args)*).into_owned()
+    };
+}
+
+mod engine;
+pub mod outline;
+pub mod params;
+pub mod plugin;
+
+pub use outline::{Outline, Vertex};
+pub use params::{Kind, Param, Value, Values};
+pub use plugin::Plugin;
+
+/// What is wrong with a plugin, and where in its file when that is known (lines from 1).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Problem {
+    pub message: String,
+    pub line: Option<u32>,
+}
+
+impl Problem {
+    pub(crate) fn new(message: String) -> Problem {
+        Problem { message, line: None }
     }
 }

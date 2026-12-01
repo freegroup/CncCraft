@@ -1,0 +1,104 @@
+//! The values a plugin asks for: what the properties panel shows, and what `draw` is given.
+
+use crate::Problem;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// A value as it is handed to the plugin.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Value {
+    Bool(bool),
+    Number(f64),
+    /// A text, an option's key, or — before it is worked out — a formula.
+    Text(String),
+}
+
+pub type Values = BTreeMap<String, Value>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Int,
+    Number,
+    /// Millimetres.
+    Length,
+    /// Degrees.
+    Angle,
+    Bool,
+    Text,
+    Choice,
+}
+
+impl Kind {
+    pub fn is_number(self) -> bool {
+        matches!(self, Kind::Int | Kind::Number | Kind::Length | Kind::Angle)
+    }
+}
+
+/// One value a plugin asks for, as it declares it.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Param {
+    pub id: String,
+    pub label: String,
+    #[serde(rename = "type")]
+    pub kind: Kind,
+    pub default: Value,
+    #[serde(default)]
+    pub min: Option<f64>,
+    #[serde(default)]
+    pub max: Option<f64>,
+    /// A choice's options: key and shown text.
+    #[serde(default)]
+    pub options: BTreeMap<String, String>,
+    #[serde(default)]
+    pub help: String,
+}
+
+impl Param {
+    /// Read one entry of `params`; every message names the field.
+    pub(crate) fn read(entry: serde_json::Value) -> Result<Param, Problem> {
+        let id = entry["id"].as_str().unwrap_or_default().to_string();
+        let wrong = |what: String| Problem::new(t!("Feld „%{id}“: %{what}", id = id, what = what));
+        let named = id.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        if !named {
+            return Err(wrong(t!("der Name darf nur aus Buchstaben, Ziffern und _ bestehen")));
+        }
+        for (key, what) in [("label", t!("„label“ fehlt")), ("type", t!("„type“ fehlt")), ("default", t!("„default“ fehlt"))] {
+            if entry.get(key).is_none_or(serde_json::Value::is_null) {
+                return Err(wrong(what));
+            }
+        }
+        let param: Param = serde_json::from_value(entry).map_err(|e| wrong(e.to_string()))?;
+        if param.kind == Kind::Choice && param.options.is_empty() {
+            return Err(wrong(t!("eine Auswahl braucht „options“")));
+        }
+        // a formula is worked out, and checked then, where the drawing's variables are known
+        let formula = param.kind.is_number() && matches!(param.default, Value::Text(_));
+        if !formula {
+            param.check(&param.default)?;
+        }
+        Ok(param)
+    }
+
+    /// Whether `value` (worked out, no formula) may be handed to the plugin for this field.
+    pub fn check(&self, value: &Value) -> Result<(), Problem> {
+        let wrong = |what: String| Err(Problem::new(t!("Feld „%{id}“: %{what}", id = self.label, what = what)));
+        match (self.kind, value) {
+            (k, Value::Number(n)) if k.is_number() => {
+                if !n.is_finite() || (k == Kind::Int && n.fract() != 0.0) {
+                    return wrong(if k == Kind::Int { t!("eine ganze Zahl wird erwartet") } else { t!("eine Zahl wird erwartet") });
+                }
+                match (self.min, self.max) {
+                    (Some(min), _) if *n < min => wrong(t!("mindestens %{n}", n = min)),
+                    (_, Some(max)) if *n > max => wrong(t!("höchstens %{n}", n = max)),
+                    _ => Ok(()),
+                }
+            }
+            (Kind::Bool, Value::Bool(_)) | (Kind::Text, Value::Text(_)) => Ok(()),
+            (Kind::Choice, Value::Text(key)) if self.options.contains_key(key) => Ok(()),
+            (Kind::Choice, _) => wrong(t!("diese Auswahl gibt es nicht")),
+            _ => wrong(t!("der Wert passt nicht zum Typ")),
+        }
+    }
+}

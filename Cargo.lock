@@ -670,6 +670,9 @@ name = "cnc-plugins"
 version = "0.1.0"
 dependencies = [
  "rquickjs",
+ "rust-i18n",
+ "serde",
+ "serde_json",
  "shape-edit",
 ]
 

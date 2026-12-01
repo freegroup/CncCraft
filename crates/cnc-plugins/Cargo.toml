@@ -7,3 +7,6 @@ description = "Shape plugins: JavaScript that turns a few values into outlines, 
 [dependencies]
 shape-edit = { path = "../shape-edit" }
 rquickjs = { version = "0.14.0", default-features = false, features = ["std"] }
+rust-i18n = "3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
