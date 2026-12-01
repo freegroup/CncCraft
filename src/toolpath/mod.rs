@@ -281,6 +281,12 @@ impl Toolpath {
         }
     }
 
+    /// The feed of a cutting move: straight up or down at the plunge feed, else at the cutting feed.
+    pub fn feed_rate(&self, from: [f64; 3], to: [f64; 3]) -> f64 {
+        let upright = (to[0] - from[0]).abs() < 1e-6 && (to[1] - from[1]).abs() < 1e-6;
+        if upright { self.tool.plunge } else { self.tool.feed }
+    }
+
     /// How long the machine takes for move `i`, in seconds, by the same estimates as `stats`: the
     /// real time of the move at its feed rate (rapid moves at the estimated rapid rate).
     pub fn move_seconds(&self, i: usize) -> f64 {
@@ -290,9 +296,7 @@ impl Toolpath {
         if m.rapid {
             return d / RAPID_RATE * 60.0;
         }
-        let plunging = (b[2] - a[2]).abs() > 1e-6 && (b[0] - a[0]).abs() < 1e-6 && (b[1] - a[1]).abs() < 1e-6;
-        let rate = if plunging { self.tool.plunge } else { self.tool.feed };
-        d / rate.max(1.0) * 60.0
+        d / self.feed_rate(a, b).max(1.0) * 60.0
     }
 
     /// The same toolpath with other moves (for carving a part of it).
@@ -315,9 +319,7 @@ impl Toolpath {
                 s.minutes += d / RAPID_RATE;
             } else {
                 s.cut_len += d;
-                let plunging = (m.to[2] - prev[2]).abs() > 1e-6 && (m.to[0] - prev[0]).abs() < 1e-6 && (m.to[1] - prev[1]).abs() < 1e-6;
-                let rate = if plunging { self.tool.plunge } else { self.tool.feed };
-                s.minutes += d / rate.max(1.0);
+                s.minutes += d / self.feed_rate(prev, m.to).max(1.0);
             }
             prev = m.to;
         }

@@ -359,8 +359,7 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
                 continue;
             }
             if !m.rapid {
-                let plunge = (prev[0] - p[0]).abs() < 1e-6 && (prev[1] - p[1]).abs() < 1e-6;
-                let rate = if plunge { tp.tool.plunge } else { tp.tool.feed };
+                let rate = tp.feed_rate(prev, p);
                 if (rate - last_f).abs() > 1e-6 {
                     line.push_str(&format!(" F{:.1}", rate * k));
                     last_f = rate;
