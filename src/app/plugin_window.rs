@@ -147,6 +147,61 @@ impl PluginWindow {
         self.drawn.clear();
     }
 
+    /// One plugin: its icon and name, a mark when it is changed or does not load, and under the
+    /// pointer the buttons to copy and to delete it.
+    fn row(&self, ui: &mut egui::Ui, plugins: &cnc_core::document::Plugins, key: &str, name: &str) -> Option<Wish> {
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::click());
+        let over = ui.rect_contains_pointer(rect);
+        // What is in the row is in a place of its own, there under the pointer or not: put into the
+        // list itself, the buttons would move the rows below and change their ids.
+        let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(rect).id_salt(key));
+        paint_row(ui, rect, self.key.as_deref() == Some(key), over);
+        let mut wish = resp.clicked().then_some(Wish::Show);
+        let right = rect.right() - 6.0;
+        if self.doomed.as_deref() == Some(key) {
+            ui.painter().text(Pos2::new(rect.left() + 10.0, rect.center().y), egui::Align2::LEFT_CENTER, t!("Löschen?"), FontId::proportional(14.0), crate::theme::warning());
+            let yes = Rect::from_min_max(Pos2::new(right - 44.0, rect.top() + 4.0), Pos2::new(right, rect.bottom() - 4.0));
+            let no = yes.translate(Vec2::new(-50.0, 0.0));
+            if ui.put(yes, egui::Button::new(t!("Ja"))).clicked() {
+                wish = Some(Wish::Delete);
+            }
+            if ui.put(no, egui::Button::new(t!("Nein"))).clicked() {
+                wish = Some(Wish::Spare);
+            }
+            return wish;
+        }
+        let broken = !plugins.contains_key(key) && key != NEW;
+        let mid = |x: f32| Pos2::new(rect.left() + x, rect.center().y);
+        match plugins.get(key) {
+            Some(p) => icons::paint_plugin_icon(ui.painter(), mid(ICON_X), &p.icon, 26.0),
+            None => drop(ui.painter().text(mid(ICON_X), egui::Align2::CENTER_CENTER, if broken { "⚠" } else { "" }, FontId::proportional(15.0), crate::theme::warning())),
+        }
+        // what is to the right takes its place from the name
+        let room = right - if over { 56.0 } else { 14.0 } - (rect.left() + TEXT_X);
+        let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), FontId::proportional(14.0), ink());
+        job.wrap = egui::text::TextWrapping::truncate_at_width(room.max(10.0));
+        let galley = ui.fonts(|f| f.layout_job(job));
+        ui.painter().galley(Pos2::new(rect.left() + TEXT_X, rect.center().y - galley.size().y / 2.0), galley, ink());
+        if over {
+            let bin = Rect::from_center_size(Pos2::new(right - 11.0, rect.center().y), Vec2::splat(22.0));
+            if ui.put(bin, egui::Button::new("🗑").small().frame(false)).on_hover_text(t!("Löschen")).clicked() {
+                wish = Some(Wish::Ask);
+            }
+            let twin = bin.translate(Vec2::new(-26.0, 0.0));
+            let resp = ui.interact(twin, ui.id().with(("plugin_copy", key)), Sense::click()).on_hover_text(t!("Kopieren"));
+            let stroke = Stroke::new(1.3_f32, if resp.hovered() { ink() } else { muted() });
+            let sheet = |d: f32| Rect::from_center_size(twin.center() + Vec2::splat(d), Vec2::new(8.0, 10.0));
+            ui.painter().rect_stroke(sheet(-2.0), 1.5, stroke);
+            ui.painter().rect(sheet(2.0), 1.5, crate::theme::hover(), stroke);
+            if resp.clicked() {
+                wish = Some(Wish::Copy);
+            }
+        } else if self.drafts.contains_key(key) {
+            ui.painter().circle_filled(Pos2::new(right - 6.0, rect.center().y), 4.0, ACCENT);
+        }
+        wish
+    }
+
     /// A new plugin from the text of `key`, with a name of its own.
     fn copy(&mut self, key: &str) {
         self.keep();
@@ -320,7 +375,7 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             for (key, name) in &rows {
-                if let Some(w) = self.plugin_row(ui, key, name) {
+                if let Some(w) = self.plugin_window.row(ui, &self.doc.plugins, key, name) {
                     wish = Some((key.clone(), w));
                 }
             }
@@ -346,59 +401,6 @@ impl App {
             Some((key, Wish::Delete)) => self.delete_plugin(&key),
             None => {}
         }
-    }
-
-    /// One plugin: its icon and name, a mark when it is changed or does not load, and under the
-    /// pointer the buttons to copy and to delete it.
-    fn plugin_row(&self, ui: &mut egui::Ui, key: &str, name: &str) -> Option<Wish> {
-        let w = &self.plugin_window;
-        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::click());
-        let over = ui.rect_contains_pointer(rect);
-        paint_row(ui, rect, w.key.as_deref() == Some(key), over);
-        let mut wish = resp.clicked().then_some(Wish::Show);
-        let right = rect.right() - 6.0;
-        if w.doomed.as_deref() == Some(key) {
-            ui.painter().text(Pos2::new(rect.left() + 10.0, rect.center().y), egui::Align2::LEFT_CENTER, t!("Löschen?"), FontId::proportional(14.0), crate::theme::warning());
-            let yes = Rect::from_min_max(Pos2::new(right - 44.0, rect.top() + 4.0), Pos2::new(right, rect.bottom() - 4.0));
-            let no = yes.translate(Vec2::new(-50.0, 0.0));
-            if ui.put(yes, egui::Button::new(t!("Ja"))).clicked() {
-                wish = Some(Wish::Delete);
-            }
-            if ui.put(no, egui::Button::new(t!("Nein"))).clicked() {
-                wish = Some(Wish::Spare);
-            }
-            return wish;
-        }
-        let broken = !self.doc.plugins.contains_key(key) && key != NEW;
-        let mid = |x: f32| Pos2::new(rect.left() + x, rect.center().y);
-        match self.doc.plugins.get(key) {
-            Some(p) => icons::paint_plugin_icon(ui.painter(), mid(ICON_X), &p.icon, 26.0),
-            None => drop(ui.painter().text(mid(ICON_X), egui::Align2::CENTER_CENTER, if broken { "⚠" } else { "" }, FontId::proportional(15.0), crate::theme::warning())),
-        }
-        // what is to the right takes its place from the name
-        let room = right - if over { 56.0 } else { 14.0 } - (rect.left() + TEXT_X);
-        let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), FontId::proportional(14.0), ink());
-        job.wrap = egui::text::TextWrapping::truncate_at_width(room.max(10.0));
-        let galley = ui.fonts(|f| f.layout_job(job));
-        ui.painter().galley(Pos2::new(rect.left() + TEXT_X, rect.center().y - galley.size().y / 2.0), galley, ink());
-        if over {
-            let bin = Rect::from_center_size(Pos2::new(right - 11.0, rect.center().y), Vec2::splat(22.0));
-            if ui.put(bin, egui::Button::new("🗑").small().frame(false)).on_hover_text(t!("Löschen")).clicked() {
-                wish = Some(Wish::Ask);
-            }
-            let twin = bin.translate(Vec2::new(-26.0, 0.0));
-            let resp = ui.interact(twin, ui.id().with(("plugin_copy", key)), Sense::click()).on_hover_text(t!("Kopieren"));
-            let stroke = Stroke::new(1.3_f32, if resp.hovered() { ink() } else { muted() });
-            let sheet = |d: f32| Rect::from_center_size(twin.center() + Vec2::splat(d), Vec2::new(8.0, 10.0));
-            ui.painter().rect_stroke(sheet(-2.0), 1.5, stroke);
-            ui.painter().rect(sheet(2.0), 1.5, crate::theme::hover(), stroke);
-            if resp.clicked() {
-                wish = Some(Wish::Copy);
-            }
-        } else if w.drafts.contains_key(key) {
-            ui.painter().circle_filled(Pos2::new(right - 6.0, rect.center().y), 4.0, ACCENT);
-        }
-        wish
     }
 
     fn plugin_preview(&mut self, ui: &mut egui::Ui) {
@@ -691,6 +693,37 @@ mod tests {
         w.discard();
         assert!(!w.unsaved() && w.key.is_none() && w.text.is_empty(), "a new one is gone");
         assert!(["a", "b"].iter().all(|k| std::fs::read_to_string(library::file(&dir, k)).unwrap() == A));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_rows_stay_where_they_are_under_the_pointer() {
+        let (mut w, dir) = window("rows");
+        let ctx = egui::Context::default();
+        // where the rows below land, and the id the next one would have
+        let mut lay = |w: &PluginWindow, pointer: Pos2| {
+            let mut found = None;
+            for _ in 0..3 {
+                let input = egui::RawInput { events: vec![egui::Event::PointerMoved(pointer)], ..Default::default() };
+                let _ = ctx.run(input, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        let top = ui.cursor().top();
+                        for key in ["a", "b"] {
+                            w.row(ui, &Default::default(), key, key);
+                        }
+                        found = Some((top, ui.cursor(), ui.next_auto_id()));
+                    });
+                });
+            }
+            found.unwrap()
+        };
+        let away = lay(&w, Pos2::new(500.0, 500.0));
+        assert_eq!(away.1.top() - away.0, 2.0 * (ROW_HEIGHT + 2.0));
+        let over = Pos2::new(60.0, away.0 + ROW_HEIGHT / 2.0);
+        assert_eq!(lay(&w, over), away, "buttons");
+        w.doomed = Some("a".into());
+        assert_eq!(lay(&w, over), away, "question");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
