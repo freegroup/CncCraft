@@ -699,6 +699,12 @@ impl App {
 
     /// Export the visible toolpaths as G-code to a path.
     pub(crate) fn agent_export_gcode(&self, path: &str) -> Result<String, String> {
+        // never write stale paths: if a change is still on its way to the toolpaths (noted but not
+        // yet published, or being worked out in the background), the script must wait. The same
+        // guard sits on the GUI export, so both ways out of the app check it.
+        if self.recompute_pending() {
+            return Err("Werkzeugwege werden noch berechnet – vor dem Export warten, bis „busy“ falsch ist".into());
+        }
         self.export_gcode_to(std::path::Path::new(path))
     }
 
@@ -755,7 +761,7 @@ impl App {
             "width": w,
             "height": h,
             "video": video,
-            "busy": self.demo.busy() || self.menu_drive_busy() || self.script_busy() || self.presenter.waiting.is_some(),
+            "busy": self.demo.busy() || self.menu_drive_busy() || self.script_busy() || self.presenter.waiting.is_some() || self.recalc.busy(),
             "waiting_for": self.presenter.waiting.map(|w| w.name()),
             "avatar": self.presenter.avatar.as_ref().map(|a| serde_json::json!({"position": a.corner.name(), "camera": a.camera, "status": a.status()})),
             "port": port,

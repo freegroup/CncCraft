@@ -34,11 +34,13 @@ pub struct CommandStack {
     undo: Vec<Box<dyn Command>>,
     redo: Vec<Box<dyn Command>>,
     limit: usize,
-    /// Paste bookkeeping the stack owns: each entry is (the ids a paste added, the toolpath count
-    /// before it). When an undo removes those shapes, the stack also truncates the toolpaths the
-    /// paste grew — toolpaths are not part of the edit snapshot, so the history must track this
-    /// itself rather than leave it to the host.
-    paste_log: Vec<(Vec<u64>, usize)>,
+    /// Paste bookkeeping the stack owns: each entry is (the ids a paste added, the toolpaths it grew
+    /// while they are set aside by an undo). Toolpaths are not part of the edit snapshot, so the
+    /// history tracks them here: undoing the paste's shapes drops those toolpaths (keeping them in
+    /// the entry), and redoing the shapes puts them back — so paste → undo → redo restores the
+    /// toolpaths too, not only the shapes. A paste's own toolpaths are the ones whose shapes are all
+    /// among its ids, so they are found by identity, never by a position that later pastes shift.
+    paste_log: Vec<(Vec<u64>, Vec<Toolpath>)>,
     /// Counts every change of the document the history records (a command done, undone, redone,
     /// taken back, the history cleared). The recalculation service listens to it: whenever it moved
     /// since the last look, the document changed and its toolpaths and bands are worked out again.
@@ -50,9 +52,10 @@ impl CommandStack {
         Self { undo: Vec::new(), redo: Vec::new(), limit, paste_log: Vec::new(), revision: 0 }
     }
 
-    /// Record that a paste added `ids` while the toolpath list stood at `toolpaths_before`.
-    pub fn note_paste(&mut self, ids: Vec<u64>, toolpaths_before: usize) {
-        self.paste_log.push((ids, toolpaths_before));
+    /// Record that a paste added `ids`. Its toolpaths are recognised later by those ids, so no count
+    /// is kept.
+    pub fn note_paste(&mut self, ids: Vec<u64>) {
+        self.paste_log.push((ids, Vec::new()));
     }
 
     pub fn execute(&mut self, mut cmd: Box<dyn Command>, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, cons: &mut Constraints) {
@@ -89,20 +92,46 @@ impl CommandStack {
         cmd.execute(shapes, layers, toolpaths, guides, patterns, cons);
         self.revision += 1;
         self.undo.push(cmd);
-        HistoryChange { changed: true, toolpaths_truncated: false }
+        // redoing may have brought a paste's shapes back: put the toolpaths it grew back too (they
+        // were set aside when the paste was undone), so a redo restores paths, not only shapes
+        let restored = self.restore_redone_pastes(shapes, toolpaths);
+        HistoryChange { changed: true, toolpaths_truncated: restored }
     }
 
-    /// While the newest paste's shapes are all gone (undone), roll the toolpaths back to the count
-    /// before that paste. Returns whether any toolpaths were dropped.
+    /// A paste's shapes are all back (redone): put the toolpaths it had grown back and clear them
+    /// from the entry. Returns whether any toolpaths were restored. Every entry is checked (not only
+    /// the newest), so undoing and redoing several pastes restores each one's toolpaths.
+    fn restore_redone_pastes(&mut self, shapes: &[Item], toolpaths: &mut Vec<Toolpath>) -> bool {
+        let mut restored = false;
+        for (ids, stashed) in self.paste_log.iter_mut() {
+            if !stashed.is_empty() && ids.iter().all(|id| shapes.iter().any(|s| s.id == *id)) {
+                toolpaths.append(stashed);
+                restored = true;
+            }
+        }
+        restored
+    }
+
+    /// A paste's shapes are all gone (undone): set the toolpaths it grew aside in its log entry (so a
+    /// later redo can put them back) and drop them from the list. Returns whether any were removed.
+    /// Toolpaths are matched by the paste's own shape ids — not by a position — so undoing an older
+    /// paste while newer ones stay removes only its own toolpaths. Every entry is checked (not only
+    /// the newest). The entry stays; a new edit (which clears the redo stack) makes it harmless.
     fn truncate_undone_pastes(&mut self, shapes: &[Item], toolpaths: &mut Vec<Toolpath>) -> bool {
         let mut truncated = false;
-        while let Some((ids, before)) = self.paste_log.last() {
-            if ids.iter().all(|id| !shapes.iter().any(|s| s.id == *id)) {
-                toolpaths.truncate((*before).min(toolpaths.len()));
-                truncated = true;
-                self.paste_log.pop();
-            } else {
-                break;
+        for (ids, stashed) in self.paste_log.iter_mut() {
+            if stashed.is_empty() && !ids.is_empty() && ids.iter().all(|id| !shapes.iter().any(|s| s.id == *id)) {
+                // a paste's toolpaths are exactly those whose shapes are all among its pasted ids
+                let mut i = 0;
+                while i < toolpaths.len() {
+                    let mine = !toolpaths[i].shape_ids.is_empty() && toolpaths[i].shape_ids.iter().all(|id| ids.contains(id));
+                    if mine {
+                        stashed.push(toolpaths.remove(i));
+                    } else {
+                        i += 1;
+                    }
+                }
+                truncated = truncated || !stashed.is_empty();
             }
         }
         truncated

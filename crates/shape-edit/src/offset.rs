@@ -60,7 +60,7 @@ impl Offset {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Circle, Editable};
+    use crate::Circle;
 
     #[test]
     fn an_offset_grows_or_shrinks_the_source() {

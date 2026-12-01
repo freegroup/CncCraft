@@ -87,7 +87,10 @@ impl App {
                 }
                 crate::app::dialog_buttons(ui, |ui| {
                     let export = egui::Button::new(egui::RichText::new(t!("Exportieren…")).strong().color(crate::app::INK)).fill(crate::app::ACCENT).min_size(Vec2::new(120.0, 30.0)).rounding(4.0);
-                    if ui.add_enabled(count > 0, export).clicked() {
+                    // never export while the toolpaths may be out of date (a change still on its way
+                    // to them): the same guard the script export uses, here as a disabled button
+                    let ready = !self.recompute_pending();
+                    if ui.add_enabled(count > 0 && ready, export).on_disabled_hover_text(if count > 0 && !ready { t!("Werkzeugwege werden noch berechnet …") } else { String::new() }).clicked() {
                         go = true;
                     }
                     if ui.add(egui::Button::new(t!("Abbrechen")).min_size(Vec2::new(90.0, 30.0)).rounding(4.0)).clicked() {

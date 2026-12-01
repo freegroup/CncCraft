@@ -42,7 +42,13 @@ impl App {
         match res {
             Ok(p) => {
                 self.new_job(p.job);
-                self.next_id = p.shapes.iter().map(|s| s.id).max().unwrap_or(1) + 1;
+                // the next id must clear every id already in use, not only the stored shapes:
+                // offset ghosts and pattern children are rebuilt (not saved) but their ids live on
+                // in the relations and patterns, so a fresh shape could otherwise reuse one and tangle
+                // geometry with its links
+                let ghost_ids = p.constraints.offsets.iter().map(|o| o.ghost);
+                let group_ids = p.patterns.iter().map(|pat| pat.group);
+                self.next_id = p.shapes.iter().map(|s| s.id).chain(ghost_ids).chain(group_ids).max().unwrap_or(0) + 1;
                 self.shapes = p.shapes;
                 self.toolpaths = p.toolpaths;
                 self.vars = p.vars;
@@ -92,6 +98,12 @@ impl App {
     }
 
     pub(super) fn export_gcode(&mut self) {
+        // never write stale paths: if a change is still on its way to the toolpaths, say so and stop
+        // (the export dialog's button is already disabled then; this guards the other ways in too)
+        if self.recompute_pending() {
+            self.status = t!("Werkzeugwege werden noch berechnet …");
+            return;
+        }
         let indices = self.output_indices();
         if indices.is_empty() {
             self.status = match self.output_scope {
@@ -130,8 +142,11 @@ impl App {
         crate::transform::to_gcode::ExportMeta { scope: Some(self.export_scope_text(count)), material: self.materials.get(&self.job.material).cloned(), ..Default::default() }
     }
 
-    /// Write all visible toolpaths as one G-code file to `path` (used by the MCP server, which has
-    /// no file dialog). Returns a short message.
+    /// Write the visible toolpaths to `path` for the MCP server (no file dialog). When the chosen
+    /// post-processor can't tell the machine to change tools (e.g. GRBL) and the toolpaths use more
+    /// than one tool, one file would run the later paths with the wrong cutter — so each tool is
+    /// written to its own file inside a ZIP next to `path` (`name.zip`), as the Save dialog does.
+    /// Returns a short message naming what was written.
     pub(super) fn export_gcode_to(&self, path: &std::path::Path) -> Result<String, String> {
         let indices = self.output_indices();
         if indices.is_empty() {
@@ -140,6 +155,15 @@ impl App {
         let paths: Vec<&Toolpath> = indices.iter().map(|&i| &self.toolpaths[i]).collect();
         let pp = self.pp().clone();
         let meta = self.export_meta(indices.len());
+        // several tools and no tool change in the post-processor: split per tool into a ZIP
+        if self.export_choice(&indices) && !pp.tool_change {
+            let stem = path.file_stem().map(|s| crate::toolgroups::file_part(&s.to_string_lossy())).filter(|s| !s.is_empty()).unwrap_or_else(|| "werkzeugwege".into());
+            let files: Vec<(String, Vec<u8>)> = crate::toolgroups::files(&self.job, &paths, &pp, &stem, &meta).into_iter().map(|(n, t)| (n, t.into_bytes())).collect();
+            let zip = path.with_extension("zip");
+            let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            std::fs::write(&zip, crate::zipfile::stored(&files, seconds)).map_err(|e| e.to_string())?;
+            return Ok(format!("wrote {} files (one per tool) to {}", files.len(), zip.display()));
+        }
         let text = crate::transform::to_gcode::write_with_meta(&self.job, &paths, &pp, &meta);
         std::fs::write(path, text).map_err(|e| e.to_string())?;
         Ok(format!("wrote {} toolpath(s) to {}", indices.len(), path.display()))

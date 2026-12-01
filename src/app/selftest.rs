@@ -130,6 +130,7 @@ const STAGES: &[Stage] = &[
     stage("Werkzeugwechsel: Eintrag in der Liste und Frage beim Speichern", tool_changes),
     stage("Ungespeicherte Änderungen: Warnung vor dem Ersetzen und Schließen", unsaved_warning),
     stage("Kopieren und Einfügen: Werkzeugweg und eigene Constraints kommen mit, Bezüge zu anderem nicht", copy_paste),
+    feature_on_example("Einfügen, Rückgängig, Wiederholen: die Kopie samt ihrem Werkzeugweg ist wieder da", paste_undo_redo_keeps_toolpath),
     stage("⌘C und ⌘V (am Mac als Kopieren-/Einfügen-Ereignis) kopieren und fügen ein", cmd_c_cmd_v),
     stage("Nullpunkt-Schalter: Achsenkreuz im Blatt und in 3D zugleich aus und wieder an", origin_toggle),
     stage("DXF-Datei importieren: eine Gruppe, ein Klick wählt alle, Auflösen ist möglich", dxf_import_is_a_group),
@@ -2300,6 +2301,39 @@ fn copy_paste(app: &mut App) -> (Vec<Event>, Check) {
         }
     });
     (vec![], check)
+}
+
+/// Paste a copy of a shape twice (each copy brings its toolpath), undo twice, then redo twice: all
+/// copies AND all their toolpaths must be back. A redo used to bring shapes back but lose a
+/// toolpath, and the paste bookkeeping only reached the newest paste — so the second copy from the
+/// bottom lost its path. This drives two cycles to catch exactly that.
+fn paste_undo_redo_keeps_toolpath(app: &mut App) -> (Vec<Event>, Check) {
+    use super::shortcuts::Action;
+    let e = find(app, |s| matches!(s, Shape::Ellipse(_))).expect("example has the pocket ellipse");
+    let (shapes, paths) = (app.shapes.len(), app.toolpaths.len());
+    app.tool = DrawTool::Select;
+    app.edit.selection = vec![e.id];
+    app.run(Action::Copy);
+    app.run(Action::Paste);
+    // paste the same clipboard again: a second, distinct copy with its own paste-log entry
+    app.run(Action::Paste);
+    let after_paste = (app.shapes.len(), app.toolpaths.len());
+    app.run(Action::Undo);
+    app.run(Action::Undo);
+    let after_undo = (app.shapes.len(), app.toolpaths.len());
+    app.run(Action::Redo);
+    app.run(Action::Redo);
+    let check: Check = Box::new(move |app| {
+        let now = (app.shapes.len(), app.toolpaths.len());
+        let msg = format!("Start {shapes}/{paths}, nach 2× Einfügen {}/{}, nach 2× Rückgängig {}/{}, nach 2× Wiederholen {}/{}", after_paste.0, after_paste.1, after_undo.0, after_undo.1, now.0, now.1);
+        // each paste adds one shape and one toolpath; two undos remove both; two redos bring them all back
+        if after_paste == (shapes + 2, paths + 2) && after_undo == (shapes, paths) && now == (shapes + 2, paths + 2) {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (let_frames_pass(app, 20), check)
 }
 
 /// On a Mac, ⌘C and ⌘V arrive as copy and paste events, not as keys: they must still work.

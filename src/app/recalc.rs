@@ -160,6 +160,14 @@ impl App {
         self.status = t!("Berechne Werkzeugweg…");
     }
 
+    /// Whether the toolpaths on screen may be out of date: a document change has been noted but not
+    /// yet published to the worker (`revision` moved past the last published one), or the worker is
+    /// still computing a published change (`Recalc::busy`). The export guard waits on this, so it
+    /// also covers a change made in the very frame of the export, before the end-of-frame publish.
+    pub(super) fn recompute_pending(&self) -> bool {
+        self.undo.revision() != self.recalc.published_revision() || self.recalc.busy()
+    }
+
     /// The listener on the document, at the end of every frame: when the history's revision moved
     /// since the last event, ONE event with a snapshot of the document goes to the worker (started
     /// on the first event). The history revision is the single trigger. Nothing is computed here.

@@ -60,6 +60,14 @@ fn semicolon_comments(line: &str) -> String {
     }
 }
 
+/// A value carried into a G-code comment (a name, a material) made safe: every line break (and any
+/// other control character) becomes a space, so a crafted value like "Profil\nG0 X999" cannot start
+/// a fresh line and become an executable one. The value always sits after the `;` that opens its
+/// comment line, so an inner `;`, `(` or `)` stays harmless text and is kept as written.
+fn gcode_comment(name: &str) -> String {
+    name.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>().trim().to_string()
+}
+
 struct HookCtx {
     tool_number: u32,
     rpm: u32,
@@ -120,8 +128,11 @@ fn minutes_text(min: f64) -> String {
 fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) -> String {
     let rule = format!("; {}\n", "=".repeat(RULE_WIDTH));
     let thin = format!(";   {}\n", "-".repeat(RULE_WIDTH - 2));
-    let row = |label: String, value: String| format!(";     {label:<LABEL_WIDTH$}{value}\n");
-    let sub = |label: String, value: String| format!(";         {label:<LABEL_WIDTH$}{value}\n");
+    // every value in a header line goes through gcode_comment, so a name carried in from a project
+    // (material, post-processor, tool or toolpath) can never smuggle a newline and a raw G-code line
+    // into the file — the sanitising sits here, once, for every comment value
+    let row = |label: String, value: String| format!(";     {label:<LABEL_WIDTH$}{}\n", gcode_comment(&value));
+    let sub = |label: String, value: String| format!(";         {label:<LABEL_WIDTH$}{}\n", gcode_comment(&value));
     let mm = |v: f64| format!("{v:.1} mm");
     let mut h = String::new();
     h.push_str(&rule);
@@ -182,7 +193,7 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
         if n > 0 {
             h.push_str(";\n");
         }
-        h.push_str(&format!(";     T{nr}  {}\n", crate::tools::shown_name(&tool.name)));
+        h.push_str(&format!(";     T{nr}  {}\n", gcode_comment(&crate::tools::shown_name(&tool.name))));
         h.push_str(&sub(t!("Typ"), tool.kind.group()));
         h.push_str(&sub(t!("Durchmesser"), mm(tool.diameter)));
         if matches!(tool.kind, crate::tools::ToolKind::VBit | crate::tools::ToolKind::Drill) {
@@ -204,7 +215,7 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
     for (n, (tp, nr)) in paths.iter().zip(&numbers).enumerate() {
         let minutes = tp.stats().minutes;
         total += minutes;
-        table.push([(n + 1).to_string(), tp.name.clone(), tp.strategy.label(), format!("T{nr}"), format!("{:.1} → {:.1} mm", tp.start_depth, tp.cut_depth), minutes_text(minutes)]);
+        table.push([(n + 1).to_string(), gcode_comment(&tp.name), tp.strategy.label(), format!("T{nr}"), format!("{:.1} → {:.1} mm", tp.start_depth, tp.cut_depth), minutes_text(minutes)]);
     }
     let widths: Vec<usize> = (0..6).map(|c| table.iter().map(|r| r[c].chars().count()).max().unwrap_or(0)).collect();
     for (i, r) in table.iter().enumerate() {
@@ -224,7 +235,7 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
             h.push_str(&thin);
             h.push_str(&format!(
                 ";     {}\n",
-                t!("%{material} verträgt höchstens %{max} mm/min und %{pct} % des Fräser-Ø je Durchgang.", material = material.shown_name(), max = format!("{:.0}", material.max_feed), pct = format!("{:.0}", material.depth_ratio * 100.0))
+                gcode_comment(&t!("%{material} verträgt höchstens %{max} mm/min und %{pct} % des Fräser-Ø je Durchgang.", material = material.shown_name(), max = format!("{:.0}", material.max_feed), pct = format!("{:.0}", material.depth_ratio * 100.0)))
             ));
             for w in warnings {
                 h.push_str(&format!(";     {w}\n"));
@@ -254,7 +265,7 @@ fn beyond_material(paths: &[&Toolpath], material: &crate::materials::Material) -
             }
         }
         if !what.is_empty() {
-            out.push(format!("{} {} „{}“: {}", t!("Nr."), n + 1, tp.name, what.join(", ")));
+            out.push(format!("{} {} „{}“: {}", t!("Nr."), n + 1, gcode_comment(&tp.name), what.join(", ")));
         }
     }
     out
@@ -290,10 +301,14 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
     }
 
     let mut first = true;
+    let mut last_nr: Option<u32> = None;
     for (tp, &nr) in paths.iter().zip(&numbers) {
         let ctx = HookCtx { tool_number: nr, rpm: tp.tool.rpm, safe_z: job.safe_z + dz, home_z: job.home_z + dz, k };
 
-        if !first && pp.tool_change {
+        // a tool change only where the tool number really changes — two paths with the same cutter
+        // must not emit a second T#/M6 (and the extra stop its post-processor may add)
+        let tool_changed = last_nr != Some(nr);
+        if !first && pp.tool_change && tool_changed {
             let block = expand(&pp.on_tool_change, &ctx);
             if !block.is_empty() {
                 s.push_str(&t!("; -- Werkzeugwechsel --\n"));
@@ -305,9 +320,12 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
         } else if first && pp.tool_change {
             s.push_str(&format!("T{nr} M6\n"));
         }
+        last_nr = Some(nr);
 
         sections.push(s.bytes().filter(|b| *b == b'\n').count());
-        s.push_str(&format!("; {} – {}\n", tp.name, crate::tools::shown_name(&tp.tool.name)));
+        // the name goes out as a G-code comment: strip anything that could end the comment or start
+        // a new line, so a crafted name (e.g. "Profil\nG0 X999") cannot inject an executable move
+        s.push_str(&format!("; {} – {}\n", gcode_comment(&tp.name), gcode_comment(&crate::tools::shown_name(&tp.tool.name))));
         s.push_str(&format!("S{} M3\n", tp.tool.rpm));
 
         let block = expand(&pp.before_path, &ctx);
@@ -554,6 +572,49 @@ mod tests {
         slow.tool.stepdown = 1.0;
         let text = write_with_meta(&job(), &[&slow], &builtins()[0], &meta);
         assert!(!text.contains("ACHTUNG"), "slower and shallower than allowed is never warned about");
+    }
+
+    #[test]
+    fn a_name_with_a_newline_cannot_inject_an_executable_line() {
+        let mut tp = simple_toolpath();
+        tp.name = "Profil\nG0 X999 Y999 ".into();
+        // the standard post-processor (Mach3/GRBL dialect) writes the name as a comment
+        let text = write(&job(), &[&tp], &builtins()[0]);
+        // every line that moves starts with G0/G1; the injected one must not appear as its own line
+        assert!(!text.lines().any(|l| l.trim_start().starts_with("G0 X999")), "the name must not become a move:\n{text}");
+        assert!(text.contains("Profil G0 X999 Y999"), "the name stays, flattened into the comment: {text}");
+    }
+
+    #[test]
+    fn a_material_name_with_a_newline_cannot_inject_an_executable_line() {
+        // a material carried in from a project file could hold a newline in its (non-builtin) name
+        let lib = crate::materials::MaterialLibrary::load();
+        let mut nasty = lib.get("Aluminium").unwrap().clone();
+        nasty.builtin = false;
+        nasty.name = "Alu\nG0 X999 Y999 ".into();
+        nasty.max_feed = 100000.0; // high enough that nothing is flagged, so only the header row names it
+        nasty.depth_ratio = 1.0;
+        let tp = simple_toolpath();
+        let meta = ExportMeta { material: Some(nasty), ..Default::default() };
+        let text = write_with_meta(&job(), &[&tp], &builtins()[0], &meta);
+        assert!(!text.lines().any(|l| l.trim_start().starts_with("G0 X999")), "the material name must not become a move:\n{text}");
+        assert!(text.contains("Alu G0 X999 Y999"), "the material name stays, flattened into the comment: {text}");
+    }
+
+    #[test]
+    fn two_paths_with_the_same_tool_change_the_tool_only_once() {
+        let a = simple_toolpath();
+        let b = simple_toolpath(); // same tool
+        // a post-processor that does tool changes (the one with on_tool_change / tool_change = true)
+        let pp = builtins().into_iter().find(|p| p.tool_change).expect("a tool-change post-processor");
+        let text = write(&job(), &[&a, &b], &pp);
+        assert_eq!(text.matches("M6").count(), 1, "one tool change for two paths on the same tool:\n{text}");
+        // two paths on DIFFERENT tools do change the tool between them
+        let mut c = simple_toolpath();
+        c.tool.name = "Anderer".into();
+        c.tool.diameter = 3.0;
+        let text2 = write(&job(), &[&a, &c], &pp);
+        assert_eq!(text2.matches("M6").count(), 2, "a real tool change happens when the tool differs:\n{text2}");
     }
 
 }

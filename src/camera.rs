@@ -116,28 +116,31 @@ impl Drop for CameraFeed {
 /// The camera thread: permission, open, then picture after picture until told to stop.
 fn run(state: &Mutex<FeedState>, stop: &AtomicBool, streaming: &Mutex<Option<(Instant, String)>>, ctx: &egui::Context, index: u32) -> Result<(), Trouble> {
     use nokhwa::pixel_format::RgbFormat;
-    use nokhwa::utils::{ApiBackend, CameraIndex, RequestedFormat, RequestedFormatType};
+    use nokhwa::utils::{RequestedFormat, RequestedFormatType};
 
     ask_permission(stop)?;
     if stop.load(Ordering::Relaxed) {
         return Ok(());
     }
-    // a camera number that isn't there is said plainly, with how many there are
-    if let Ok(cameras) = nokhwa::query(ApiBackend::Auto) {
-        if index as usize >= cameras.len() {
-            let names: Vec<String> = cameras.iter().enumerate().map(|(i, c)| format!("{i} = {}", c.human_name())).collect();
-            return Err(Trouble::new(t!("nicht gefunden"), t!("Kamera %{index} gibt es nicht. Vorhanden: %{list}", index = index, list = if names.is_empty() { t!("keine") } else { names.join(", ") })));
-        }
-    }
+    // the camera number is a position into the cameras sorted by name (then backend index), so the
+    // same number always means the same camera however the system happens to enumerate them this
+    // run; from that stable position comes the device's real index to open. A number that isn't
+    // there is said plainly, with the ones that are.
+    let cameras = sorted_cameras();
+    let Some(info) = cameras.get(index as usize) else {
+        let names: Vec<String> = cameras.iter().enumerate().map(|(i, c)| format!("{i} = {}", c.human_name())).collect();
+        return Err(Trouble::new(t!("nicht gefunden"), t!("Kamera %{index} gibt es nicht. Vorhanden: %{list}", index = index, list = if names.is_empty() { t!("keine") } else { names.join(", ") })));
+    };
+    let dev = info.index().clone();
     // the format is chosen first, from what the camera can really be set to, and the camera opened
     // in exactly that one (nokhwa's own choices ignore which formats can arrive — on a Mac it picked
     // MJPEG — or pick a frame rate the camera can't be set to)
-    let offered = offered_formats(index)?;
+    let offered = offered_formats(&dev)?;
     let chosen = choose_format(&offered, USABLE_FORMATS).ok_or_else(|| {
         let list: Vec<String> = offered.iter().map(|f| f.to_string()).collect();
         Trouble::new(t!("nicht geöffnet"), t!("Kamera %{index} bietet kein Bildformat an, das sich hier lesen lässt (%{list})", index = index, list = list.join(", ")))
     })?;
-    let mut camera = nokhwa::Camera::new(CameraIndex::Index(index), RequestedFormat::with_formats(RequestedFormatType::Exact(chosen), USABLE_FORMATS)).map_err(|e| open_trouble(index, &format!("{chosen}: {e}")))?;
+    let mut camera = nokhwa::Camera::new(dev.clone(), RequestedFormat::with_formats(RequestedFormatType::Exact(chosen), USABLE_FORMATS)).map_err(|e| open_trouble(index, &format!("{chosen}: {e}")))?;
     camera.open_stream().map_err(|e| open_trouble(index, &e.to_string()))?;
     if let Ok(mut s) = streaming.lock() {
         *s = Some((Instant::now(), camera.camera_format().to_string()));
@@ -168,24 +171,39 @@ fn run(state: &Mutex<FeedState>, stop: &AtomicBool, streaming: &Mutex<Option<(In
     Ok(())
 }
 
-/// The formats camera `index` can be set to. On macOS they are read from the camera's own format
-/// list (reading it does not switch the camera on) and passed through [`settable_formats`].
+/// Every camera the system reports, in a stable order: by human name, then by the backend index
+/// string, so a camera always sits at the same position whatever order the OS enumerates them in.
+/// The avatar's `camera=<n>` is a position into this list, so the same number means the same camera
+/// across runs. Works on every platform. Empty when the query fails.
+fn sorted_cameras() -> Vec<nokhwa::utils::CameraInfo> {
+    let mut cameras = nokhwa::query(nokhwa::utils::ApiBackend::Auto).unwrap_or_default();
+    cameras.sort_by(camera_order);
+    cameras
+}
+
+/// The stable order of two cameras: by human name, then by the backend index string. A free
+/// comparator so the order can be tested without a camera.
+fn camera_order(a: &nokhwa::utils::CameraInfo, b: &nokhwa::utils::CameraInfo) -> std::cmp::Ordering {
+    a.human_name().cmp(&b.human_name()).then_with(|| a.index().to_string().cmp(&b.index().to_string()))
+}
+
+/// The formats camera `dev` offers, as the macOS binding lists them (without switching the camera
+/// on — only its format list is read) and passed through [`settable_formats`].
 #[cfg(target_os = "macos")]
-fn offered_formats(index: u32) -> Result<Vec<nokhwa::utils::CameraFormat>, Trouble> {
-    use nokhwa::utils::CameraIndex;
-    let device = nokhwa_bindings_macos::AVCaptureDevice::new(&CameraIndex::Index(index)).map_err(|e| open_trouble(index, &e.to_string()))?;
-    let formats = device.supported_formats_raw().map_err(|e| open_trouble(index, &e.to_string()))?;
+fn offered_formats(dev: &nokhwa::utils::CameraIndex) -> Result<Vec<nokhwa::utils::CameraFormat>, Trouble> {
+    let device = nokhwa_bindings_macos::AVCaptureDevice::new(dev).map_err(|e| open_trouble_dev(dev, &e.to_string()))?;
+    let formats = device.supported_formats_raw().map_err(|e| open_trouble_dev(dev, &e.to_string()))?;
     let listed: Vec<ListedFormat> = formats.iter().map(|f| ListedFormat { width: f.resolution.width as u32, height: f.resolution.height as u32, fourcc: f.fourcc, rates: f.fps_list.clone() }).collect();
     Ok(settable_formats(&listed))
 }
 
-/// The formats camera `index` offers, as its backend lists them (opened for the question only, in
+/// The formats camera `dev` offers, as its backend lists them (opened for the question only, in
 /// any readable format, and let go again).
 #[cfg(not(target_os = "macos"))]
-fn offered_formats(index: u32) -> Result<Vec<nokhwa::utils::CameraFormat>, Trouble> {
-    use nokhwa::utils::{CameraIndex, RequestedFormat, RequestedFormatType};
-    let mut probe = nokhwa::Camera::new(CameraIndex::Index(index), RequestedFormat::with_formats(RequestedFormatType::None, USABLE_FORMATS)).map_err(|e| open_trouble(index, &e.to_string()))?;
-    probe.compatible_camera_formats().map_err(|e| open_trouble(index, &e.to_string()))
+fn offered_formats(dev: &nokhwa::utils::CameraIndex) -> Result<Vec<nokhwa::utils::CameraFormat>, Trouble> {
+    use nokhwa::utils::{RequestedFormat, RequestedFormatType};
+    let mut probe = nokhwa::Camera::new(dev.clone(), RequestedFormat::with_formats(RequestedFormatType::None, USABLE_FORMATS)).map_err(|e| open_trouble_dev(dev, &e.to_string()))?;
+    probe.compatible_camera_formats().map_err(|e| open_trouble_dev(dev, &e.to_string()))
 }
 
 /// One entry of a Mac camera's format list: its size, pixel format and the frame rates its ranges
@@ -253,6 +271,11 @@ fn open_trouble(index: u32, error: &str) -> Trouble {
     } else {
         Trouble::new(t!("nicht geöffnet"), t!("Kamera %{index} lässt sich nicht öffnen (%{why})", index = index, why = error))
     }
+}
+
+/// [`open_trouble`] for a probe that only has the device index (reading a camera's format list).
+fn open_trouble_dev(dev: &nokhwa::utils::CameraIndex, error: &str) -> Trouble {
+    Trouble::new(t!("nicht geöffnet"), t!("Kamera %{index} lässt sich nicht öffnen (%{why})", index = dev.to_string(), why = error))
 }
 
 /// Ask the system for the camera, waiting for the answer — or for [`PERMISSION_PATIENCE`], or until
@@ -413,6 +436,20 @@ pub fn avatar_picture(rgb: &[u8], w: usize, h: usize, size: usize) -> egui::Colo
 mod tests {
     use super::*;
 
+    #[test]
+    fn cameras_are_ordered_stably_by_name_then_index() {
+        use nokhwa::utils::{CameraIndex, CameraInfo};
+        let info = |name: &str, idx: u32| CameraInfo::new(name, "", "", CameraIndex::Index(idx));
+        // whatever order the system reports them in, the sort gives the same order: by name, then index
+        let mut a = vec![info("Studio Cam", 2), info("FaceTime HD", 1), info("FaceTime HD", 0)];
+        let mut b = vec![info("FaceTime HD", 0), info("Studio Cam", 2), info("FaceTime HD", 1)];
+        a.sort_by(camera_order);
+        b.sort_by(camera_order);
+        let order: Vec<(String, String)> = a.iter().map(|c| (c.human_name(), c.index().to_string())).collect();
+        assert_eq!(order, vec![("FaceTime HD".into(), "0".into()), ("FaceTime HD".into(), "1".into()), ("Studio Cam".into(), "2".into())]);
+        assert_eq!(a.iter().map(|c| c.human_name()).collect::<Vec<_>>(), b.iter().map(|c| c.human_name()).collect::<Vec<_>>(), "same order from any input order");
+    }
+
     /// A `w` × `h` frame, red on the left half and blue on the right half.
     fn halves(w: usize, h: usize) -> Vec<u8> {
         (0..w * h).flat_map(|i| if i % w < w / 2 { [255, 0, 0] } else { [0, 0, 255] }).collect()
@@ -512,9 +549,9 @@ mod tests {
     #[ignore]
     #[cfg(target_os = "macos")]
     fn cameras_here() {
-        let cameras = nokhwa::query(nokhwa::utils::ApiBackend::Auto).unwrap_or_default();
+        let cameras = sorted_cameras();
         for (i, c) in cameras.iter().enumerate() {
-            let offered = offered_formats(i as u32);
+            let offered = offered_formats(c.index());
             let chosen = offered.as_ref().ok().and_then(|o| choose_format(o, USABLE_FORMATS));
             println!("{i} {}: {} formats, chosen {chosen:?}", c.human_name(), offered.as_ref().map_or(0, |o| o.len()));
             assert!(chosen.is_some(), "camera {i} has a format for the avatar: {:?}", offered.map(|o| o.iter().map(|f| f.to_string()).collect::<Vec<_>>()));
