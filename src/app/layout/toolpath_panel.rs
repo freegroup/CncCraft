@@ -285,7 +285,9 @@ impl App {
                 self.sim = None;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("↻").on_hover_text(t!("Alle Werkzeugpfade neu berechnen")).clicked() {
+                let again = ui.small_button("↻").on_hover_text(t!("Alle Werkzeugpfade neu berechnen"));
+                self.control_rects.insert("milling.recompute", again.rect);
+                if again.clicked() {
                     self.recompute_all();
                     self.status = "Alle Werkzeugpfade neu berechnet".into();
                 }

@@ -72,12 +72,12 @@ pub const COMMANDS: &[Command] = &[
     c("view.fit", tr!("Ganze Ansicht"), tr!("Ansicht"), "F4", ""),
     c("view.toggleDimensions", tr!("Maße anzeigen"), tr!("Ansicht"), "", ""),
     // ----- Werkzeugwege -----
-    c("toolpath.profile", tr!("Profil"), tr!("Werkzeugwege"), "", "opens the Profil toolpath editor for the selected shapes"),
-    c("toolpath.pocket", tr!("Tasche"), tr!("Werkzeugwege"), "", "opens the Tasche (pocket) toolpath editor"),
-    c("toolpath.drill", tr!("Bohren"), tr!("Werkzeugwege"), "", "opens the Bohren (drill) toolpath editor"),
-    c("toolpath.vcarve", tr!("V-Carving"), tr!("Werkzeugwege"), "", "opens the V-Carving toolpath editor"),
-    c("toolpath.cutout", tr!("Ausschnitt"), tr!("Werkzeugwege"), "", "opens the Ausschnitt (cutout) toolpath editor"),
-    c("toolpath.recomputeAll", tr!("Alle neu berechnen"), tr!("Werkzeugwege"), "", ""),
+    c("toolpath.profile", tr!("Profil"), tr!("Werkzeugwege-Leiste"), "", "opens the Profil toolpath editor for the selected shapes"),
+    c("toolpath.pocket", tr!("Tasche"), tr!("Werkzeugwege-Leiste"), "", "opens the Tasche (pocket) toolpath editor"),
+    c("toolpath.drill", tr!("Bohren"), tr!("Werkzeugwege-Leiste"), "", "opens the Bohren (drill) toolpath editor"),
+    c("toolpath.vcarve", tr!("V-Carving"), tr!("Werkzeugwege-Leiste"), "", "opens the V-Carving toolpath editor"),
+    c("toolpath.cutout", tr!("Ausschnitt"), tr!("Werkzeugwege-Leiste"), "", "opens the Ausschnitt (cutout) toolpath editor"),
+    c("toolpath.recomputeAll", tr!("Alle neu berechnen"), tr!("Werkzeugwege-Leiste"), "", ""),
     c("toolpath.preview", tr!("Vorschau"), tr!("Werkzeugwege-Leiste"), "", "the mouse opens the toolpaths panel on the right if needed and clicks Preview: the finished cut in 3D"),
     c("toolpath.simulate", tr!("Simulieren"), tr!("Werkzeugwege-Leiste"), "", "the mouse opens the toolpaths panel on the right if needed and clicks Simulate: the cut animated in 3D"),
     c("toolpath.gcodeMotionOn", tr!("G-Code-Fahrt einblenden"), tr!("Werkzeugwege-Leiste"), "", "the mouse clicks the \"G-code motion in 3D\" checkbox so the machine's moves are drawn over the 3D view (does nothing if already on)"),
@@ -113,7 +113,7 @@ pub const TOOLPATHS_PANEL: &str = "Werkzeugwege-Leiste";
 /// The real top-level menus, by their (untranslated) name key. Commands whose `path` is one of
 /// these can be driven through the visible menu; the others (the tool column, the construction
 /// lines) have no menu of their own.
-pub const MENUS: &[&str] = &["Datei", "Bearbeiten", "Ansicht", "Werkzeugwege", "Hilfe"];
+pub const MENUS: &[&str] = &["Datei", "Bearbeiten", "Ansicht", "Hilfe"];
 
 /// The top-level menu a command lives in, if it is one of the real menus (so it can be opened with
 /// the cursor); `None` for commands that are not in a menu.

@@ -16,8 +16,6 @@ impl App {
         self.menu_button_rects.insert("Bearbeiten".into(), b.response.rect);
         let b = ui.menu_button(t!("Ansicht"), |ui| self.view_menu(ui));
         self.menu_button_rects.insert("Ansicht".into(), b.response.rect);
-        let b = ui.menu_button(t!("Werkzeugwege"), |ui| self.toolpath_menu(ui));
-        self.menu_button_rects.insert("Werkzeugwege".into(), b.response.rect);
         let b = ui.menu_button(t!("Hilfe"), |ui| {
             if ui.button(t!("Nach Updates suchen…")).clicked() {
                 self.update_dialog = true;
@@ -158,40 +156,6 @@ impl App {
         self.menu_item_rects.insert("view.toggleDimensions", resp.rect);
     }
 
-    fn toolpath_menu(&mut self, ui: &mut egui::Ui) {
-        for (k, l) in [("profile", t!("Profil")), ("pocket", t!("Tasche")), ("drill", t!("Bohren")), ("vcarve", t!("V-Carving")), ("cutout", t!("Ausschnitt"))] {
-            let resp = ui.button(l);
-            self.menu_item_rects.insert(toolpath_cmd(k), resp.rect);
-            if resp.clicked() {
-                self.open_editor(k);
-                ui.close_menu();
-            }
-        }
-        ui.separator();
-        let resp = ui.button(t!("Alle neu berechnen"));
-        self.menu_item_rects.insert("toolpath.recomputeAll", resp.rect);
-        if resp.clicked() {
-            self.recompute_all();
-            ui.close_menu();
-        }
-        let resp = ui.button(t!("Vorschau"));
-        self.menu_item_rects.insert("toolpath.preview", resp.rect);
-        if resp.clicked() {
-            self.start_preview(false);
-            ui.close_menu();
-        }
-        ui.separator();
-        if ui.button(t!("Postprozessor-Verwaltung…")).clicked() {
-            let idx = self.post_idx.min(self.postprocs.len().saturating_sub(1));
-            self.pp_dialog = Some(super::PpDialog {
-                editing: self.postprocs[idx].clone(),
-                index: Some(idx),
-                hook_tab: 0,
-            });
-            ui.close_menu();
-        }
-    }
-
     /// A menu entry showing its keys from the shortcut table; runs the action when clicked. Records
     /// the item's screen rect by its command id (when it is a catalog command), so the visible-menu
     /// driver can move the cursor onto it.
@@ -205,17 +169,5 @@ impl App {
             self.run(action);
             ui.close_menu();
         }
-    }
-}
-
-/// The catalog command id of a toolpath editor kind, for recording its menu-item rect.
-fn toolpath_cmd(kind: &str) -> &'static str {
-    match kind {
-        "profile" => "toolpath.profile",
-        "pocket" => "toolpath.pocket",
-        "drill" => "toolpath.drill",
-        "vcarve" => "toolpath.vcarve",
-        "cutout" => "toolpath.cutout",
-        _ => "toolpath.profile",
     }
 }

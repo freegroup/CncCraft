@@ -32,7 +32,7 @@ PAGES = [
 <div class="hinweis"><p>Toolpaths remember which shapes they belong to. Change a shape or a variable ([[variablen]]) and CncCraft recomputes the toolpaths.</p></div>
 """,
         "body": """
-<p>Rechts im Fenster, unter „Platten-Setup“, liegen sechs Knöpfe für neue Werkzeugwege. Die Menüpunkte unter <em>Werkzeugwege</em> tun dasselbe.</p>
+<p>Rechts im Fenster, unter „Platten-Setup“, liegen sechs Knöpfe für neue Werkzeugwege.</p>
 <table>
 <tr><th>Werkzeugweg</th><th>Wofür</th></tr>
 <tr><td>[[profil-werkzeugweg|Profil]]</td><td>Fährt an einer Kontur entlang – außen, innen oder genau auf der Linie.</td></tr>

@@ -902,7 +902,7 @@ view_toggle_dimensions
 
 ### `toolpath_profile`
 
-Profile — The mouse opens the Toolpaths menu and clicks "Profile". Opens the Profil toolpath editor for the selected shapes.
+Profile — Toolpaths panel › Profile. The mouse opens the panel on the right if needed and clicks the button. Opens the Profil toolpath editor for the selected shapes.
 
 No parameters.
 
@@ -914,7 +914,7 @@ toolpath_profile
 
 ### `toolpath_pocket`
 
-Pocket — The mouse opens the Toolpaths menu and clicks "Pocket". Opens the Tasche (pocket) toolpath editor.
+Pocket — Toolpaths panel › Pocket. The mouse opens the panel on the right if needed and clicks the button. Opens the Tasche (pocket) toolpath editor.
 
 No parameters.
 
@@ -926,7 +926,7 @@ toolpath_pocket
 
 ### `toolpath_drill`
 
-Drilling — The mouse opens the Toolpaths menu and clicks "Drilling". Opens the Bohren (drill) toolpath editor.
+Drilling — Toolpaths panel › Drilling. The mouse opens the panel on the right if needed and clicks the button. Opens the Bohren (drill) toolpath editor.
 
 No parameters.
 
@@ -938,7 +938,7 @@ toolpath_drill
 
 ### `toolpath_vcarve`
 
-V-carving — The mouse opens the Toolpaths menu and clicks "V-carving". Opens the V-Carving toolpath editor.
+V-carving — Toolpaths panel › V-carving. The mouse opens the panel on the right if needed and clicks the button. Opens the V-Carving toolpath editor.
 
 No parameters.
 
@@ -950,7 +950,7 @@ toolpath_vcarve
 
 ### `toolpath_cutout`
 
-Cutout — The mouse opens the Toolpaths menu and clicks "Cutout". Opens the Ausschnitt (cutout) toolpath editor.
+Cutout — Toolpaths panel › Cutout. The mouse opens the panel on the right if needed and clicks the button. Opens the Ausschnitt (cutout) toolpath editor.
 
 No parameters.
 
@@ -962,7 +962,7 @@ toolpath_cutout
 
 ### `toolpath_recompute_all`
 
-Recalculate all — The mouse opens the Toolpaths menu and clicks "Recalculate all".
+Recalculate all — Toolpaths panel › Recalculate all. The mouse opens the panel on the right if needed and clicks the button.
 
 No parameters.
 

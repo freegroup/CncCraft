@@ -43,7 +43,7 @@ PAGES = [
 <h2>Das Fenster im Überblick</h2>
 <table>
 <tr><th>Bereich</th><th>Was Sie dort finden</th></tr>
-<tr><td>Menüleiste (oben links)</td><td>Datei, Bearbeiten, Ansicht, Werkzeugwege, Hilfe.</td></tr>
+<tr><td>Menüleiste (oben links)</td><td>Datei, Bearbeiten, Ansicht, Hilfe.</td></tr>
 <tr><td>Ebenenwahl (oben Mitte)</td><td>Die aktive Ebene und die Liste aller Ebenen. Siehe [[ebenenliste]].</td></tr>
 <tr><td>Werkzeugleiste (links)</td><td>Zeichen- und Bearbeitungswerkzeuge, darunter Job-Einrichtung und Variablen.</td></tr>
 <tr><td>Kopfleiste über der Zeichnung</td><td>Dekoration (Nullpunkt, Raster, Einrasten, Maße, Lineale) und Constraints; rechts die Ansichtsknöpfe.</td></tr>

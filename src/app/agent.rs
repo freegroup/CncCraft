@@ -223,7 +223,10 @@ impl App {
                 "toolpath.simulate" => self.agent_milling_button("milling.simulate", &cmd.label.get()),
                 "toolpath.gcodeMotionOn" => self.agent_gcode_motion(true),
                 "toolpath.gcodeMotionOff" => self.agent_gcode_motion(false),
-                _ => self.agent_milling_button("milling.preview", &cmd.label.get()),
+                "toolpath.preview" => self.agent_milling_button("milling.preview", &cmd.label.get()),
+                "toolpath.recomputeAll" => self.agent_milling_button("milling.recompute", &cmd.label.get()),
+                // the operations: the button of the same name
+                _ => self.agent_milling_button(super::layout::op_control(id.trim_start_matches("toolpath.")), &cmd.label.get()),
             };
         }
         // menu commands are driven through the visible menu when it is available
