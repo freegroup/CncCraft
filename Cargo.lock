@@ -655,7 +655,7 @@ dependencies = [
 
 [[package]]
 name = "cnccraft"
-version = "1.40.3"
+version = "1.40.4"
 dependencies = [
  "base64 0.22.1",
  "bytes",

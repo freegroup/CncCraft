@@ -1,3 +1,10 @@
+## [1.40.4](https://github.com/freegroup/CncCraft/compare/v1.40.3...v1.40.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* Code-Änderungen ohne feat:/fix: automatisch als Patch freigegeben ([ec1bd52](https://github.com/freegroup/CncCraft/commit/ec1bd526fd122dfcdfc433c66c3aafdaf08cc4f0))
+
 ## [1.40.3](https://github.com/freegroup/CncCraft/compare/v1.40.2...v1.40.3) (2026-12-01)
 
 
