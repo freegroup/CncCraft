@@ -217,6 +217,7 @@
  "Profil": "Profile",
  "Werkzeug zu groß für diese Form": "Tool too large for this shape",
  "Haltestege passen nicht auf diese Form: das Teil wird ganz freigeschnitten": "Holding tabs do not fit this shape: the part is cut completely free",
+ "Linie zu kurz für diesen Fräser": "Line too short for this tool",
  "Keine Vektoren gewählt": "No vectors selected",
  "Ausschnitt": "Cutout",
  "Bohren": "Drilling",

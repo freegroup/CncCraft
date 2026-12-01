@@ -28,6 +28,7 @@ impl ToolpathKind for SlotTool {
         if depths.is_empty() {
             return None;
         }
+        let mut warning = None;
         let r = cx.radius();
         let off = match self.side {
             Side::Outside => r,
@@ -65,6 +66,11 @@ impl ToolpathKind for SlotTool {
                 c.pts.clone()
             };
             let pts = self.apply_caps(&pts, r);
+            // nothing is left of the line between its caps: a lone point would be a plunge
+            if pts.len() < 2 {
+                warning = Some(t!("Linie zu kurz für diesen Fräser"));
+                continue;
+            }
             for (i, &z) in depths.iter().enumerate() {
                 out.set_top(cx.top_of(&depths, i));
                 if i % 2 == 0 {
@@ -76,7 +82,7 @@ impl ToolpathKind for SlotTool {
             }
             out.retract();
         }
-        None
+        warning
     }
 }
 
@@ -194,4 +200,22 @@ fn line_intersect(a1: Pt, a2: Pt, b1: Pt, b2: Pt) -> Option<Pt> {
     }
     let t = ((b1[0] - a1[0]) * d2y - (b1[1] - a1[1]) * d2x) / denom;
     Some([a1[0] + d1x * t, a1[1] + d1y * t])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::toolpath::{default_toolpath, Job, Strategy};
+    use crate::tools::ToolLibrary;
+
+    #[test]
+    fn a_line_shorter_than_its_inner_caps_is_warned_about_and_not_plunged() {
+        let job = Job::default();
+        let mut tp = default_toolpath("slot", &ToolLibrary::load(), &job, vec![1]);
+        tp.strategy = Strategy::Slot { side: Side::On, climb: true, caps: Cap::Inner };
+        tp.tool.diameter = 6.0;
+        tp.compute(&job, &[shape_edit::Item::new(1, shape_edit::Path::new(vec![[10.0, 10.0], [14.0, 10.0]], false))]);
+        assert!(tp.warning.is_some());
+        assert!(tp.moves.is_empty(), "{:?}", tp.moves);
+    }
 }
