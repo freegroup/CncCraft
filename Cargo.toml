@@ -11,7 +11,7 @@ name = "cnccraft"
 path = "src/main.rs"
 
 [workspace]
-members = [".", "crates/cnc-core", "crates/shape-edit"]
+members = [".", "crates/cnc-core", "crates/cnc-plugins", "crates/shape-edit"]
 
 [dependencies]
 cnc-core = { path = "crates/cnc-core" }

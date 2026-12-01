@@ -1,0 +1,9 @@
+[package]
+name = "cnc-plugins"
+version = "0.1.0"
+edition = "2021"
+description = "Shape plugins: JavaScript that turns a few values into outlines, run without a window"
+
+[dependencies]
+shape-edit = { path = "../shape-edit" }
+rquickjs = { version = "0.14.0", default-features = false, features = ["std"] }
