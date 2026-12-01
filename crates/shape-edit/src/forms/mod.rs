@@ -98,6 +98,10 @@ pub trait Form {
     fn with_grip(&self, _kind: GripKind, _p: Pt) -> Option<Shape> {
         None
     }
+    /// Whether the shape can be resized by hand. Not when its size follows from something else.
+    fn resizable(&self) -> bool {
+        true
+    }
     fn translated(&self, dx: f64, dy: f64) -> Self
     where
         Self: Sized;
@@ -172,6 +176,9 @@ impl Shape {
     }
     pub fn contours(&self) -> Vec<Contour> {
         each!(self, f => f.contours())
+    }
+    pub fn resizable(&self) -> bool {
+        each!(self, f => f.resizable())
     }
     pub fn translated(&self, dx: f64, dy: f64) -> Shape {
         each!(self, f => f.translated(dx, dy).into())

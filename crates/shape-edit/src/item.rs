@@ -491,7 +491,7 @@ impl Editable for Item {
     fn selection_style(&self) -> crate::SelectionStyle {
         // a shape that may not be resized (a poured text, an offset ghost) shows driven: a dashed
         // box, no handles — selectable and movable, not reshaped
-        if !self.resizable {
+        if !self.resizable || !self.shape.resizable() {
             return crate::SelectionStyle::Driven;
         }
         match &self.shape {
@@ -499,8 +499,6 @@ impl Editable for Item {
             Shape::Path(p) if !p.closed && p.points.len() >= 2 => crate::SelectionStyle::Polyline,
             // a slot is edited by its centre-line, exactly like an open polyline
             Shape::Slot(_) => crate::SelectionStyle::Polyline,
-            // its size follows from the plugin's values, so there is nothing to pull
-            Shape::Generated(_) => crate::SelectionStyle::Driven,
             _ => crate::SelectionStyle::Box,
         }
     }

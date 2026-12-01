@@ -163,6 +163,11 @@ impl Form for Generated {
         vec![]
     }
 
+    /// Its size follows from the plugin's values.
+    fn resizable(&self) -> bool {
+        false
+    }
+
     fn translated(&self, dx: f64, dy: f64) -> Self {
         Generated { origin: [self.origin[0] + dx, self.origin[1] + dy], ..self.clone() }
     }
@@ -220,6 +225,15 @@ mod tests {
         let shape: Shape = two.into();
         assert!(matches!(shape.to_curves(), Shape::Compound(_)) && same(&shape.to_curves(), &shape));
     }
+    #[test]
+    fn it_shows_no_handles_until_it_is_plain_curves() {
+        use crate::{Editable, Item, SelectionStyle};
+        let mut item = Item::new(1, l_shape());
+        assert!(matches!(item.selection_style(), SelectionStyle::Driven));
+        item.shape = item.shape.to_curves();
+        assert!(matches!(item.selection_style(), SelectionStyle::Box));
+    }
+
     #[test]
     fn scaled_it_moves_and_keeps_its_size() {
         let shape: Shape = l_shape().into();
