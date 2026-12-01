@@ -23,7 +23,7 @@ impl App {
                 .iter()
                 .enumerate()
                 .map(|(n, group)| {
-                    let tool = &self.toolpaths[indices[group[0]]].tool;
+                    let tool = &self.doc.toolpaths[indices[group[0]]].tool;
                     let what = if group.len() == 1 { t!("1 Werkzeugweg") } else { t!("%{n} Werkzeugwege", n = group.len()) };
                     format!("{}.  {} – {what}", n + 1, crate::tools::shown_name(&tool.name))
                 })

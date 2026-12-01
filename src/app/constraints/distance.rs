@@ -100,8 +100,8 @@ fn distance_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
 impl App {
     /// The shapes and, last, the material plate: what constraints look at.
     pub(super) fn with_plate(&self) -> Vec<Item> {
-        let mut items = self.shapes.clone();
-        items.push(constraints::plate_item(self.job.width, self.job.height));
+        let mut items = self.doc.shapes.clone();
+        items.push(constraints::plate_item(self.doc.job.width, self.doc.job.height));
         items
     }
 
@@ -173,13 +173,13 @@ impl App {
     /// are left to the usual prune, which drops them only if the node itself is gone.)
     pub(super) fn drop_line_constraints_on(&mut self, shape: u64) {
         use shape_edit::Anchor::Edge;
-        let n0 = self.cons.aligns.len() + self.cons.on_lines.len() + self.cons.tangents.len() + self.cons.distances.len();
+        let n0 = self.doc.cons.aligns.len() + self.doc.cons.on_lines.len() + self.doc.cons.tangents.len() + self.doc.cons.distances.len();
         // a line constraint anchored on an edge of this shape
-        self.cons.aligns.retain(|al| !matches!(al.a, Edge(id, _) if id == shape) && !matches!(al.b, Edge(id, _) if id == shape));
-        self.cons.on_lines.retain(|ol| !matches!(ol.line, Edge(id, _) if id == shape));
-        self.cons.tangents.retain(|tg| !matches!(tg.line, Edge(id, _) if id == shape));
-        self.cons.distances.retain(|c| !matches!(c.from, Edge(id, _) if id == shape) && !matches!(c.to, Edge(id, _) if id == shape));
-        if self.cons.aligns.len() + self.cons.on_lines.len() + self.cons.tangents.len() + self.cons.distances.len() != n0 {
+        self.doc.cons.aligns.retain(|al| !matches!(al.a, Edge(id, _) if id == shape) && !matches!(al.b, Edge(id, _) if id == shape));
+        self.doc.cons.on_lines.retain(|ol| !matches!(ol.line, Edge(id, _) if id == shape));
+        self.doc.cons.tangents.retain(|tg| !matches!(tg.line, Edge(id, _) if id == shape));
+        self.doc.cons.distances.retain(|c| !matches!(c.from, Edge(id, _) if id == shape) && !matches!(c.to, Edge(id, _) if id == shape));
+        if self.doc.cons.aligns.len() + self.doc.cons.on_lines.len() + self.doc.cons.tangents.len() + self.doc.cons.distances.len() != n0 {
             self.status = "Constraint auf der gelöschten Linie entfernt (Rückgängig stellt beides wieder her)".into();
         }
     }
@@ -190,60 +190,60 @@ impl App {
         // texts poured into an outline follow it at once (every frame, so also during a drag)
         self.apply_text_fits();
         // the sides a shape's size constraints hold, for the editor (their handles do nothing)
-        let list = &self.cons.distances;
-        for it in &mut self.shapes {
+        let list = &self.doc.cons.distances;
+        for it in &mut self.doc.shapes {
             it.locked = shape_edit::constraints::locked_sides(it, list);
         }
-        if self.cons.distances.is_empty() && self.cons.aligns.is_empty() && self.cons.on_lines.is_empty() && self.cons.tangents.is_empty() {
+        if self.doc.cons.distances.is_empty() && self.doc.cons.aligns.is_empty() && self.doc.cons.on_lines.is_empty() && self.doc.cons.tangents.is_empty() {
             // nothing to solve (a poured text, if any, was already updated above)
             return;
         }
         // level/upright, point-on-line and tangent constraints whose shapes are gone are forgotten
         {
-            let shapes = &self.shapes;
+            let shapes = &self.doc.shapes;
             let there = |id: u64| id == constraints::PLATE || shapes.iter().any(|s| s.id == id);
-            self.cons.aligns.retain(|al| there(al.a.shape()) && there(al.b.shape()));
-            self.cons.on_lines.retain(|ol| there(ol.point.shape()) && there(ol.line.shape()));
-            self.cons.tangents.retain(|tg| there(tg.line.shape()) && there(tg.round));
+            self.doc.cons.aligns.retain(|al| there(al.a.shape()) && there(al.b.shape()));
+            self.doc.cons.on_lines.retain(|ol| there(ol.point.shape()) && there(ol.line.shape()));
+            self.doc.cons.tangents.retain(|tg| there(tg.line.shape()) && there(tg.round));
         }
-        let before = self.cons.distances.len();
-        let shapes = &self.shapes;
+        let before = self.doc.cons.distances.len();
+        let shapes = &self.doc.shapes;
         let there = |id: u64| id == constraints::PLATE || shapes.iter().any(|s| s.id == id);
-        self.cons.distances.retain(|c| there(c.from.shape()) && there(c.to.shape()));
-        if self.cons.distances.len() != before {
+        self.doc.cons.distances.retain(|c| there(c.from.shape()) && there(c.to.shape()));
+        if self.doc.cons.distances.len() != before {
             self.status = "Abstand entfernt: eine der Formen gibt es nicht mehr".into();
         }
         // a line↔line distance only holds while the two lines are parallel. When an edit (or an
         // undo/redo) leaves them no longer parallel, the constraint can no longer be measured, so it
         // is dropped. Because `distances` is part of the undo snapshot, a following undo brings the
         // lines back parallel AND restores this constraint (the removal is part of the undo).
-        let before_parallel = self.cons.distances.len();
+        let before_parallel = self.doc.cons.distances.len();
         let items = self.with_plate();
-        self.cons.distances.retain(|c| c.measure(&items).is_some());
-        if self.cons.distances.len() != before_parallel {
+        self.doc.cons.distances.retain(|c| c.measure(&items).is_some());
+        if self.doc.cons.distances.len() != before_parallel {
             self.status = "Abstand entfernt: die beiden Linien sind nicht mehr parallel (Rückgängig stellt beides wieder her)".into();
         }
-        let vars = &self.vars_resolved;
+        let vars = &self.doc.vars_resolved;
         let value = |e: &str| calc::eval(e, vars).ok().filter(|v| *v > 0.0);
         // the plate takes part for a moment, as the last item
-        self.shapes.push(constraints::plate_item(self.job.width, self.job.height));
-        self.cons.solve(&mut self.shapes, &value);
-        self.shapes.pop();
+        self.doc.shapes.push(constraints::plate_item(self.doc.job.width, self.doc.job.height));
+        self.doc.cons.solve(&mut self.doc.shapes, &value);
+        self.doc.shapes.pop();
         // keeping the solved shapes for display is all this does — it never asks for a recompute.
         // The command that caused the change already bumped the history revision, which is the one
         // trigger; a live drag updates the shapes here and recomputes once, on the command at its end.
         // distances that can't hold together are drawn red; say so once when it starts
         let items = self.with_plate();
-        let off = self.cons.distances.iter().filter(|c| calc::eval(&c.expr, &self.vars_resolved).ok().is_some_and(|w| constraints::shortfall(c, &items, w).is_some_and(|s| s > 1e-6 * w.abs().max(1.0)))).count();
+        let off = self.doc.cons.distances.iter().filter(|c| calc::eval(&c.expr, &self.doc.vars_resolved).ok().is_some_and(|w| constraints::shortfall(c, &items, w).is_some_and(|s| s > 1e-6 * w.abs().max(1.0)))).count();
         if off > 0 && off != self.distance_conflicts {
             self.status = format!("{off} Abstand/Abstände widersprechen sich und lassen sich nicht alle einhalten (rot markiert): einen davon ändern oder löschen");
         }
         self.distance_conflicts = off;
         // a dimension line is kept relative to what it measures from the moment it is in the list,
         // so it goes along when the shapes move
-        if self.cons.distances.iter().any(|c| c.offset.is_none()) {
+        if self.doc.cons.distances.iter().any(|c| c.offset.is_none()) {
             let items = self.with_plate();
-            for c in &mut self.cons.distances {
+            for c in &mut self.doc.cons.distances {
                 if c.offset.is_none() {
                     if let Some(m) = c.measure(&items) {
                         let p = c.place;
@@ -355,7 +355,7 @@ impl App {
     fn take_distance(&mut self) -> Result<(), String> {
         let Some(e) = &self.distance_edit else { return Ok(()) };
         let text = e.text.trim().trim_end_matches('=').trim().to_string();
-        let v = calc::eval(&text, &self.vars_resolved).map_err(|er| crate::lang::calc_message(&er))?;
+        let v = calc::eval(&text, &self.doc.vars_resolved).map_err(|er| crate::lang::calc_message(&er))?;
         if v <= 0.0 {
             return Err(t!("muss größer als 0 sein"));
         }
@@ -363,14 +363,14 @@ impl App {
         let mut c = e.draft;
         c.expr = text;
         match e.index {
-            Some(i) if i < self.cons.distances.len() => self.cons.distances[i] = c,
+            Some(i) if i < self.doc.cons.distances.len() => self.doc.cons.distances[i] = c,
             _ => {
                 // the same two ends measured the same way are one constraint (two values would
                 // fight each other): the new value replaces the old
                 let same = |o: &Distance| o.axis == c.axis && ((o.from == c.from && o.to == c.to) || (o.from == c.to && o.to == c.from));
-                match self.cons.distances.iter().position(same) {
-                    Some(i) => self.cons.distances[i] = Distance { from: self.cons.distances[i].from, to: self.cons.distances[i].to, ..c },
-                    None => self.cons.distances.push(c),
+                match self.doc.cons.distances.iter().position(same) {
+                    Some(i) => self.doc.cons.distances[i] = Distance { from: self.doc.cons.distances[i].from, to: self.doc.cons.distances[i].to, ..c },
+                    None => self.doc.cons.distances.push(c),
                 }
             }
         }
@@ -415,13 +415,13 @@ impl App {
                     // a quick click chooses the constraint (Entf deletes it); a size that is no
                     // constraint has nothing to choose
                     let is_constraint = match lp.target {
-                        LabelTarget::Distance(i) => i < self.cons.distances.len(),
-                        LabelTarget::Align(i) => i < self.cons.aligns.len(),
-                        LabelTarget::OnLine(i) => i < self.cons.on_lines.len(),
-                        LabelTarget::Tangent(i) => i < self.cons.tangents.len(),
-                        LabelTarget::TextFit(i) => i < self.cons.text_fits.len(),
-                        LabelTarget::Offset(i) => i < self.cons.offsets.len(),
-                        LabelTarget::ShapeDim(id, dim) => self.shapes.iter().any(|s| s.id == id && s.bound.iter().any(|(d, _)| *d == dim)),
+                        LabelTarget::Distance(i) => i < self.doc.cons.distances.len(),
+                        LabelTarget::Align(i) => i < self.doc.cons.aligns.len(),
+                        LabelTarget::OnLine(i) => i < self.doc.cons.on_lines.len(),
+                        LabelTarget::Tangent(i) => i < self.doc.cons.tangents.len(),
+                        LabelTarget::TextFit(i) => i < self.doc.cons.text_fits.len(),
+                        LabelTarget::Offset(i) => i < self.doc.cons.offsets.len(),
+                        LabelTarget::ShapeDim(id, dim) => self.doc.shapes.iter().any(|s| s.id == id && s.bound.iter().any(|(d, _)| *d == dim)),
                         LabelTarget::Corner(..) => true,
                     };
                     if is_constraint {
@@ -440,7 +440,7 @@ impl App {
                     let (now_mm, then_mm) = (self.to_mm(p), self.to_mm(lp.last));
                     let delta = [now_mm[0] - then_mm[0], now_mm[1] - then_mm[1]];
                     let items = self.with_plate();
-                    if let Some(c) = self.cons.distances.get_mut(i) {
+                    if let Some(c) = self.doc.cons.distances.get_mut(i) {
                         if let Some(m) = c.measure(&items) {
                             let now = c.place_world(&m);
                             c.set_place_world(&m, [now[0] + delta[0], now[1] + delta[1]]);
@@ -487,7 +487,7 @@ impl App {
                 self.distance_lines.iter().find(|(_, [a, b])| distance_to_segment(p, *a, *b) <= LINE_GRAB_PX).map(|(i, _)| *i)
             })
         };
-        let shapes = &self.shapes;
+        let shapes = &self.doc.shapes;
         // a decoration drawn out of the shape's own centre (a radius line, `outward == [0,0]`) ends
         // on the move handle, so grabbing along it would fight dragging the shape — those grab only
         // on their number. A diameter/width line sits beside the shape and stays line-grabbable.
@@ -531,31 +531,31 @@ impl App {
         }
         // right-click on a symbol deletes the constraint
         if let (true, Some(i)) = (right, hover.and_then(over_align)) {
-            if i < self.cons.aligns.len() {
-                self.cons.aligns.remove(i);
+            if i < self.doc.cons.aligns.len() {
+                self.doc.cons.aligns.remove(i);
                 self.selected_constraint = None;
                 self.status = "Waagrecht/Senkrecht gelöscht".into();
             }
             return true;
         }
         if let (true, Some(i)) = (right, hover.and_then(over_on_line)) {
-            if i < self.cons.on_lines.len() {
-                self.cons.on_lines.remove(i);
+            if i < self.doc.cons.on_lines.len() {
+                self.doc.cons.on_lines.remove(i);
                 self.selected_constraint = None;
                 self.status = "Punkt auf Linie gelöscht".into();
             }
             return true;
         }
         if let (true, Some(i)) = (right, hover.and_then(over_tangent)) {
-            if i < self.cons.tangents.len() {
-                self.cons.tangents.remove(i);
+            if i < self.doc.cons.tangents.len() {
+                self.doc.cons.tangents.remove(i);
                 self.selected_constraint = None;
                 self.status = "Tangente gelöscht".into();
             }
             return true;
         }
         if let (true, Some(i)) = (right, hover.and_then(over_text_fit)) {
-            if let Some(f) = self.cons.text_fits.get(i) {
+            if let Some(f) = self.doc.cons.text_fits.get(i) {
                 self.release_text_fit(f.text);
                 self.selected_constraint = None;
             }
@@ -567,8 +567,8 @@ impl App {
             return true;
         }
         if let (true, Some(i)) = (right, hover.and_then(over_distance)) {
-            if i < self.cons.distances.len() {
-                self.cons.distances.remove(i);
+            if i < self.doc.cons.distances.len() {
+                self.doc.cons.distances.remove(i);
                 self.status = "Abstand gelöscht".into();
             }
             return true;
@@ -617,15 +617,15 @@ impl App {
         let same = |c: &Distance| {
             c.from.shape() == id && c.to.shape() == id && c.axis == pair.2 && matches!((c.from, c.to), (Anchor::Point(_, a), Anchor::Point(_, b)) if (a == pair.0 && b == pair.1) || (a == pair.1 && b == pair.0))
         };
-        if let Some(c) = self.cons.distances.iter_mut().find(|c| same(c)) {
+        if let Some(c) = self.doc.cons.distances.iter_mut().find(|c| same(c)) {
             c.expr = expr;
             return;
         }
-        let Some((lo, hi)) = self.shapes.iter().find(|s| s.id == id).and_then(|s| s.shape.bounds()) else { return };
+        let Some((lo, hi)) = self.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.shape.bounds()) else { return };
         // the dimension line goes a little outside the shape: under it for a width, left of it for a height
         let gap = 16.0 / self.zoom as f64;
         let place = if pair.2 == Axis::Horizontal { [(lo[0] + hi[0]) / 2.0, lo[1] - gap] } else { [lo[0] - gap, (lo[1] + hi[1]) / 2.0] };
-        self.cons.distances.push(Distance { from: Anchor::Point(id, pair.0), to: Anchor::Point(id, pair.1), axis: pair.2, expr, place, offset: None });
+        self.doc.cons.distances.push(Distance { from: Anchor::Point(id, pair.0), to: Anchor::Point(id, pair.1), axis: pair.2, expr, place, offset: None });
     }
 
     /// Entf with a constraint chosen: it goes. A distance just leaves the list; a length set on an
@@ -634,30 +634,30 @@ impl App {
     pub(super) fn delete_selected_constraint(&mut self) -> bool {
         let Some(target) = self.selected_constraint.take() else { return false };
         match target {
-            LabelTarget::Distance(i) if i < self.cons.distances.len() => {
-                self.cons.distances.remove(i);
+            LabelTarget::Distance(i) if i < self.doc.cons.distances.len() => {
+                self.doc.cons.distances.remove(i);
                 self.status = "Abstand gelöscht".into();
             }
             LabelTarget::ShapeDim(id, dim) => {
-                if let Some(it) = self.shapes.iter_mut().find(|s| s.id == id) {
+                if let Some(it) = self.doc.shapes.iter_mut().find(|s| s.id == id) {
                     it.bound.retain(|(d, _)| *d != dim);
                 }
                 self.status = "Längen-Constraint gelöscht: der Wert bleibt, wie er ist".into();
             }
-            LabelTarget::Align(i) if i < self.cons.aligns.len() => {
-                self.cons.aligns.remove(i);
+            LabelTarget::Align(i) if i < self.doc.cons.aligns.len() => {
+                self.doc.cons.aligns.remove(i);
                 self.status = "Waagrecht/Senkrecht gelöscht: die Linie bleibt, wie sie ist".into();
             }
-            LabelTarget::OnLine(i) if i < self.cons.on_lines.len() => {
-                self.cons.on_lines.remove(i);
+            LabelTarget::OnLine(i) if i < self.doc.cons.on_lines.len() => {
+                self.doc.cons.on_lines.remove(i);
                 self.status = "Punkt auf Linie gelöscht: die Form bleibt, wo sie ist".into();
             }
-            LabelTarget::Tangent(i) if i < self.cons.tangents.len() => {
-                self.cons.tangents.remove(i);
+            LabelTarget::Tangent(i) if i < self.doc.cons.tangents.len() => {
+                self.doc.cons.tangents.remove(i);
                 self.status = "Tangente gelöscht: die Formen bleiben, wo sie sind".into();
             }
             LabelTarget::TextFit(i) => {
-                if let Some(f) = self.cons.text_fits.get(i) {
+                if let Some(f) = self.doc.cons.text_fits.get(i) {
                     self.release_text_fit(f.text);
                 }
                 self.status = "Envelope gelöst: Text und Form sind wieder für sich".into();
@@ -685,7 +685,7 @@ impl App {
     fn open_label_target(&mut self, target: LabelTarget) {
         match target {
             LabelTarget::Distance(i) => {
-                if let Some(c) = self.cons.distances.get(i).cloned() {
+                if let Some(c) = self.doc.cons.distances.get(i).cloned() {
                     self.distance_edit = Some(DistanceEdit::new(Some(i), c.clone(), c.expr));
                     self.status = "Abstand ändern · Enter übernimmt · Esc bricht ab".into();
                 }
@@ -745,14 +745,14 @@ impl App {
         self.distance_labels.clear();
         self.distance_lines.clear();
         let mode_on = self.dim_mode.is_some();
-        if self.cons.distances.is_empty() && !mode_on {
+        if self.doc.cons.distances.is_empty() && !mode_on {
             return;
         }
         let items = self.with_plate();
         {
             let mut labels = Vec::new();
             let mut lines = Vec::new();
-            for (i, c) in self.cons.distances.iter().enumerate() {
+            for (i, c) in self.doc.cons.distances.iter().enumerate() {
                 let view = if mode_on { ConstraintView::Full } else { c.view(self.show_dims, &self.edit.selection) };
                 if view == ConstraintView::Hidden {
                     continue;
@@ -769,7 +769,7 @@ impl App {
                 let slim = view == ConstraintView::Slim;
                 let v = fmt(m.d.abs());
                 // a distance the others prevent is red, with the wanted and the real value
-                let wanted = calc::eval(&c.expr, &self.vars_resolved).ok();
+                let wanted = calc::eval(&c.expr, &self.doc.vars_resolved).ok();
                 let off = wanted.is_some_and(|w| (m.d.abs() - w).abs() > 1e-6 * w.abs().max(1.0));
                 let text = match (off, wanted) {
                     (true, Some(w)) => format!("{} ≠ {v} mm", fmt(w)),
@@ -885,8 +885,8 @@ impl App {
         // the shape sizes, the fillet radii and the construction lines
         let tab = std::mem::take(&mut self.distance_tab);
         let names = self.var_names();
-        let value = |n: &str| self.vars_resolved.value(n).ok();
-        let lookup = self.vars_resolved.clone();
+        let value = |n: &str| self.doc.vars_resolved.value(n).ok();
+        let lookup = self.doc.vars_resolved.clone();
         let (outcome, rect) = super::input::edit_number_field(ctx, id, at, &mut e.text, &mut e.input, &names, &value, &lookup, super::input::Accepts::Positive, tab, e.error.is_some());
         e.rect = rect;
         self.distance_edit = Some(e);

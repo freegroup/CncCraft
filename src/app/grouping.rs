@@ -14,7 +14,7 @@ impl App {
         }
         let before = self.snapshot();
         let (ids, group) = (self.edit.selection.clone(), self.new_id());
-        if group_items(&mut self.shapes, &ids, group) {
+        if group_items(&mut self.doc.shapes, &ids, group) {
             self.push_undo_from(before);
         }
     }
@@ -31,8 +31,8 @@ impl App {
         // a pattern group is freed specially: the children become independent shapes, each gets the
         // source's toolpaths copied onto it, and the pattern record goes away
         let pattern_group = ids.iter().find_map(|id| {
-            let item = self.shapes.iter().find(|s| s.id == *id)?;
-            self.patterns.iter().find(|p| item.groups.last() == Some(&p.group)).map(|p| p.group)
+            let item = self.doc.shapes.iter().find(|s| s.id == *id)?;
+            self.doc.patterns.iter().find(|p| item.groups.last() == Some(&p.group)).map(|p| p.group)
         });
         if let Some(group) = pattern_group {
             self.unlink_pattern(group);
@@ -41,7 +41,7 @@ impl App {
             self.status = t!("Muster aufgelöst: die Kopien stehen jetzt für sich");
             return;
         }
-        if ungroup_items(&mut self.shapes, ids) {
+        if ungroup_items(&mut self.doc.shapes, ids) {
             self.push_undo_from(before);
         } else {
             self.status = "Die Auswahl enthält keine Gruppe".into();
@@ -50,12 +50,12 @@ impl App {
 
     /// Whether the selection is two or more things (a whole group counts as one).
     pub(super) fn selection_can_group(&self) -> bool {
-        shape_edit::can_group(&self.shapes, &self.edit.selection)
+        shape_edit::can_group(&self.doc.shapes, &self.edit.selection)
     }
 
     /// Whether anything selected is in a group.
     pub(super) fn selection_has_group(&self) -> bool {
-        self.shapes.iter().any(|s| !s.groups.is_empty() && self.edit.selection.contains(&s.id))
+        self.doc.shapes.iter().any(|s| !s.groups.is_empty() && self.edit.selection.contains(&s.id))
     }
 
     /// Copies get groups of their own: every group the copied shapes are in is made anew (inner and

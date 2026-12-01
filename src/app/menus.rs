@@ -114,7 +114,7 @@ impl App {
         }
         ui.separator();
         if ui.button(t!("Werkstück einrichten…")).clicked() {
-            self.job_dialog = Some((self.job.clone(), false));
+            self.job_dialog = Some((self.doc.job.clone(), false));
             ui.close_menu();
         }
     }

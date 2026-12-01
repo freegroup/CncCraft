@@ -119,7 +119,7 @@ impl App {
 
     /// Zoom the drawing so the selection fills it.
     fn zoom_to_selection(&mut self) {
-        let Some((lo, hi)) = selection_bounds(&self.shapes, &self.edit.selection) else {
+        let Some((lo, hi)) = selection_bounds(&self.doc.shapes, &self.edit.selection) else {
             self.run(Action::FitView);
             return;
         };
@@ -159,10 +159,10 @@ impl App {
                 if let Some(p) = self.mouse_mm {
                     text.push_str(&format!("X[{:.4} mm] | Y[{:.4} mm]", p[0], p[1]));
                 }
-                if let Some((lo, hi)) = selection_bounds(&self.shapes, &self.edit.selection) {
+                if let Some((lo, hi)) = selection_bounds(&self.doc.shapes, &self.edit.selection) {
                     text.push_str(&format!("   W[{:.3} mm] | H[{:.3} mm]", hi[0] - lo[0], hi[1] - lo[1]));
                 }
-                text.push_str(&format!(" | {}", self.layers.name(self.layers.active)));
+                text.push_str(&format!(" | {}", self.doc.layers.name(self.doc.layers.active)));
                 ui.label(egui::RichText::new(text).monospace().size(12.0).color(ink()));
             });
         });

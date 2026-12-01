@@ -11,7 +11,7 @@ impl App {
     /// The open polyline with an end at `p`: its index and which end.
     fn open_end_at(&self, p: Pt) -> Option<(usize, shape_edit::vector::connect::End)> {
         let tol = self.pick_tolerance() / 4.0;
-        self.shapes.iter().enumerate().rev().filter(|(_, s)| !s.hidden && !s.frozen).find_map(|(i, s)| match &s.shape {
+        self.doc.shapes.iter().enumerate().rev().filter(|(_, s)| !s.hidden && !s.frozen).find_map(|(i, s)| match &s.shape {
             Shape::Path(path) => end_at(path, p, tol).map(|e| (i, e)),
             _ => None,
         })
@@ -33,15 +33,15 @@ impl App {
         self.push_undo();
         match (self.open_end_at(from), self.open_end_at(p)) {
             (Some((i, end)), _) => {
-                let Shape::Path(path) = &self.shapes[i].shape else { return };
+                let Shape::Path(path) = &self.doc.shapes[i].shape else { return };
                 let grown = extend(path, end, p, tol);
                 let closed = grown.closed;
-                self.shapes[i].shape = Shape::Path(grown);
+                self.doc.shapes[i].shape = Shape::Path(grown);
                 self.status = if closed { t!("Linienzug geschlossen") } else { t!("Linienzug verlängert") };
             }
             (None, Some((i, end))) => {
-                let Shape::Path(path) = &self.shapes[i].shape else { return };
-                self.shapes[i].shape = Shape::Path(extend(path, end, from, tol));
+                let Shape::Path(path) = &self.doc.shapes[i].shape else { return };
+                self.doc.shapes[i].shape = Shape::Path(extend(path, end, from, tol));
                 self.status = t!("Linienzug verlängert");
             }
             (None, None) => {

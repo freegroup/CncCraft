@@ -30,7 +30,7 @@ impl App {
                         ui.allocate_ui_with_layout(egui::vec2(110.0, 22.0), egui::Layout::left_to_right(egui::Align::Center), |ui| ui.label(RichText::new(name).monospace().color(ink())));
                         ui.label(RichText::new(what.get()).color(muted()));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let value = self.vars_resolved.value(name).map_or_else(|_| "–".into(), fmt);
+                            let value = self.doc.vars_resolved.value(name).map_or_else(|_| "–".into(), fmt);
                             value_chip(ui, &value, chip, ink());
                         });
                     });
@@ -38,22 +38,22 @@ impl App {
             });
 
             dialog_group(ui, &t!("Eigene Variablen"), |ui| {
-                if self.vars.list.is_empty() {
+                if self.doc.vars.list.is_empty() {
                     ui.label(RichText::new(t!("Noch keine Variable. Mit „Neue Variable“ legst du eine an.")).color(muted()));
                 }
                 // the names the document knows the variables by (reset after loading a file)
-                if self.vars_committed.len() != self.vars.list.len() {
-                    self.vars_committed = self.vars.list.iter().map(|v| v.name.clone()).collect();
+                if self.vars_committed.len() != self.doc.vars.list.len() {
+                    self.vars_committed = self.doc.vars.list.iter().map(|v| v.name.clone()).collect();
                 }
                 let mut remove = None;
-                for i in 0..self.vars.list.len() {
-                    let dup = self.vars.list.iter().filter(|v| v.name == self.vars.list[i].name).count() > 1;
-                    let problem = name_problem(&self.vars.list[i].name, dup);
-                    let error = self.vars_resolved.error(&self.vars.list[i].name).map(|e| crate::lang::calc_message(e));
-                    let value = self.vars_resolved.value(&self.vars.list[i].name).map_or_else(|_| "–".into(), fmt);
+                for i in 0..self.doc.vars.list.len() {
+                    let dup = self.doc.vars.list.iter().filter(|v| v.name == self.doc.vars.list[i].name).count() > 1;
+                    let problem = name_problem(&self.doc.vars.list[i].name, dup);
+                    let error = self.doc.vars_resolved.error(&self.doc.vars.list[i].name).map(|e| crate::lang::calc_message(e));
+                    let value = self.doc.vars_resolved.value(&self.doc.vars.list[i].name).map_or_else(|_| "–".into(), fmt);
                     let mut renamed = false;
-                    let comment = self.vars.list[i].comment.clone();
-                    let v = &mut self.vars.list[i];
+                    let comment = self.doc.vars.list[i].comment.clone();
+                    let v = &mut self.doc.vars.list[i];
                     ui.horizontal(|ui| {
                         // visible field outlines on the white card
                         ui.visuals_mut().extreme_bg_color = crate::theme::field_bg();
@@ -78,8 +78,8 @@ impl App {
                     });
                     // a valid new name is passed on to everything that used the old one
                     if renamed {
-                        let new = self.vars.list[i].name.clone();
-                        let dup = self.vars.list.iter().filter(|v| v.name == new).count() > 1;
+                        let new = self.doc.vars.list[i].name.clone();
+                        let dup = self.doc.vars.list.iter().filter(|v| v.name == new).count() > 1;
                         let old = self.vars_committed[i].clone();
                         if name_problem(&new, dup).is_none() && new != old {
                             self.var_events.push(VarEvent::Renamed { from: old, to: new.clone() });
@@ -98,7 +98,7 @@ impl App {
                     }
                 }
                 if let Some(i) = remove {
-                    self.vars.list.remove(i);
+                    self.doc.vars.list.remove(i);
                     self.var_events.push(VarEvent::Removed(self.vars_committed.remove(i)));
                     edited = true;
                 }

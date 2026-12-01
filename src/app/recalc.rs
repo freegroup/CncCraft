@@ -149,19 +149,19 @@ impl App {
         // a toolpath whose shapes are all gone goes too — but an offset ghost counts as there while
         // its relation lives: the ghost is not stored and is rebuilt from its source every frame, so
         // right after loading it is missing for a moment, and a cut-out on it was deleted then
-        let ghosts: Vec<u64> = self.cons.offsets.iter().map(|o| o.ghost).collect();
-        self.toolpaths.retain(|tp| tp.shape_ids.iter().any(|sid| ghosts.contains(sid) || self.shapes.iter().any(|s| s.id == *sid)));
-        self.image_textures.retain(|&lid, _| self.shapes.iter().any(|s| matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == lid)));
+        let ghosts: Vec<u64> = self.doc.cons.offsets.iter().map(|o| o.ghost).collect();
+        self.doc.toolpaths.retain(|tp| tp.shape_ids.iter().any(|sid| ghosts.contains(sid) || self.doc.shapes.iter().any(|s| s.id == *sid)));
+        self.image_textures.retain(|&lid, _| self.doc.shapes.iter().any(|s| matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == lid)));
         self.sim = None;
         if self.egui_ctx.is_some() {
             self.undo.touch();
             return;
         }
-        let job = self.job.clone();
-        let shapes = self.shapes.clone();
-        for tp in &mut self.toolpaths {
+        let job = self.doc.job.clone();
+        let shapes = self.doc.shapes.clone();
+        for tp in &mut self.doc.toolpaths {
             let orig = tp.shape_ids.clone();
-            tp.shape_ids = Self::toolpath_ids_with_children(&orig, &self.patterns, &shapes);
+            tp.shape_ids = Self::toolpath_ids_with_children(&orig, &self.doc.patterns, &shapes);
             tp.compute(&job, &shapes);
             tp.shape_ids = orig;
         }
@@ -175,13 +175,13 @@ impl App {
         tp.moves.clear();
         tp.warning = None;
         let i = match index {
-            Some(i) if i < self.toolpaths.len() => {
-                self.toolpaths[i] = tp;
+            Some(i) if i < self.doc.toolpaths.len() => {
+                self.doc.toolpaths[i] = tp;
                 i
             }
             _ => {
-                self.toolpaths.push(tp);
-                self.toolpaths.len() - 1
+                self.doc.toolpaths.push(tp);
+                self.doc.toolpaths.len() - 1
             }
         };
         self.sim = None;
@@ -202,12 +202,12 @@ impl App {
     /// Whether the document differs from the one last published in anything the moves depend on,
     /// however it came about: constraints move shapes without a command recording it.
     fn document_drifted(&self) -> bool {
-        let Some((job, shapes, keys)) = &self.recalc.published else { return !self.toolpaths.is_empty() };
-        *job != self.job
-            || shapes.len() != self.shapes.len()
-            || shapes.iter().zip(&self.shapes).any(|(a, b)| a.id != b.id || !same_outlines(a, b))
-            || keys.len() != self.toolpaths.len()
-            || keys.iter().zip(&self.toolpaths).any(|(k, tp)| *k != compute_key(tp))
+        let Some((job, shapes, keys)) = &self.recalc.published else { return !self.doc.toolpaths.is_empty() };
+        *job != self.doc.job
+            || shapes.len() != self.doc.shapes.len()
+            || shapes.iter().zip(&self.doc.shapes).any(|(a, b)| a.id != b.id || !same_outlines(a, b))
+            || keys.len() != self.doc.toolpaths.len()
+            || keys.iter().zip(&self.doc.toolpaths).any(|(k, tp)| *k != compute_key(tp))
     }
 
     /// Apply everything that follows from the document, so it is complete: variables, constraints,
@@ -220,12 +220,12 @@ impl App {
         let moved = |id: u64| {
             let find = |list: &[Item]| list.iter().position(|s| s.id == id);
             let Some((_, old, _)) = &self.recalc.published else { return true };
-            match (find(old), find(&self.shapes)) {
-                (Some(i), Some(k)) => !same_outlines(&old[i], &self.shapes[k]),
+            match (find(old), find(&self.doc.shapes)) {
+                (Some(i), Some(k)) => !same_outlines(&old[i], &self.doc.shapes[k]),
                 (before, now) => before.is_some() != now.is_some(),
             }
         };
-        if self.patterns.iter().any(|p| moved(p.source)) {
+        if self.doc.patterns.iter().any(|p| moved(p.source)) {
             self.sync_patterns();
         }
     }
@@ -246,7 +246,7 @@ impl App {
         self.settle_document();
         let revision = self.undo.revision();
         self.recalc.seen_revision = revision;
-        self.recalc.published = Some((self.job.clone(), self.shapes.clone(), self.toolpaths.iter().map(compute_key).collect()));
+        self.recalc.published = Some((self.doc.job.clone(), self.doc.shapes.clone(), self.doc.toolpaths.iter().map(compute_key).collect()));
         if self.recalc.tx.is_none() {
             let (tx, events) = mpsc::channel();
             let (answers, rx) = mpsc::channel();
@@ -257,12 +257,12 @@ impl App {
         // compute copies cut the source and all its pattern children; the stored toolpaths keep the
         // source only, so the list and the selection stay unchanged
         let toolpaths = self
-            .toolpaths
+            .doc.toolpaths
             .iter()
             .map(|tp| (self.with_pattern_children(tp.without_moves()), compute_key(tp), self.tp_layer_color(tp)))
             .collect();
         self.recalc.sent += 1;
-        let snap = Snapshot { seq: self.recalc.sent, job: self.job.clone(), shapes: self.shapes.clone(), toolpaths };
+        let snap = Snapshot { seq: self.recalc.sent, job: self.doc.job.clone(), shapes: self.doc.shapes.clone(), toolpaths };
         trace_compute(|| format!("event #{} published (history revision {revision})", snap.seq));
         if let Some(tx) = &self.recalc.tx {
             let _ = tx.send(snap);
@@ -282,7 +282,7 @@ impl App {
         self.recalc.done = outcome.seq;
         let mut changed = false;
         let mut bands = HashMap::new();
-        for tp in &mut self.toolpaths {
+        for tp in &mut self.doc.toolpaths {
             let key = compute_key(tp);
             let Some((moves, warning, band)) = outcome.paths.get(&key) else { continue };
             if tp.moves != *moves || tp.warning != *warning {
@@ -305,7 +305,7 @@ impl App {
         trace_compute(|| format!("outcome #{} taken (moves changed: {changed}, still busy: {})", outcome.seq, self.recalc.busy()));
         if !self.recalc.busy() {
             if let Some(i) = self.recalc.announce.take() {
-                if let Some(tp) = self.toolpaths.get(i) {
+                if let Some(tp) = self.doc.toolpaths.get(i) {
                     let st = tp.stats();
                     self.status = format!("{} berechnet: {} Bewegungen, ca. {}", tp.name, tp.moves.len(), fmt_time(st.minutes));
                 }
@@ -320,7 +320,7 @@ impl App {
     /// the screen here; working them out is the recalculation service's job.
     pub(super) fn draw_toolpath_bands(&self, painter: &egui::Painter) {
         for i in self.preview_indices() {
-            let Some((tris, col)) = self.toolpaths.get(i).and_then(|tp| self.recalc.bands.get(&compute_key(tp))) else { continue };
+            let Some((tris, col)) = self.doc.toolpaths.get(i).and_then(|tp| self.recalc.bands.get(&compute_key(tp))) else { continue };
             let mut mesh = egui::epaint::Mesh::default();
             for tri in tris {
                 let base = mesh.vertices.len() as u32;

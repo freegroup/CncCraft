@@ -98,14 +98,14 @@ impl App {
     fn vector_at(&self, p: Pt) -> Option<usize> {
         use shape_edit::Editable;
         let tol = self.pick_tolerance();
-        (0..self.shapes.len()).rev().find(|&i| self.shapes[i].hit(p, tol))
+        (0..self.doc.shapes.len()).rev().find(|&i| self.doc.shapes[i].hit(p, tol))
     }
 
     /// The nearest segment of any visible shape to `p`.
     pub(super) fn segment_at(&self, p: Pt) -> Option<SegHit> {
         let tol = self.pick_tolerance();
         let mut best: Option<SegHit> = None;
-        for (si, item) in self.shapes.iter().enumerate().rev() {
+        for (si, item) in self.doc.shapes.iter().enumerate().rev() {
             if item.hidden || item.frozen {
                 continue;
             }
@@ -128,7 +128,7 @@ impl App {
     fn corner_at(&self, p: Pt) -> Option<CornerHit> {
         let tol = self.pick_tolerance();
         let mut best: Option<(f64, CornerHit)> = None;
-        for (index, item) in self.shapes.iter().enumerate().rev() {
+        for (index, item) in self.doc.shapes.iter().enumerate().rev() {
             if item.hidden || item.frozen {
                 continue;
             }
@@ -167,10 +167,10 @@ impl App {
         };
         self.push_undo();
         let sel = std::mem::take(&mut self.edit.selection);
-        self.shapes.retain(|s| !sel.contains(&s.id));
+        self.doc.shapes.retain(|s| !sel.contains(&s.id));
         let id = self.add_shape(result);
         self.edit.selection = vec![id];
-        self.edit.retain_existing(&self.shapes);
+        self.edit.retain_existing(&self.doc.shapes);
         self.status = done;
     }
 
@@ -200,8 +200,8 @@ impl App {
             self.status = t!("Hier ist keine Ecke: eine Ecke eines Linienzugs, Rechtecks oder Polygons anklicken");
             return;
         };
-        let id = self.shapes[hit.index].id;
-        let paths = corner_paths(&self.shapes[hit.index].shape).unwrap_or_default();
+        let id = self.doc.shapes[hit.index].id;
+        let paths = corner_paths(&self.doc.shapes[hit.index].shape).unwrap_or_default();
         let existing = paths.get(hit.path).and_then(|p| p.corner(hit.node)).cloned();
         if let Some(c) = &existing {
             if c.kind == kind {
@@ -233,7 +233,7 @@ impl App {
     /// The form's radius: its value, and the formula when it is one.
     fn radius_value(&self) -> Result<(f64, Option<String>), String> {
         let text = self.vops.radius_text.trim().to_string();
-        let value = shape_edit::calc::eval(&text, &self.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
+        let value = shape_edit::calc::eval(&text, &self.doc.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
         if value <= 0.0 {
             return Err(t!("Der Radius muss größer als 0 sein"));
         }
@@ -244,7 +244,7 @@ impl App {
     /// Change corner `node` of path `path` of shape `index` (a rectangle or polygon becomes a curve
     /// for it); `None` takes the change away.
     fn set_corner(&mut self, index: usize, path: usize, node: usize, corner: Option<(CornerKind, f64, Option<String>)>) {
-        let item = &mut self.shapes[index];
+        let item = &mut self.doc.shapes[index];
         let Some(mut paths) = corner_paths(&item.shape) else { return };
         let Some(p) = paths.get_mut(path) else { return };
         p.set_corner(node, corner);
@@ -259,8 +259,8 @@ impl App {
     /// The picked corner, if it is still there: its shape's index and the corner.
     fn picked_corner(&self) -> Option<(usize, usize, usize, shape_edit::Corner)> {
         let (id, path, node) = self.vops.picked?;
-        let index = self.shapes.iter().position(|s| s.id == id)?;
-        let c = corner_paths(&self.shapes[index].shape)?.get(path)?.corner(node)?.clone();
+        let index = self.doc.shapes.iter().position(|s| s.id == id)?;
+        let c = corner_paths(&self.doc.shapes[index].shape)?.get(path)?.corner(node)?.clone();
         Some((index, path, node, c))
     }
 
@@ -315,7 +315,7 @@ impl App {
         }
         let screen = |p: Pt| self.to_screen(p);
         let outline = |index: usize, colour: Color32| {
-            for c in self.shapes[index].shape.contours() {
+            for c in self.doc.shapes[index].shape.contours() {
                 let mut pts: Vec<Pos2> = c.pts.iter().map(|p| screen(*p)).collect();
                 if c.closed && !pts.is_empty() {
                     pts.push(pts[0]);
@@ -326,7 +326,7 @@ impl App {
         match self.tool {
             DrawTool::Erase => {
                 if let Some(hit) = mouse.and_then(|m| self.segment_at(m)) {
-                    let contours = self.shapes[hit.shape].shape.contours();
+                    let contours = self.doc.shapes[hit.shape].shape.contours();
                     if let Some(c) = contours.first() {
                         let n = c.pts.len();
                         let segs = if c.closed { n } else { n.saturating_sub(1) };
@@ -373,7 +373,7 @@ impl App {
         let selected = self.selected_constraint;
         let zoom = self.zoom as f64;
         let mut labels = Vec::new();
-        for item in self.shapes.iter().filter(|s| !s.hidden) {
+        for item in self.doc.shapes.iter().filter(|s| !s.hidden) {
             let Some(paths) = corner_paths(&item.shape) else { continue };
             for (pi, path) in paths.iter().enumerate() {
                 for c in &path.corners {
@@ -402,8 +402,8 @@ impl App {
 
     /// Open the inline edit field for a fillet radius.
     pub(super) fn open_corner_edit(&mut self, id: u64, pi: usize, ni: usize) {
-        let Some(index) = self.shapes.iter().position(|s| s.id == id) else { return };
-        let Some(paths) = corner_paths(&self.shapes[index].shape) else { return };
+        let Some(index) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
+        let Some(paths) = corner_paths(&self.doc.shapes[index].shape) else { return };
         let Some(c) = paths.get(pi).and_then(|p| p.corner(ni)) else { return };
         let text = c.expr.clone().unwrap_or_else(|| super::fields::fmt(c.radius));
         let rect = self.corner_labels.iter().find(|(i, p, n, _)| *i == id && *p == pi && *n == ni).map(|(_, _, _, r)| *r).unwrap_or(egui::Rect::NOTHING);
@@ -427,8 +427,8 @@ impl App {
         };
         let tab = std::mem::take(&mut self.corner_tab);
         let names = self.var_names();
-        let value = |n: &str| self.vars_resolved.value(n).ok();
-        let lookup = self.vars_resolved.clone();
+        let value = |n: &str| self.doc.vars_resolved.value(n).ok();
+        let lookup = self.doc.vars_resolved.clone();
         // the field sits on the corner's label, which `draw_corners` lays out every frame. Pin it
         // there — never to last frame's text-field rect, whose centre differs from the position we
         // asked for (frame margins), so feeding it back would creep the field sideways frame by frame.
@@ -458,7 +458,7 @@ impl App {
             self.status = t!("Rundung entfernt");
             return;
         }
-        let v = match shape_edit::calc::eval(&text, &self.vars_resolved) {
+        let v = match shape_edit::calc::eval(&text, &self.doc.vars_resolved) {
             Ok(v) => v,
             Err(e) => {
                 ce.error = Some(crate::lang::calc_message(&e));
@@ -466,10 +466,10 @@ impl App {
                 return;
             }
         };
-        let Some(index) = self.shapes.iter().position(|s| s.id == ce.id) else { return };
+        let Some(index) = self.doc.shapes.iter().position(|s| s.id == ce.id) else { return };
         let plain = !shape_edit::calc::is_formula(&text) && shape_edit::calc::names_in(&text).is_empty();
         let expr = (!plain).then_some(text.clone());
-        let kind = corner_paths(&self.shapes[index].shape).and_then(|ps| ps.get(ce.path)?.corner(ce.node).map(|c| c.kind)).unwrap_or(shape_edit::CornerKind::Round);
+        let kind = corner_paths(&self.doc.shapes[index].shape).and_then(|ps| ps.get(ce.path)?.corner(ce.node).map(|c| c.kind)).unwrap_or(shape_edit::CornerKind::Round);
         self.push_undo();
         self.set_corner(index, ce.path, ce.node, Some((kind, v, expr)));
         self.vops.radius_text = text;
@@ -479,14 +479,14 @@ impl App {
 
     /// Move a corner's label offset by a world-space delta.
     pub(super) fn nudge_corner_label(&mut self, id: u64, pi: usize, ni: usize, delta: [f64; 2]) {
-        let Some(index) = self.shapes.iter().position(|s| s.id == id) else { return };
-        let Some(mut paths) = corner_paths(&self.shapes[index].shape) else { return };
+        let Some(index) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
+        let Some(mut paths) = corner_paths(&self.doc.shapes[index].shape) else { return };
         let Some(path) = paths.get_mut(pi) else { return };
         let Some(c) = path.corners.iter_mut().find(|c| c.node == ni) else { return };
         let default = [8.0 / self.zoom as f64, 8.0 / self.zoom as f64];
         let off = c.label_offset.unwrap_or(default);
         c.label_offset = Some([off[0] + delta[0], off[1] + delta[1]]);
-        let item = &mut self.shapes[index];
+        let item = &mut self.doc.shapes[index];
         item.shape = if paths.len() == 1 && !matches!(item.shape, Shape::Compound(_)) {
             Shape::Path(paths.remove(0))
         } else {
@@ -496,7 +496,7 @@ impl App {
 
     /// Set or remove a corner by shape id (used by the constraint system).
     pub(super) fn set_corner_by_id(&mut self, id: u64, pi: usize, ni: usize, corner: Option<(shape_edit::CornerKind, f64, Option<String>)>) {
-        let Some(index) = self.shapes.iter().position(|s| s.id == id) else { return };
+        let Some(index) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
         self.set_corner(index, pi, ni, corner);
     }
 }

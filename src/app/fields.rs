@@ -162,16 +162,16 @@ impl App {
 
     /// Pull a shape's dimension line out or push it in by a pointer movement (screen px).
     pub(super) fn nudge_dim_line(&mut self, id: u64, dim: Dim, delta: Vec2) {
-        let Some(idx) = self.shapes.iter().position(|s| s.id == id) else { return };
-        let Some(line) = self.shapes[idx].shape.decoration().into_iter().find(|l| l.dim == dim) else { return };
+        let Some(idx) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
+        let Some(line) = self.doc.shapes[idx].shape.decoration().into_iter().find(|l| l.dim == dim) else { return };
         let out = self.dim_out(&line);
         if out == Vec2::ZERO {
             return;
         }
         let zoom = self.zoom as f64;
         // never closer than a few px to the shape
-        let px = (Self::dim_extra(&self.shapes[idx], dim) * zoom + delta.dot(out) as f64).max((4.0 - LINE_GAP) as f64);
-        let it = &mut self.shapes[idx];
+        let px = (Self::dim_extra(&self.doc.shapes[idx], dim) * zoom + delta.dot(out) as f64).max((4.0 - LINE_GAP) as f64);
+        let it = &mut self.doc.shapes[idx];
         match it.dim_offsets.iter_mut().find(|(d, _)| *d == dim) {
             Some((_, e)) => *e = px / zoom,
             None => it.dim_offsets.push((dim, px / zoom)),
@@ -227,7 +227,7 @@ impl App {
         }
         let mut labels = Vec::new();
         let mut lines = Vec::new();
-        for it in &self.shapes {
+        for it in &self.doc.shapes {
             let selected = self.edit.selection.contains(&it.id);
             let view = SizeConstraint { shape: it.id }.view(all, &self.edit.selection);
             // the open size fields draw this shape's lines themselves
@@ -236,7 +236,7 @@ impl App {
             }
             for line in it.shape.decoration() {
                 // a size that is a distance constraint is drawn with the constraints
-                if self.cons.distances.iter().any(|c| shape_edit::constraints::size_dim(it, c) == Some(line.dim)) {
+                if self.doc.cons.distances.iter().any(|c| shape_edit::constraints::size_dim(it, c) == Some(line.dim)) {
                     continue;
                 }
                 let bound = it.bound.iter().find(|(d, _)| *d == line.dim).map(|(_, expr)| expr);
@@ -278,7 +278,7 @@ impl App {
     pub(super) fn open_dim_label(&mut self, id: u64, dim: Dim) {
         self.edit.selection = vec![id];
         self.open_dims(id);
-        let at = self.shapes.iter().find(|s| s.id == id).and_then(|s| s.shape.dimensions().iter().position(|(d, _)| *d == dim)).unwrap_or(0);
+        let at = self.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.shape.dimensions().iter().position(|(d, _)| *d == dim)).unwrap_or(0);
         if let Some(d) = &mut self.dims {
             d.input.select = Some(at);
             d.current = at;
@@ -288,14 +288,14 @@ impl App {
     /// Show the dimension fields for a shape (just drawn, or chosen with Enter). A size bound to a
     /// formula shows that formula, not just its number.
     pub(super) fn open_dims(&mut self, id: u64) {
-        let Some(it) = self.shapes.iter().find(|s| s.id == id) else { return };
+        let Some(it) = self.doc.shapes.iter().find(|s| s.id == id) else { return };
         let fields: Vec<(Dim, String)> = it
             .shape
             .dimensions()
             .into_iter()
             .map(|(d, v)| {
                 // a size that is a constraint shows its text (a number, a formula, variables)
-                let constraint = self.cons.distances.iter().find(|c| shape_edit::constraints::size_dim(it, c) == Some(d)).map(|c| c.expr.clone());
+                let constraint = self.doc.cons.distances.iter().find(|c| shape_edit::constraints::size_dim(it, c) == Some(d)).map(|c| c.expr.clone());
                 (d, constraint.or_else(|| it.bound.iter().find(|(b, _)| *b == d).map(|(_, expr)| expr.clone())).unwrap_or_else(|| fmt(v)))
             })
             .collect();
@@ -359,7 +359,7 @@ impl App {
     /// broken formula, or a size that must be above zero.
     fn field_value(&self, _dim: Dim, text: &str) -> Result<f64, String> {
         let text = text.trim().trim_end_matches('=');
-        let v = calc::eval(text, &self.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
+        let v = calc::eval(text, &self.doc.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
         if v <= 0.0 {
             return Err(t!("muss größer als 0 sein"));
         }
@@ -374,7 +374,7 @@ impl App {
     /// Apply every field's value (formulas included) to the shape; a field with variables stays a
     /// formula on the shape, a plain number replaces any old formula.
     fn apply_dims(&mut self, d: &DimEdit) {
-        let Some(idx) = self.shapes.iter().position(|s| s.id == d.id) else { return };
+        let Some(idx) = self.doc.shapes.iter().position(|s| s.id == d.id) else { return };
         let values: Vec<(Dim, f64, Option<String>)> = d
             .fields
             .iter()
@@ -400,7 +400,7 @@ impl App {
     /// After a typed size has changed shape `id`: if it is a pattern source, rebuild its children so
     /// they take the new size too (dragging a handle already does this on the gesture path).
     pub(super) fn propagate_source_dims(&mut self, id: u64) {
-        if self.patterns.iter().any(|p| p.source == id) && self.sync_patterns() {
+        if self.doc.patterns.iter().any(|p| p.source == id) && self.sync_patterns() {
             self.recompute_all();
         }
     }
@@ -437,12 +437,12 @@ impl App {
     /// Dimension lines and fields of the shape being sized.
     pub(super) fn dims_ui(&mut self, ctx: &egui::Context, painter: &egui::Painter) {
         let Some(mut d) = self.dims.take() else { return };
-        let Some(idx) = self.shapes.iter().position(|s| s.id == d.id) else { return };
+        let Some(idx) = self.doc.shapes.iter().position(|s| s.id == d.id) else { return };
         // the fields belong to the selected shape; selecting something else closes them
         if !self.edit.selection.contains(&d.id) || self.edit.is_busy() {
             return;
         }
-        let lines = self.shapes[idx].shape.decoration();
+        let lines = self.doc.shapes[idx].shape.decoration();
         let (enter, esc) = ctx.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
         // a suggestion clicked in last frame's list: take it into its field
         if let Some((fi, name)) = d.input.click(ctx) {
@@ -465,8 +465,8 @@ impl App {
         d.rects.clear();
         for (i, (dim, text)) in d.fields.iter_mut().enumerate() {
             let Some(line) = lines.iter().find(|l| l.dim == *dim) else { continue };
-            let tone = if self.shapes[idx].bound.iter().any(|(b, _)| b == dim) { CONSTRAINT } else { INK };
-            let (pos, _) = self.draw_dim_line(painter, line, tone, Self::dim_extra(&self.shapes[idx], *dim));
+            let tone = if self.doc.shapes[idx].bound.iter().any(|(b, _)| b == dim) { CONSTRAINT } else { INK };
+            let (pos, _) = self.draw_dim_line(painter, line, tone, Self::dim_extra(&self.doc.shapes[idx], *dim));
             if !matches!(dim, Dim::Width | Dim::Height) {
                 painter.text(pos - Vec2::new(44.0, 0.0), Align2::RIGHT_CENTER, label(*dim), FontId::proportional(11.0), MUTED);
             }
@@ -519,7 +519,7 @@ impl App {
                 let finished = text.trim_end().ends_with('=');
                 if !calc::names_in(&expr).is_empty() {
                     // with variables: the formula stays on the shape and follows the variables
-                    if let Ok(v) = calc::eval(&expr, &self.vars_resolved) {
+                    if let Ok(v) = calc::eval(&expr, &self.doc.vars_resolved) {
                         if finished {
                             *text = expr.clone();
                         }
@@ -541,7 +541,7 @@ impl App {
             }
             // variable names that continue what is being typed (the same for every number field)
             let mut keys = Keys { tab: tabs > 0, arrows, enter };
-            let value = |n: &str| self.vars_resolved.value(n).ok();
+            let value = |n: &str| self.doc.vars_resolved.value(n).ok();
             let suggested = d.input.suggest(ctx, i, key.with("list"), resp.rect, text, &names, &value, &mut keys, has_focus || (resp.lost_focus() && enter), 16.0);
             arrows = keys.arrows;
             if !keys.tab {
@@ -615,7 +615,7 @@ impl App {
         if self.tool != DrawTool::Select || !self.edit.rotate_mode {
             return;
         }
-        let Some((lo, hi)) = selection_bounds(&self.shapes, &self.edit.selection) else { return };
+        let Some((lo, hi)) = selection_bounds(&self.doc.shapes, &self.edit.selection) else { return };
         let pad = self.view().handle_pad;
         let top = self.to_screen([(lo[0] + hi[0]) / 2.0, hi[1] + pad]);
         let pos = top - Vec2::new(0.0, 40.0);
@@ -633,7 +633,7 @@ impl App {
         if resp.lost_focus() && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
             if let Some(deg) = calc::evaluate(&text).filter(|d| *d != 0.0) {
                 self.push_undo();
-                self.edit.rotate_selection(&mut self.shapes, deg);
+                self.edit.rotate_selection(&mut self.doc.shapes, deg);
                 self.status = format!("Um {} ° gedreht", fmt(deg));
             }
             text = "0".into();

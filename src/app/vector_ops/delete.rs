@@ -12,7 +12,7 @@ impl App {
             self.status = t!("Hier ist kein Segment");
             return;
         };
-        let item = &self.shapes[hit.shape];
+        let item = &self.doc.shapes[hit.shape];
         let contours = item.shape.contours();
         let Some(c) = contours.first() else {
             self.status = t!("Hier ist kein Segment");
@@ -29,42 +29,42 @@ impl App {
         // a line constraint (tangent, point-on-line, length, level/upright) hangs on a specific
         // segment; once that segment is deleted or the shape splits, drop those constraints so the
         // other end (e.g. a tangent circle) stays put instead of jumping to another segment
-        let shape_id = self.shapes[hit.shape].id;
+        let shape_id = self.doc.shapes[hit.shape].id;
         self.drop_line_constraints_on(shape_id);
 
         if closed {
             if n <= 3 {
-                self.shapes.remove(hit.shape);
+                self.doc.shapes.remove(hit.shape);
                 self.edit.selection.clear();
-                self.edit.retain_existing(&self.shapes);
+                self.edit.retain_existing(&self.doc.shapes);
                 self.status = t!("Segment gelöscht, Form entfernt");
                 return;
             }
             let start = (hit.seg + 1) % n;
             let new_pts: Vec<Pt> = (0..n).map(|i| pts[(start + i) % n]).collect();
-            self.shapes[hit.shape].shape = Shape::Path(Path::new(new_pts, false));
+            self.doc.shapes[hit.shape].shape = Shape::Path(Path::new(new_pts, false));
         } else {
             let segs = n - 1;
             if segs <= 1 {
-                self.shapes.remove(hit.shape);
+                self.doc.shapes.remove(hit.shape);
                 self.edit.selection.clear();
-                self.edit.retain_existing(&self.shapes);
+                self.edit.retain_existing(&self.doc.shapes);
                 self.status = t!("Segment gelöscht");
                 return;
             }
             if hit.seg == 0 {
-                self.shapes[hit.shape].shape = Shape::Path(Path::new(pts[1..].to_vec(), false));
+                self.doc.shapes[hit.shape].shape = Shape::Path(Path::new(pts[1..].to_vec(), false));
             } else if hit.seg == segs - 1 {
-                self.shapes[hit.shape].shape = Shape::Path(Path::new(pts[..n - 1].to_vec(), false));
+                self.doc.shapes[hit.shape].shape = Shape::Path(Path::new(pts[..n - 1].to_vec(), false));
             } else {
                 let left = pts[..=hit.seg].to_vec();
                 let right = pts[hit.seg + 1..].to_vec();
-                self.shapes[hit.shape].shape = Shape::Path(Path::new(left, false));
+                self.doc.shapes[hit.shape].shape = Shape::Path(Path::new(left, false));
                 let _id = self.add_shape(Path::new(right, false));
             }
         }
 
-        if let Shape::Path(p) = &mut self.shapes[hit.shape].shape {
+        if let Shape::Path(p) = &mut self.doc.shapes[hit.shape].shape {
             p.corners.clear();
         }
 

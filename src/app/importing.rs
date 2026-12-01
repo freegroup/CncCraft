@@ -91,7 +91,7 @@ impl App {
         let mut ids = Vec::new();
         for (index, shape) in imp.shapes.iter().enumerate() {
             let id = self.add_shape(shape.translated(offset[0], offset[1]));
-            if let Some(item) = self.shapes.iter_mut().find(|s| s.id == id) {
+            if let Some(item) = self.doc.shapes.iter_mut().find(|s| s.id == id) {
                 item.source = Some(Source { index, ..source.clone() });
             }
             ids.push(id);
@@ -100,7 +100,7 @@ impl App {
         // lines comes in as one curve): it moves and scales as one, "Gruppe auflösen" takes it
         // apart, and a shape the file gains later joins it
         let group = self.new_id();
-        for item in self.shapes.iter_mut().filter(|s| ids.contains(&s.id)) {
+        for item in self.doc.shapes.iter_mut().filter(|s| ids.contains(&s.id)) {
             item.groups.push(group);
         }
         self.start_page = false;
@@ -122,7 +122,7 @@ impl App {
         if lo[0] > hi[0] {
             return [0.0, 0.0];
         }
-        let (w, h) = (self.job.width, self.job.height);
+        let (w, h) = (self.doc.job.width, self.doc.job.height);
         if hi[0] < 0.0 || lo[0] > w || hi[1] < 0.0 || lo[1] > h {
             [w / 2.0 - (lo[0] + hi[0]) / 2.0, h / 2.0 - (lo[1] + hi[1]) / 2.0]
         } else {
@@ -147,7 +147,7 @@ impl App {
                 return;
             }
         };
-        if !self.shapes.iter().any(|s| s.source.as_ref().is_some_and(|src| src.file == file)) {
+        if !self.doc.shapes.iter().any(|s| s.source.as_ref().is_some_and(|src| src.file == file)) {
             return;
         }
         if imp.shapes.is_empty() {
@@ -156,10 +156,10 @@ impl App {
         }
         self.push_undo();
         self.import_missing = None;
-        let mut shapes = std::mem::take(&mut self.shapes);
+        let mut shapes = std::mem::take(&mut self.doc.shapes);
         reload_items(&mut shapes, file, &path.to_string_lossy(), format.name, &imp.shapes, || self.new_id());
-        self.shapes = shapes;
-        self.edit.retain_existing(&self.shapes);
+        self.doc.shapes = shapes;
+        self.edit.retain_existing(&self.doc.shapes);
         self.recompute_all();
         self.sim = None;
         if let Some(text) = note(format.name, &imp) {

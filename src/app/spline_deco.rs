@@ -15,7 +15,7 @@ impl App {
         if self.tool != DrawTool::NodeEdit {
             return;
         }
-        for it in self.shapes.iter().filter(|s| self.edit.selection.contains(&s.id)) {
+        for it in self.doc.shapes.iter().filter(|s| self.edit.selection.contains(&s.id)) {
             let all_nodes = it.nodes().unwrap_or_default();
             if matches!(&it.shape, shape_edit::Shape::Spline(_)) {
                 self.draw_spline_nodes(painter, it, &all_nodes);
@@ -23,7 +23,7 @@ impl App {
                 self.draw_path_nodes(painter, it, &all_nodes);
             }
         }
-        if mouse.is_some_and(|m| self.edit.node_under(&self.shapes, m, view).is_some()) {
+        if mouse.is_some_and(|m| self.edit.node_under(&self.doc.shapes, m, view).is_some()) {
             painter.ctx().set_cursor_icon(egui::CursorIcon::Grab);
         }
     }
@@ -31,11 +31,11 @@ impl App {
     /// Handle a double-click in node-edit mode.  Returns `true` if the event was consumed
     /// (either a spline node was toggled or a node was inserted on a segment).
     pub(super) fn node_double_click(&mut self, mouse: Pt, view: View) -> bool {
-        if let Some((id, idx)) = self.edit.node_under(&self.shapes, mouse, view) {
-            if let Some(item) = self.shapes.iter().find(|s| s.id == id) {
+        if let Some((id, idx)) = self.edit.node_under(&self.doc.shapes, mouse, view) {
+            if let Some(item) = self.doc.shapes.iter().find(|s| s.id == id) {
                 if let Some(toggled) = item.toggle_spline_node(idx) {
                     let before = self.snapshot();
-                    if let Some(slot) = self.shapes.iter_mut().find(|s| s.id == id) {
+                    if let Some(slot) = self.doc.shapes.iter_mut().find(|s| s.id == id) {
                         *slot = toggled;
                     }
                     self.sync_patterns();
@@ -47,7 +47,7 @@ impl App {
             }
         }
         let before = self.snapshot();
-        if self.edit.insert_node(&mut self.shapes, mouse, view) {
+        if self.edit.insert_node(&mut self.doc.shapes, mouse, view) {
             self.sync_patterns();
             self.push_undo_from(before);
             self.status = "Knoten eingefügt".into();

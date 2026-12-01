@@ -20,7 +20,7 @@ impl App {
 
     pub(in crate::app) fn material_dialog_ui(&mut self, ctx: &egui::Context) {
         // the job's material, and the one being chosen for a job, can't be deleted
-        let in_use: Vec<String> = std::iter::once(self.job.material.clone()).chain(self.job_dialog.as_ref().map(|(j, _)| j.material.clone())).collect();
+        let in_use: Vec<String> = std::iter::once(self.doc.job.material.clone()).chain(self.job_dialog.as_ref().map(|(j, _)| j.material.clone())).collect();
         let Some(dlg) = &mut self.material_dialog else { return };
         let (mut save, mut close, mut add, mut delete) = (false, false, false, false);
         let mut pick: Option<usize> = None;

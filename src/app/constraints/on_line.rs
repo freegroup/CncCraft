@@ -80,8 +80,8 @@ impl App {
             return;
         }
         let Some(m) = mouse else { return };
-        let mut items = self.shapes.clone();
-        items.push(constraints::plate_item(self.job.width, self.job.height));
+        let mut items = self.doc.shapes.clone();
+        items.push(constraints::plate_item(self.doc.job.width, self.doc.job.height));
         let hover = constraints::pick(&items, m, PICK_PX / self.zoom as f64);
         let first = {
             let mode = self.on_line_mode.as_mut().expect("checked above");
@@ -116,13 +116,13 @@ impl App {
                 // choose which shape moves (and refuse if neither can): the point's shape if it is
                 // free to reach the line, else the line if it can reach the point, else nothing —
                 // when both ends are pinned by existing constraints
-                let vars = self.vars_resolved.clone();
+                let vars = self.doc.vars_resolved.clone();
                 let value = |e: &str| shape_edit::calc::eval(e, &vars).ok().filter(|v| *v > 0.0);
-                match ol.choose_mover(&items, &self.cons.distances, &self.cons.aligns, &self.cons.on_lines, &self.cons.tangents, &value) {
+                match ol.choose_mover(&items, &self.doc.cons.distances, &self.doc.cons.aligns, &self.doc.cons.on_lines, &self.doc.cons.tangents, &value) {
                     Some(chosen) => {
                         // the same pair twice is one constraint
-                        if !self.cons.on_lines.iter().any(|o| o.point == chosen.point && o.line == chosen.line) {
-                            self.cons.on_lines.push(chosen);
+                        if !self.doc.cons.on_lines.iter().any(|o| o.point == chosen.point && o.line == chosen.line) {
+                            self.doc.cons.on_lines.push(chosen);
                         }
                         self.apply_constraints();
                         self.status = "Punkt auf Linie festgelegt (Symbol anklicken und Entf löscht es)".into();
@@ -139,13 +139,13 @@ impl App {
     pub(super) fn draw_on_lines(&mut self, painter: &egui::Painter) {
         self.on_line_labels.clear();
         let mode_on = self.on_line_mode.is_some();
-        if self.cons.on_lines.is_empty() && !mode_on {
+        if self.doc.cons.on_lines.is_empty() && !mode_on {
             return;
         }
-        let mut items = self.shapes.clone();
-        items.push(constraints::plate_item(self.job.width, self.job.height));
+        let mut items = self.doc.shapes.clone();
+        items.push(constraints::plate_item(self.doc.job.width, self.doc.job.height));
         let mut labels = Vec::new();
-        for (i, ol) in self.cons.on_lines.iter().enumerate() {
+        for (i, ol) in self.doc.cons.on_lines.iter().enumerate() {
             // each constraint decides how much of it shows; while the mode is active all in full
             let view = if mode_on { ConstraintView::Full } else { ol.view(self.show_dims, &self.edit.selection) };
             if view == ConstraintView::Hidden {

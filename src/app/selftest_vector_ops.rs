@@ -18,7 +18,7 @@ fn click(app: &App, p: Pt) -> Vec<Event> {
 
 /// The paths of the drawing, in order.
 fn paths(app: &App) -> Vec<Path> {
-    app.shapes.iter().filter_map(|s| match &s.shape {
+    app.doc.shapes.iter().filter_map(|s| match &s.shape {
         Shape::Path(p) => Some(p.clone()),
         _ => None,
     }).collect()
@@ -37,8 +37,8 @@ pub(super) fn trim_splits_at_crossing(app: &mut App) -> (Vec<Event>, Check) {
     // the stage before leaves the 3D preview open: the vector tools work in the 2D drawing
     app.mode = super::ViewMode::TwoD;
     app.sim = None;
-    app.shapes.clear();
-    app.toolpaths.clear();
+    app.doc.shapes.clear();
+    app.doc.toolpaths.clear();
     app.edit.selection.clear();
     app.add_shape(Path::new(vec![[100.0, 100.0], [200.0, 100.0]], false));
     app.add_shape(Path::new(vec![[150.0, 50.0], [150.0, 150.0]], false));
@@ -143,8 +143,8 @@ pub(super) fn fillet_click_picks_the_corner(app: &mut App) -> (Vec<Event>, Check
 pub(super) fn join_welds_loose_ends(app: &mut App) -> (Vec<Event>, Check) {
     app.mode = super::ViewMode::TwoD;
     app.sim = None;
-    app.shapes.clear();
-    app.toolpaths.clear();
+    app.doc.shapes.clear();
+    app.doc.toolpaths.clear();
     app.edit.selection.clear();
     let a = app.add_shape(Path::new(vec![[40.0, 40.0], [100.0, 40.0]], false));
     let b = app.add_shape(Path::new(vec![[100.3, 40.0], [160.0, 40.0]], false));

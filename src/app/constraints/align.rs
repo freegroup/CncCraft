@@ -79,8 +79,8 @@ impl App {
             return;
         }
         let Some(m) = mouse else { return };
-        let mut items = self.shapes.clone();
-        items.push(constraints::plate_item(self.job.width, self.job.height));
+        let mut items = self.doc.shapes.clone();
+        items.push(constraints::plate_item(self.doc.job.width, self.doc.job.height));
         let hover = constraints::pick(&items, m, PICK_PX / self.zoom as f64);
         let first = {
             let mode = self.align_mode.as_mut().expect("checked above");
@@ -118,8 +118,8 @@ impl App {
         match al.check(&items) {
             Ok(()) => {
                 // the same line twice is one constraint
-                if !self.cons.aligns.iter().any(|o| o.a == al.a && o.b == al.b || o.a == al.b && o.b == al.a) {
-                    self.cons.aligns.push(al.clone());
+                if !self.doc.cons.aligns.iter().any(|o| o.a == al.a && o.b == al.b || o.a == al.b && o.b == al.a) {
+                    self.doc.cons.aligns.push(al.clone());
                 }
                 self.apply_constraints();
                 self.status = format!("{} festgelegt (Symbol anklicken und Entf löscht es)", if al.orient == Orient::Horizontal { "Waagrecht" } else { "Senkrecht" });
@@ -133,13 +133,13 @@ impl App {
     pub(super) fn draw_aligns(&mut self, painter: &egui::Painter) {
         self.align_labels.clear();
         let mode_on = self.align_mode.is_some();
-        if self.cons.aligns.is_empty() && !mode_on {
+        if self.doc.cons.aligns.is_empty() && !mode_on {
             return;
         }
-        let mut items = self.shapes.clone();
-        items.push(constraints::plate_item(self.job.width, self.job.height));
+        let mut items = self.doc.shapes.clone();
+        items.push(constraints::plate_item(self.doc.job.width, self.doc.job.height));
         let mut labels = Vec::new();
-        for (i, al) in self.cons.aligns.iter().enumerate() {
+        for (i, al) in self.doc.cons.aligns.iter().enumerate() {
             // each constraint decides how much of it shows; while the mode is active all in full
             let view = if mode_on { ConstraintView::Full } else { al.view(self.show_dims, &self.edit.selection) };
             if view == ConstraintView::Hidden {

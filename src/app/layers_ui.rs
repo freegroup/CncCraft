@@ -95,18 +95,18 @@ impl App {
     pub(super) fn layer_selector(&mut self, ui: &mut egui::Ui) {
         let rect = ui.max_rect();
         let resp = ui.interact(rect, Id::new("layer_selector"), Sense::click());
-        let active = self.layers.active;
-        let is_image = self.layers.is_image(active);
-        let colour_idx = self.layers.get(active).map_or(0, |l| l.colour);
+        let active = self.doc.layers.active;
+        let is_image = self.doc.layers.is_image(active);
+        let colour_idx = self.doc.layers.get(active).map_or(0, |l| l.colour);
         let c3 = PALETTE[colour_idx % PALETTE.len()];
         let layer_colour = Color32::from_rgb(c3[0], c3[1], c3[2]);
-        let mut name = self.layers.name(active).to_string();
+        let mut name = self.doc.layers.name(active).to_string();
         if is_image {
             name.push_str("  \u{1f5bc}");
         }
-        if !self.layers.is_visible(active) {
+        if !self.doc.layers.is_visible(active) {
             name.push_str(&t!("  (ausgeblendet)"));
-        } else if self.layers.is_locked(active) {
+        } else if self.doc.layers.is_locked(active) {
             name.push_str(&t!("  (gesperrt)"));
         }
         let p = ui.painter();
@@ -147,7 +147,7 @@ impl App {
                     ui.set_min_height(96.0);
                     ui.set_width(width - 20.0 - 14.0);
                     ui.spacing_mut().item_spacing.y = 3.0;
-                    let layers: Vec<_> = self.layers.list.iter().enumerate().map(|(idx, l)| {
+                    let layers: Vec<_> = self.doc.layers.list.iter().enumerate().map(|(idx, l)| {
                         (idx, l.id, l.name.clone(), l.visible, l.locked, l.colour, l.behavior.is_image(), l.opacity)
                     }).collect();
                     for (idx, id, name, visible, locked, colour, is_img, opacity) in layers {
@@ -179,7 +179,7 @@ impl App {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
                     if !ui.input(|i| i.pointer.primary_down()) {
                         self.layer_drag = None;
-                        if from < self.layers.list.len() {
+                        if from < self.doc.layers.list.len() {
                             self.execute_command(Box::new(crate::commandstack::LayerReorderCommand::new(from, to)));
                         }
                     }
@@ -197,8 +197,8 @@ impl App {
     }
 
     fn layer_opacity_bar(&mut self, ui: &mut egui::Ui, width: f32) {
-        let active = self.layers.active;
-        let opacity = self.layers.opacity(active);
+        let active = self.doc.layers.active;
+        let opacity = self.doc.layers.opacity(active);
         let (row, _) = ui.allocate_exact_size(Vec2::new(width, 22.0), Sense::hover());
         let p = ui.painter();
         let label_tone = muted();
@@ -231,7 +231,7 @@ impl App {
             if slider_resp.dragged() || slider_resp.clicked() {
                 if let Some(pos) = slider_resp.interact_pointer_pos() {
                     let t = ((pos.x - bar_left) / bar_w).clamp(0.0, 1.0);
-                    self.layers.set_opacity(active, t);
+                    self.doc.layers.set_opacity(active, t);
                 }
             }
             let commit_opacity = if slider_resp.drag_stopped() {
@@ -242,9 +242,9 @@ impl App {
                 None
             };
             if let Some(old) = commit_opacity {
-                let new_opacity = self.layers.opacity(active);
+                let new_opacity = self.doc.layers.opacity(active);
                 if (old - new_opacity).abs() > 0.001 {
-                    self.layers.set_opacity(active, old);
+                    self.doc.layers.set_opacity(active, old);
                     self.execute_command(Box::new(crate::commandstack::LayerOpacityCommand::new(active, new_opacity)));
                 }
             }
@@ -259,11 +259,11 @@ impl App {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 let tone = crate::theme::icon_line();
                 let disabled_tone = crate::theme::disabled();
-                let active_id = self.layers.active;
-                let active_idx = self.layers.list.iter().position(|l| l.id == active_id);
-                let layer_count = self.layers.list.len();
+                let active_id = self.doc.layers.active;
+                let active_idx = self.doc.layers.list.iter().position(|l| l.id == active_id);
+                let layer_count = self.doc.layers.list.len();
                 let can_merge = active_idx.is_some_and(|i| i + 1 < layer_count);
-                let can_delete = self.layers.can_delete(active_id);
+                let can_delete = self.doc.layers.can_delete(active_id);
 
                 // Duplicate
                 let dup_btn = ui.allocate_exact_size(Vec2::new(26.0, 22.0), Sense::click());
@@ -295,7 +295,7 @@ impl App {
                 // New layer
                 if ui.add(egui::Button::new(egui::RichText::new("+").strong().size(15.0)).frame(false).min_size(Vec2::new(26.0, 22.0))).on_hover_text(t!("Neue Ebene")).clicked() {
                     let default_name = if self.last_layer_image { "Bild" } else { "Ebene" };
-                    self.layer_dialog = Some(LayerDialog::New { text: self.layers.free_name(default_name, None), fresh: true, image: self.last_layer_image });
+                    self.layer_dialog = Some(LayerDialog::New { text: self.doc.layers.free_name(default_name, None), fresh: true, image: self.last_layer_image });
                     *close = true;
                 }
                 let (sep2, _) = ui.allocate_exact_size(Vec2::new(1.0, 14.0), Sense::hover());
@@ -310,7 +310,7 @@ impl App {
 
     #[allow(clippy::too_many_arguments)]
     fn layer_row(&mut self, ui: &mut egui::Ui, idx: usize, id: u32, name: &str, visible: bool, locked: bool, colour: usize, is_image: bool, _opacity: f32, _close: &mut bool, drag_started: &mut Option<usize>) -> Rect {
-        let active = id == self.layers.active;
+        let active = id == self.doc.layers.active;
         let dragging = self.layer_drag;
         let row_h = 52.0;
         let thumb_size = 40.0;
@@ -394,8 +394,8 @@ impl App {
             self.layer_dialog = Some(LayerDialog::Rename { id, text: name.to_string(), fresh: true });
             self.layer_open = false;
         } else if resp.on_hover_text(t!("Auf dieser Ebene zeichnen (Doppelklick: umbenennen)")).clicked() {
-            self.layers.activate(id);
-            if !self.layers.active_can_place_vectors() {
+            self.doc.layers.activate(id);
+            if !self.doc.layers.active_can_place_vectors() {
                 self.tool = crate::app::DrawTool::Select;
                 self.tool_form = None;
             }
@@ -406,10 +406,10 @@ impl App {
 
     fn paint_layer_thumbnail(&self, painter: &egui::Painter, thumb: Rect, layer_id: u32, is_image: bool) {
         if is_image {
-            let has_image = self.layers.get(layer_id)
+            let has_image = self.doc.layers.get(layer_id)
                 .and_then(|l| l.as_image())
                 .is_some_and(|ib| !ib.image.bytes.is_empty());
-            let has_ref_shape = self.shapes.iter().any(|s| matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == layer_id));
+            let has_ref_shape = self.doc.shapes.iter().any(|s| matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == layer_id));
             if has_image && has_ref_shape {
                 if let Some((tex, [pw, ph])) = self.image_textures.get(&layer_id) {
                     let aspect = *pw as f32 / (*ph as f32).max(1.0);
@@ -419,7 +419,7 @@ impl App {
                         (thumb.height() * aspect, thumb.height())
                     };
                     let img_rect = Rect::from_center_size(thumb.center(), Vec2::new(tw, th));
-                    let opacity = self.layers.opacity(layer_id);
+                    let opacity = self.doc.layers.opacity(layer_id);
                     let alpha = (opacity * 255.0) as u8;
                     let tint = Color32::from_rgba_unmultiplied(255, 255, 255, alpha);
                     painter.image(tex.id(), img_rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), tint);
@@ -428,7 +428,7 @@ impl App {
             return;
         }
 
-        let layer_shapes: Vec<_> = self.shapes.iter().filter(|s| s.layer == layer_id).collect();
+        let layer_shapes: Vec<_> = self.doc.shapes.iter().filter(|s| s.layer == layer_id).collect();
         if layer_shapes.is_empty() { return; }
 
         let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
@@ -458,7 +458,7 @@ impl App {
             )
         };
 
-        let colour_idx = self.layers.get(layer_id).map_or(0, |l| l.colour);
+        let colour_idx = self.doc.layers.get(layer_id).map_or(0, |l| l.colour);
         let c = PALETTE[colour_idx % PALETTE.len()];
         let line_col = Color32::from_rgb(c[0], c[1], c[2]);
         let s = Stroke::new(1.0_f32, line_col);
@@ -482,10 +482,10 @@ impl App {
     }
 
     pub(in crate::app) fn delete_layer(&mut self, id: u32, leftovers: Leftovers) {
-        let name = self.layers.name(id).to_string();
+        let name = self.doc.layers.name(id).to_string();
         self.execute_command(Box::new(crate::commandstack::LayerDeleteCommand::new(id, leftovers)));
         self.image_textures.remove(&id);
-        self.edit.retain_existing(&self.shapes);
+        self.edit.retain_existing(&self.doc.shapes);
         self.recompute_all();
         self.status = format!("Ebene \u{201e}{}\u{201c} gelöscht", name);
     }

@@ -80,8 +80,8 @@ impl App {
             return;
         }
         let Some(m) = mouse else { return };
-        let mut items = self.shapes.clone();
-        items.push(constraints::plate_item(self.job.width, self.job.height));
+        let mut items = self.doc.shapes.clone();
+        items.push(constraints::plate_item(self.doc.job.width, self.doc.job.height));
         let hover = constraints::pick(&items, m, PICK_PX / self.zoom as f64);
         let first = {
             let mode = self.tangent_mode.as_mut().expect("checked above");
@@ -109,12 +109,12 @@ impl App {
                             // choose which shape moves (and refuse if neither can): the circle if it
                             // is free to reach the line, else the line if it can reach the circle,
                             // else nothing — when both ends are pinned by existing constraints
-                            let vars = self.vars_resolved.clone();
+                            let vars = self.doc.vars_resolved.clone();
                             let value = |e: &str| shape_edit::calc::eval(e, &vars).ok().filter(|v| *v > 0.0);
-                            match tg.choose_mover(&items, &self.cons.distances, &self.cons.aligns, &self.cons.on_lines, &self.cons.tangents, &value) {
+                            match tg.choose_mover(&items, &self.doc.cons.distances, &self.doc.cons.aligns, &self.doc.cons.on_lines, &self.doc.cons.tangents, &value) {
                                 Some(chosen) => {
-                                    if !self.cons.tangents.iter().any(|t| t.line == chosen.line && t.round == chosen.round) {
-                                        self.cons.tangents.push(chosen);
+                                    if !self.doc.cons.tangents.iter().any(|t| t.line == chosen.line && t.round == chosen.round) {
+                                        self.doc.cons.tangents.push(chosen);
                                     }
                                     self.apply_constraints();
                                     self.status = "Tangente festgelegt (Symbol anklicken und Entf löscht es)".into();
@@ -134,13 +134,13 @@ impl App {
     pub(super) fn draw_tangents(&mut self, painter: &egui::Painter) {
         self.tangent_labels.clear();
         let mode_on = self.tangent_mode.is_some();
-        if self.cons.tangents.is_empty() && !mode_on {
+        if self.doc.cons.tangents.is_empty() && !mode_on {
             return;
         }
-        let mut items = self.shapes.clone();
-        items.push(constraints::plate_item(self.job.width, self.job.height));
+        let mut items = self.doc.shapes.clone();
+        items.push(constraints::plate_item(self.doc.job.width, self.doc.job.height));
         let mut labels = Vec::new();
-        for (i, tg) in self.cons.tangents.iter().enumerate() {
+        for (i, tg) in self.doc.cons.tangents.iter().enumerate() {
             let view = if mode_on { ConstraintView::Full } else { tg.view(self.show_dims, &self.edit.selection) };
             if view == ConstraintView::Hidden {
                 continue;

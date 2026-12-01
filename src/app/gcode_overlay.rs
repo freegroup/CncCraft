@@ -30,7 +30,7 @@ impl App {
     /// A fingerprint of everything the G-code depends on, cheap enough to take every frame.
     fn gcode_key(&self, indices: &[usize]) -> u64 {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        let j = &self.job;
+        let j = &self.doc.job;
         for v in [j.width, j.height, j.thickness, j.safe_z, j.home_z] {
             v.to_bits().hash(&mut h);
         }
@@ -38,7 +38,7 @@ impl App {
         let pp = self.pp();
         (&pp.job_start, &pp.job_end, &pp.on_tool_change, &pp.before_path, &pp.after_path, pp.tool_change).hash(&mut h);
         for &i in indices {
-            let tp = &self.toolpaths[i];
+            let tp = &self.doc.toolpaths[i];
             (&tp.name, &tp.tool.name, tp.tool.rpm, tp.tool.feed.to_bits(), tp.tool.plunge.to_bits(), tp.strategy.label()).hash(&mut h);
             // the toolpath's colour follows its layer, so a layer recolour redraws the overlay
             let c = self.tp_layer_color(tp);
@@ -55,14 +55,14 @@ impl App {
 
     /// Write the G-code of the shown toolpaths again and read its moves back, if anything changed.
     pub(super) fn refresh_gcode_overlay(&mut self) {
-        let indices: Vec<usize> = (0..self.toolpaths.len()).filter(|&i| self.toolpaths[i].visible && !self.toolpaths[i].moves.is_empty()).collect();
+        let indices: Vec<usize> = (0..self.doc.toolpaths.len()).filter(|&i| self.doc.toolpaths[i].visible && !self.doc.toolpaths[i].moves.is_empty()).collect();
         let key = self.gcode_key(&indices);
         if self.gcode_overlay.as_ref().is_some_and(|o| o.key == key) {
             return;
         }
-        let paths: Vec<&Toolpath> = indices.iter().map(|&i| &self.toolpaths[i]).collect();
-        let (code, starts) = to_gcode::write_with_sections(&self.job, &paths, self.pp());
-        let steps = from_gcode::trace_job(&code, &self.job);
+        let paths: Vec<&Toolpath> = indices.iter().map(|&i| &self.doc.toolpaths[i]).collect();
+        let (code, starts) = to_gcode::write_with_sections(&self.doc.job, &paths, self.pp());
+        let steps = from_gcode::trace_job(&code, &self.doc.job);
         let sections = starts.into_iter().zip(&paths).map(|(line, tp)| (line, self.tp_layer_color(tp).gamma_multiply(0.75))).collect();
         self.gcode_overlay = Some(GcodeOverlay { key, steps, sections });
     }

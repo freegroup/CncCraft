@@ -25,7 +25,7 @@ impl App {
     /// Write the project to `path` as JSON (pattern children are left out, as references). Shared by
     /// saving and the round-trip self-test.
     pub(super) fn write_project(&self, path: &std::path::Path) -> Result<(), String> {
-        let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.cons.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
+        let proj = Project { job: self.doc.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.doc.toolpaths.clone(), vars: self.doc.vars.clone(), constraints: self.doc.cons.clone(), layers: self.doc.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.doc.guides.clone(), guides_locked: self.doc.guides_locked, patterns: self.doc.patterns.clone() };
         serde_json::to_string_pretty(&proj).map_err(|e| e.to_string()).and_then(|s| crate::safefile::write(path, s.as_bytes()).map_err(|e| e.to_string()))
     }
 
@@ -48,26 +48,26 @@ impl App {
                 // geometry with its links
                 let ghost_ids = p.constraints.offsets.iter().map(|o| o.ghost);
                 let group_ids = p.patterns.iter().map(|pat| pat.group);
-                self.next_id = p.shapes.iter().map(|s| s.id).chain(ghost_ids).chain(group_ids).max().unwrap_or(0) + 1;
-                self.shapes = p.shapes;
-                self.toolpaths = p.toolpaths;
-                self.vars = p.vars;
-                self.cons = p.constraints;
+                self.doc.next_id = p.shapes.iter().map(|s| s.id).chain(ghost_ids).chain(group_ids).max().unwrap_or(0) + 1;
+                self.doc.shapes = p.shapes;
+                self.doc.toolpaths = p.toolpaths;
+                self.doc.vars = p.vars;
+                self.doc.cons = p.constraints;
                 self.text_fit_cache.clear();
-                self.guides = p.guides;
-                self.guides_locked = p.guides_locked;
-                self.patterns = p.patterns;
-                self.next_guide_id = self.guides.iter().map(|g| g.id).max().unwrap_or(0) + 1;
+                self.doc.guides = p.guides;
+                self.doc.guides_locked = p.guides_locked;
+                self.doc.patterns = p.patterns;
+                self.doc.next_guide_id = self.doc.guides.iter().map(|g| g.id).max().unwrap_or(0) + 1;
                 self.guide_selected = None;
                 self.guide_drag = None;
-                self.layers = p.layers.repaired();
-                self.layers.sync(&mut self.shapes);
+                self.doc.layers = p.layers.repaired();
+                self.doc.layers.sync(&mut self.doc.shapes);
                 // pattern children are not saved (they are references to the source): rebuild them
                 // from each source and its pattern record now. Resolve the variables first so
                 // formula-based counts/distances build right away.
-                let job = [self.job.width, self.job.height, self.job.thickness];
-                self.vars_resolved = self.vars.resolve(&[(super::variables::FROM_JOB[0].0, job[0]), (super::variables::FROM_JOB[1].0, job[1]), (super::variables::FROM_JOB[2].0, job[2])]);
-                let groups: Vec<u64> = self.patterns.iter().map(|p| p.group).collect();
+                let job = [self.doc.job.width, self.doc.job.height, self.doc.job.thickness];
+                self.doc.vars_resolved = self.doc.vars.resolve(&[(super::variables::FROM_JOB[0].0, job[0]), (super::variables::FROM_JOB[1].0, job[1]), (super::variables::FROM_JOB[2].0, job[2])]);
+                let groups: Vec<u64> = self.doc.patterns.iter().map(|p| p.group).collect();
                 for g in groups {
                     self.regenerate_pattern(g);
                 }
@@ -122,7 +122,7 @@ impl App {
     pub(super) fn export_warnings(&self) -> Vec<String> {
         let all = matches!(self.output_scope, OutputScope::All);
         let mut out = vec![];
-        for tp in self.toolpaths.iter().filter(|tp| all || tp.visible) {
+        for tp in self.doc.toolpaths.iter().filter(|tp| all || tp.visible) {
             if !tp.moves.iter().any(|m| !m.rapid) {
                 out.push(t!("%{name}: wird nicht exportiert (kein Schnitt)", name = tp.name));
             }
@@ -134,7 +134,7 @@ impl App {
     }
 
     pub(super) fn tool_groups(&self, indices: &[usize]) -> Vec<Vec<usize>> {
-        let tools: Vec<&Tool> = indices.iter().map(|&i| &self.toolpaths[i].tool).collect();
+        let tools: Vec<&Tool> = indices.iter().map(|&i| &self.doc.toolpaths[i].tool).collect();
         crate::toolgroups::groups(&tools)
     }
 
@@ -156,7 +156,7 @@ impl App {
 
     /// What every exported file's header says besides the job: which toolpaths and the material.
     fn export_meta(&self, count: usize) -> crate::transform::to_gcode::ExportMeta {
-        crate::transform::to_gcode::ExportMeta { scope: Some(self.export_scope_text(count)), material: self.materials.get(&self.job.material).cloned(), ..Default::default() }
+        crate::transform::to_gcode::ExportMeta { scope: Some(self.export_scope_text(count)), material: self.materials.get(&self.doc.job.material).cloned(), ..Default::default() }
     }
 
     /// Write the visible toolpaths to `path` for the MCP server (no file dialog). When the chosen
@@ -182,13 +182,13 @@ impl App {
     /// What goes into the file at `path`: the G-code of all the toolpaths, or a ZIP with one G-code
     /// file per tool, named after it.
     fn export_bytes(&self, indices: &[usize], per_tool: bool, path: &std::path::Path) -> Vec<u8> {
-        let paths: Vec<&Toolpath> = indices.iter().map(|&i| &self.toolpaths[i]).collect();
+        let paths: Vec<&Toolpath> = indices.iter().map(|&i| &self.doc.toolpaths[i]).collect();
         let meta = self.export_meta(indices.len());
         if !per_tool {
-            return crate::transform::to_gcode::write_with_meta(&self.job, &paths, self.pp(), &meta).into_bytes();
+            return crate::transform::to_gcode::write_with_meta(&self.doc.job, &paths, self.pp(), &meta).into_bytes();
         }
         let stem = path.file_stem().map(|s| crate::toolgroups::file_part(&s.to_string_lossy())).filter(|s| !s.is_empty()).unwrap_or_else(|| "werkzeugwege".into());
-        let files: Vec<(String, Vec<u8>)> = crate::toolgroups::files(&self.job, &paths, self.pp(), &stem, &meta).into_iter().map(|(n, t)| (n, t.into_bytes())).collect();
+        let files: Vec<(String, Vec<u8>)> = crate::toolgroups::files(&self.doc.job, &paths, self.pp(), &stem, &meta).into_iter().map(|(n, t)| (n, t.into_bytes())).collect();
         let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
         crate::zipfile::stored(&files, seconds)
     }

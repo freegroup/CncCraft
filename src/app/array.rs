@@ -27,11 +27,11 @@ impl App {
     /// with sensible starting values based on the shape's size (distance = size, so copies sit edge
     /// to edge to begin with).
     pub(super) fn open_pattern_dialog(&mut self, source: u64) {
-        let existing = self.patterns.iter().find(|p| p.source == source).cloned();
+        let existing = self.doc.patterns.iter().find(|p| p.source == source).cloned();
         let dialog = match existing {
             Some(p) => PatternDialog { source, group: Some(p.group), cols: p.cols, rows: p.rows, dist_x: p.dist_x, dist_y: p.dist_y, error: None },
             None => {
-                let (w, h) = self.shapes.iter().find(|s| s.id == source).and_then(|s| s.bounds()).map(|(lo, hi)| (hi[0] - lo[0], hi[1] - lo[1])).unwrap_or((20.0, 20.0));
+                let (w, h) = self.doc.shapes.iter().find(|s| s.id == source).and_then(|s| s.bounds()).map(|(lo, hi)| (hi[0] - lo[0], hi[1] - lo[1])).unwrap_or((20.0, 20.0));
                 PatternDialog { source, group: None, cols: "3".into(), rows: "2".into(), dist_x: fmt_mm(w.max(1.0)), dist_y: fmt_mm(h.max(1.0)), error: None }
             }
         };
@@ -42,7 +42,7 @@ impl App {
     /// a live copy count, and OK/Cancel. OK creates or updates the pattern and regenerates it.
     pub(super) fn pattern_dialog_ui(&mut self, ctx: &egui::Context) {
         let Some(mut d) = self.pattern_dialog.take() else { return };
-        if !self.shapes.iter().any(|s| s.id == d.source) {
+        if !self.doc.shapes.iter().any(|s| s.id == d.source) {
             return; // the source is gone
         }
         let mut ok = false;
@@ -71,7 +71,7 @@ impl App {
             });
             // the live result, or why it can't be worked out
             let probe = Pattern { source: d.source, group: 0, cols: d.cols.clone(), rows: d.rows.clone(), dist_x: d.dist_x.clone(), dist_y: d.dist_y.clone() };
-            match probe.resolved(&self.vars_resolved) {
+            match probe.resolved(&self.doc.vars_resolved) {
                 Some((c, r, _, _)) if c.saturating_mul(r) <= MAX_CELLS => {
                     d.error = None;
                     ui.label(egui::RichText::new(t!("%{n} Kopien (%{c} × %{r})", n = (c * r).to_string(), c = c.to_string(), r = r.to_string())).small().color(muted()));
@@ -110,14 +110,14 @@ impl App {
         let group = d.group.unwrap_or_else(|| self.new_id());
         let pattern = Pattern { source: d.source, group, cols: d.cols.clone(), rows: d.rows.clone(), dist_x: d.dist_x.clone(), dist_y: d.dist_y.clone() };
         // put the source into the pattern group (new patterns), and replace any existing record
-        if let Some(src) = self.shapes.iter_mut().find(|s| s.id == d.source) {
+        if let Some(src) = self.doc.shapes.iter_mut().find(|s| s.id == d.source) {
             if !src.groups.contains(&group) {
                 src.groups.push(group);
             }
         }
-        match self.patterns.iter_mut().find(|p| p.source == d.source) {
+        match self.doc.patterns.iter_mut().find(|p| p.source == d.source) {
             Some(p) => *p = pattern,
-            None => self.patterns.push(pattern),
+            None => self.doc.patterns.push(pattern),
         }
         self.regenerate_pattern(group);
         self.edit.selection = vec![d.source];
@@ -128,8 +128,8 @@ impl App {
 
     /// Which pattern a shape is a child of (not the source), if any.
     pub(super) fn pattern_of_child(&self, id: u64) -> Option<&Pattern> {
-        let item = self.shapes.iter().find(|s| s.id == id)?;
-        self.patterns.iter().find(|p| p.source != id && item.groups.contains(&p.group))
+        let item = self.doc.shapes.iter().find(|s| s.id == id)?;
+        self.doc.patterns.iter().find(|p| p.source != id && item.groups.contains(&p.group))
     }
 
     /// If `id` is a pattern child, the id of its source; otherwise `None`.
@@ -140,9 +140,9 @@ impl App {
     /// The ids of every pattern child (a group member that is not the source). Pattern children are
     /// passive ghosts: frozen so only the source is picked, selected and shows edit handles.
     pub(super) fn pattern_child_ids(&self) -> std::collections::HashSet<u64> {
-        self.patterns
+        self.doc.patterns
             .iter()
-            .flat_map(|p| self.shapes.iter().filter(move |s| s.id != p.source && s.groups.contains(&p.group)).map(|s| s.id))
+            .flat_map(|p| self.doc.shapes.iter().filter(move |s| s.id != p.source && s.groups.contains(&p.group)).map(|s| s.id))
             .collect()
     }
 
@@ -150,7 +150,7 @@ impl App {
     /// test). In the running app the freezing happens inside [`crate::layers::Layers::sync_with`].
     pub(super) fn freeze_pattern_children(&mut self) {
         let children = self.pattern_child_ids();
-        for item in self.shapes.iter_mut().filter(|s| children.contains(&s.id)) {
+        for item in self.doc.shapes.iter_mut().filter(|s| children.contains(&s.id)) {
             item.frozen = true;
         }
     }
@@ -160,7 +160,7 @@ impl App {
     pub(super) fn pattern_child_source_at(&self, p: Pt, view: shape_edit::View) -> Option<u64> {
         // a frozen child is skipped by the editor's hit test, so test the children directly here
         let tol = view.tolerance;
-        self.shapes
+        self.doc.shapes
             .iter()
             .filter(|s| !s.hidden && self.pattern_of_child(s.id).is_some())
             .find(|s| s.hit(p, tol))
@@ -173,8 +173,8 @@ impl App {
     pub(super) fn draw_pattern_markers(&mut self, painter: &egui::Painter, hover: Option<egui::Pos2>) {
         use crate::theme::{ACCENT, CONSTRAINT};
         let mut rects = Vec::new();
-        for p in &self.patterns {
-            let Some(item) = self.shapes.iter().find(|s| s.id == p.source) else { continue };
+        for p in &self.doc.patterns {
+            let Some(item) = self.doc.shapes.iter().find(|s| s.id == p.source) else { continue };
             if item.hidden {
                 continue;
             }
@@ -218,16 +218,16 @@ impl App {
     /// ids, cells removed by a smaller count drop out. Assumes the caller wraps this in an undo
     /// step. Does not recompute toolpaths.
     pub(super) fn regenerate_pattern(&mut self, group: u64) {
-        let Some(pattern) = self.patterns.iter().find(|p| p.group == group).cloned() else { return };
-        let Some((cols, rows, dist_x, dist_y)) = pattern.resolved(&self.vars_resolved) else { return };
+        let Some(pattern) = self.doc.patterns.iter().find(|p| p.group == group).cloned() else { return };
+        let Some((cols, rows, dist_x, dist_y)) = pattern.resolved(&self.doc.vars_resolved) else { return };
         if cols.saturating_mul(rows) > MAX_CELLS {
             return; // a variable change blew the grid up past the cap: leave the children as they were
         }
-        let Some(src) = self.shapes.iter().find(|s| s.id == pattern.source).cloned() else { return };
+        let Some(src) = self.doc.shapes.iter().find(|s| s.id == pattern.source).cloned() else { return };
         // the ids of the current children, in reading order, to reuse cell by cell
-        let mut free: std::collections::VecDeque<u64> = self.shapes.iter().filter(|s| s.groups.contains(&group) && s.id != pattern.source).map(|s| s.id).collect();
+        let mut free: std::collections::VecDeque<u64> = self.doc.shapes.iter().filter(|s| s.groups.contains(&group) && s.id != pattern.source).map(|s| s.id).collect();
         // drop the current children; we add them back (reusing ids) so positions stay in order
-        self.shapes.retain(|s| !(s.groups.contains(&group) && s.id != pattern.source));
+        self.doc.shapes.retain(|s| !(s.groups.contains(&group) && s.id != pattern.source));
         for r in 0..rows {
             for c in 0..cols {
                 if c == 0 && r == 0 {
@@ -244,7 +244,7 @@ impl App {
                 if !child.groups.contains(&group) {
                     child.groups.push(group);
                 }
-                self.shapes.push(child);
+                self.doc.shapes.push(child);
             }
         }
         // any ids left over (the count shrank) belonged to cells that no longer exist; their
@@ -255,7 +255,7 @@ impl App {
     /// A copy of `tp` whose `shape_ids` also list the pattern children of each source it cuts, so
     /// one toolpath covers the whole grid when its moves are worked out.
     pub(super) fn with_pattern_children(&self, mut tp: Toolpath) -> Toolpath {
-        tp.shape_ids = Self::toolpath_ids_with_children(&tp.shape_ids, &self.patterns, &self.shapes);
+        tp.shape_ids = Self::toolpath_ids_with_children(&tp.shape_ids, &self.doc.patterns, &self.doc.shapes);
         tp
     }
 
@@ -263,7 +263,7 @@ impl App {
     /// source, so they are not stored but rebuilt from the source and the pattern on load.
     pub(super) fn shapes_without_pattern_children(&self) -> Vec<Item> {
         // offset ghosts are left out too: they are rebuilt from their relation on load (sync_offsets)
-        self.shapes.iter().filter(|s| self.pattern_of_child(s.id).is_none() && !self.is_offset_ghost(s.id)).cloned().collect()
+        self.doc.shapes.iter().filter(|s| self.pattern_of_child(s.id).is_none() && !self.is_offset_ghost(s.id)).cloned().collect()
     }
 
     /// `ids` with every pattern source's children added (no duplicates). A free function so it can
@@ -286,20 +286,20 @@ impl App {
     /// exists; patterns whose source is gone are dropped (with their children). Call after a shape
     /// edit. Returns whether anything changed.
     pub(super) fn sync_patterns(&mut self) -> bool {
-        let groups: Vec<u64> = self.patterns.iter().map(|p| p.group).collect();
+        let groups: Vec<u64> = self.doc.patterns.iter().map(|p| p.group).collect();
         // drop patterns whose source vanished, and their children
-        let gone: Vec<u64> = self.patterns.iter().filter(|p| !self.shapes.iter().any(|s| s.id == p.source)).map(|p| p.group).collect();
+        let gone: Vec<u64> = self.doc.patterns.iter().filter(|p| !self.doc.shapes.iter().any(|s| s.id == p.source)).map(|p| p.group).collect();
         if !gone.is_empty() {
-            self.shapes.retain(|s| !s.groups.iter().any(|g| gone.contains(g)));
-            self.patterns.retain(|p| !gone.contains(&p.group));
+            self.doc.shapes.retain(|s| !s.groups.iter().any(|g| gone.contains(g)));
+            self.doc.patterns.retain(|p| !gone.contains(&p.group));
         }
-        let before = self.shapes.clone();
+        let before = self.doc.shapes.clone();
         for g in groups {
-            if self.patterns.iter().any(|p| p.group == g) {
+            if self.doc.patterns.iter().any(|p| p.group == g) {
                 self.regenerate_pattern(g);
             }
         }
-        self.shapes != before || !gone.is_empty()
+        self.doc.shapes != before || !gone.is_empty()
     }
 
     /// Free the pattern with group `group`: the source and all its children stop being one group
@@ -307,23 +307,23 @@ impl App {
     /// it, so every piece now stands on its own and can take its own milling operations. Assumes
     /// the caller wraps this in an undo step.
     pub(super) fn unlink_pattern(&mut self, group: u64) {
-        let Some(pattern) = self.patterns.iter().find(|p| p.group == group).cloned() else { return };
-        let children: Vec<u64> = self.shapes.iter().filter(|s| s.id != pattern.source && s.groups.contains(&group)).map(|s| s.id).collect();
+        let Some(pattern) = self.doc.patterns.iter().find(|p| p.group == group).cloned() else { return };
+        let children: Vec<u64> = self.doc.shapes.iter().filter(|s| s.id != pattern.source && s.groups.contains(&group)).map(|s| s.id).collect();
         // the source's toolpaths, now copied onto every former child
-        let source_tps: Vec<Toolpath> = self.toolpaths.iter().filter(|tp| tp.shape_ids.contains(&pattern.source)).cloned().collect();
+        let source_tps: Vec<Toolpath> = self.doc.toolpaths.iter().filter(|tp| tp.shape_ids.contains(&pattern.source)).cloned().collect();
         for child in &children {
             for tp in &source_tps {
                 let mut copy = tp.clone();
                 copy.shape_ids = vec![*child];
                 copy.moves.clear();
-                self.toolpaths.push(copy);
+                self.doc.toolpaths.push(copy);
             }
         }
         // drop the shared group tag from source and children (keeping any other groups they are in)
-        for item in self.shapes.iter_mut().filter(|s| s.groups.contains(&group)) {
+        for item in self.doc.shapes.iter_mut().filter(|s| s.groups.contains(&group)) {
             item.groups.retain(|g| *g != group);
         }
-        self.patterns.retain(|p| p.group != group);
+        self.doc.patterns.retain(|p| p.group != group);
     }
 }
 

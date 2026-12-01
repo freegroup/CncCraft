@@ -36,21 +36,21 @@ impl App {
     /// whose text or outline is gone are dropped; the shape left over stays as it is.
     pub(super) fn apply_text_fits(&mut self) {
         {
-            let shapes = &self.shapes;
+            let shapes = &self.doc.shapes;
             let there = |id: u64| shapes.iter().any(|s| s.id == id);
-            self.cons.text_fits.retain(|f| there(f.text) && there(f.outline));
+            self.doc.cons.text_fits.retain(|f| there(f.text) && there(f.outline));
         }
         let mut cache = std::mem::take(&mut self.text_fit_cache);
-        let mut next = Vec::with_capacity(self.cons.text_fits.len());
+        let mut next = Vec::with_capacity(self.doc.cons.text_fits.len());
         let mut changed = false;
-        for fit in &self.cons.text_fits {
-            let (Some(text), Some(outline)) = (self.shapes.iter().find(|s| s.id == fit.text), self.shapes.iter().find(|s| s.id == fit.outline)) else { continue };
+        for fit in &self.doc.cons.text_fits {
+            let (Some(text), Some(outline)) = (self.doc.shapes.iter().find(|s| s.id == fit.text), self.doc.shapes.iter().find(|s| s.id == fit.outline)) else { continue };
             let kept = cache.iter().position(|c| c.fit == *fit && c.text == text.shape && c.outline == outline.shape);
             let letters = match kept {
                 Some(i) => Some(cache.swap_remove(i).letters),
                 None => {
                     changed = true;
-                    fit.fitted(&self.shapes)
+                    fit.fitted(&self.doc.shapes)
                 }
             };
             if let Some(letters) = letters {
@@ -59,7 +59,7 @@ impl App {
         }
         // a relation that went away (taken off, undone) changes the picture too
         changed |= !cache.is_empty();
-        for s in &mut self.shapes {
+        for s in &mut self.doc.shapes {
             let poured = next.iter().find(|f| f.fit.text == s.id).map(|f| &f.letters);
             if s.fitted.as_ref() != poured {
                 s.fitted = poured.cloned();
@@ -77,7 +77,7 @@ impl App {
 
     /// The relation the text `text` is poured in by, if any.
     fn text_fit_of(&self, text: u64) -> Option<&TextFit> {
-        self.cons.text_fits.iter().find(|f| f.text == text)
+        self.doc.cons.text_fits.iter().find(|f| f.text == text)
     }
 
     /// Start picking the outline for the text `text`: the next click in the drawing chooses it.
@@ -118,7 +118,7 @@ impl App {
         let pickable = |s: &shape_edit::Item| s.id != text && !s.hidden && !s.frozen;
         // prefer the shape whose stroke is under the pointer (topmost first); only if none is on a
         // line fall back to the topmost whose area contains the pointer
-        (0..self.shapes.len()).rev().find(|&i| pickable(&self.shapes[i]) && self.shapes[i].hit(m, tol)).or_else(|| (0..self.shapes.len()).rev().find(|&i| pickable(&self.shapes[i]) && self.shapes[i].contains(m)))
+        (0..self.doc.shapes.len()).rev().find(|&i| pickable(&self.doc.shapes[i]) && self.doc.shapes[i].hit(m, tol)).or_else(|| (0..self.doc.shapes.len()).rev().find(|&i| pickable(&self.doc.shapes[i]) && self.doc.shapes[i].contains(m)))
     }
 
     /// A click while picking: a closed outline becomes the text's envelope; anything else is
@@ -132,14 +132,14 @@ impl App {
             self.status = t!("Hier ist keine Form – eine geschlossene Form anklicken (Esc bricht ab)");
             return;
         };
-        if let Err(why) = TextFit::check_outline(&self.shapes[i]) {
+        if let Err(why) = TextFit::check_outline(&self.doc.shapes[i]) {
             self.status = why;
             return;
         }
-        let outline = self.shapes[i].id;
+        let outline = self.doc.shapes[i].id;
         self.push_undo();
-        self.cons.text_fits.retain(|f| f.text != text);
-        self.cons.text_fits.push(TextFit { text, outline });
+        self.doc.cons.text_fits.retain(|f| f.text != text);
+        self.doc.cons.text_fits.push(TextFit { text, outline });
         self.text_fit_pick = None;
         self.edit.selection = vec![text];
         self.apply_text_fits();
@@ -152,7 +152,7 @@ impl App {
             return;
         }
         self.push_undo();
-        self.cons.text_fits.retain(|f| f.text != text);
+        self.doc.cons.text_fits.retain(|f| f.text != text);
         self.apply_text_fits();
         self.status = t!("Envelope gelöst: Text und Form sind wieder für sich");
     }
@@ -167,13 +167,13 @@ impl App {
         let selection = self.edit.selection.clone();
         let show_all = self.show_dims;
         let mut labels = Vec::new();
-        for (i, fit) in self.cons.text_fits.iter().enumerate() {
+        for (i, fit) in self.doc.cons.text_fits.iter().enumerate() {
             let view = fit.view(show_all, &selection);
             if view == ConstraintView::Hidden {
                 continue;
             }
             let slim = view == ConstraintView::Slim;
-            let (Some(text), Some(outline)) = (self.shapes.iter().find(|s| s.id == fit.text), self.shapes.iter().find(|s| s.id == fit.outline)) else { continue };
+            let (Some(text), Some(outline)) = (self.doc.shapes.iter().find(|s| s.id == fit.text), self.doc.shapes.iter().find(|s| s.id == fit.outline)) else { continue };
             // the symbol sits beside the text, a thin lead reaching to the outline's centre
             let Some((tlo, thi)) = text.bounds() else { continue };
             let anchor = self.to_screen([thi[0], thi[1]]);
@@ -203,7 +203,7 @@ impl App {
         // while picking an outline: ring the shape under the pointer
         if let (Some(text), Some(m)) = (self.text_fit_pick, self.mouse_mm) {
             if let Some(i) = self.text_fit_candidate(m, text) {
-                let s = &self.shapes[i];
+                let s = &self.doc.shapes[i];
                 let colour = if TextFit::check_outline(s).is_ok() { CONSTRAINT } else { crate::theme::error() };
                 for c in s.outlines() {
                     let mut pts: Vec<egui::Pos2> = c.pts.iter().map(|p| self.to_screen(*p)).collect();
@@ -229,7 +229,7 @@ impl App {
         if picking {
             ui.label(t!("Jetzt die Form in der Zeichnung anklicken, in die der Text soll."));
         } else if let Some(fit) = &attached {
-            let kind = self.shapes.iter().find(|s| s.id == fit.outline).map_or("", |s| s.shape.label());
+            let kind = self.doc.shapes.iter().find(|s| s.id == fit.outline).map_or("", |s| s.shape.label());
             ui.label(t!("Der Text füllt: %{kind}", kind = kind));
         } else {
             ui.label(egui::RichText::new(t!("Den Text in eine geschlossene Form gießen: Linienzug, Spline, Kreis, Ellipse …")).color(muted()));

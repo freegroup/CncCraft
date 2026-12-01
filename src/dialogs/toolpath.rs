@@ -60,15 +60,15 @@ impl App {
         let mut cut_depth_rect: Option<egui::Rect> = None;
         let mut stepdown_rect: Option<egui::Rect> = None;
         let sel_count = self.edit.selection.len();
-        let tools: Vec<Tool> = self.lib.tools_for(&self.job.material).into_iter().cloned().collect();
+        let tools: Vec<Tool> = self.lib.tools_for(&self.doc.job.material).into_iter().cloned().collect();
         // the job's material: the cutting values are checked against its limits
-        let material = self.materials.get(&self.job.material).cloned();
-        let thickness = self.job.thickness;
+        let material = self.materials.get(&self.doc.job.material).cloned();
+        let thickness = self.doc.job.thickness;
         // for the depth fields: the variables they may use, and their values
         let names = self.var_names();
-        let resolved = self.vars_resolved.clone();
+        let resolved = self.doc.vars_resolved.clone();
         // the job's travel heights, shown here too (they hold for every toolpath)
-        let (mut safe_z, mut home_z) = (self.job.safe_z, self.job.home_z);
+        let (mut safe_z, mut home_z) = (self.doc.job.safe_z, self.doc.job.home_z);
         let Some(ed) = &mut self.editor else { return };
         ui.vertical(|ui| {
             // wide rather than tall: the essentials on top, then two columns of groups
@@ -364,9 +364,9 @@ impl App {
             self.control_rects.insert("editor.stepdown", rect);
         }
         // the travel heights belong to the job: every toolpath follows them
-        if (safe_z - self.job.safe_z).abs() > 1e-9 || (home_z - self.job.home_z).abs() > 1e-9 {
-            self.job.safe_z = safe_z;
-            self.job.home_z = home_z;
+        if (safe_z - self.doc.job.safe_z).abs() > 1e-9 || (home_z - self.doc.job.home_z).abs() > 1e-9 {
+            self.doc.job.safe_z = safe_z;
+            self.doc.job.home_z = home_z;
             self.recompute_all();
         }
         if apply {
@@ -389,7 +389,7 @@ impl App {
             self.compute_in_background(tp, ed.index, ui.ctx());
         }
         if open_tool_dlg && self.tool_dialog.is_none() {
-            let mat = self.job.material.clone();
+            let mat = self.doc.job.material.clone();
             let entries = self.lib.entries.clone();
             let original = entries.clone();
             let first = entries.iter().position(|e| e.material == mat);

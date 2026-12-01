@@ -43,7 +43,7 @@ pub(super) fn guide_colour() -> Color32 {
 impl App {
     /// The X (vertical guide) or Y (horizontal) a shape part sits at, for a given guide.
     fn part_value(&self, shape: u64, axis: GuideAxis, side: Side) -> Option<f64> {
-        let item = self.shapes.iter().find(|s| s.id == shape)?;
+        let item = self.doc.shapes.iter().find(|s| s.id == shape)?;
         let (lo, hi) = item.bounds()?;
         let k = if axis == GuideAxis::Vertical { 0 } else { 1 };
         Some(match side {
@@ -75,7 +75,7 @@ impl App {
     /// The colour a guide is drawn in: its line, its handle on the ruler and its number all share
     /// it (selected guides in full red).
     fn guide_tone(&self, g: &Guide) -> Color32 {
-        if self.guides_locked {
+        if self.doc.guides_locked {
             // locked lines step back: half transparent
             guide_colour().gamma_multiply(0.4)
         } else if self.guide_selected == Some(g.id) {
@@ -103,13 +103,13 @@ impl App {
 
     /// The board on screen.
     fn board_screen(&self) -> Rect {
-        Rect::from_two_pos(self.to_screen([0.0, 0.0]), self.to_screen([self.job.width, self.job.height]))
+        Rect::from_two_pos(self.to_screen([0.0, 0.0]), self.to_screen([self.doc.job.width, self.doc.job.height]))
     }
 
     /// Lock or open the construction lines. Locked lines can't be added, moved, edited or deleted
     /// (they still catch shapes); a toast says what changed.
     fn set_guides_locked(&mut self, ctx: &egui::Context, locked: bool) {
-        self.guides_locked = locked;
+        self.doc.guides_locked = locked;
         self.guide_selected = None;
         self.guide_edit = None;
         self.guide_drag = None;
@@ -141,10 +141,10 @@ impl App {
         let board = self.board_screen();
         // the guide a dragged shape would snap to is drawn thicker
         let target = self.guide_snap_preview();
-        for g in &self.guides {
+        for g in &self.doc.guides {
             let selected = self.guide_selected == Some(g.id);
             let tone = if target.contains(&g.id) { guide_colour() } else { self.guide_tone(g) };
-            let width = if target.contains(&g.id) { 2.4_f32 } else if self.guides_locked { 0.7 } else if selected { 1.6 } else { 1.0 };
+            let width = if target.contains(&g.id) { 2.4_f32 } else if self.doc.guides_locked { 0.7 } else if selected { 1.6 } else { 1.0 };
             let line = Stroke::new(width, tone);
             match g.axis {
                 GuideAxis::Vertical => {
@@ -163,7 +163,7 @@ impl App {
     /// drawn after the rulers so a ruler never covers them. Remembers where the numbers are, for
     /// the long press that edits them.
     pub(super) fn paint_guide_labels(&mut self, painter: &egui::Painter) {
-        for g in &self.guides {
+        for g in &self.doc.guides {
             // the handle: a filled tab across the ruler in the line's colour, with grip lines
             let tone = self.guide_tone(g);
             let r = self.guide_handle_rect(g);
@@ -179,9 +179,9 @@ impl App {
         }
         // the lock in the rulers' corner
         let corner = self.ruler_corner();
-        paint_lock(painter, corner.center(), self.guides_locked, if self.guides_locked { guide_colour() } else { crate::theme::RULER_INK });
-        let mut labels = Vec::with_capacity(self.guides.len());
-        for g in &self.guides {
+        paint_lock(painter, corner.center(), self.doc.guides_locked, if self.doc.guides_locked { guide_colour() } else { crate::theme::RULER_INK });
+        let mut labels = Vec::with_capacity(self.doc.guides.len());
+        for g in &self.doc.guides {
             if self.guide_edit.as_ref().is_some_and(|e| e.id == g.id) {
                 continue;
             }
@@ -227,7 +227,7 @@ impl App {
         }
         // the lock in the corner: a click locks or opens the construction lines
         let corner = ui.interact(self.ruler_corner(), egui::Id::new("guides_lock"), egui::Sense::click());
-        let tip = if self.guides_locked {
+        let tip = if self.doc.guides_locked {
             super::Tip::new(t!("Hilfslinien gesperrt"), t!("Klicken, um die Hilfslinien wieder zu entsperren."))
         } else {
             super::Tip::new(t!("Hilfslinien sperren"), t!("Klicken, damit Hilfslinien nicht mehr verschoben, bearbeitet oder gelöscht werden können. Formen rasten weiter an ihnen ein."))
@@ -235,13 +235,13 @@ impl App {
         let corner = super::WithTip::tip(corner.on_hover_cursor(egui::CursorIcon::PointingHand), &tip);
         if corner.clicked() {
             let ctx = ui.ctx().clone();
-            self.set_guides_locked(&ctx, !self.guides_locked);
+            self.set_guides_locked(&ctx, !self.doc.guides_locked);
         }
         let now = ui.input(|i| i.time);
         let pointer = ui.input(|i| i.pointer.hover_pos());
-        if self.guides_locked {
+        if self.doc.guides_locked {
             // locked: no editing; handles and numbers say so
-            let over = pointer.is_some_and(|p| self.guides.iter().any(|g| self.guide_handle_rect(g).expand(GRAB_PX).contains(p)) || self.guide_labels.iter().any(|(_, r)| r.contains(p)));
+            let over = pointer.is_some_and(|p| self.doc.guides.iter().any(|g| self.guide_handle_rect(g).expand(GRAB_PX).contains(p)) || self.guide_labels.iter().any(|(_, r)| r.contains(p)));
             if over {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::NotAllowed);
             }
@@ -251,7 +251,7 @@ impl App {
             return;
         }
         if self.guide_edit.is_none() {
-            let over_handle = pointer.and_then(|p| self.guides.iter().find(|g| self.guide_handle_rect(g).expand(GRAB_PX).contains(p)).map(|g| g.axis));
+            let over_handle = pointer.and_then(|p| self.doc.guides.iter().find(|g| self.guide_handle_rect(g).expand(GRAB_PX).contains(p)).map(|g| g.axis));
             let over_label = pointer.is_some_and(|p| self.guide_labels.iter().any(|(_, r)| r.contains(p)));
             if let Some(axis) = over_handle {
                 ui.ctx().set_cursor_icon(if axis == GuideAxis::Vertical { egui::CursorIcon::ResizeHorizontal } else { egui::CursorIcon::ResizeVertical });
@@ -295,7 +295,7 @@ impl App {
     /// drawn (rulers hidden).
     pub(super) fn open_guide_edit(&mut self, id: u64) {
         let Some(rect) = self.guide_labels.iter().find(|(i, _)| *i == id).map(|(_, r)| *r) else { return };
-        let Some(g) = self.guides.iter().find(|g| g.id == id) else { return };
+        let Some(g) = self.doc.guides.iter().find(|g| g.id == id) else { return };
         let text = g.expr.clone().unwrap_or_else(|| super::fields::fmt(g.offset));
         self.guide_edit = Some(GuideEdit { id, text, rect, input: ConstraintInput::selecting(0) });
         self.guide_selected = Some(id);
@@ -317,21 +317,21 @@ impl App {
             });
             return;
         };
-        if !self.guides.iter().any(|g| g.id == e.id) {
+        if !self.doc.guides.iter().any(|g| g.id == e.id) {
             return;
         }
         let names = self.var_names();
-        let value = |n: &str| self.vars_resolved.value(n).ok();
+        let value = |n: &str| self.doc.vars_resolved.value(n).ok();
         let tab = std::mem::take(&mut self.guide_tab);
         // over the number; a horizontal line's number stands upright in the narrow strip left of
         // the ruler, so its (wide) field starts there and reaches over the ruler, not off the sheet
-        let horizontal = self.guides.iter().any(|g| g.id == e.id && g.axis == GuideAxis::Horizontal);
+        let horizontal = self.doc.guides.iter().any(|g| g.id == e.id && g.axis == GuideAxis::Horizontal);
         let at = if horizontal {
             Pos2::new(e.rect.left() + super::fields::field_width(&ctx, &e.text) / 2.0, e.rect.center().y)
         } else {
             e.rect.center()
         };
-        let (outcome, _) = super::input::edit_number_field(&ctx, id, at, &mut e.text, &mut e.input, &names, &value, &self.vars_resolved, super::input::Accepts::Any, tab, false);
+        let (outcome, _) = super::input::edit_number_field(&ctx, id, at, &mut e.text, &mut e.input, &names, &value, &self.doc.vars_resolved, super::input::Accepts::Any, tab, false);
         match outcome {
             super::input::NumberOutcome::Open => self.guide_edit = Some(e),
             super::input::NumberOutcome::Cancel => self.status = t!("Abgebrochen"),
@@ -343,7 +343,7 @@ impl App {
     /// is kept, and the line (with its attached shapes) moves to its value.
     fn take_guide_value(&mut self, e: &GuideEdit) {
         let text = e.text.trim().trim_end_matches('=').trim().to_string();
-        let Ok(v) = shape_edit::calc::eval(&text, &self.vars_resolved) else { return };
+        let Ok(v) = shape_edit::calc::eval(&text, &self.doc.vars_resolved) else { return };
         let expr = shape_edit::calc::is_formula(&text).then_some(text);
         self.move_guide_with(e.id, v, expr);
     }
@@ -352,10 +352,10 @@ impl App {
     /// again and moved there, its attached shapes with it. Returns whether any line moved.
     pub(super) fn resolve_guides(&mut self) -> bool {
         let wanted: Vec<(u64, f64)> = self
-            .guides
+            .doc.guides
             .iter()
-            .filter_map(|g| g.expr.as_ref().and_then(|e| shape_edit::calc::eval(e, &self.vars_resolved).ok()).map(|v| (g.id, v)))
-            .filter(|(id, v)| self.guides.iter().any(|g| g.id == *id && (g.offset - v).abs() > 1e-9))
+            .filter_map(|g| g.expr.as_ref().and_then(|e| shape_edit::calc::eval(e, &self.doc.vars_resolved).ok()).map(|v| (g.id, v)))
+            .filter(|(id, v)| self.doc.guides.iter().any(|g| g.id == *id && (g.offset - v).abs() > 1e-9))
             .collect();
         for (id, v) in &wanted {
             self.apply_guide_move(*id, *v);
@@ -378,7 +378,7 @@ impl App {
         }
         let on_top = top.contains(p) || top.contains(grab);
         let on_left = left.contains(p) || left.contains(grab);
-        if self.guides_locked {
+        if self.doc.guides_locked {
             // locked: the rulers add, move and pick no lines (the press is still theirs)
             self.guide_drag = None;
             return on_top || on_left;
@@ -386,18 +386,18 @@ impl App {
 
         // pointer in mm, on whole millimetres and on the board: a line placed or dragged by hand
         // always sits on a round value (a typed value may have decimals)
-        let at_v = whole_mm((p.x - self.origin.x) / self.zoom, self.job.width);
-        let at_h = whole_mm((self.origin.y - p.y) / self.zoom, self.job.height);
+        let at_v = whole_mm((p.x - self.origin.x) / self.zoom, self.doc.job.width);
+        let at_h = whole_mm((self.origin.y - p.y) / self.zoom, self.doc.job.height);
 
         // which existing guide's handle is under the press point on the ruler?
-        let near = self.guides.iter().find(|g| match g.axis {
+        let near = self.doc.guides.iter().find(|g| match g.axis {
             GuideAxis::Vertical | GuideAxis::Horizontal => self.guide_handle_rect(g).expand(GRAB_PX).contains(grab),
         }).map(|g| g.id);
 
         if resp.drag_started_by(egui::PointerButton::Primary) {
             if let Some(id) = near {
                 // grab an existing guide; the drag's final command makes it a plain number
-                let off = self.guides.iter().find(|g| g.id == id).map(|g| g.offset).unwrap_or(0.0);
+                let off = self.doc.guides.iter().find(|g| g.id == id).map(|g| g.offset).unwrap_or(0.0);
                 self.guide_drag = Some((id, off));
                 self.guide_selected = Some(id);
                 return true;
@@ -415,7 +415,7 @@ impl App {
 
         if let Some((id, start)) = self.guide_drag {
             if resp.dragged() {
-                let axis = self.guides.iter().find(|g| g.id == id).map(|g| g.axis);
+                let axis = self.doc.guides.iter().find(|g| g.id == id).map(|g| g.axis);
                 if let Some(axis) = axis {
                     let offset = if axis == GuideAxis::Vertical { at_v } else { at_h };
                     // live, without an undo step; the whole drag becomes one command when it ends
@@ -427,7 +427,7 @@ impl App {
             if resp.drag_stopped() {
                 // one undo step for the whole drag: put the line back to where the drag began,
                 // then let the command move it to where it was dropped (shapes follow both ways)
-                let end = self.guides.iter().find(|g| g.id == id).map(|g| g.offset);
+                let end = self.doc.guides.iter().find(|g| g.id == id).map(|g| g.offset);
                 self.guide_drag = None;
                 if let Some(end) = end {
                     if (end - start).abs() > 1e-9 {
@@ -462,8 +462,8 @@ impl App {
 
     /// Add a guide through the command stack (undoable) and return its id.
     fn add_guide(&mut self, axis: GuideAxis, offset: f64) -> u64 {
-        let id = self.next_guide_id;
-        self.next_guide_id += 1;
+        let id = self.doc.next_guide_id;
+        self.doc.next_guide_id += 1;
         self.execute_command(Box::new(crate::commandstack::GuideAddCommand::new(Guide::new(id, axis, offset))));
         id
     }
@@ -477,7 +477,7 @@ impl App {
     /// Like [`move_guide`], but also sets the line's formula (so typing a formula is one undo
     /// step); `None` makes it a plain number.
     fn move_guide_with(&mut self, id: u64, offset: f64, expr: Option<String>) {
-        let Some(g) = self.guides.iter().find(|g| g.id == id) else { return };
+        let Some(g) = self.doc.guides.iter().find(|g| g.id == id) else { return };
         if (g.offset - offset).abs() < 1e-9 && g.expr == expr {
             return;
         }
@@ -493,7 +493,7 @@ impl App {
     /// Move a guide without an undo step: used when variables or the job size change, so the whole
     /// recompute is one action. Its attached shapes move with it.
     fn apply_guide_move(&mut self, id: u64, offset: f64) {
-        let Some(g) = self.guides.iter().find(|g| g.id == id) else { return };
+        let Some(g) = self.doc.guides.iter().find(|g| g.id == id) else { return };
         let (axis, old, attached) = (g.axis, g.offset, g.attached.clone());
         let delta = offset - old;
         if delta == 0.0 {
@@ -501,11 +501,11 @@ impl App {
         }
         let (dx, dy) = if axis == GuideAxis::Vertical { (delta, 0.0) } else { (0.0, delta) };
         for a in &attached {
-            if let Some(item) = self.shapes.iter_mut().find(|s| s.id == a.shape) {
+            if let Some(item) = self.doc.shapes.iter_mut().find(|s| s.id == a.shape) {
                 *item = item.translated(dx, dy);
             }
         }
-        if let Some(g) = self.guides.iter_mut().find(|g| g.id == id) {
+        if let Some(g) = self.doc.guides.iter_mut().find(|g| g.id == id) {
             g.offset = offset;
         }
         // an attached shape that is a pattern source takes its children along
@@ -514,7 +514,7 @@ impl App {
 
     /// Delete the selected guide through the command stack (undoable); its shapes stay put.
     pub(super) fn delete_selected_guide(&mut self) -> bool {
-        if self.guides_locked {
+        if self.doc.guides_locked {
             return false;
         }
         let Some(id) = self.guide_selected else { return false };
@@ -527,7 +527,7 @@ impl App {
     /// snap radius of a matching guide, and attach it to that guide. Dragging away releases it.
     /// Returns an extra offset to apply so the snapped edge sits exactly on the guide.
     pub(super) fn guide_snap_offset(&mut self, moved: &[u64]) -> [f64; 2] {
-        if self.guides.is_empty() || moved.is_empty() {
+        if self.doc.guides.is_empty() || moved.is_empty() {
             return [0.0, 0.0];
         }
         let best = self.guide_snap_candidates(moved);
@@ -557,7 +557,7 @@ impl App {
         let tol = SNAP_PX as f64 / self.zoom as f64;
         let mut best: [Option<(f64, f64, u64, Side)>; 2] = [None, None];
         for &shape in moved {
-            for g in &self.guides {
+            for g in &self.doc.guides {
                 let k = if g.axis == GuideAxis::Vertical { 0 } else { 1 };
                 for side in [Side::Low, Side::Centre, Side::High] {
                     let Some(v) = self.part_value(shape, g.axis, side) else { continue };
@@ -574,7 +574,7 @@ impl App {
     /// While the user drags shapes: the guides they would snap to if released now (empty when
     /// none, or when nothing is being moved). Drives the visual feedback, attaches nothing.
     pub(super) fn guide_snap_preview(&self) -> Vec<u64> {
-        if self.guides.is_empty() || !matches!(self.edit.gesture(), Some(shape_edit::Gesture::Move { .. })) {
+        if self.doc.guides.is_empty() || !matches!(self.edit.gesture(), Some(shape_edit::Gesture::Move { .. })) {
             return vec![];
         }
         self.guide_snap_candidates(&self.edit.selection).iter().flatten().map(|(_, _, g, _)| *g).collect()
@@ -582,8 +582,8 @@ impl App {
 
     /// Attach `shape` to `guide` by `side`, removing it from any other guide of the same axis.
     fn attach_shape(&mut self, shape: u64, guide: u64, side: Side) {
-        let axis = self.guides.iter().find(|g| g.id == guide).map(|g| g.axis);
-        for g in &mut self.guides {
+        let axis = self.doc.guides.iter().find(|g| g.id == guide).map(|g| g.axis);
+        for g in &mut self.doc.guides {
             if g.id == guide {
                 g.attach(shape, side);
             } else if Some(g.axis) == axis {
@@ -594,7 +594,7 @@ impl App {
 
     /// Release `shape` from every guide of `axis`.
     fn detach_shape_from_axis(&mut self, shape: u64, axis: GuideAxis) {
-        for g in &mut self.guides {
+        for g in &mut self.doc.guides {
             if g.axis == axis {
                 g.detach(shape);
             }
@@ -603,8 +603,8 @@ impl App {
 
     /// Drop attachments to shapes that no longer exist (after a delete).
     pub(super) fn prune_guide_attachments(&mut self) {
-        let ids: std::collections::HashSet<u64> = self.shapes.iter().map(|s| s.id).collect();
-        for g in &mut self.guides {
+        let ids: std::collections::HashSet<u64> = self.doc.shapes.iter().map(|s| s.id).collect();
+        for g in &mut self.doc.guides {
             g.attached.retain(|a| ids.contains(&a.shape));
         }
     }
@@ -620,7 +620,7 @@ impl App {
     /// All construction lines as JSON (id, axis, offset, formula, attached shape ids), plus whether
     /// the lines are locked and the rulers shown.
     pub(crate) fn agent_guides_list(&self) -> String {
-        let guides: Vec<serde_json::Value> = self.guides.iter().map(|g| {
+        let guides: Vec<serde_json::Value> = self.doc.guides.iter().map(|g| {
             let axis = match g.axis {
                 GuideAxis::Vertical => "vertical",
                 GuideAxis::Horizontal => "horizontal",
@@ -628,7 +628,7 @@ impl App {
             let attached: Vec<u64> = g.attached.iter().map(|a| a.shape).collect();
             serde_json::json!({"id": g.id, "axis": axis, "offset": g.offset, "expr": g.expr, "attached": attached})
         }).collect();
-        serde_json::json!({"rulers_shown": self.rulers_shown(), "locked": self.guides_locked, "guides": guides}).to_string()
+        serde_json::json!({"rulers_shown": self.rulers_shown(), "locked": self.doc.guides_locked, "guides": guides}).to_string()
     }
 
     /// Make sure the rulers (and with them the guides) are visible and the cursor is shown, so a
@@ -642,13 +642,13 @@ impl App {
 
     /// The screen point of a guide's handle on the ruler (where the cursor goes to grab it).
     fn guide_handle_point(&self, id: u64) -> Option<Pos2> {
-        self.guides.iter().find(|g| g.id == id).map(|g| self.guide_handle_rect(g).center())
+        self.doc.guides.iter().find(|g| g.id == id).map(|g| self.guide_handle_rect(g).center())
     }
 
     /// The screen point a guide's handle would sit at if the guide were at `offset` (the drop point
     /// of a move drag).
     fn guide_offset_point(&self, id: u64, offset: f64) -> Option<Pos2> {
-        self.guides.iter().find(|g| g.id == id).map(|g| {
+        self.doc.guides.iter().find(|g| g.id == id).map(|g| {
             let moved = crate::guides::Guide { offset, ..g.clone() };
             self.guide_handle_rect(&moved).center()
         })
@@ -658,7 +658,7 @@ impl App {
     /// cursor glides to where the line meets its ruler and the line appears only once it arrives.
     /// Returns {"id": ...} (the id the line will have).
     pub(crate) fn agent_guide_add(&mut self, axis: &str, offset: f64) -> Result<String, String> {
-        if self.guides_locked {
+        if self.doc.guides_locked {
             return Err("construction lines are locked (unlock them first)".into());
         }
         let axis = match axis {
@@ -669,7 +669,7 @@ impl App {
         self.agent_prepare_guides();
         // the id this line will take (the add runs after the cursor arrives, but no other command
         // is processed in between, so the id is stable)
-        let id = self.next_guide_id;
+        let id = self.doc.next_guide_id;
         // where on the ruler the new line will meet it
         let at = {
             let probe = crate::guides::Guide::new(id, axis, offset);
@@ -688,7 +688,7 @@ impl App {
     /// Move construction line `id` to a new distance (mm). The cursor glides to the line's handle,
     /// drags it to its new place and only then does the line move. Returns {"id": ...}.
     pub(crate) fn agent_guide_move(&mut self, id: u64, offset: f64) -> Result<String, String> {
-        if self.guides_locked {
+        if self.doc.guides_locked {
             return Err("construction lines are locked (unlock them first)".into());
         }
         let Some(from) = self.guide_handle_point(id) else {
@@ -713,7 +713,7 @@ impl App {
     /// Delete construction line `id` (its shapes stay put). The cursor glides to its handle, and the
     /// line is removed only once the mouse has arrived. Returns {"deleted": id}.
     pub(crate) fn agent_guide_delete(&mut self, id: u64) -> Result<String, String> {
-        if self.guides_locked {
+        if self.doc.guides_locked {
             return Err("construction lines are locked (unlock them first)".into());
         }
         let Some(at) = self.guide_handle_point(id) else {
@@ -735,10 +735,10 @@ impl App {
     /// to each line's handle in turn and the line is removed only when the mouse has reached it.
     /// Returns {"deleted": [ids...]}.
     pub(crate) fn agent_guides_delete_all(&mut self, _ctx: &egui::Context) -> Result<String, String> {
-        if self.guides_locked {
+        if self.doc.guides_locked {
             return Err("construction lines are locked (unlock them first)".into());
         }
-        let ids: Vec<u64> = self.guides.iter().map(|g| g.id).collect();
+        let ids: Vec<u64> = self.doc.guides.iter().map(|g| g.id).collect();
         if ids.is_empty() {
             return Ok(serde_json::json!({"deleted": ids}).to_string());
         }

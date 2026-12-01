@@ -13,9 +13,9 @@ impl App {
     /// What shape `index` may be cut by: the other shapes' outlines, the round ones (circles, arcs)
     /// kept apart as true arcs so the cuts on them are exact, plus this shape's own other outlines.
     fn trim_cutters(&self, index: usize, skip_own: Option<usize>) -> Cutters {
-        let own = self.shapes[index].shape.contours();
+        let own = self.doc.shapes[index].shape.contours();
         let mut cutters = Cutters::default();
-        for s in self.shapes.iter().enumerate().filter(|(j, s)| *j != index && !s.hidden).map(|(_, s)| s) {
+        for s in self.doc.shapes.iter().enumerate().filter(|(j, s)| *j != index && !s.hidden).map(|(_, s)| s) {
             match round_of(&s.shape) {
                 Some(arc) => cutters.rounds.push(arc),
                 None => cutters.outlines.extend(s.shape.contours()),
@@ -29,7 +29,7 @@ impl App {
 
     /// The outline of a compound shape `index` nearest to `p`, and its index.
     fn nearest_outline(&self, index: usize, p: Pt) -> Option<(Vec<Contour>, usize)> {
-        let own = self.shapes[index].shape.contours();
+        let own = self.doc.shapes[index].shape.contours();
         if own.is_empty() {
             return None;
         }
@@ -42,7 +42,7 @@ impl App {
     /// each piece the shape would fall into.
     pub(super) fn trim_points(&self, index: usize, p: Pt) -> Vec<Pt> {
         let cutters = self.trim_cutters(index, None);
-        if let Some(pieces) = self.shapes[index].shape.trim(&cutters) {
+        if let Some(pieces) = self.doc.shapes[index].shape.trim(&cutters) {
             return pieces.iter().filter_map(|s| s.contours().into_iter().next()).filter_map(|c| c.pts.first().copied()).collect();
         }
         // a compound shape: only the outline nearest the pointer is cut
@@ -60,7 +60,7 @@ impl App {
         // the shape decides how it falls apart; a compound shape is split outline by outline here,
         // its other outlines staying together under its id
         let cutters = self.trim_cutters(index, None);
-        let (pieces, rest): (Vec<Shape>, Vec<Path>) = match self.shapes[index].shape.trim(&cutters) {
+        let (pieces, rest): (Vec<Shape>, Vec<Path>) = match self.doc.shapes[index].shape.trim(&cutters) {
             Some(pieces) => (pieces, vec![]),
             None => {
                 let Some((own, k)) = self.nearest_outline(index, p) else { return };
@@ -75,7 +75,7 @@ impl App {
             return;
         }
         self.push_undo();
-        let original = self.shapes.remove(index);
+        let original = self.doc.shapes.remove(index);
         let make = |id: u64, shape: Shape| {
             let mut item = Item::new(id, shape);
             item.layer = original.layer;
@@ -95,16 +95,16 @@ impl App {
         }
         // toolpaths that cut the vector cut all its pieces
         let ids: Vec<u64> = new_items.iter().map(|i| i.id).collect();
-        for tp in &mut self.toolpaths {
+        for tp in &mut self.doc.toolpaths {
             if tp.shape_ids.contains(&original.id) {
                 tp.shape_ids.retain(|s| *s != original.id);
                 tp.shape_ids.extend(&ids);
             }
         }
         for (n, item) in new_items.into_iter().enumerate() {
-            self.shapes.insert(index + n, item);
+            self.doc.shapes.insert(index + n, item);
         }
-        self.edit.retain_existing(&self.shapes);
+        self.edit.retain_existing(&self.doc.shapes);
         self.status = t!("Vektor in %{n} Teile getrennt", n = count);
         self.recompute_all();
     }

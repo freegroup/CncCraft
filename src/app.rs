@@ -335,6 +335,7 @@ impl Sim {
     }
 }
 
+use cnc_core::document::Document;
 pub(crate) use cnc_core::pattern::Pattern;
 
 /// The open pattern dialog: the settings being edited and which source they belong to. `group` is
@@ -366,10 +367,8 @@ pub(super) struct CornerEdit {
 }
 
 pub struct App {
-    job: Job,
-    shapes: Vec<Item>,
-    next_id: u64,
-    toolpaths: Vec<Toolpath>,
+    /// What is drawn and milled, without the window (see [`Document`]).
+    doc: Document,
     editor: Option<Editor>,
     /// The recalculation service: toolpath moves and 2D bands, worked out on one background thread
     /// whenever the document changes (see `recalc`).
@@ -430,8 +429,6 @@ pub struct App {
     mouse_mm: Option<Pt>,
     /// How close two loose ends must be (mm) for the Join operation to weld them to one point.
     join_dist: f64,
-    /// The rectangular patterns in the drawing, one per source shape (see [`Pattern`]).
-    patterns: Vec<Pattern>,
     /// The open pattern dialog (create or edit), if any.
     pattern_dialog: Option<PatternDialog>,
     /// The virtual cursor and action queue for screen demos (see `demo`).
@@ -520,10 +517,7 @@ pub struct App {
     layer_drag: Option<usize>,
     opacity_before_drag: Option<f32>,
     flyout: Option<(usize, Pos2)>,
-    /// Named values the shape inputs can use (parametric sizes), their resolved values, and
-    /// whether the variables dialog is open. `vars_dirty` triggers a re-resolve.
-    vars: shape_edit::Variables,
-    vars_resolved: shape_edit::Resolved,
+    /// Whether the variables dialog is open; `vars_dirty` triggers working the variables out again.
     vars_open: bool,
     vars_dirty: bool,
     /// What happened to variables since the last frame (added, deleted, renamed), waiting for
@@ -539,9 +533,6 @@ pub struct App {
     view_decos: crate::viewdeco::ViewDecorations,
     /// Show the dimension lines of the selection and of constrained shapes ("Maße anzeigen").
     show_dims: bool,
-    /// Every relation held between the shapes (distances, level/upright lines, points on lines,
-    /// tangents, poured texts, offsets), as one set the undo, the clipboard and the file carry too.
-    cons: shape_edit::ConstraintSet,
     /// The dimension mode (D), the value being typed, where the dimension values were drawn last
     /// frame, and whether toolpaths wait for a drag to end.
     dim_mode: Option<distance::DimMode>,
@@ -570,17 +561,10 @@ pub struct App {
     font_picker: crate::widgets::FontPicker,
     /// Where each Envelope symbol was drawn last frame (index into `text_fits`, its rect).
     text_fit_labels: Vec<(usize, Rect)>,
-    /// Construction lines and the shapes soft-attached to each (see `guides`). The guide a shape
-    /// is being dragged along, while a ruler drag lasts.
-    guides: Vec<crate::guides::Guide>,
-    next_guide_id: u64,
     /// The guide grabbed on the ruler right now (its id), and the offset where the drag began.
     guide_drag: Option<(u64, f64)>,
     /// The guide selected on the ruler (deletable with Delete), if any.
     guide_selected: Option<u64>,
-    /// The lock in the rulers' corner: locked guides can't be added, moved, edited or deleted
-    /// (they still catch shapes). Open by default; saved with the project.
-    guides_locked: bool,
     /// Editing a guide's distance (its id, the text, the label rect). Opened by a long press on
     /// the number, like the distance constraints.
     guide_edit: Option<guides::GuideEdit>,
@@ -670,8 +654,6 @@ pub struct App {
     command_help_filter: String,
     /// When the agent guide was last copied (egui time), for the short "copied" note on its button.
     agent_md_copied: Option<f64>,
-    /// The layers (shown or hidden) every shape is on.
-    layers: crate::layers::Layers,
     /// The small window for a new layer, a new name or a layer being deleted.
     layer_dialog: Option<layers_ui::LayerDialog>,
     /// Review only: keep the layer list open.
@@ -715,10 +697,7 @@ impl App {
         // the finger (and keeps repainting for it). Turn that off so the number fields just edit.
         cc.egui_ctx.options_mut(|o| o.input_options.max_click_duration = f64::INFINITY);
         let mut app = App {
-            job: Job::default(),
-            shapes: vec![],
-            next_id: 1,
-            toolpaths: vec![],
+            doc: Document::default(),
             editor: None,
             recalc: recalc::Recalc::default(),
             lib: cc.storage.and_then(|s| s.get_string("cnccraft_tools")).map_or_else(ToolLibrary::load, |json| ToolLibrary::load_from(&json)),
@@ -764,7 +743,6 @@ impl App {
             status: "Bereit".into(),
             mouse_mm: None,
             join_dist: 0.5,
-            patterns: Vec::new(),
             pattern_dialog: None,
             demo: demo::Demo::default(),
             mcp: mcp::start(),
@@ -821,8 +799,6 @@ impl App {
             }),
             tp_grips: Vec::new(),
             flyout: None,
-            vars: shape_edit::Variables::default(),
-            vars_resolved: shape_edit::Resolved::default(),
             vars_open: false,
             vars_dirty: true,
             var_events: Vec::new(),
@@ -831,7 +807,6 @@ impl App {
             new_var: None,
             view_decos: crate::viewdeco::ViewDecorations::default(),
             show_dims: cc.storage.and_then(|s| s.get_string("cnccraft_show_dims")).is_some_and(|v| v == "true"),
-            cons: shape_edit::ConstraintSet::default(),
             dim_mode: None,
             align_mode: None,
             align_labels: Vec::new(),
@@ -845,11 +820,8 @@ impl App {
             text_fit_labels: Vec::new(),
             tangent_mode: None,
             tangent_labels: Vec::new(),
-            guides: Vec::new(),
-            next_guide_id: 1,
             guide_drag: None,
             guide_selected: None,
-            guides_locked: false,
             guide_edit: None,
             guide_tab: false,
             corner_tab: false,
@@ -899,7 +871,6 @@ impl App {
             dark,
             theme_choice,
             lang,
-            layers: crate::layers::Layers::default(),
             layer_dialog: None,
             layer_open: false,
             last_layer_image: cc.storage.and_then(|s| s.get_string("cnccraft_layer_type")).is_some_and(|v| v == "image"),
@@ -932,43 +903,43 @@ impl App {
             // for the review screenshot: show the job dialog if asked, so its look is visible
             // the example cut from another material (its key), to review its look
             if let Ok(key) = std::env::var("CNCCRAFT_MATERIAL") {
-                app.job.material = key;
+                app.doc.job.material = key;
             }
             if std::env::var("CNCCRAFT_SHOW_DIALOG").is_ok() {
-                app.job_dialog = Some((app.job.clone(), true));
+                app.job_dialog = Some((app.doc.job.clone(), true));
             }
             // the material manager on the job's material
             if std::env::var("CNCCRAFT_SHOW_MATERIALS").is_ok() {
-                let key = app.job.material.clone();
+                let key = app.doc.job.material.clone();
                 app.open_material_dialog(&key);
             }
             // the variables dialog with a few variables (one broken), to review it
             if std::env::var("CNCCRAFT_SHOW_VARS").is_ok() {
-                app.vars.set("hoehe", "40");
-                app.vars.set("rand", "hoehe/4");
-                app.vars.set("breite", "platte_b - 2*rand");
-                app.vars.set("kaputt", "gibtsnicht + 1");
+                app.doc.vars.set("hoehe", "40");
+                app.doc.vars.set("rand", "hoehe/4");
+                app.doc.vars.set("breite", "platte_b - 2*rand");
+                app.doc.vars.set("kaputt", "gibtsnicht + 1");
                 app.vars_open = true;
             }
             // three layers, the text's switched off, the list open, to review it
             if std::env::var("CNCCRAFT_SHOW_LAYERS").is_ok() {
-                let text = app.shapes.iter().find(|s| matches!(s.shape, Shape::Text(_))).map(|s| s.id);
-                let l2 = app.layers.add("Beschriftung");
-                let l3 = app.layers.add("Bohrungen");
-                app.layers.set_locked(l3, true);
-                app.shapes.iter_mut().filter(|s| matches!(s.shape, Shape::Circle(_))).for_each(|s| s.layer = l3);
-                app.layers.activate(1);
+                let text = app.doc.shapes.iter().find(|s| matches!(s.shape, Shape::Text(_))).map(|s| s.id);
+                let l2 = app.doc.layers.add("Beschriftung");
+                let l3 = app.doc.layers.add("Bohrungen");
+                app.doc.layers.set_locked(l3, true);
+                app.doc.shapes.iter_mut().filter(|s| matches!(s.shape, Shape::Circle(_))).for_each(|s| s.layer = l3);
+                app.doc.layers.activate(1);
                 if let Some(t) = text {
-                    app.shapes.iter_mut().filter(|s| s.id == t).for_each(|s| s.layer = l2);
+                    app.doc.shapes.iter_mut().filter(|s| s.id == t).for_each(|s| s.layer = l2);
                 }
-                app.layers.set_visible(l2, false);
+                app.doc.layers.set_visible(l2, false);
                 app.layer_open = true;
             }
             // a rectangle whose width is tied to a variable, with the dimensions switched on
             if std::env::var("CNCCRAFT_SHOW_CONSTRAINT").is_ok() {
-                app.vars.set("breite", "90");
+                app.doc.vars.set("breite", "90");
                 let id = app.add_shape(RectShape::new([100.0, 160.0], 10.0, 20.0));
-                if let Some(it) = app.shapes.iter_mut().find(|s| s.id == id) {
+                if let Some(it) = app.doc.shapes.iter_mut().find(|s| s.id == id) {
                     it.bound = vec![(shape_edit::Dim::Width, "breite".into())];
                 }
                 app.vars_dirty = true;
@@ -977,7 +948,7 @@ impl App {
             }
             // the toolpath form with a depth formula, to review it
             if std::env::var("CNCCRAFT_SHOW_DEPTH").is_ok() {
-                let mut tp = default_toolpath("cutout", &app.lib, &app.job, vec![]);
+                let mut tp = default_toolpath("cutout", &app.lib, &app.doc.job, vec![]);
                 tp.cut_expr = Some("platte_d/2".into());
                 tp.start_expr = Some("plat".into());
                 app.editor = Some(Editor::new(tp, None, "cutout"));
@@ -988,20 +959,20 @@ impl App {
             // to review its form and its operation icon
             if let Ok(kind) = std::env::var("CNCCRAFT_SHOW_EDITOR") {
                 let kind = ["profile", "cutout", "pocket", "slot", "drill", "vcarve"].into_iter().find(|k| *k == kind).unwrap_or("pocket");
-                let tp = default_toolpath(kind, &app.lib, &app.job, vec![]);
+                let tp = default_toolpath(kind, &app.lib, &app.doc.job, vec![]);
                 app.editor = Some(Editor::new(tp, Some(0), kind));
                 app.vars_dirty = true;
             }
             // the pattern dialog, opened on the example hexagon, to review it
             if std::env::var("CNCCRAFT_SHOW_ARRAY").is_ok() {
-                if let Some(hex) = app.shapes.iter().find(|s| matches!(s.shape, shape_edit::Shape::Polygon(_))).map(|s| s.id) {
+                if let Some(hex) = app.doc.shapes.iter().find(|s| matches!(s.shape, shape_edit::Shape::Polygon(_))).map(|s| s.id) {
                     app.edit.selection = vec![hex];
                     app.open_pattern_dialog(hex);
                 }
             }
             // an applied pattern, to review the ghost children and the source marker
             if std::env::var("CNCCRAFT_SHOW_PATTERN").is_ok() {
-                if let Some(hex) = app.shapes.iter().find(|s| matches!(s.shape, shape_edit::Shape::Polygon(_))).map(|s| s.id) {
+                if let Some(hex) = app.doc.shapes.iter().find(|s| matches!(s.shape, shape_edit::Shape::Polygon(_))).map(|s| s.id) {
                     app.edit.selection = vec![hex];
                     let d = PatternDialog { source: hex, group: None, cols: "3".into(), rows: "2".into(), dist_x: "40".into(), dist_y: "40".into(), error: None };
                     app.apply_pattern_dialog(&d);
@@ -1015,13 +986,13 @@ impl App {
             // a vector kept level, and a rectangle's side, to review the symbols
             if std::env::var("CNCCRAFT_SHOW_ALIGN").is_ok() {
                 let id = app.add_shape(shape_edit::Path::new(vec![[200.0, 150.0], [270.0, 158.0], [270.0, 178.0]], false));
-                app.cons.aligns.push(shape_edit::Align { a: shape_edit::Anchor::Point(id, 5), b: shape_edit::Anchor::Point(id, 6), orient: shape_edit::Orient::Horizontal });
-                app.cons.aligns.push(shape_edit::Align { a: shape_edit::Anchor::Point(id, 6), b: shape_edit::Anchor::Point(id, 7), orient: shape_edit::Orient::Vertical });
+                app.doc.cons.aligns.push(shape_edit::Align { a: shape_edit::Anchor::Point(id, 5), b: shape_edit::Anchor::Point(id, 6), orient: shape_edit::Orient::Horizontal });
+                app.doc.cons.aligns.push(shape_edit::Align { a: shape_edit::Anchor::Point(id, 6), b: shape_edit::Anchor::Point(id, 7), orient: shape_edit::Orient::Vertical });
                 app.show_dims = true;
             }
             // the "Neue Variable" dialog, to review it
             if std::env::var("CNCCRAFT_SHOW_NEWVAR").is_ok() {
-                app.vars.set("breite", "300");
+                app.doc.vars.set("breite", "300");
                 app.open_new_variable();
                 if let Some(nv) = &mut app.new_var {
                     nv.name = "hoehe".into();
@@ -1033,12 +1004,12 @@ impl App {
             if std::env::var("CNCCRAFT_SHOW_DISTANCE").is_ok() {
                 // a rectangle with a set width: its top and bottom side show black
                 let f = app.add_shape(RectShape::new([220.0, 150.0], 50.0, 30.0));
-                app.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Point(f, 0), to: shape_edit::Anchor::Point(f, 1), axis: shape_edit::Axis::Horizontal, expr: "50".into(), place: [220.0, 130.0], offset: None });
+                app.doc.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Point(f, 0), to: shape_edit::Anchor::Point(f, 1), axis: shape_edit::Axis::Horizontal, expr: "50".into(), place: [220.0, 130.0], offset: None });
                 let a = app.add_shape(RectShape::new([60.0, 70.0], 40.0, 30.0));
                 let b = app.add_shape(RectShape::new([150.0, 90.0], 30.0, 30.0));
-                app.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Point(a, 1), to: shape_edit::Anchor::Point(b, 0), axis: shape_edit::Axis::Horizontal, expr: "breite/2".into(), place: [110.0, 140.0], offset: None });
-                app.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Edge(shape_edit::constraints::PLATE, 3), to: shape_edit::Anchor::Point(a, 0), axis: shape_edit::Axis::Aligned, expr: "25".into(), place: [20.0, 40.0], offset: None });
-                app.vars.set("breite", "30");
+                app.doc.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Point(a, 1), to: shape_edit::Anchor::Point(b, 0), axis: shape_edit::Axis::Horizontal, expr: "breite/2".into(), place: [110.0, 140.0], offset: None });
+                app.doc.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Edge(shape_edit::constraints::PLATE, 3), to: shape_edit::Anchor::Point(a, 0), axis: shape_edit::Axis::Aligned, expr: "25".into(), place: [20.0, 40.0], offset: None });
+                app.doc.vars.set("breite", "30");
                 app.vars_dirty = true;
                 app.show_dims = true;
                 app.dim_mode = Some(distance::DimMode::new(app.tool));
@@ -1074,16 +1045,16 @@ impl App {
             }
             // a couple of construction lines, to review them on the ruler
             if std::env::var("CNCCRAFT_SHOW_GUIDES").is_ok() {
-                app.guides.push(crate::guides::Guide::new(1, crate::guides::GuideAxis::Vertical, 120.0));
+                app.doc.guides.push(crate::guides::Guide::new(1, crate::guides::GuideAxis::Vertical, 120.0));
                 // the horizontal one follows a formula: it must end up at half the board's length
                 let mut by_formula = crate::guides::Guide::new(2, crate::guides::GuideAxis::Horizontal, 80.0);
                 by_formula.expr = Some("platte_l/2".into());
-                app.guides.push(by_formula);
+                app.doc.guides.push(by_formula);
                 app.vars_dirty = true;
-                app.next_guide_id = 3;
+                app.doc.next_guide_id = 3;
                 // and locked, to review how locked lines step back
                 if std::env::var("CNCCRAFT_GUIDES_LOCKED").is_ok() {
-                    app.guides_locked = true;
+                    app.doc.guides_locked = true;
                     app.guide_selected = None;
                 }
                 app.guide_selected = Some(1);
@@ -1114,56 +1085,56 @@ impl App {
     // ---------------- document ----------------
 
     fn new_id(&mut self) -> u64 {
-        self.next_id += 1;
-        self.next_id
+        self.doc.next_id += 1;
+        self.doc.next_id
     }
 
     /// A snapshot of everything the undo system restores: the shapes, the layers and the patterns.
     fn snapshot(&self) -> crate::commandstack::Snapshot {
-        (self.shapes.clone(), self.layers.clone(), self.patterns.clone())
+        (self.doc.shapes.clone(), self.doc.layers.clone(), self.doc.patterns.clone())
     }
 
     fn push_undo(&mut self) {
         let s = self.snapshot();
-        let cmd = crate::commandstack::SnapshotCommand::new("edit", s.0, s.1, s.2, self.cons.clone());
+        let cmd = crate::commandstack::SnapshotCommand::new("edit", s.0, s.1, s.2, self.doc.cons.clone());
         self.undo.push_executed(Box::new(cmd));
     }
 
     fn push_undo_from(&mut self, before: crate::commandstack::Snapshot) {
-        let mut cmd = crate::commandstack::SnapshotCommand::new("edit", before.0, before.1, before.2, self.cons.clone());
-        cmd.capture_after(&self.shapes, &self.layers, &self.patterns, &self.cons.clone());
+        let mut cmd = crate::commandstack::SnapshotCommand::new("edit", before.0, before.1, before.2, self.doc.cons.clone());
+        cmd.capture_after(&self.doc.shapes, &self.doc.layers, &self.doc.patterns, &self.doc.cons.clone());
         self.undo.push_executed(Box::new(cmd));
     }
 
     fn execute_command(&mut self, cmd: Box<dyn crate::commandstack::Command>) {
-        let mut cons = self.cons.clone();
-        self.undo.execute(cmd, &mut self.shapes, &mut self.layers, &mut self.toolpaths, &mut self.guides, &mut self.patterns, &mut cons);
-        self.cons = cons;
+        let mut cons = self.doc.cons.clone();
+        self.undo.execute(cmd, &mut self.doc.shapes, &mut self.doc.layers, &mut self.doc.toolpaths, &mut self.doc.guides, &mut self.doc.patterns, &mut cons);
+        self.doc.cons = cons;
     }
 
     fn add_shape(&mut self, shape: impl Into<Shape>) -> u64 {
         let id = self.new_id();
         let mut item = Item::new(id, shape);
-        item.layer = self.layers.active;
+        item.layer = self.doc.layers.active;
         // drawing on a switched-off layer switches it on, so the new shape does not vanish
-        self.layers.set_visible(self.layers.active, true);
-        self.shapes.push(item);
+        self.doc.layers.set_visible(self.doc.layers.active, true);
+        self.doc.shapes.push(item);
         id
     }
 
     fn load_example(&mut self) {
-        self.job = Job { width: 300.0, height: 200.0, thickness: 18.0, ..Job::default() };
-        self.shapes.clear();
-        self.toolpaths.clear();
+        self.doc.job = Job { width: 300.0, height: 200.0, thickness: 18.0, ..Job::default() };
+        self.doc.shapes.clear();
+        self.doc.toolpaths.clear();
         // start from a blank document: no relations or poured-text/offset caches carried over from
         // whatever was loaded before (a stale text-fit would leave a shape marked "poured" and so
         // only clickable on its letters)
-        self.cons = shape_edit::ConstraintSet::default();
+        self.doc.cons = shape_edit::ConstraintSet::default();
         self.text_fit_cache.clear();
-        self.patterns.clear();
-        self.layers = crate::layers::Layers::default();
+        self.doc.patterns.clear();
+        self.doc.layers = crate::layers::Layers::default();
         // the example's layer is marker-yellow, so the "Show G-code motion" bands read nicely
-        if let Some(l) = self.layers.list.first_mut() {
+        if let Some(l) = self.doc.layers.list.first_mut() {
             l.colour = crate::layers::PALETTE.len() - 1; // the yellow at the end of the palette
         }
         let frame = self.add_shape(RectShape { corner_radius: 12.0, ..RectShape::new([150.0, 100.0], 270.0, 170.0) });
@@ -1173,7 +1144,7 @@ impl App {
         let h1 = self.add_shape(Circle::new([255.0, 160.0], 3.0));
         let h2 = self.add_shape(Circle::new([255.0, 40.0], 3.0));
         let h3 = self.add_shape(Circle::new([245.0, 100.0], 3.0));
-        let job = self.job.clone();
+        let job = self.doc.job.clone();
         let mut v = default_toolpath("vcarve", &self.lib, &job, vec![text, hexagon]);
         v.name = t!("V-Carving Schrift");
         let mut p = default_toolpath("pocket", &self.lib, &job, vec![pocket]);
@@ -1183,7 +1154,7 @@ impl App {
         d.cut_depth = 8.0;
         let c = default_toolpath("cutout", &self.lib, &job, vec![frame]);
         for tp in [v, p, d, c] {
-            self.toolpaths.push(tp);
+            self.doc.toolpaths.push(tp);
         }
         self.recompute_all();
         self.edit = ShapeEditor::default();
@@ -1195,24 +1166,24 @@ impl App {
     }
 
     fn new_job(&mut self, job: Job) {
-        self.job = job;
-        self.shapes.clear();
-        self.toolpaths.clear();
-        self.layers = crate::layers::Layers::default();
+        self.doc.job = job;
+        self.doc.shapes.clear();
+        self.doc.toolpaths.clear();
+        self.doc.layers = crate::layers::Layers::default();
         self.layer_dialog = None;
-        self.vars = shape_edit::Variables::default();
+        self.doc.vars = shape_edit::Variables::default();
         self.vars_committed.clear();
         self.var_events.clear();
         self.vars_dirty = true;
-        self.cons = shape_edit::ConstraintSet::default();
-        self.patterns.clear();
+        self.doc.cons = shape_edit::ConstraintSet::default();
+        self.doc.patterns.clear();
         self.pattern_dialog = None;
         // the construction lines on the rulers belong to the old job: a new job starts without any
-        self.guides.clear();
-        self.next_guide_id = 1;
+        self.doc.guides.clear();
+        self.doc.next_guide_id = 1;
         self.guide_drag = None;
         self.guide_selected = None;
-        self.guides_locked = false;
+        self.doc.guides_locked = false;
         self.guide_edit = None;
         self.guide_press = None;
         self.guide_labels.clear();
@@ -1237,7 +1208,7 @@ impl App {
 
     /// The document as project text, to tell whether it changed since it was last saved.
     fn project_text(&self) -> String {
-        let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.cons.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
+        let proj = Project { job: self.doc.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.doc.toolpaths.clone(), vars: self.doc.vars.clone(), constraints: self.doc.cons.clone(), layers: self.doc.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.doc.guides.clone(), guides_locked: self.doc.guides_locked, patterns: self.doc.patterns.clone() };
         serde_json::to_string(&proj).unwrap_or_default()
     }
 
@@ -1310,7 +1281,7 @@ impl App {
         self.drawing = None;
         self.poly.clear();
         if self.edit.is_busy() {
-            self.edit.cancel(&mut self.shapes);
+            self.edit.cancel(&mut self.doc.shapes);
             if self.gesture_undo {
                 self.undo.pop_last();
                 self.gesture_undo = false;
@@ -1332,28 +1303,28 @@ impl App {
         }
         self.push_undo();
         let sel = std::mem::take(&mut self.edit.selection);
-        self.shapes.retain(|s| !sel.contains(&s.id));
+        self.doc.shapes.retain(|s| !sel.contains(&s.id));
         // deleting an offset ghost (or its source) drops the whole relation, so the ghost does not
         // come back on the next sync; a deleted source would orphan it anyway
-        self.cons.offsets.retain(|o| !sel.contains(&o.ghost) && !sel.contains(&o.source));
+        self.doc.cons.offsets.retain(|o| !sel.contains(&o.ghost) && !sel.contains(&o.source));
         self.sync_offsets();
         // a deleted pattern source takes its children (and the pattern record) with it
         self.sync_patterns();
-        self.edit.retain_existing(&self.shapes);
+        self.edit.retain_existing(&self.doc.shapes);
         self.prune_guide_attachments();
         self.recompute_all();
     }
 
     /// The selected shapes, in the order they were selected.
     fn selected_shapes(&self) -> Vec<Shape> {
-        self.edit.selection.iter().filter_map(|id| self.shapes.iter().find(|s| s.id == *id)).map(|s| s.shape.clone()).collect()
+        self.edit.selection.iter().filter_map(|id| self.doc.shapes.iter().find(|s| s.id == *id)).map(|s| s.shape.clone()).collect()
     }
 
     /// Where the selection's centre mark (the move handle) sits, in world coordinates. The editor
     /// decides: normally the middle of the bounding box, but a single arc puts it on the circle's
     /// centre, which can lie outside the box. `lo`/`hi` are the selection bounds already to hand.
     fn selection_centre(&self, lo: Pt, hi: Pt) -> Pt {
-        self.edit.centre_mark(&self.shapes).unwrap_or([(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0])
+        self.edit.centre_mark(&self.doc.shapes).unwrap_or([(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0])
     }
 
     /// Replace every selected shape by `f(shape)`, keeping its id, as one undo step.
@@ -1362,12 +1333,12 @@ impl App {
             return;
         }
         self.push_undo();
-        for it in self.shapes.iter_mut().filter(|s| self.edit.selection.contains(&s.id)) {
+        for it in self.doc.shapes.iter_mut().filter(|s| self.edit.selection.contains(&s.id)) {
             it.shape = f(&it.shape);
         }
         // a transformed pattern source rebuilds its children to match
         self.sync_patterns();
-        self.edit.retain_existing(&self.shapes);
+        self.edit.retain_existing(&self.doc.shapes);
     }
 
     fn mirror(&mut self, flip: Flip) {
@@ -1377,7 +1348,7 @@ impl App {
 
     fn center_on_job(&mut self) {
         let Some(c) = ops::group_center(&self.selected_shapes()) else { return };
-        let (dx, dy) = (self.job.width / 2.0 - c[0], self.job.height / 2.0 - c[1]);
+        let (dx, dy) = (self.doc.job.width / 2.0 - c[0], self.doc.job.height / 2.0 - c[1]);
         self.map_selected(|s| s.translated(dx, dy));
     }
 
@@ -1403,9 +1374,9 @@ impl App {
 
     fn fit(&mut self, rect: Rect) {
         let m = 50.0;
-        self.zoom = ((rect.width() - 2.0 * m) / self.job.width as f32).min((rect.height() - 2.0 * m) / self.job.height as f32).max(0.05);
+        self.zoom = ((rect.width() - 2.0 * m) / self.doc.job.width as f32).min((rect.height() - 2.0 * m) / self.doc.job.height as f32).max(0.05);
         let c = rect.center();
-        self.origin = Pos2::new(c.x - self.job.width as f32 * self.zoom / 2.0, c.y + self.job.height as f32 * self.zoom / 2.0);
+        self.origin = Pos2::new(c.x - self.doc.job.width as f32 * self.zoom / 2.0, c.y + self.doc.job.height as f32 * self.zoom / 2.0);
         self.fitted = true;
     }
 
@@ -1428,7 +1399,7 @@ impl App {
 
     /// Snap a drawing tool's point and remember what it caught, for the marker.
     fn snap(&mut self, p: Pt) -> Pt {
-        let (q, kind) = self.edit.snap_free(&self.shapes, p);
+        let (q, kind) = self.edit.snap_free(&self.doc.shapes, p);
         self.snap_mark = kind.map(|k| (q, k));
         q
     }
@@ -1448,16 +1419,16 @@ impl App {
     // ---------------- UI ----------------
 
     fn do_undo(&mut self) {
-        let mut cons = self.cons.clone();
-        let change = self.undo.undo(&mut self.shapes, &mut self.layers, &mut self.toolpaths, &mut self.guides, &mut self.patterns, &mut cons);
-        self.cons = cons;
+        let mut cons = self.doc.cons.clone();
+        let change = self.undo.undo(&mut self.doc.shapes, &mut self.doc.layers, &mut self.doc.toolpaths, &mut self.doc.guides, &mut self.doc.patterns, &mut cons);
+        self.doc.cons = cons;
         self.after_history_change(change);
     }
 
     fn do_redo(&mut self) {
-        let mut cons = self.cons.clone();
-        let change = self.undo.redo(&mut self.shapes, &mut self.layers, &mut self.toolpaths, &mut self.guides, &mut self.patterns, &mut cons);
-        self.cons = cons;
+        let mut cons = self.doc.cons.clone();
+        let change = self.undo.redo(&mut self.doc.shapes, &mut self.doc.layers, &mut self.doc.toolpaths, &mut self.doc.guides, &mut self.doc.patterns, &mut cons);
+        self.doc.cons = cons;
         self.after_history_change(change);
     }
 
@@ -1468,7 +1439,7 @@ impl App {
         if !change.changed {
             return;
         }
-        self.edit.retain_existing(&self.shapes);
+        self.edit.retain_existing(&self.doc.shapes);
         if change.toolpaths_truncated {
             self.tp_selected = None;
             self.sim = None;
@@ -1490,17 +1461,17 @@ impl App {
             }
         }
         let id = self.edit.selection[0];
-        let Some(idx) = self.shapes.iter().position(|s| s.id == id) else { return };
+        let Some(idx) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
         let before = self.snapshot();
-        if crate::props::edit(ui, &mut self.shapes[idx].shape, &mut self.font_picker) {
+        if crate::props::edit(ui, &mut self.doc.shapes[idx].shape, &mut self.font_picker) {
             // typed in the panel: a plain number now, a formula would only undo it
-            self.shapes[idx].bound.clear();
+            self.doc.shapes[idx].bound.clear();
             if !ui.ctx().input(|i| i.pointer.any_down()) {
                 self.push_undo_from(before);
             }
         }
         // a text can be poured into a closed outline ("Envelope")
-        if matches!(self.shapes[idx].shape, shape_edit::Shape::Text(_)) {
+        if matches!(self.doc.shapes[idx].shape, shape_edit::Shape::Text(_)) {
             self.text_fit_section(ui, id);
         }
     }
@@ -1515,7 +1486,7 @@ impl App {
                 ids.push(bind);
             }
         }
-        let tp = default_toolpath(kind, &self.lib, &self.job, ids);
+        let tp = default_toolpath(kind, &self.lib, &self.doc.job, ids);
         self.editor = Some(Editor::new(tp, None, kind));
         if self.edit.selection.is_empty() {
             self.status = "Tipp: zuerst Vektoren auswählen, dann den Werkzeugweg berechnen".into();
@@ -1552,8 +1523,8 @@ impl App {
         let rect = resp.rect;
         let old = self.canvas_rect;
         if self.fitted && old.width() > 0.0 && old.height() > 0.0 && (old.width() != rect.width() || old.height() != rect.height()) {
-            let half_w = self.job.width as f32 * self.zoom / 2.0;
-            let half_h = self.job.height as f32 * self.zoom / 2.0;
+            let half_w = self.doc.job.width as f32 * self.zoom / 2.0;
+            let half_h = self.doc.job.height as f32 * self.zoom / 2.0;
             let cx = self.origin.x + half_w;
             let cy = self.origin.y - half_h;
             let rel_x = (cx - old.left()) / old.width();
@@ -1592,7 +1563,7 @@ impl App {
         self.sheet.paint(sheet::Layer::Under, &self.sheet_view(rect), &painter);
 
         // reference images on visible image layers
-        for layer in &self.layers.list {
+        for layer in &self.doc.layers.list {
             if !layer.visible { continue; }
             let Some(ib) = layer.as_image() else { continue; };
             if ib.image.bytes.is_empty() { continue; }
@@ -1611,7 +1582,7 @@ impl App {
                 }
             }
             if let Some((tex, _)) = self.image_textures.get(&lid) {
-                let ref_shape = self.shapes.iter().find(|s| matches!(&s.shape, Shape::RefImage(r) if r.layer_id == lid));
+                let ref_shape = self.doc.shapes.iter().find(|s| matches!(&s.shape, Shape::RefImage(r) if r.layer_id == lid));
                 let (lo, hi) = if let Some(s) = ref_shape {
                     if let Some(b) = s.shape.bounds() { b } else { continue; }
                 } else {
@@ -1634,13 +1605,13 @@ impl App {
 
         // shapes
         let view = self.view();
-        let hover_id = if self.tool == DrawTool::Select && !self.edit.is_busy() { mouse.and_then(|m| self.edit.shape_under(&self.shapes, m, view)) } else { None };
+        let hover_id = if self.tool == DrawTool::Select && !self.edit.is_busy() { mouse.and_then(|m| self.edit.shape_under(&self.doc.shapes, m, view)) } else { None };
         // a shape that came from a file offers, on a right click, to be read from disk again, and one
         // in a group to be ungrouped; the shape under the pointer is looked at once, when the menu opens
         if resp.secondary_clicked() {
             self.shape_menu = mouse
-                .and_then(|m| self.edit.shape_under(&self.shapes, m, view))
-                .and_then(|id| self.shapes.iter().find(|s| s.id == id))
+                .and_then(|m| self.edit.shape_under(&self.doc.shapes, m, view))
+                .and_then(|id| self.doc.shapes.iter().find(|s| s.id == id))
                 .map(|s| ShapeMenu { id: s.id, source: s.source.clone(), grouped: !s.groups.is_empty() })
                 .filter(|m| m.source.is_some() || m.grouped);
         }
@@ -1678,14 +1649,14 @@ impl App {
         let mark_free = true;
         let free_edge = Color32::from_rgb(0x4f, 0x86, 0xd6);
         // a ring or a line shows its selection as a solid line, not in marching dashes
-        let solid_selection = self.edit.style(&self.shapes) != shape_edit::SelectionStyle::Box;
+        let solid_selection = self.edit.style(&self.doc.shapes) != shape_edit::SelectionStyle::Box;
         // dragged shapes that would snap onto a construction line if released now show it: they
         // turn the guides' red (and the guide they'd hang on is drawn thicker)
         let snaps = !self.guide_snap_preview().is_empty();
-        for s in self.shapes.iter().filter(|s| !s.hidden) {
+        for s in self.doc.shapes.iter().filter(|s| !s.hidden) {
             // pattern children are drawn as ghosts (60 %) of their source, so the live source stands out
             let child_alpha = if self.pattern_of_child(s.id).is_some() || self.is_offset_ghost(s.id) { 0.6 } else { 1.0 };
-            let layer_alpha = self.layers.opacity(s.layer) * child_alpha;
+            let layer_alpha = self.doc.layers.opacity(s.layer) * child_alpha;
             // RefImage shapes are rendered as textures above; only draw their selection outline
             if matches!(&s.shape, Shape::RefImage(_)) {
                 if self.edit.selection.contains(&s.id) || Some(s.id) == hover_id {
@@ -1719,7 +1690,7 @@ impl App {
                 }
             }
             if mark_free {
-                for (p, q) in shape_edit::constraints::fixed_edges(s, &self.cons.distances) {
+                for (p, q) in shape_edit::constraints::fixed_edges(s, &self.doc.cons.distances) {
                     painter.line_segment([self.to_screen(p), self.to_screen(q)], Stroke::new(2.0_f32, Color32::BLACK));
                 }
             }
@@ -1727,9 +1698,9 @@ impl App {
 
         // the selection, as the selected shape's class shows it: a box with eight handles, a ring
         // with four, or an open vector's own nodes and segments
-        let style = self.edit.style(&self.shapes);
-        let visible_handles = self.edit.visible_handles(&self.shapes);
-        if let Some((lo, hi)) = selection_bounds(&self.shapes, &self.edit.selection) {
+        let style = self.edit.style(&self.doc.shapes);
+        let visible_handles = self.edit.visible_handles(&self.doc.shapes);
+        if let Some((lo, hi)) = selection_bounds(&self.doc.shapes, &self.edit.selection) {
             let pad = view.handle_pad;
             let r = Rect::from_two_pos(self.to_screen([lo[0] - pad, lo[1] - pad]), self.to_screen([hi[0] + pad, hi[1] + pad]));
             if style == shape_edit::SelectionStyle::Box {
@@ -1741,7 +1712,7 @@ impl App {
                 painter.extend(egui::Shape::dashed_line(&corners, Stroke::new(1.0_f32, CONSTRAINT.gamma_multiply(0.6)), 6.0, 4.0));
             }
             // sides whose size is tied to a variable are constraints: solid blue, no handle works there
-            let (lock_x, lock_y) = self.edit.locked_axes(&self.shapes);
+            let (lock_x, lock_y) = self.edit.locked_axes(&self.doc.shapes);
             let constraint = Stroke::new(2.0_f32, CONSTRAINT);
             let box_style = style == shape_edit::SelectionStyle::Box;
             if lock_x && box_style {
@@ -1757,7 +1728,7 @@ impl App {
                     Some(Gesture::Resize { handle, .. }) => Some(*handle),
                     _ => None,
                 };
-                let hover = active.or_else(|| mouse.and_then(|m| self.edit.handle_under(&self.shapes, m, view)));
+                let hover = active.or_else(|| mouse.and_then(|m| self.edit.handle_under(&self.doc.shapes, m, view)));
                 let rotating = self.edit.rotate_mode;
                 for h in visible_handles.iter().copied() {
                     let p = self.to_screen(handle_point(lo, hi, pad, h));
@@ -1800,9 +1771,9 @@ impl App {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::Move);
                 }
                 // the shape's own grips (its "selected decoration"): small round handles
-                let grip_hover = mouse.and_then(|m| self.edit.grip_under(&self.shapes, m, view));
+                let grip_hover = mouse.and_then(|m| self.edit.grip_under(&self.doc.shapes, m, view));
                 let dragging = matches!(self.edit.gesture(), Some(Gesture::Grip { .. }));
-                for g in self.edit.grips(&self.shapes) {
+                for g in self.edit.grips(&self.doc.shapes) {
                     let on = dragging || grip_hover == Some(g);
                     painter.circle(self.to_screen(g.at), if on { 5.5 } else { 4.5 }, if on { ACCENT } else { Color32::WHITE }, Stroke::new(1.2_f32, SELECT));
                 }
@@ -2000,11 +1971,11 @@ impl App {
 
     /// The worksheet as its decorations see it.
     fn sheet_view(&self, canvas: Rect) -> sheet::SheetView {
-        let datum = match self.job.datum {
+        let datum = match self.doc.job.datum {
             Datum::LowerLeft => [0.0, 0.0],
-            Datum::Center => [self.job.width / 2.0, self.job.height / 2.0],
+            Datum::Center => [self.doc.job.width / 2.0, self.doc.job.height / 2.0],
         };
-        sheet::SheetView { canvas, zoom: self.zoom, origin: self.origin, width: self.job.width, height: self.job.height, datum, pointer: self.mouse_mm, snap_grid: self.snap_grid }
+        sheet::SheetView { canvas, zoom: self.zoom, origin: self.origin, width: self.doc.job.width, height: self.doc.job.height, datum, pointer: self.mouse_mm, snap_grid: self.snap_grid }
     }
 
     /// The shape a drawing tool makes from a drag between `a` and `b`.
@@ -2039,7 +2010,7 @@ impl App {
         if self.picking_mode() {
             if self.edit.is_busy() {
                 // a gesture begun before the mode came on is taken back, not finished in it
-                self.edit.cancel(&mut self.shapes);
+                self.edit.cancel(&mut self.doc.shapes);
                 if self.gesture_undo {
                     self.undo.pop_last();
                     self.gesture_undo = false;
@@ -2099,15 +2070,15 @@ impl App {
                     }
                 } else if started {
                     if let Some(p) = press.or(pointer) {
-                        self.gesture_undo = self.edit.press(&self.shapes, p, view, tool, additive).edits();
+                        self.gesture_undo = self.edit.press(&self.doc.shapes, p, view, tool, additive).edits();
                         if self.gesture_undo {
                             self.push_undo();
                         }
                     }
                 } else if resp.clicked() || resp.double_clicked() {
                     if let Some(p) = mouse {
-                        self.edit.press(&self.shapes, p, view, tool, additive);
-                        self.edit.release(&self.shapes);
+                        self.edit.press(&self.doc.shapes, p, view, tool, additive);
+                        self.edit.release(&self.doc.shapes);
                         // a click on a ghost child (frozen, so the editor ignored it) selects the
                         // pattern through its source
                         if self.edit.selection.is_empty() {
@@ -2126,7 +2097,7 @@ impl App {
                 }
                 if dragging && self.edit.is_busy() {
                     if let Some(m) = pointer {
-                        self.edit.drag(&mut self.shapes, m, uniform);
+                        self.edit.drag(&mut self.doc.shapes, m, uniform);
                         // keep the ghost children following the source live, not only on drop
                         self.sync_patterns();
                     }
@@ -2138,7 +2109,7 @@ impl App {
                         _ => None,
                     };
                     let segment = matches!(self.edit.gesture(), Some(Gesture::Segment { .. }));
-                    let outcome = self.edit.release(&self.shapes);
+                    let outcome = self.edit.release(&self.doc.shapes);
                     if let (Outcome::Moved, Some(orig)) = (outcome, originals) {
                         self.keep_originals(orig);
                         self.status = "Kopie erstellt".into();
@@ -2172,7 +2143,7 @@ impl App {
                         let off = self.guide_snap_offset(&sel);
                         if off != [0.0, 0.0] {
                             for id in &sel {
-                                if let Some(item) = self.shapes.iter_mut().find(|s| s.id == *id) {
+                                if let Some(item) = self.doc.shapes.iter_mut().find(|s| s.id == *id) {
                                     *item = item.translated(off[0], off[1]);
                                 }
                             }
@@ -2303,7 +2274,7 @@ impl App {
             self.cam.zoom = (self.cam.zoom * (s * 0.003).exp() * ui.input(|i| i.zoom_delta())).clamp(0.2, 20.0);
         }
         if self.sim.is_none() {
-            self.sim = Some(Sim::new(HeightMap::for_preview(&self.job, self.sim_quality), None));
+            self.sim = Some(Sim::new(HeightMap::for_preview(&self.doc.job, self.sim_quality), None));
         }
         if self.sim.as_ref().is_some_and(|s| s.anim.is_some()) {
             let dt = ui.input(|i| i.unstable_dt) as f64;
@@ -2317,10 +2288,10 @@ impl App {
             self.refresh_gcode_overlay();
         }
         if let Some(sim) = &self.sim {
-            let proj = sim::Projection::new(rect, &self.job, &self.cam);
-            let layout = self.job.width.to_bits() ^ self.job.height.to_bits().rotate_left(21) ^ self.job.thickness.to_bits().rotate_left(42);
+            let proj = sim::Projection::new(rect, &self.doc.job, &self.cam);
+            let layout = self.doc.job.width.to_bits() ^ self.doc.job.height.to_bits().rotate_left(21) ^ self.doc.job.thickness.to_bits().rotate_left(42);
             // a material no one knows (a project from another computer) shows as softwood
-            let look_key = self.materials.get(&self.job.material).map_or("", |m| m.look.as_str());
+            let look_key = self.materials.get(&self.doc.job.material).map_or("", |m| m.look.as_str());
             self.gl3d.set_look(look_key, || crate::materials::look(look_key));
             self.gl3d.update(&sim.hm, &proj, layout);
             painter.add(self.gl3d.callback(rect, &proj));
@@ -2330,15 +2301,15 @@ impl App {
         }
         painter.text(rect.left_bottom() + Vec2::new(12.0, -12.0), Align2::LEFT_BOTTOM, t!("Ziehen: drehen · Rechtsklick ziehen: verschieben · Scrollen: zoomen · Würfel: Ansicht wählen"), FontId::proportional(12.0), MUTED);
         // the decorations of the 3D view (the view cube: turn the view, pick a side, home, perspective)
-        let proj = sim::Projection::new(rect, &self.job, &self.cam);
+        let proj = sim::Projection::new(rect, &self.doc.job, &self.cam);
         let visible = self.preview_indices();
         let cutter: Option<([f64; 3], &crate::tools::Tool)> = self.sim.as_ref().and_then(|s| {
             let pos = s.pos?;
             let (k, _) = s.anim?;
             let ti = *visible.get(k)?;
-            Some((pos, &self.toolpaths[ti].tool))
+            Some((pos, &self.doc.toolpaths[ti].tool))
         });
-        let mut view = crate::viewdeco::View3dContext { area: rect, cam: &mut self.cam, proj: &proj, zero: crate::viewdeco::zero_point(&self.job), arrow_length: crate::viewdeco::arrow_length(&self.job), cutter, thickness: self.job.thickness as f32, renderer: &self.gl3d };
+        let mut view = crate::viewdeco::View3dContext { area: rect, cam: &mut self.cam, proj: &proj, zero: crate::viewdeco::zero_point(&self.doc.job), arrow_length: crate::viewdeco::arrow_length(&self.doc.job), cutter, thickness: self.doc.job.thickness as f32, renderer: &self.gl3d };
         if let Some(message) = self.view_decos.show(ui, &mut view).pop() {
             self.status = message;
         }
@@ -2366,7 +2337,7 @@ impl App {
         if nudge != [0.0, 0.0] && !self.picking_mode() {
             let before = self.snapshot();
             let tool = self.edit_tool();
-            if self.edit.nudge(&mut self.shapes, tool, nudge[0], nudge[1]) {
+            if self.edit.nudge(&mut self.doc.shapes, tool, nudge[0], nudge[1]) {
                 // nudging a pattern source (or a node of it) carries the children along
                 if self.sync_patterns() {
                     self.recompute_all();
@@ -2399,9 +2370,9 @@ impl App {
                 let before = self.snapshot();
                 // a node picked in node mode, or on a selected open vector (as in Fusion 360: the
                 // picked point goes, not the whole line)
-                let polyline = self.tool == DrawTool::Select && self.edit.style(&self.shapes) == shape_edit::SelectionStyle::Polyline;
+                let polyline = self.tool == DrawTool::Select && self.edit.style(&self.doc.shapes) == shape_edit::SelectionStyle::Polyline;
                 if (self.tool == DrawTool::NodeEdit || polyline) && self.edit.active_node.is_some() {
-                    if self.edit.delete_active_node(&mut self.shapes) {
+                    if self.edit.delete_active_node(&mut self.doc.shapes) {
                         // a deleted node on a pattern source must reach the children too
                         self.sync_patterns();
                         self.push_undo_from(before);
@@ -2417,7 +2388,7 @@ impl App {
             }
             Action::Undo => self.do_undo(),
             Action::Redo => self.do_redo(),
-            Action::SelectAll => self.edit.selection = self.shapes.iter().filter(|s| !s.hidden && !s.frozen).map(|s| s.id).collect(),
+            Action::SelectAll => self.edit.selection = self.doc.shapes.iter().filter(|s| !s.hidden && !s.frozen).map(|s| s.id).collect(),
             Action::Group => self.group_selection(),
             Action::Ungroup => self.ungroup_selection(),
             Action::Duplicate => self.duplicate(),
@@ -2478,7 +2449,7 @@ impl App {
             self.status = "Erst einen Vektor auswählen, dann „N“ drücken".into();
             return;
         }
-        let shapes_only = self.shapes.iter().any(|s| self.edit.selection.contains(&s.id) && s.nodes().is_none());
+        let shapes_only = self.doc.shapes.iter().any(|s| self.edit.selection.contains(&s.id) && s.nodes().is_none());
         if shapes_only {
             self.to_curves();
         }
@@ -2516,7 +2487,7 @@ impl App {
             return;
         }
         if self.edit.is_busy() {
-            self.edit.cancel(&mut self.shapes);
+            self.edit.cancel(&mut self.doc.shapes);
             if self.gesture_undo {
                 self.undo.pop_last();
                 self.gesture_undo = false;
@@ -2784,11 +2755,11 @@ impl eframe::App for App {
         // Pattern children are frozen too (passive ghosts of their source), in the same pass so the
         // flag stays stable frame to frame and does not trigger an endless recompute.
         let children = self.pattern_child_ids();
-        if self.layers.sync_with(&mut self.shapes, |id| children.contains(&id)) {
-            self.edit.retain_existing(&self.shapes);
+        if self.doc.layers.sync_with(&mut self.doc.shapes, |id| children.contains(&id)) {
+            self.edit.retain_existing(&self.doc.shapes);
             self.recompute_all();
         }
-        self.edit.priority_layer = self.layers.active;
+        self.edit.priority_layer = self.doc.layers.active;
         if self.selftest.is_some() {
             // the synthetic events come one per frame, so keep the frames coming
             ctx.request_repaint();
@@ -3012,10 +2983,10 @@ fn block_sketch(ui: &mut egui::Ui) {
 impl App {
     fn tp_layer_color(&self, tp: &crate::toolpath::Toolpath) -> Color32 {
         let layer_id = tp.shape_ids.iter()
-            .find_map(|&sid| self.shapes.iter().find(|s| s.id == sid))
+            .find_map(|&sid| self.doc.shapes.iter().find(|s| s.id == sid))
             .map(|item| item.layer)
-            .unwrap_or(self.layers.active);
-        let colour_idx = self.layers.get(layer_id).map_or(0, |l| l.colour);
+            .unwrap_or(self.doc.layers.active);
+        let colour_idx = self.doc.layers.get(layer_id).map_or(0, |l| l.colour);
         let c = crate::layers::PALETTE[colour_idx % crate::layers::PALETTE.len()];
         Color32::from_rgb(c[0], c[1], c[2])
     }

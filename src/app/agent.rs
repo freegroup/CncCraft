@@ -260,7 +260,7 @@ impl App {
             "edit.ungroup" => self.run(Ungroup),
             "edit.selectAll" => self.run(SelectAll),
             "edit.nodeEdit" => self.run(NodeEdit),
-            "edit.jobSetup" => self.job_dialog = Some((self.job.clone(), false)),
+            "edit.jobSetup" => self.job_dialog = Some((self.doc.job.clone(), false)),
             "edit.cancel" => self.run(Cancel),
             "tool.select" => self.run(Select),
             "tool.line" => self.run(Line),
@@ -342,16 +342,16 @@ impl App {
     /// Delete shapes by id.
     pub(crate) fn agent_delete_shapes(&mut self, ids: &[u64]) -> Result<String, String> {
         self.push_undo();
-        self.shapes.retain(|s| !ids.contains(&s.id));
+        self.doc.shapes.retain(|s| !ids.contains(&s.id));
         self.sync_patterns();
-        self.edit.retain_existing(&self.shapes);
+        self.edit.retain_existing(&self.doc.shapes);
         self.recompute_all();
         Ok(format!("deleted {}", ids.len()))
     }
 
     /// Select shapes by id (clears the previous selection).
     pub(crate) fn agent_select(&mut self, ids: &[u64]) -> Result<String, String> {
-        self.edit.selection = self.shapes.iter().filter(|s| ids.contains(&s.id)).map(|s| s.id).collect();
+        self.edit.selection = self.doc.shapes.iter().filter(|s| ids.contains(&s.id)).map(|s| s.id).collect();
         Ok(format!("selected {}", self.edit.selection.len()))
     }
 
@@ -365,19 +365,19 @@ impl App {
     /// when `outline` is `None`.
     pub(crate) fn agent_text_fit(&mut self, text: u64, outline: Option<u64>) -> Result<String, String> {
         use shape_edit::vector::envelope::TextFit;
-        let text_item = self.shapes.iter().find(|s| s.id == text).ok_or("no shape with that text id")?;
+        let text_item = self.doc.shapes.iter().find(|s| s.id == text).ok_or("no shape with that text id")?;
         TextFit::check_text(text_item)?;
         match outline {
             Some(outline) => {
-                let out_item = self.shapes.iter().find(|s| s.id == outline).ok_or("no shape with that outline id")?;
+                let out_item = self.doc.shapes.iter().find(|s| s.id == outline).ok_or("no shape with that outline id")?;
                 TextFit::check_outline(out_item)?;
                 self.push_undo();
-                self.cons.text_fits.retain(|f| f.text != text);
-                self.cons.text_fits.push(TextFit { text, outline });
+                self.doc.cons.text_fits.retain(|f| f.text != text);
+                self.doc.cons.text_fits.push(TextFit { text, outline });
             }
             None => {
                 self.push_undo();
-                self.cons.text_fits.retain(|f| f.text != text);
+                self.doc.cons.text_fits.retain(|f| f.text != text);
             }
         }
         self.apply_text_fits();
@@ -388,7 +388,7 @@ impl App {
     /// (rectangles, circles, ellipses, polygons, text), else the middle of its first outline segment
     /// (vectors are picked on their line). `None` when the shape has no outline.
     fn shape_grab_point(&self, id: u64) -> Option<[f64; 2]> {
-        let item = self.shapes.iter().find(|s| s.id == id)?;
+        let item = self.doc.shapes.iter().find(|s| s.id == id)?;
         let (lo, hi) = item.bounds()?;
         let tolerance = 3.0 / self.zoom as f64;
         let centre = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
@@ -400,7 +400,7 @@ impl App {
     }
 
     pub(crate) fn agent_drag_shape(&mut self, id: u64, left: f64, top: f64) -> Result<String, String> {
-        let item = self.shapes.iter().find(|s| s.id == id).ok_or_else(|| format!("no shape with id {id}"))?;
+        let item = self.doc.shapes.iter().find(|s| s.id == id).ok_or_else(|| format!("no shape with id {id}"))?;
         if item.hidden || item.frozen {
             return Err(format!("shape {id} is hidden or locked and cannot be dragged"));
         }
@@ -444,7 +444,7 @@ impl App {
 
     /// Create or change a document variable.
     pub(crate) fn agent_set_variable(&mut self, name: &str, expression: &str) -> Result<String, String> {
-        self.vars.set(name, expression);
+        self.doc.vars.set(name, expression);
         self.vars_dirty = true;
         Ok(format!("{name} = {expression}"))
     }
@@ -511,7 +511,7 @@ impl App {
         // the value is checked now, so a wrong one fails here rather than in the open field
         let value = value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
         if let Some(v) = &value {
-            let n = shape_edit::calc::eval(v, &self.vars_resolved).map_err(|e| format!("value `{v}`: {}", crate::lang::calc_message(&e)))?;
+            let n = shape_edit::calc::eval(v, &self.doc.vars_resolved).map_err(|e| format!("value `{v}`: {}", crate::lang::calc_message(&e)))?;
             if n <= 0.0 {
                 return Err(format!("value `{v}` must be greater than 0"));
             }
@@ -659,8 +659,8 @@ impl App {
 
     /// Delete a toolpath by its index.
     pub(crate) fn agent_delete_toolpath(&mut self, index: i64) -> Result<String, String> {
-        if index >= 0 && (index as usize) < self.toolpaths.len() {
-            let name = self.toolpaths.remove(index as usize).name;
+        if index >= 0 && (index as usize) < self.doc.toolpaths.len() {
+            let name = self.doc.toolpaths.remove(index as usize).name;
             self.recompute_all();
             Ok(format!("deleted {name}"))
         } else {
@@ -688,8 +688,8 @@ impl App {
 
     /// The cutters available for the current material.
     pub(crate) fn agent_list_tools(&self) -> String {
-        let tools: Vec<serde_json::Value> = self.lib.tools_for(&self.job.material).iter().map(|t| serde_json::json!({"name": t.name, "kind": format!("{:?}", t.kind), "diameter": t.diameter})).collect();
-        serde_json::json!({"material": self.job.material, "tools": tools}).to_string()
+        let tools: Vec<serde_json::Value> = self.lib.tools_for(&self.doc.job.material).iter().map(|t| serde_json::json!({"name": t.name, "kind": format!("{:?}", t.kind), "diameter": t.diameter})).collect();
+        serde_json::json!({"material": self.doc.job.material, "tools": tools}).to_string()
     }
 
     /// Save the project to a path.
@@ -833,7 +833,7 @@ impl App {
 
     /// A JSON summary of the drawing for the `state` tool: job, shapes and toolpaths.
     pub(crate) fn agent_state(&self) -> String {
-        let shapes: Vec<serde_json::Value> = self.shapes.iter().map(|s| {
+        let shapes: Vec<serde_json::Value> = self.doc.shapes.iter().map(|s| {
             let kind = match &s.shape {
                 Shape::Rect(_) => "rectangle",
                 Shape::Circle(_) => "circle",
@@ -853,11 +853,11 @@ impl App {
             };
             serde_json::json!({"id": s.id, "kind": kind, "cx": c[0], "cy": c[1], "width": w, "height": h})
         }).collect();
-        let toolpaths: Vec<serde_json::Value> = self.toolpaths.iter().enumerate().map(|(i, tp)| {
+        let toolpaths: Vec<serde_json::Value> = self.doc.toolpaths.iter().enumerate().map(|(i, tp)| {
             serde_json::json!({"index": i, "name": tp.name, "tool": tp.tool.name, "cut_depth": tp.cut_depth})
         }).collect();
         serde_json::json!({
-            "job": {"width": self.job.width, "height": self.job.height, "thickness": self.job.thickness, "material": self.job.material},
+            "job": {"width": self.doc.job.width, "height": self.doc.job.height, "thickness": self.doc.job.thickness, "material": self.doc.job.material},
             "selection": self.edit.selection,
             "shapes": shapes,
             "toolpaths": toolpaths,

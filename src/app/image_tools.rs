@@ -27,8 +27,8 @@ impl CalibrateMode {
 impl App {
     /// Open a file dialog to pick an image (PNG/JPEG) for the active image layer.
     pub(in crate::app) fn insert_image_dialog(&mut self) {
-        let layer_id = self.layers.active;
-        if !self.layers.is_image(layer_id) {
+        let layer_id = self.doc.layers.active;
+        if !self.doc.layers.is_image(layer_id) {
             return;
         }
         let path = rfd::FileDialog::new()
@@ -40,31 +40,31 @@ impl App {
                     let dims = image::load_from_memory(&bytes).ok().map(|i| (i.width(), i.height()));
 
                     // store the pixel bytes in the layer for rendering
-                    if let Some(img) = self.layers.image_mut(layer_id) {
+                    if let Some(img) = self.doc.layers.image_mut(layer_id) {
                         img.source = path.display().to_string();
                         img.bytes = bytes;
                     }
                     self.image_textures.remove(&layer_id);
 
                     // remove any existing RefImage shape for this layer
-                    self.shapes.retain(|s| !matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == layer_id));
+                    self.doc.shapes.retain(|s| !matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == layer_id));
 
                     // compute size to fit the workspace
                     let (w_mm, h_mm) = if let Some((pw, ph)) = dims {
-                        let jw = self.job.width;
-                        let jh = self.job.height;
+                        let jw = self.doc.job.width;
+                        let jh = self.doc.job.height;
                         let margin = 0.9;
                         let sx = (jw * margin) / pw as f64;
                         let sy = (jh * margin) / ph as f64;
                         let scale = sx.min(sy).min(1.0);
                         (pw as f64 * scale, ph as f64 * scale)
                     } else {
-                        (self.job.width * 0.5, self.job.height * 0.5)
+                        (self.doc.job.width * 0.5, self.doc.job.height * 0.5)
                     };
 
                     // update the layer's scale/offset to match (for texture rendering)
                     if let Some((pw, _)) = dims {
-                        if let Some(img) = self.layers.image_mut(layer_id) {
+                        if let Some(img) = self.doc.layers.image_mut(layer_id) {
                             img.scale = w_mm / pw as f64;
                             img.offset = [0.0, 0.0];
                         }
@@ -88,9 +88,9 @@ impl App {
     /// Sync the layer's ImageData offset/scale from the RefImage shape's geometry (called after
     /// the shape is moved or resized by the editor).
     pub(in crate::app) fn sync_image_from_shape(&mut self) {
-        for s in &self.shapes {
+        for s in &self.doc.shapes {
             if let shape_edit::Shape::RefImage(r) = &s.shape {
-                if let Some(img) = self.layers.image_mut(r.layer_id) {
+                if let Some(img) = self.doc.layers.image_mut(r.layer_id) {
                     let (_, [w, h]) = match self.image_textures.get(&r.layer_id) {
                         Some(v) => v,
                         None => continue,
@@ -105,8 +105,8 @@ impl App {
 
     /// Enter the calibrate mode: click two points, then type the distance.
     pub(in crate::app) fn start_calibrate(&mut self) {
-        let id = self.layers.active;
-        let has_image = self.layers.get(id)
+        let id = self.doc.layers.active;
+        let has_image = self.doc.layers.get(id)
             .and_then(|l| l.as_image())
             .is_some_and(|ib| !ib.image.bytes.is_empty());
         if !has_image {
@@ -272,7 +272,7 @@ impl App {
         let factor = real_dist / current_dist;
 
         // find the RefImage shape for this layer and scale it
-        if let Some(item) = self.shapes.iter_mut().find(|s| matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == layer_id)) {
+        if let Some(item) = self.doc.shapes.iter_mut().find(|s| matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == layer_id)) {
             if let shape_edit::Shape::RefImage(r) = &mut item.shape {
                 let old_center = r.center;
                 r.width *= factor;

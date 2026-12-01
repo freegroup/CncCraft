@@ -10,6 +10,7 @@ macro_rules! t {
     };
 }
 
+pub mod document;
 pub mod gcode;
 pub mod geom;
 pub mod guides;

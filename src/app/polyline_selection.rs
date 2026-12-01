@@ -12,17 +12,17 @@ use shape_edit::{Gesture, Item, Pt, SelectionStyle, View};
 
 impl App {
     pub(super) fn draw_polyline_selection(&self, painter: &Painter, ctx: &egui::Context, mouse: Option<Pt>, view: View) {
-        let Some(it) = self.edit.selection.first().and_then(|id| self.shapes.iter().find(|s| s.id == *id)) else { return };
+        let Some(it) = self.edit.selection.first().and_then(|id| self.doc.shapes.iter().find(|s| s.id == *id)) else { return };
         let gesture = self.edit.gesture();
         let dragging_node = matches!(gesture, Some(Gesture::Node { .. }));
         let dragging_segment = matches!(gesture, Some(Gesture::Segment { .. }));
         // the pointer's target, in the order a press would take it: node, centre mark, segment
-        let node_hover = mouse.and_then(|m| self.edit.node_handle_under(&self.shapes, m, view));
-        let on_centre = mouse.zip(self.edit.centre_mark(&self.shapes)).is_some_and(|(m, c)| (m[0] - c[0]).hypot(m[1] - c[1]) <= view.tolerance);
+        let node_hover = mouse.and_then(|m| self.edit.node_handle_under(&self.doc.shapes, m, view));
+        let on_centre = mouse.zip(self.edit.centre_mark(&self.doc.shapes)).is_some_and(|(m, c)| (m[0] - c[0]).hypot(m[1] - c[1]) <= view.tolerance);
         // with the whole polyline selected a drag on a segment moves it all (the selection rule):
         // then a segment under the pointer is no single target and isn't singled out
-        let whole = self.edit.polyline_whole(&self.shapes);
-        let segment_hover = mouse.filter(|_| node_hover.is_none() && !on_centre && !whole).and_then(|m| self.edit.segment_under(&self.shapes, m, view));
+        let whole = self.edit.polyline_whole(&self.doc.shapes);
+        let segment_hover = mouse.filter(|_| node_hover.is_none() && !on_centre && !whole).and_then(|m| self.edit.segment_under(&self.doc.shapes, m, view));
 
         // the picked segment and the one under the pointer change colour only, never width: they
         // are drawn over the solid outline at its own width
@@ -39,7 +39,7 @@ impl App {
         }
 
         // a handle on every node: the picked one filled, the one under the pointer bigger
-        for (id, index, at) in self.edit.node_handles(&self.shapes) {
+        for (id, index, at) in self.edit.node_handles(&self.doc.shapes) {
             let picked = self.edit.active_node == Some((id, index));
             let hot = node_hover == Some((id, index)) || (dragging_node && picked);
             let fill = if picked || hot { ACCENT } else { Color32::WHITE };
@@ -49,7 +49,7 @@ impl App {
         // the cursor: free move on a node, the move cursor over a wholly selected polyline, a
         // two-way arrow across the segment on a single segment (the centre mark already shows the
         // move cursor for the whole)
-        let on_outline = mouse.is_some_and(|m| self.edit.shape_under(&self.shapes, m, view) == Some(it.id));
+        let on_outline = mouse.is_some_and(|m| self.edit.shape_under(&self.doc.shapes, m, view) == Some(it.id));
         if node_hover.is_some() || dragging_node {
             ctx.set_cursor_icon(CursorIcon::Crosshair);
         } else if whole && on_outline {
@@ -64,7 +64,7 @@ impl App {
     /// After a click with the select tool: what was picked on an open vector, and what a drag of it
     /// does (the editing isn't visible otherwise until one tries).
     pub(super) fn polyline_status(&mut self) {
-        if self.tool != DrawTool::Select || self.edit.style(&self.shapes) != SelectionStyle::Polyline {
+        if self.tool != DrawTool::Select || self.edit.style(&self.doc.shapes) != SelectionStyle::Polyline {
             return;
         }
         self.status = if self.edit.active_node.is_some() {

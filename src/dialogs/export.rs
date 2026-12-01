@@ -18,18 +18,18 @@ impl App {
     /// layer by layer in the layers' order.
     fn export_drawing(&self) -> Drawing {
         let mut pieces = Vec::new();
-        for layer in &self.layers.list {
+        for layer in &self.doc.layers.list {
             if !layer.visible {
                 continue;
             }
-            for item in self.shapes.iter().filter(|s| s.layer == layer.id) {
+            for item in self.doc.shapes.iter().filter(|s| s.layer == layer.id) {
                 if self.export_scope == ExportScope::Selected && !self.edit.selection.contains(&item.id) {
                     continue;
                 }
                 pieces.push(Piece::of_item(item, layer.name.clone()));
             }
         }
-        Drawing { pieces, layers: self.layers.list.iter().filter(|l| l.visible).map(|l| l.name.clone()).collect(), plate: [self.job.width, self.job.height] }
+        Drawing { pieces, layers: self.doc.layers.list.iter().filter(|l| l.visible).map(|l| l.name.clone()).collect(), plate: [self.doc.job.width, self.doc.job.height] }
     }
 
     /// Write the drawing in the chosen format to a file the person picks.

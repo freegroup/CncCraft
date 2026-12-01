@@ -98,7 +98,7 @@ impl App {
     /// The offset relation whose ghost is shape `id`, if any (so a ghost is left out of copy/save
     /// and drawn as a ghost).
     pub(in crate::app) fn offset_of_ghost(&self, id: u64) -> Option<&Offset> {
-        self.cons.offsets.iter().find(|o| o.ghost == id)
+        self.doc.cons.offsets.iter().find(|o| o.ghost == id)
     }
 
     /// Whether shape `id` is an offset ghost (a driven, frozen child).
@@ -118,7 +118,7 @@ impl App {
         // prefer the shape whose stroke is under the pointer (topmost first), then one whose area
         // contains it — never an offset ghost (a driven overlay)
         let pickable = |s: &shape_edit::Item| !s.hidden && !s.frozen && !self.is_offset_ghost(s.id);
-        let hit = (0..self.shapes.len()).rev().find(|&i| pickable(&self.shapes[i]) && self.shapes[i].hit(m, tol)).or_else(|| (0..self.shapes.len()).rev().find(|&i| pickable(&self.shapes[i]) && self.shapes[i].contains(m))).map(|i| &self.shapes[i]);
+        let hit = (0..self.doc.shapes.len()).rev().find(|&i| pickable(&self.doc.shapes[i]) && self.doc.shapes[i].hit(m, tol)).or_else(|| (0..self.doc.shapes.len()).rev().find(|&i| pickable(&self.doc.shapes[i]) && self.doc.shapes[i].contains(m))).map(|i| &self.doc.shapes[i]);
         let Some(item) = hit else {
             self.status = t!("Hier ist keine Form – eine geschlossene Form anklicken (Esc bricht ab)");
             return;
@@ -148,7 +148,7 @@ impl App {
 
     /// A long-press on an offset's value opens it to change the distance.
     pub(in crate::app) fn open_offset_label(&mut self, index: usize) {
-        let Some(o) = self.cons.offsets.get(index) else { return };
+        let Some(o) = self.doc.cons.offsets.get(index) else { return };
         let (source, text) = (o.source, if o.expr.is_empty() { fmt(o.dist) } else { o.expr.clone() });
         self.toggle_offset_mode_on();
         self.begin_offset_edit_text(source, Some(index), text);
@@ -170,12 +170,12 @@ impl App {
         let Stage::Typing { source, index } = e.stage else { return Ok(()) };
         let linked = e.linked;
         let expr = e.text.trim().trim_end_matches('=').trim().to_string();
-        let v = shape_edit::calc::eval(&expr, &self.vars_resolved).map_err(|er| crate::lang::calc_message(&er))?;
+        let v = shape_edit::calc::eval(&expr, &self.doc.vars_resolved).map_err(|er| crate::lang::calc_message(&er))?;
         if v.abs() < 1e-6 {
             return Err(t!("Der Versatz darf nicht 0 sein"));
         }
         // the source must still exist and still have an area to offset
-        let Some(item) = self.shapes.iter().find(|s| s.id == source) else {
+        let Some(item) = self.doc.shapes.iter().find(|s| s.id == source) else {
             self.offset_edit = None;
             return Err(t!("Die Form gibt es nicht mehr"));
         };
@@ -186,21 +186,21 @@ impl App {
         self.push_undo();
         match (index, linked) {
             // changing an existing constraint
-            (Some(i), _) if i < self.cons.offsets.len() => {
-                self.cons.offsets[i].dist = v;
-                self.cons.offsets[i].expr = expr;
+            (Some(i), _) if i < self.doc.cons.offsets.len() => {
+                self.doc.cons.offsets[i].dist = v;
+                self.doc.cons.offsets[i].expr = expr;
             }
             // linked: a constraint — a driven ghost that follows the source
             (_, true) => {
                 let ghost = self.new_id();
-                self.cons.offsets.push(Offset { source, ghost, dist: v, expr });
+                self.doc.cons.offsets.push(Offset { source, ghost, dist: v, expr });
             }
             // unlinked: a plain, free copy at that offset, with nothing tying it to the source
             (_, false) => {
                 let mut copy = shape_edit::Item::new(self.new_id(), outline);
                 copy.layer = layer;
                 self.edit.selection = vec![copy.id];
-                self.shapes.push(copy);
+                self.doc.shapes.push(copy);
                 self.offset_edit = None;
                 self.sync_offsets();
                 self.recompute_all();
@@ -216,13 +216,13 @@ impl App {
 
     /// Delete the offset relation `index`: the ghost shape is removed with it.
     pub(in crate::app) fn delete_offset(&mut self, index: usize) {
-        if index >= self.cons.offsets.len() {
+        if index >= self.doc.cons.offsets.len() {
             return;
         }
         self.push_undo();
-        let ghost = self.cons.offsets.remove(index).ghost;
+        let ghost = self.doc.cons.offsets.remove(index).ghost;
         // take the ghost shape away too — no relation keeps it any longer
-        self.shapes.retain(|s| s.id != ghost);
+        self.doc.shapes.retain(|s| s.id != ghost);
         self.edit.selection.retain(|id| *id != ghost);
         self.sync_offsets();
         self.recompute_all();
@@ -235,16 +235,16 @@ impl App {
     /// changed (so toolpaths are redone once a drag ends).
     pub(in crate::app) fn sync_offsets(&mut self) -> bool {
         // relations whose source vanished go, and their ghosts with them
-        let gone: Vec<u64> = self.cons.offsets.iter().filter(|o| !self.shapes.iter().any(|s| s.id == o.source)).map(|o| o.ghost).collect();
+        let gone: Vec<u64> = self.doc.cons.offsets.iter().filter(|o| !self.doc.shapes.iter().any(|s| s.id == o.source)).map(|o| o.ghost).collect();
         if !gone.is_empty() {
-            self.cons.offsets.retain(|o| !gone.contains(&o.ghost));
+            self.doc.cons.offsets.retain(|o| !gone.contains(&o.ghost));
         }
-        self.shapes.retain(|s| !gone.contains(&s.id) || self.cons.offsets.iter().any(|o| o.ghost == s.id));
+        self.doc.shapes.retain(|s| !gone.contains(&s.id) || self.doc.cons.offsets.iter().any(|o| o.ghost == s.id));
         let mut changed = !gone.is_empty();
         // re-resolve each distance from its formula (a variable may have changed)
-        for o in &mut self.cons.offsets {
+        for o in &mut self.doc.cons.offsets {
             if !o.expr.is_empty() {
-                if let Ok(v) = shape_edit::calc::eval(&o.expr, &self.vars_resolved) {
+                if let Ok(v) = shape_edit::calc::eval(&o.expr, &self.doc.vars_resolved) {
                     if (v - o.dist).abs() > 1e-9 && v.abs() >= 1e-6 {
                         o.dist = v;
                         changed = true;
@@ -253,19 +253,19 @@ impl App {
             }
         }
         // each relation: compute the ghost outline and put it on the ghost item (made if missing)
-        let relations = self.cons.offsets.clone();
+        let relations = self.doc.cons.offsets.clone();
         let mut drop_relations: Vec<u64> = Vec::new();
         for o in &relations {
-            let Some(source) = self.shapes.iter().find(|s| s.id == o.source) else { continue };
+            let Some(source) = self.doc.shapes.iter().find(|s| s.id == o.source) else { continue };
             let Some(outline) = Offset::outline_of(&source.shape, o.dist) else {
                 // the offset collapses: keep the relation (the person may change it) but no ghost
-                self.shapes.retain(|s| s.id != o.ghost);
+                self.doc.shapes.retain(|s| s.id != o.ghost);
                 drop_relations.push(o.ghost);
                 changed = true;
                 continue;
             };
             let layer = source.layer;
-            match self.shapes.iter_mut().find(|s| s.id == o.ghost) {
+            match self.doc.shapes.iter_mut().find(|s| s.id == o.ghost) {
                 Some(ghost) => {
                     if ghost.shape != outline {
                         ghost.shape = outline;
@@ -282,7 +282,7 @@ impl App {
                     let mut ghost = shape_edit::Item::new(o.ghost, outline);
                     ghost.resizable = false;
                     ghost.layer = layer;
-                    self.shapes.push(ghost);
+                    self.doc.shapes.push(ghost);
                     changed = true;
                 }
             }
@@ -315,9 +315,9 @@ impl App {
         };
         // where: the middle-top of the ghost if there is one, else the source
         let at_world = index
-            .and_then(|i| self.cons.offsets.get(i))
-            .and_then(|o| self.shapes.iter().find(|s| s.id == o.ghost))
-            .or_else(|| self.shapes.iter().find(|s| s.id == source))
+            .and_then(|i| self.doc.cons.offsets.get(i))
+            .and_then(|o| self.doc.shapes.iter().find(|s| s.id == o.ghost))
+            .or_else(|| self.doc.shapes.iter().find(|s| s.id == source))
             .and_then(|s| s.bounds())
             .map(|(lo, hi)| [(lo[0] + hi[0]) / 2.0, hi[1]]);
         let Some(at_world) = at_world else {
@@ -395,8 +395,8 @@ impl App {
         self.offset_labels.clear();
         let selection = self.edit.selection.clone();
         let mut labels = Vec::new();
-        for (i, o) in self.cons.offsets.iter().enumerate() {
-            let Some(ghost) = self.shapes.iter().find(|s| s.id == o.ghost) else { continue };
+        for (i, o) in self.doc.cons.offsets.iter().enumerate() {
+            let Some(ghost) = self.doc.shapes.iter().find(|s| s.id == o.ghost) else { continue };
             // shown when the ghost or its source is selected, or the O tool is on, or dims are shown
             let shown = self.offset_edit.is_some() || self.show_dims || selection.contains(&o.ghost) || selection.contains(&o.source);
             if !shown {

@@ -91,7 +91,7 @@ impl App {
 
     /// The first entry of the panel: the board (size and material), clickable to set it up.
     fn setup_row(&mut self, ui: &mut egui::Ui) {
-        let valid = self.job.width > 0.0 && self.job.height > 0.0 && self.job.thickness > 0.0;
+        let valid = self.doc.job.width > 0.0 && self.doc.job.height > 0.0 && self.doc.job.thickness > 0.0;
         let resp = egui::Frame::none().fill(crate::theme::surface()).stroke(Stroke::new(1.0_f32, hairline())).rounding(4.0).inner_margin(egui::Margin::symmetric(6.0, 5.0)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             // the original's "Platten-Setup" row (0x10052b5f4) with its valid/warning mark
@@ -102,9 +102,9 @@ impl App {
                 }
                 ui.label(egui::RichText::new(t!("Werkstück")).color(ink()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new(format!("{:.0} × {:.0} × {:.1} mm", self.job.width, self.job.height, self.job.thickness)).color(muted()));
-                    ui.label(egui::RichText::new(self.materials.label(&self.job.material)).color(muted()));
-                    crate::widgets::material_swatch(ui, self.materials.get(&self.job.material).map_or("", |m| m.look.as_str()), 16.0);
+                    ui.label(egui::RichText::new(format!("{:.0} × {:.0} × {:.1} mm", self.doc.job.width, self.doc.job.height, self.doc.job.thickness)).color(muted()));
+                    ui.label(egui::RichText::new(self.materials.label(&self.doc.job.material)).color(muted()));
+                    crate::widgets::material_swatch(ui, self.materials.get(&self.doc.job.material).map_or("", |m| m.look.as_str()), 16.0);
                 });
             });
         });
@@ -114,7 +114,7 @@ impl App {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
         if click.on_hover_text(t!("Werkstück einrichten: Größe, Material, Nullpunkt")).clicked() {
-            self.job_dialog = Some((self.job.clone(), false));
+            self.job_dialog = Some((self.doc.job.clone(), false));
         }
     }
 
@@ -219,7 +219,7 @@ impl App {
         // the original's simulation quality, in grid points per mm; called "Darstellung" here,
         // because "Qualität" sounds like the quality of the toolpaths, and this only sets how
         // finely the material is drawn in the preview
-        let spacing = sim::grid_spacing(self.job.width, self.job.height, self.sim_quality);
+        let spacing = sim::grid_spacing(self.doc.job.width, self.doc.job.height, self.sim_quality);
         ui.horizontal(|ui| {
             ui.allocate_ui_with_layout(Vec2::new(LABEL, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.set_min_width(LABEL);
@@ -255,10 +255,10 @@ impl App {
     /// and time; ordering and deleting appear on the row under the pointer.
     /// The milling time of what is shown, a small read-only line at the end of the list.
     fn time_note(&self, ui: &mut egui::Ui) {
-        if self.toolpaths.is_empty() {
+        if self.doc.toolpaths.is_empty() {
             return;
         }
-        let total: f64 = self.toolpaths.iter().filter(|t| t.visible).map(|t| t.stats().minutes).sum();
+        let total: f64 = self.doc.toolpaths.iter().filter(|t| t.visible).map(|t| t.stats().minutes).sum();
         ui.add_space(4.0);
         ui.allocate_ui_with_layout(Vec2::new(ui.available_width(), 16.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(egui::RichText::new(t!("Σ Fräszeit (sichtbar) %{time}", time = fmt_time(total))).small().color(muted()))
@@ -271,15 +271,15 @@ impl App {
         if self.edit.selection.is_empty() {
             return Vec::new();
         }
-        (0..self.toolpaths.len()).filter(|&i| self.toolpaths[i].shape_ids.iter().any(|id| self.edit.selection.contains(id))).collect()
+        (0..self.doc.toolpaths.len()).filter(|&i| self.doc.toolpaths[i].shape_ids.iter().any(|id| self.edit.selection.contains(id))).collect()
     }
 
     fn toolpath_list(&mut self, ui: &mut egui::Ui) {
-        let all_hidden = self.toolpaths.iter().all(|t| !t.visible);
+        let all_hidden = self.doc.toolpaths.iter().all(|t| !t.visible);
         let label = if all_hidden { t!("Alle einblenden") } else { t!("Alle ausblenden") };
         ui.horizontal(|ui| {
             if eye(ui, !all_hidden, &label).clicked() {
-                for t in &mut self.toolpaths {
+                for t in &mut self.doc.toolpaths {
                     t.visible = all_hidden;
                 }
                 self.sim = None;
@@ -291,7 +291,7 @@ impl App {
                 }
             });
         });
-        if self.toolpaths.is_empty() {
+        if self.doc.toolpaths.is_empty() {
             ui.label(egui::RichText::new(t!("Noch keine Werkzeugpfade.")).color(muted()));
             return;
         }
@@ -303,16 +303,16 @@ impl App {
         let mut drag_started = None;
         let dragging = self.tp_drag;
         // a small entry above the first toolpath and wherever the tool changes: from here on this tool cuts
-        let tool_entries = crate::toolgroups::headers(&self.toolpaths.iter().map(|t| &t.tool).collect::<Vec<_>>());
+        let tool_entries = crate::toolgroups::headers(&self.doc.toolpaths.iter().map(|t| &t.tool).collect::<Vec<_>>());
         // the toolpaths that cut the selected shapes light up, as the operations of a selected body
         // do in Fusion 360; the list scrolls to the first of them when the selection changed
         let related_rows = self.toolpaths_of_selection();
         let selection_changed = self.tp_scrolled_for != self.edit.selection;
         // while the compute queue works (or has work waiting), every row's moves may be about to change
         let bg_computing = self.recalc.busy();
-        let tp_colors: Vec<Color32> = self.toolpaths.iter().map(|tp| self.tp_layer_color(tp)).collect();
+        let tp_colors: Vec<Color32> = self.doc.toolpaths.iter().map(|tp| self.tp_layer_color(tp)).collect();
         let mut scrolled = false;
-        for (i, tp) in self.toolpaths.iter_mut().enumerate() {
+        for (i, tp) in self.doc.toolpaths.iter_mut().enumerate() {
             if tool_entries[i] {
                 ui.horizontal(|ui| {
                     ui.add_space(4.0);
@@ -437,7 +437,7 @@ impl App {
                 self.tp_drag = None;
                 // the toolpath goes before row `to` (counted before it was taken out)
                 let target = if to > from { to - 1 } else { to };
-                if target != from && from < self.toolpaths.len() {
+                if target != from && from < self.doc.toolpaths.len() {
                     self.execute_command(Box::new(crate::commandstack::ToolpathReorderCommand::new(from, to)));
                     if let Some(ed) = &mut self.editor {
                         if let Some(k) = ed.index {
@@ -462,7 +462,7 @@ impl App {
         }
         if let Some(ids) = select_shapes {
             self.edit.selection = ids;
-            self.edit.retain_existing(&self.shapes);
+            self.edit.retain_existing(&self.doc.shapes);
         }
         if let Some(i) = remove {
             self.tp_selected = None;
@@ -471,7 +471,7 @@ impl App {
             self.sim = None;
         }
         if let Some(i) = edit {
-            let tp = self.toolpaths[i].clone();
+            let tp = self.doc.toolpaths[i].clone();
             let kind = match tp.strategy {
                 Strategy::Pocket { .. } => "pocket",
                 Strategy::Drill => "drill",

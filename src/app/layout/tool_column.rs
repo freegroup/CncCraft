@@ -105,7 +105,7 @@ impl App {
     /// Whether a tool icon is available on the active layer. On an image layer only Select, Job,
     /// Variables and the image tools are shown; all vector drawing / editing tools are hidden.
     fn icon_available_on_layer(&self, icon: Icon) -> bool {
-        if self.layers.active_can_place_vectors() {
+        if self.doc.layers.active_can_place_vectors() {
             return !matches!(icon, Icon::InsertImage | Icon::Calibrate);
         }
         matches!(icon, Icon::Draw(DrawTool::Select) | Icon::Job | Icon::Variables | Icon::InsertImage | Icon::Calibrate)
@@ -272,7 +272,7 @@ impl App {
             Icon::Ungroup => (false, self.selection_has_group()),
             Icon::Job | Icon::ImportDxf | Icon::InsertImage => (false, true),
             Icon::Calibrate => {
-                let has_image = self.layers.get(self.layers.active)
+                let has_image = self.doc.layers.get(self.doc.layers.active)
                     .and_then(|l| l.as_image())
                     .is_some_and(|ib| !ib.image.bytes.is_empty());
                 (false, has_image)
@@ -333,7 +333,7 @@ impl App {
             Icon::Intersect => self.intersect_selection(),
             Icon::Group => self.group_selection(),
             Icon::Ungroup => self.ungroup_selection(),
-            Icon::Job => self.job_dialog = Some((self.job.clone(), false)),
+            Icon::Job => self.job_dialog = Some((self.doc.job.clone(), false)),
             Icon::ImportDxf => self.import_dialog(),
             Icon::Variables => self.vars_open = !self.vars_open,
             Icon::InsertImage => self.insert_image_dialog(),

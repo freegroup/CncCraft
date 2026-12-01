@@ -35,7 +35,7 @@ impl App {
     /// Work the variables out again when they or the job's size changed, then rebuild the bound
     /// shapes and the toolpaths made from them.
     pub(super) fn refresh_vars(&mut self) {
-        let job = [self.job.width, self.job.height, self.job.thickness];
+        let job = [self.doc.job.width, self.doc.job.height, self.doc.job.thickness];
         if !self.vars_dirty && job == self.vars_job && self.var_events.is_empty() {
             return;
         }
@@ -47,36 +47,36 @@ impl App {
         for event in &events {
             match event {
                 VarEvent::Renamed { from, to } => {
-                    self.vars.rename_users(from, to);
-                    for tp in &mut self.toolpaths {
+                    self.doc.vars.rename_users(from, to);
+                    for tp in &mut self.doc.toolpaths {
                         users_changed |= tp.rename_variable(from, to);
                     }
-                    for c in &mut self.cons.distances {
+                    for c in &mut self.doc.cons.distances {
                         if calc::names_in(&c.expr).iter().any(|n| n == from) {
                             c.expr = calc::rename_in(&c.expr, from, to);
                             users_changed = true;
                         }
                     }
-                    for item in &mut self.shapes {
+                    for item in &mut self.doc.shapes {
                         users_changed |= item.rename_variable(from, to);
                     }
-                    for g in &mut self.guides {
+                    for g in &mut self.doc.guides {
                         users_changed |= g.rename_variable(from, to);
                     }
                 }
                 VarEvent::Removed(name) => {
-                    for tp in &mut self.toolpaths {
+                    for tp in &mut self.doc.toolpaths {
                         tp.release_variable(name);
                     }
                     // a distance that used the variable is released: the shapes stay where they are
-                    let before = self.cons.distances.len();
-                    self.cons.distances.retain(|c| !calc::names_in(&c.expr).iter().any(|n| n == name));
-                    users_changed |= self.cons.distances.len() != before;
-                    for item in &mut self.shapes {
+                    let before = self.doc.cons.distances.len();
+                    self.doc.cons.distances.retain(|c| !calc::names_in(&c.expr).iter().any(|n| n == name));
+                    users_changed |= self.doc.cons.distances.len() != before;
+                    for item in &mut self.doc.shapes {
                         users_changed |= item.release_variable(name);
                     }
                     // a construction line that used it stays where it is, as a plain number
-                    for g in &mut self.guides {
+                    for g in &mut self.doc.guides {
                         users_changed |= g.release_variable(name);
                     }
                 }
@@ -84,9 +84,9 @@ impl App {
             }
         }
         // 2. values: work them out and tell what changed
-        let before = std::mem::take(&mut self.vars_resolved);
-        self.vars_resolved = self.vars.resolve(&[(FROM_JOB[0].0, job[0]), (FROM_JOB[1].0, job[1]), (FROM_JOB[2].0, job[2])]);
-        events.extend(self.vars_resolved.changes_since(&before).into_iter().map(VarEvent::ValueChanged));
+        let before = std::mem::take(&mut self.doc.vars_resolved);
+        self.doc.vars_resolved = self.doc.vars.resolve(&[(FROM_JOB[0].0, job[0]), (FROM_JOB[1].0, job[1]), (FROM_JOB[2].0, job[2])]);
+        events.extend(self.doc.vars_resolved.changes_since(&before).into_iter().map(VarEvent::ValueChanged));
         // 3. a new value reaches the shapes bound to it and the toolpaths made from them
         let value_changed = events.iter().any(|e| matches!(e, VarEvent::ValueChanged(_)));
         let bound_changed = (value_changed || users_changed) && self.apply_bindings();
@@ -94,13 +94,13 @@ impl App {
         let guides_moved = self.resolve_guides();
         // depths of toolpaths that are formulas ("platte_d/2") follow the variables and the job
         let mut depth_changed = false;
-        for tp in &mut self.toolpaths {
-            depth_changed |= tp.resolve_depths(&self.vars_resolved);
+        for tp in &mut self.doc.toolpaths {
+            depth_changed |= tp.resolve_depths(&self.doc.vars_resolved);
         }
-        let needs_initial = self.toolpaths.iter().any(|tp| tp.moves.is_empty() && !tp.shape_ids.is_empty());
+        let needs_initial = self.doc.toolpaths.iter().any(|tp| tp.moves.is_empty() && !tp.shape_ids.is_empty());
         // a changed variable may resize a pattern source or change a pattern's count/distance
         // (both can be formulas), so rebuild the children before recomputing toolpaths
-        let patterns_changed = (bound_changed || value_changed || guides_moved) && !self.patterns.is_empty() && self.sync_patterns();
+        let patterns_changed = (bound_changed || value_changed || guides_moved) && !self.doc.patterns.is_empty() && self.sync_patterns();
         if bound_changed || depth_changed || needs_initial || guides_moved || patterns_changed {
             self.recompute_all();
         }
@@ -110,8 +110,8 @@ impl App {
     /// Every name a formula may use, sorted: the variables (also those with an error, so they can
     /// still be completed and fixed) and the job's values.
     pub(super) fn var_names(&self) -> Vec<String> {
-        let mut names = self.vars_resolved.names();
-        names.extend(self.vars.list.iter().map(|v| v.name.clone()));
+        let mut names = self.doc.vars_resolved.names();
+        names.extend(self.doc.vars.list.iter().map(|v| v.name.clone()));
         names.sort();
         names.dedup();
         names
@@ -120,11 +120,11 @@ impl App {
     /// Set every bound size from its formula. Returns whether any shape changed.
     fn apply_bindings(&mut self) -> bool {
         let mut changed = false;
-        for item in &mut self.shapes {
+        for item in &mut self.doc.shapes {
             // corner radii typed as formulas follow the variables too
-            changed |= item.resolve_corners(&self.vars_resolved);
+            changed |= item.resolve_corners(&self.doc.vars_resolved);
             for (dim, expr) in item.bound.clone() {
-                let Ok(value) = calc::eval(&expr, &self.vars_resolved) else { continue };
+                let Ok(value) = calc::eval(&expr, &self.doc.vars_resolved) else { continue };
                 let next = item.shape.with_dimension_anchored(dim, value);
                 if next != item.shape {
                     item.shape = next;
@@ -138,28 +138,28 @@ impl App {
     /// A size of shape `idx` changed by hand or by typing: set it, and bind it to `expr` when it
     /// was typed with variables (or forget an old binding when it was a plain number).
     pub(super) fn set_dimension(&mut self, idx: usize, dim: Dim, value: f64, expr: Option<String>) {
-        let id = self.shapes[idx].id;
-        self.shapes[idx].bound.retain(|(d, _)| *d != dim);
-        let pair = shape_edit::constraints::length_pair(&self.shapes[idx], dim);
+        let id = self.doc.shapes[idx].id;
+        self.doc.shapes[idx].bound.retain(|(d, _)| *d != dim);
+        let pair = shape_edit::constraints::length_pair(&self.doc.shapes[idx], dim);
         match (expr, pair) {
             // a typed size on a shape with sizes along the axes: the same constraint as made with
             // the dimension mode (D); the size is set right away, the solver keeps it
             (Some(expr), Some(pair)) => {
-                let item = &mut self.shapes[idx];
+                let item = &mut self.doc.shapes[idx];
                 item.shape = item.shape.with_dimension_anchored(dim, value);
                 self.upsert_length_constraint(id, pair, expr);
             }
             (Some(expr), None) => {
-                let item = &mut self.shapes[idx];
+                let item = &mut self.doc.shapes[idx];
                 item.shape = item.shape.with_dimension_anchored(dim, value);
                 item.bound.push((dim, expr));
             }
             // a plain value without constraint: any constraint on this size goes
             (None, _) => {
-                let item = &mut self.shapes[idx];
+                let item = &mut self.doc.shapes[idx];
                 item.shape = item.shape.with_dimension(dim, value);
-                let item = self.shapes[idx].clone();
-                self.cons.distances.retain(|c| shape_edit::constraints::size_dim(&item, c) != Some(dim));
+                let item = self.doc.shapes[idx].clone();
+                self.doc.cons.distances.retain(|c| shape_edit::constraints::size_dim(&item, c) != Some(dim));
             }
         }
     }
@@ -167,7 +167,7 @@ impl App {
     /// The selected shapes become plain numbers again (after a hand edit that a formula would
     /// otherwise undo).
     pub(super) fn drop_bindings_of_selection(&mut self) {
-        for item in self.shapes.iter_mut().filter(|s| self.edit.selection.contains(&s.id)) {
+        for item in self.doc.shapes.iter_mut().filter(|s| self.edit.selection.contains(&s.id)) {
             item.bound.clear();
         }
     }
@@ -176,8 +176,8 @@ impl App {
     /// "Add User Parameter". The name starts as a free one (v1, v2 …) with all of it selected, so
     /// the right name can simply be typed.
     pub(super) fn open_new_variable(&mut self) {
-        let mut n = self.vars.list.len() + 1;
-        while self.vars.list.iter().any(|v| v.name == format!("v{n}")) || FROM_JOB.iter().any(|(j, _)| *j == format!("v{n}")) {
+        let mut n = self.doc.vars.list.len() + 1;
+        while self.doc.vars.list.iter().any(|v| v.name == format!("v{n}")) || FROM_JOB.iter().any(|(j, _)| *j == format!("v{n}")) {
             n += 1;
         }
         self.new_var = Some(NewVariable { name: format!("v{n}"), expr: "10".into(), comment: String::new(), input: ConstraintInput::selecting(0), name_had_focus: false });
@@ -185,8 +185,8 @@ impl App {
 
     /// Put the variable the dialog describes into the document.
     pub(in crate::app) fn add_variable(&mut self, name: &str, expr: &str, comment: &str) {
-        self.vars.set(name, expr);
-        if let Some(v) = self.vars.list.iter_mut().find(|v| v.name == name) {
+        self.doc.vars.set(name, expr);
+        if let Some(v) = self.doc.vars.list.iter_mut().find(|v| v.name == name) {
             v.comment = comment.to_string();
         }
         self.vars_committed.push(name.to_string());

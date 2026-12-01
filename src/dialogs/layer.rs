@@ -18,12 +18,12 @@ impl App {
                     self.last_layer_image = image;
                     let cmd = crate::commandstack::LayerAddCommand::new(text.clone(), image);
                     self.execute_command(Box::new(cmd));
-                    let id = self.layers.list.last().map_or(0, |l| l.id);
+                    let id = self.doc.layers.list.last().map_or(0, |l| l.id);
                     if image {
                         self.tool = DrawTool::Select;
                         self.tool_form = None;
                     }
-                    self.status = format!("Ebene \u{201e}{}\u{201c} angelegt", self.layers.name(id));
+                    self.status = format!("Ebene \u{201e}{}\u{201c} angelegt", self.doc.layers.name(id));
                     keep = false;
                 } else if cancel {
                     keep = false;
@@ -45,8 +45,8 @@ impl App {
                 }
             }
             LayerDialog::Delete { id } => {
-                let count = self.layers.count_on(id, &self.shapes);
-                let name = self.layers.name(id).to_string();
+                let count = self.doc.layers.count_on(id, &self.doc.shapes);
+                let name = self.doc.layers.name(id).to_string();
                 let mut choice = None;
                 dialogs::window("Ebene löschen", ctx).anchor(Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
                     if dialogs::header(ui, &t!("Ebene löschen")) {

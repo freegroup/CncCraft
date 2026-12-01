@@ -4,12 +4,12 @@ impl App {
     pub(super) fn start_preview(&mut self, animate: bool) {
         self.mode = ViewMode::ThreeD;
         self.start_page = false;
-        let mut hm = HeightMap::for_preview(&self.job, self.sim_quality);
+        let mut hm = HeightMap::for_preview(&self.doc.job, self.sim_quality);
         if animate {
             self.sim = Some(Sim::new(hm, Some((0, 0))));
         } else {
             for &i in &self.preview_indices() {
-                hm.carve(&self.toolpaths[i], None);
+                hm.carve(&self.doc.toolpaths[i], None);
             }
             self.sim = Some(Sim::new(hm, None));
         }
@@ -34,16 +34,16 @@ impl App {
 
     pub(super) fn preview_indices(&self) -> Vec<usize> {
         match self.preview_scope {
-            PreviewScope::All => (0..self.toolpaths.len()).collect(),
-            PreviewScope::Visible => (0..self.toolpaths.len()).filter(|&i| self.toolpaths[i].visible).collect(),
+            PreviewScope::All => (0..self.doc.toolpaths.len()).collect(),
+            PreviewScope::Visible => (0..self.doc.toolpaths.len()).filter(|&i| self.doc.toolpaths[i].visible).collect(),
         }
     }
 
     pub(super) fn output_indices(&self) -> Vec<usize> {
         let cuts = |t: &Toolpath| t.moves.iter().any(|m| !m.rapid);
         match self.output_scope {
-            OutputScope::All => (0..self.toolpaths.len()).filter(|&i| cuts(&self.toolpaths[i])).collect(),
-            OutputScope::Visible => (0..self.toolpaths.len()).filter(|&i| self.toolpaths[i].visible && cuts(&self.toolpaths[i])).collect(),
+            OutputScope::All => (0..self.doc.toolpaths.len()).filter(|&i| cuts(&self.doc.toolpaths[i])).collect(),
+            OutputScope::Visible => (0..self.doc.toolpaths.len()).filter(|&i| self.doc.toolpaths[i].visible && cuts(&self.doc.toolpaths[i])).collect(),
         }
     }
 
@@ -56,7 +56,7 @@ impl App {
     }
 
     pub(super) fn output_scope_matters(&self) -> bool {
-        self.toolpaths.iter().any(|t| !t.visible && t.moves.iter().any(|m| !m.rapid))
+        self.doc.toolpaths.iter().any(|t| !t.visible && t.moves.iter().any(|m| !m.rapid))
     }
 
     pub(super) fn step_animation(&mut self, dt: f64) {
@@ -68,7 +68,7 @@ impl App {
             sim.anim = None;
             return;
         };
-        let tp = &self.toolpaths[ti];
+        let tp = &self.doc.toolpaths[ti];
         sim.budget += dt.min(0.25) * rate;
         let start = sim.pos.unwrap_or_else(|| tp.moves.first().map_or([0.0; 3], |m| m.to));
         let mut part = vec![Move { to: start, rapid: true }];

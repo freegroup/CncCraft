@@ -13,9 +13,9 @@ impl App {
     pub(in crate::app) fn new_variable_dialog(&mut self, ctx: &egui::Context) {
         let Some(mut nv) = self.new_var.take() else { return };
         let red = crate::theme::error();
-        let dup = self.vars.list.iter().any(|v| v.name == nv.name);
+        let dup = self.doc.vars.list.iter().any(|v| v.name == nv.name);
         let name_problem = name_problem(&nv.name, dup);
-        let value = calc::eval(&nv.expr, &self.vars_resolved);
+        let value = calc::eval(&nv.expr, &self.doc.vars_resolved);
         let valid = name_problem.is_none() && value.is_ok();
         let (mut ok, mut cancel) = (false, false);
         let mut expr_rect = egui::Rect::NOTHING;
@@ -83,7 +83,7 @@ impl App {
         // same frame, so that counts as having it)
         let focused = ctx.memory(|m| m.has_focus(expr_id)) || expr_lost_focus;
         let names = self.var_names();
-        let value = |n: &str| self.vars_resolved.value(n).ok();
+        let value = |n: &str| self.doc.vars_resolved.value(n).ok();
         let mut keys = Keys::read(ctx, tab);
         let suggested = nv.input.suggest(ctx, 1, expr_id.with("list"), expr_rect, &mut nv.expr, &names, &value, &mut keys, focused, 4.0);
         let (listing, taken) = (suggested.listing, suggested.taken);
