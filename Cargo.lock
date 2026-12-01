@@ -654,12 +654,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "cnc-core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "rust-i18n",
+ "serde",
+ "serde_json",
+ "shape-edit",
+]
+
+[[package]]
 name = "cnccraft"
 version = "1.40.6"
 dependencies = [
  "base64 0.22.1",
  "bytes",
  "chrono",
+ "cnc-core",
  "cpal",
  "eframe",
  "egui",

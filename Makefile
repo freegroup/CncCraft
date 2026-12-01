@@ -32,5 +32,5 @@ docs:
 	python3 -I tools/check_docs.py
 
 lint:
-	@touch src/main.rs crates/shape-edit/src/lib.rs
+	@touch src/main.rs crates/cnc-core/src/lib.rs crates/shape-edit/src/lib.rs
 	@out=$$(cargo build --release --workspace --all-targets 2>&1); status=$$?; echo "$$out" | tail -3; if [ $$status -ne 0 ]; then echo "Build fehlgeschlagen."; exit $$status; fi; if echo "$$out" | grep -q '^warning'; then echo "Es gibt Warnungen."; exit 1; fi

@@ -102,7 +102,7 @@ pub struct ToolLibrary {
 
 impl ToolLibrary {
     fn builtins() -> Vec<ToolEntry> {
-        let rows: Vec<Row> = serde_json::from_str(include_str!("../data/tools.json")).unwrap_or_default();
+        let rows: Vec<Row> = serde_json::from_str(include_str!("../../../data/tools.json")).unwrap_or_default();
         rows.into_iter()
             .filter_map(|r| {
                 let kind = ToolKind::from_db(r.kind)?;

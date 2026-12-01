@@ -142,7 +142,7 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
     let mm = |v: f64| format!("{v:.1} mm");
     let mut h = String::new();
     h.push_str(&rule);
-    h.push_str(&format!(";   CncCraft {}  ·  G-Code\n", env!("CARGO_PKG_VERSION")));
+    h.push_str(&format!(";   CncCraft {}  ·  G-Code\n", env!("CNCCRAFT_VERSION")));
     h.push_str(";   https://github.com/freegroup/CncCraft\n");
     h.push_str(&rule);
 
@@ -545,7 +545,7 @@ mod tests {
         let code = write_with_meta(&j, &[&tp], &pp, &meta);
         println!("{code}");
         assert!(code.lines().all(|l| !l.contains('(') || l.trim_start().starts_with(';') || l.contains(" ; ")), "a parenthesis comment is left:\n{code}");
-        for needle in ["https://github.com/freegroup/CncCraft", env!("CARGO_PKG_VERSION"), "Erstellt", "300.0 x 200.0 x 18.0 mm", "Mitte", "T1", "Drehzahl", "18000", "1 von 2", "Sichtbare Werkzeugwege (1)"] {
+        for needle in ["https://github.com/freegroup/CncCraft", env!("CNCCRAFT_VERSION"), "Erstellt", "300.0 x 200.0 x 18.0 mm", "Mitte", "T1", "Drehzahl", "18000", "1 von 2", "Sichtbare Werkzeugwege (1)"] {
             assert!(code.contains(needle), "header lacks {needle}:\n{code}");
         }
         assert!(code.contains("M8 ; Kuehlung") && code.contains("\n; Vor dem Weg\n"), "{code}");
