@@ -161,7 +161,7 @@ mod tests {
 
     #[test]
     fn the_commands_of_cad_and_pen() {
-        assert_eq!(at("draw(v, cad) { cad.|"), ["polygon", "polyline"]);
+        assert_eq!(at("draw(v, cad) { cad.|"), ["polygon", "polyline", "circle"]);
         assert_eq!(at("cad.polyl|"), ["polyline"]);
         assert_eq!(at("cad.line|"), ["polyline"], "any part of the name");
         assert!(at("pen.|").contains(&"rrect".to_string()));

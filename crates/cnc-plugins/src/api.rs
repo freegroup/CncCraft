@@ -17,6 +17,7 @@ const fn e(name: &'static str, signature: &'static str, help: &'static str) -> E
 pub const CAD: &[Entry] = &[
     e("polygon", "(name, points)", "Ein geschlossener Umriss"),
     e("polyline", "(name, points)", "Ein offener Linienzug"),
+    e("circle", "(name, x, y, r)", "Ein Kreis"),
 ];
 
 /// The commands of `pen`, which `icon` is given: a grid of 24 points around the middle.

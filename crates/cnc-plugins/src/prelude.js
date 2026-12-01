@@ -44,6 +44,17 @@ globalThis.__draw = (values) => {
   const cad = Object.freeze({
     polygon: (name, points) => add(name, true, points),
     polyline: (name, points) => add(name, false, points),
+    circle: (name, x, y, r) => {
+      if (!(r > 0)) throw new TypeError(`"${name}": the radius is not above zero (${r})`);
+      // four Bezier curves, each a quarter; this handle is the closest to a circle there is
+      const k = r * 0.5522847498;
+      add(name, true, [
+        { x: x + r, y, in: [0, -k], out: [0, k] },
+        { x, y: y + r, in: [k, 0], out: [-k, 0] },
+        { x: x - r, y, in: [0, k], out: [0, -k] },
+        { x, y: y - r, in: [-k, 0], out: [k, 0] },
+      ]);
+    },
   });
   __plugin.draw(values, cad);
   return JSON.stringify(outlines);

@@ -43,7 +43,7 @@ const PLACED: &str = "placed.txt";
 /// Put the first plugins into `dir`, those that were never there. A file of that name is left alone.
 pub fn place_first(dir: &Path) -> std::io::Result<()> {
     let placed = std::fs::read_to_string(dir.join(PLACED)).unwrap_or_default();
-    let new: Vec<_> = crate::BUILTIN.iter().filter(|(key, _)| placed.lines().all(|l| l != *key)).collect();
+    let new: Vec<_> = crate::FIRST.iter().filter(|(key, _)| placed.lines().all(|l| l != *key)).collect();
     if new.is_empty() {
         return Ok(());
     }
@@ -59,7 +59,7 @@ pub fn place_first(dir: &Path) -> std::io::Result<()> {
 
 /// The first plugins without a folder.
 pub fn first() -> Vec<File> {
-    crate::BUILTIN.iter().map(|(key, source)| File { key: key.to_string(), source: source.to_string(), written: None }).collect()
+    crate::FIRST.iter().map(|(key, source)| File { key: key.to_string(), source: source.to_string(), written: None }).collect()
 }
 
 /// Whether it may name a file: no path, nothing hidden.
@@ -144,11 +144,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let keys = || read(&dir).into_iter().map(|f| f.key).collect::<Vec<_>>();
         place_first(&dir).unwrap();
-        assert_eq!(keys(), first().into_iter().map(|f| f.key).collect::<Vec<_>>());
+        let mut all: Vec<String> = first().into_iter().map(|f| f.key).collect();
+        all.sort();
+        assert_eq!(keys(), all);
         let key = &first()[0].key;
         std::fs::write(file(&dir, key), "mine").unwrap();
         place_first(&dir).unwrap();
-        assert_eq!(read(&dir)[0].source, "mine", "a changed one stays changed");
+        assert_eq!(std::fs::read_to_string(file(&dir, key)).unwrap(), "mine", "a changed one stays changed");
         std::fs::remove_file(file(&dir, key)).unwrap();
         place_first(&dir).unwrap();
         assert!(!keys().contains(key), "a deleted one stays deleted");

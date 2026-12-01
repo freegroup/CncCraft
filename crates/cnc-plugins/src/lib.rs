@@ -40,11 +40,16 @@ pub use params::{Kind, Param, Value, Values};
 pub use plugin::Plugin;
 
 /// The first plugins, put into the folder when it is first used: their key and their text.
-pub const BUILTIN: &[(&str, &str)] = &[("sign", include_str!("../plugins/sign.js"))];
+pub const FIRST: &[(&str, &str)] = &[
+    ("circle", include_str!("../plugins/circle.js")),
+    ("triangle", include_str!("../plugins/triangle.js")),
+    ("house", include_str!("../plugins/house.js")),
+    ("gear", include_str!("../plugins/gear.js")),
+];
 
 /// The same, ready to draw.
-pub fn builtin() -> std::collections::BTreeMap<String, Plugin> {
-    BUILTIN.iter().filter_map(|(key, source)| Some((key.to_string(), Plugin::load(source).ok()?))).collect()
+pub fn first() -> std::collections::BTreeMap<String, Plugin> {
+    FIRST.iter().filter_map(|(key, source)| Some((key.to_string(), Plugin::load(source).ok()?))).collect()
 }
 
 /// What is wrong with a plugin, and where in its file when that is known (lines from 1).

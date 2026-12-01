@@ -406,7 +406,7 @@ mod tests {
     fn the_list_opens_while_typing_and_enter_takes_the_chosen_one() {
         let mut h = Harness::new("");
         h.write("cad.");
-        assert_eq!(h.shown(), ["polygon", "polyline"]);
+        assert_eq!(h.shown(), ["polygon", "polyline", "circle"]);
         h.press(Key::ArrowDown, Modifiers::NONE);
         h.press(Key::Enter, Modifiers::NONE);
         assert_eq!((h.text.as_str(), h.shown().len()), ("cad.polyline", 0));

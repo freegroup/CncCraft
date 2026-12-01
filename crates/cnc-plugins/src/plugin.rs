@@ -213,9 +213,9 @@ mod tests {
     }
 
     #[test]
-    fn every_plugin_that_comes_with_the_program_draws_with_its_defaults() {
-        let all = crate::builtin();
-        assert_eq!(all.keys().collect::<Vec<_>>(), ["sign"]);
+    fn each_of_the_first_plugins_draws_with_its_defaults() {
+        let all = crate::first();
+        assert_eq!(all.keys().collect::<Vec<_>>(), ["circle", "gear", "house", "triangle"]);
         for (key, p) in &all {
             let values = p.worked_out(&Values::new(), &shape_edit::calc::NoVars).unwrap();
             assert!(!p.draw(&values).unwrap().is_empty() && !p.icon.is_empty() && !p.help.is_empty(), "{key}");
@@ -223,8 +223,30 @@ mod tests {
     }
 
     #[test]
+    fn the_first_plugins_draw_what_they_say() {
+        let draw = |key: &str, values: &[(&str, f64)]| {
+            let p = &crate::first()[key];
+            let values: Values = values.iter().map(|(k, v)| (k.to_string(), Value::Number(*v))).collect();
+            p.draw(&p.worked_out(&values, &shape_edit::calc::NoVars).unwrap()).unwrap()
+        };
+        let names = |o: &[Outline]| o.iter().map(|o| o.name.clone()).collect::<Vec<_>>();
+        let size = |o: &Outline| shape(o).bounds().map(|(lo, hi)| (((hi[0] - lo[0]) * 1e6).round() / 1e6, ((hi[1] - lo[1]) * 1e6).round() / 1e6)).unwrap();
+        let circle = draw("circle", &[("diameter", 30.0)]);
+        assert!(shape(&circle[0]).contours()[0].pts.iter().all(|p| (p[0].hypot(p[1]) - 15.0).abs() < 0.01), "round");
+        let triangle = draw("triangle", &[("width", 80.0), ("height", 30.0)]);
+        assert_eq!((names(&triangle), size(&triangle[0]), triangle[0].points.len()), (vec!["triangle".into(), "hole".into()], (80.0, 30.0), 3));
+        let house = draw("house", &[]);
+        assert_eq!((names(&house), size(&house[0])), (vec!["house".into(), "door".into(), "window".into()], (60.0, 65.0)));
+        assert!(matches!(shape(&house[1]), Shape::Spline(_)) && matches!(shape(&draw("house", &[("round", 0.0)])[1]), Shape::Path(_)), "the door's arch is round, or not");
+        let gear = draw("gear", &[("teeth", 8.0), ("diameter", 60.0), ("depth", 6.0)]);
+        assert_eq!((names(&gear), gear[0].points.len()), (vec!["gear".into(), "bore".into()], 32));
+        assert!(gear[0].points.iter().all(|v| [24.0, 30.0].iter().any(|r| (v.pos[0].hypot(v.pos[1]) - r).abs() < 1e-9)));
+        assert!(drawn("cad.circle('a', 0, 0, 0)").is_err() && drawn("cad.circle('a', 0, 0)").is_err());
+    }
+
+    #[test]
     fn the_sign_is_as_large_as_asked_and_its_corners_are_round() {
-        let sign = &crate::builtin()["sign"];
+        let sign = &Plugin::load(include_str!("../testdata/sign.js")).unwrap();
         let draw = |w: f64, h: f64, r: f64, style: &str| {
             let v = Values::from([("width".into(), Value::Number(w)), ("height".into(), Value::Number(h)), ("corner".into(), Value::Number(r)), ("style".into(), Value::Text(style.into()))]);
             sign.draw(&v).unwrap()

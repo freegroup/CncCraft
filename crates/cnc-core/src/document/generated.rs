@@ -142,6 +142,11 @@ mod tests {
       },
     };"#;
 
+    /// A plate with holes.
+    fn sign() -> Plugins {
+        Plugins::from([("sign".to_string(), Plugin::load(include_str!("../../../cnc-plugins/testdata/sign.js")).unwrap())])
+    }
+
     fn doc() -> Document {
         let mut doc = Document::default();
         doc.plugins.insert("plate".into(), Plugin::load(PLATE).unwrap());
@@ -308,8 +313,8 @@ mod tests {
     }
 
     #[test]
-    fn the_sign_that_comes_along_can_be_placed_and_milled() {
-        let mut doc = Document { plugins: cnc_plugins::builtin(), ..Document::default() };
+    fn a_shape_with_several_outlines_can_be_placed_and_milled() {
+        let mut doc = Document { plugins: sign(), ..Document::default() };
         doc.settle();
         let id = doc.add_generated("sign", Values::from([("width".to_string(), Value::formula("platte_b / 2"))]), [150.0, 100.0]).unwrap();
         assert_eq!(doc.generated(id).unwrap().values.len(), doc.plugins["sign"].params.len(), "the defaults are kept with it");
@@ -325,7 +330,7 @@ mod tests {
     #[test]
     fn a_toolpath_cuts_just_the_outlines_chosen() {
         use crate::toolpath::{default_toolpath, Part, Toolpath};
-        let mut doc = Document { plugins: cnc_plugins::builtin(), ..Document::default() };
+        let mut doc = Document { plugins: sign(), ..Document::default() };
         doc.settle();
         let id = doc.add_generated("sign", Values::new(), [100.0, 100.0]).unwrap();
         let job = doc.job.clone();
