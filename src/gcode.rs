@@ -7,8 +7,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct PostProcessor {
     pub name: String,
-    #[serde(default)]
-    pub inch: bool,
     pub ext: String,
     pub tool_change: bool,
     pub job_start: String,
@@ -29,7 +27,6 @@ pub fn builtins() -> Vec<PostProcessor> {
     vec![
         PostProcessor {
             name: "G-Code".into(),
-            inch: false,
             ext: "nc".into(),
             tool_change: true,
             job_start: "G54              ; Werkstück-Koordinatensystem 1\nG0 Z{home_z}     ; Eilgang zur Referenzhöhe".into(),
@@ -41,7 +38,6 @@ pub fn builtins() -> Vec<PostProcessor> {
         },
         PostProcessor {
             name: "GRBL".into(),
-            inch: false,
             ext: "gcode".into(),
             tool_change: false,
             job_start: "G54              ; Werkstück-Koordinatensystem 1\nG0 Z{home_z}     ; Eilgang zur Referenzhöhe".into(),
