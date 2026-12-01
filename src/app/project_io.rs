@@ -117,6 +117,22 @@ impl App {
         self.write_export(&indices, per_tool);
     }
 
+    /// What to know before the chosen toolpaths are milled: the ones left out because they cut
+    /// nothing, and every toolpath's own warning.
+    pub(super) fn export_warnings(&self) -> Vec<String> {
+        let all = matches!(self.output_scope, OutputScope::All);
+        let mut out = vec![];
+        for tp in self.toolpaths.iter().filter(|tp| all || tp.visible) {
+            if !tp.moves.iter().any(|m| !m.rapid) {
+                out.push(t!("%{name}: wird nicht exportiert (kein Schnitt)", name = tp.name));
+            }
+            if let Some(w) = &tp.warning {
+                out.push(format!("{}: {w}", tp.name));
+            }
+        }
+        out
+    }
+
     pub(super) fn tool_groups(&self, indices: &[usize]) -> Vec<Vec<usize>> {
         let tools: Vec<&Tool> = indices.iter().map(|&i| &self.toolpaths[i].tool).collect();
         crate::toolgroups::groups(&tools)

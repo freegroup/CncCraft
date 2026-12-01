@@ -219,6 +219,8 @@
  "Haltestege passen nicht auf diese Form: das Teil wird ganz freigeschnitten": "Holding tabs do not fit this shape: the part is cut completely free",
  "Linie zu kurz für diesen Fräser": "Line too short for this tool",
  "Ecke zu spitz für diesen Fräser": "Corner too sharp for this tool",
+ "Bohren braucht geschlossene Formen": "Drilling needs closed shapes",
+ "%{name}: wird nicht exportiert (kein Schnitt)": "%{name}: not exported (nothing to cut)",
  "Keine Vektoren gewählt": "No vectors selected",
  "Ausschnitt": "Cutout",
  "Bohren": "Drilling",

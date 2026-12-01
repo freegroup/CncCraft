@@ -706,7 +706,10 @@ impl App {
         if self.recompute_pending() {
             return Err("Werkzeugwege werden noch berechnet – vor dem Export warten, bis „busy“ falsch ist".into());
         }
-        self.export_gcode_to(std::path::Path::new(path))
+        let mut warnings = self.export_warnings();
+        let done = self.export_gcode_to(std::path::Path::new(path))?;
+        warnings.insert(0, done);
+        Ok(warnings.join("\n⚠ "))
     }
 
     /// Switch to the 2D or 3D view the way a person does: the visible mouse glides to the "2D" or

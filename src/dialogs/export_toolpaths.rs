@@ -85,6 +85,9 @@ impl App {
                         }
                     });
                 }
+                for w in self.export_warnings() {
+                    ui.label(egui::RichText::new(format!("⚠ {w}")).color(crate::theme::warning()));
+                }
                 crate::app::dialog_buttons(ui, |ui| {
                     let export = egui::Button::new(egui::RichText::new(t!("Exportieren…")).strong().color(crate::app::INK)).fill(crate::app::ACCENT).min_size(Vec2::new(120.0, 30.0)).rounding(4.0);
                     // never export while the toolpaths may be out of date (a change still on its way

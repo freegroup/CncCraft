@@ -53,6 +53,6 @@ impl ToolpathKind for DrillTool {
             }
             out.retract();
         }
-        None
+        (!cx.contours.iter().any(|c| c.closed)).then(|| t!("Bohren braucht geschlossene Formen"))
     }
 }
