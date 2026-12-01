@@ -27,7 +27,7 @@ impl Piece {
 
     /// A drawing's item as it is seen and milled: bent outlines while a relation bends it.
     pub fn of_item(item: &Item, layer: impl Into<String>) -> Self {
-        Piece { shape: item.shape.clone(), fitted: item.fitted.clone(), layer: layer.into(), groups: item.groups.iter().rev().copied().collect() }
+        Piece { fitted: item.fitted.clone(), ..Piece::new(item.shape.clone(), layer, item.groups.iter().rev().copied().collect()) }
     }
 
     /// What the piece becomes in a file (see [`outlines`]); a bent piece gives its bent outlines.
