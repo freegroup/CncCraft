@@ -78,8 +78,14 @@ struct HookCtx {
 
 impl HookCtx {
     fn fmt(&self, v: f64) -> String {
-        format!("{:.3}", v * self.k)
+        coord(v, self.k)
     }
+}
+
+/// A coordinate as written: millimetres with three decimals, inches (`k` < 1) with four.
+fn coord(v: f64, k: f64) -> String {
+    let digits = if k < 1.0 { 4 } else { 3 };
+    format!("{:.digits$}", v * k)
 }
 
 /// What the header of a file says besides the job and the toolpaths.
@@ -288,7 +294,7 @@ fn tool_numbers(paths: &[&Toolpath], meta: &ExportMeta) -> Vec<u32> {
 fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) -> (String, Vec<usize>) {
     let numbers = tool_numbers(paths, meta);
     let (k, [dx, dy, dz]) = frame(job);
-    let f = |v: f64| format!("{:.3}", v * k);
+    let f = |v: f64| coord(v, k);
     let mut sections = Vec::with_capacity(paths.len());
     let mut s = String::new();
     s.push_str(&header(job, paths, pp, meta));
@@ -528,8 +534,8 @@ mod tests {
         let steps2 = trace_job(&code, &j);
         assert_eq!(steps2.len(), steps.len());
         assert!((steps2[0].from[0] - 150.0).abs() < 1e-9 && (steps2[0].from[1] - 100.0).abs() < 1e-9, "home is the middle of the plate: {:?}", steps2[0]);
-        // three decimals of an inch are 0.025 mm, so the rounding may be off by half of that
-        assert!((steps2[0].to[0] - first.to[0]).abs() < 0.02 && (steps2[0].to[1] - first.to[1]).abs() < 0.02, "the same first cut: {:?} and {:?}", steps2[0].to, first.to);
+        // four decimals of an inch are 0.0025 mm, so the rounding may be off by half of that
+        assert!((steps2[0].to[0] - first.to[0]).abs() < 0.002 && (steps2[0].to[1] - first.to[1]).abs() < 0.002, "the same first cut: {:?} and {:?}", steps2[0].to, first.to);
     }
 
 
