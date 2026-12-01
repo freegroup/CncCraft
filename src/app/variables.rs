@@ -51,7 +51,7 @@ impl App {
                     for tp in &mut self.toolpaths {
                         users_changed |= tp.rename_variable(from, to);
                     }
-                    for c in &mut self.distances {
+                    for c in &mut self.cons.distances {
                         if calc::names_in(&c.expr).iter().any(|n| n == from) {
                             c.expr = calc::rename_in(&c.expr, from, to);
                             users_changed = true;
@@ -69,9 +69,9 @@ impl App {
                         tp.release_variable(name);
                     }
                     // a distance that used the variable is released: the shapes stay where they are
-                    let before = self.distances.len();
-                    self.distances.retain(|c| !calc::names_in(&c.expr).iter().any(|n| n == name));
-                    users_changed |= self.distances.len() != before;
+                    let before = self.cons.distances.len();
+                    self.cons.distances.retain(|c| !calc::names_in(&c.expr).iter().any(|n| n == name));
+                    users_changed |= self.cons.distances.len() != before;
                     for item in &mut self.shapes {
                         users_changed |= item.release_variable(name);
                     }
@@ -159,7 +159,7 @@ impl App {
                 let item = &mut self.shapes[idx];
                 item.shape = item.shape.with_dimension(dim, value);
                 let item = self.shapes[idx].clone();
-                self.distances.retain(|c| shape_edit::constraints::size_dim(&item, c) != Some(dim));
+                self.cons.distances.retain(|c| shape_edit::constraints::size_dim(&item, c) != Some(dim));
             }
         }
     }

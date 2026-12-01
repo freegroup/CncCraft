@@ -81,7 +81,7 @@ impl App {
                     ui.label(egui::RichText::new(d.error.clone().unwrap()).small().color(crate::theme::error()));
                 }
                 None => {
-                    d.error = Some(t!("Eine Eingabe lässt sich nicht berechnen").into());
+                    d.error = Some(t!("Eine Eingabe lässt sich nicht berechnen"));
                     ui.label(egui::RichText::new(d.error.clone().unwrap()).small().color(crate::theme::error()));
                 }
             }
@@ -123,7 +123,7 @@ impl App {
         self.edit.selection = vec![d.source];
         self.push_undo_from(before);
         self.recompute_all();
-        self.status = t!("Muster angelegt").into();
+        self.status = t!("Muster angelegt");
     }
 
     /// Which pattern a shape is a child of (not the source), if any.

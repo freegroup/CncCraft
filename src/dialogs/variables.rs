@@ -49,7 +49,7 @@ impl App {
                 for i in 0..self.vars.list.len() {
                     let dup = self.vars.list.iter().filter(|v| v.name == self.vars.list[i].name).count() > 1;
                     let problem = name_problem(&self.vars.list[i].name, dup);
-                    let error = self.vars_resolved.error(&self.vars.list[i].name).map(|e| crate::lang::calc_message(&e));
+                    let error = self.vars_resolved.error(&self.vars.list[i].name).map(|e| crate::lang::calc_message(e));
                     let value = self.vars_resolved.value(&self.vars.list[i].name).map_or_else(|_| "–".into(), fmt);
                     let mut renamed = false;
                     let comment = self.vars.list[i].comment.clone();

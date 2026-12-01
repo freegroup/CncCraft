@@ -9,13 +9,13 @@ impl App {
     /// Delete the segment nearest to `p`.
     pub(super) fn delete_segment_at(&mut self, p: Pt) {
         let Some(hit) = self.segment_at(p) else {
-            self.status = t!("Hier ist kein Segment").into();
+            self.status = t!("Hier ist kein Segment");
             return;
         };
         let item = &self.shapes[hit.shape];
         let contours = item.shape.contours();
         let Some(c) = contours.first() else {
-            self.status = t!("Hier ist kein Segment").into();
+            self.status = t!("Hier ist kein Segment");
             return;
         };
         let pts = c.pts.clone();
@@ -37,7 +37,7 @@ impl App {
                 self.shapes.remove(hit.shape);
                 self.edit.selection.clear();
                 self.edit.retain_existing(&self.shapes);
-                self.status = t!("Segment gelöscht, Form entfernt").into();
+                self.status = t!("Segment gelöscht, Form entfernt");
                 return;
             }
             let start = (hit.seg + 1) % n;
@@ -49,7 +49,7 @@ impl App {
                 self.shapes.remove(hit.shape);
                 self.edit.selection.clear();
                 self.edit.retain_existing(&self.shapes);
-                self.status = t!("Segment gelöscht").into();
+                self.status = t!("Segment gelöscht");
                 return;
             }
             if hit.seg == 0 {
@@ -69,6 +69,6 @@ impl App {
         }
 
         self.recompute_all();
-        self.status = t!("Segment gelöscht").into();
+        self.status = t!("Segment gelöscht");
     }
 }

@@ -180,7 +180,7 @@ pub fn outline(points: &[Pt], closed: bool, corners: &[Corner]) -> Vec<Pt> {
             Piece::Arc(a) => a.points(PI / 36.0),
         };
         for p in pts {
-            if out.last().map_or(true, |l| dist(*l, p) > 1e-9) {
+            if out.last().is_none_or(|l| dist(*l, p) > 1e-9) {
                 out.push(p);
             }
         }

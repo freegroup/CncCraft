@@ -250,12 +250,8 @@ struct ShapeMenu {
 #[derive(Clone, Default)]
 struct Clip {
     items: Vec<Item>,
-    distances: Vec<shape_edit::Distance>,
-    aligns: Vec<shape_edit::Align>,
-    on_lines: Vec<shape_edit::OnLine>,
-    tangents: Vec<shape_edit::Tangent>,
-    text_fits: Vec<shape_edit::vector::envelope::TextFit>,
-    offsets: Vec<shape_edit::Offset>,
+    /// The relations that come along (see `make_clip`).
+    cons: shape_edit::ConstraintSet,
     toolpaths: Vec<Toolpath>,
 }
 
@@ -302,24 +298,11 @@ struct Project {
     /// Named values the sizes can use. Old project files have none.
     #[serde(default)]
     vars: shape_edit::Variables,
-    /// Distances that must hold between points and lines. Old project files have none.
-    #[serde(default)]
-    constraints: Vec<shape_edit::Distance>,
-    /// Lines kept level or upright. Old project files have none.
-    #[serde(default)]
-    aligns: Vec<shape_edit::Align>,
-    /// Point-on-line (Coincident) constraints. Old project files have none.
-    #[serde(default)]
-    on_lines: Vec<shape_edit::OnLine>,
-    /// Tangent constraints (a line touching a circle/arc). Old project files have none.
-    #[serde(default)]
-    tangents: Vec<shape_edit::Tangent>,
-    /// Texts poured into a closed outline ("Envelope"). Old project files have none.
-    #[serde(default)]
-    text_fits: Vec<shape_edit::vector::envelope::TextFit>,
-    /// Offset relations: a ghost outline bound to a source at a fixed distance. Old files have none.
-    #[serde(default)]
-    offsets: Vec<shape_edit::Offset>,
+    /// Every relation between the shapes (distances, level/upright lines, points on lines,
+    /// tangents, poured texts, offsets). Their lists sit at the top level of the file, and old
+    /// project files lack the newer ones.
+    #[serde(flatten)]
+    constraints: shape_edit::ConstraintSet,
     /// The layers and which one is active. Old project files have one layer with everything on it.
     #[serde(default)]
     layers: crate::layers::Layers,
@@ -668,34 +651,28 @@ pub struct App {
     view_decos: crate::viewdeco::ViewDecorations,
     /// Show the dimension lines of the selection and of constrained shapes ("Maße anzeigen").
     show_dims: bool,
-    /// The dimension mode (D), the distance constraints of the document, the value being typed,
-    /// where their values were drawn last frame, and whether toolpaths wait for a drag to end.
+    /// Every relation held between the shapes (distances, level/upright lines, points on lines,
+    /// tangents, poured texts, offsets), as one set the undo, the clipboard and the file carry too.
+    cons: shape_edit::ConstraintSet,
+    /// The dimension mode (D), the value being typed, where the dimension values were drawn last
+    /// frame, and whether toolpaths wait for a drag to end.
     dim_mode: Option<distance::DimMode>,
-    distances: Vec<shape_edit::Distance>,
-    /// The level/upright constraints, the mode that makes them (H) and where their symbols were
-    /// drawn last frame.
-    aligns: Vec<shape_edit::Align>,
+    /// The mode that makes level/upright lines (H) and where their symbols were drawn last frame.
     align_mode: Option<align::AlignMode>,
     align_labels: Vec<(usize, Rect)>,
-    /// The point-on-line (Coincident) constraints, the mode that makes them, and where their
-    /// symbols were drawn last frame (for choosing and deleting them).
-    on_lines: Vec<shape_edit::OnLine>,
+    /// The mode that makes point-on-line (Coincident) constraints, and where their symbols were
+    /// drawn last frame (for choosing and deleting them).
     on_line_mode: Option<on_line::OnLineMode>,
     on_line_labels: Vec<(usize, Rect)>,
-    /// The tangent constraints (a line touching a circle/arc), the mode that makes them, and where
-    /// their symbols were drawn last frame.
-    tangents: Vec<shape_edit::Tangent>,
+    /// The mode that makes tangent constraints (a line touching a circle/arc), and where their
+    /// symbols were drawn last frame.
     tangent_mode: Option<tangent::TangentMode>,
     tangent_labels: Vec<(usize, Rect)>,
-    /// Texts poured into a closed outline ("Envelope", see `constraints/text_fit.rs`), the text
-    /// whose outline is being picked right now, and the last poured letters per relation (so a fit
-    /// is only worked out again when the text or its outline changed).
-    text_fits: Vec<shape_edit::vector::envelope::TextFit>,
+    /// The text whose outline is being picked right now ("Envelope", see `constraints/text_fit.rs`),
+    /// and the last poured letters per relation (so a fit is only worked out again when the text or
+    /// its outline changed).
     text_fit_pick: Option<u64>,
     text_fit_cache: Vec<text_fit::Fitted>,
-    /// Offset relations (see `constraints/offset.rs`): each a ghost outline bound to a source at a
-    /// fixed distance. The ghost is a frozen shape rebuilt from the source every frame.
-    offsets: Vec<shape_edit::Offset>,
     /// While the O tool is placing an offset: the source picked, and the value being typed (+/−
     /// millimetres, like a dimension). No property panel — just this field.
     offset_edit: Option<offset::OffsetEdit>,
@@ -923,10 +900,10 @@ impl App {
             export_format: 0,
             export_settings: crate::export::Settings::default(),
             export_scope: dialogs::ExportScope::All,
-            tools_open: cc.storage.and_then(|s| s.get_string("cnccraft_tools_open")).map_or(true, |v| v != "false"),
-            snap_to_geometry: cc.storage.and_then(|s| s.get_string("cnccraft_snap_to_geometry")).map_or(true, |v| v != "false"),
-            snap_to_center: cc.storage.and_then(|s| s.get_string("cnccraft_snap_to_center")).map_or(true, |v| v != "false"),
-            snap_to_gap: cc.storage.and_then(|s| s.get_string("cnccraft_snap_to_gap")).map_or(true, |v| v != "false"),
+            tools_open: cc.storage.and_then(|s| s.get_string("cnccraft_tools_open")).is_none_or(|v| v != "false"),
+            snap_to_geometry: cc.storage.and_then(|s| s.get_string("cnccraft_snap_to_geometry")).is_none_or(|v| v != "false"),
+            snap_to_center: cc.storage.and_then(|s| s.get_string("cnccraft_snap_to_center")).is_none_or(|v| v != "false"),
+            snap_to_gap: cc.storage.and_then(|s| s.get_string("cnccraft_snap_to_gap")).is_none_or(|v| v != "false"),
             snap_grid: cc.storage.and_then(|s| s.get_string("cnccraft_snap_grid")).is_some_and(|v| v == "true"),
             grid_spacing: cc.storage.and_then(|s| s.get_string("cnccraft_grid_spacing")).and_then(|v| v.parse().ok()).unwrap_or(GRID_SPACING),
             snap_mark: None,
@@ -967,19 +944,14 @@ impl App {
             new_var: None,
             view_decos: crate::viewdeco::ViewDecorations::default(),
             show_dims: cc.storage.and_then(|s| s.get_string("cnccraft_show_dims")).is_some_and(|v| v == "true"),
+            cons: shape_edit::ConstraintSet::default(),
             dim_mode: None,
-            distances: Vec::new(),
-            aligns: Vec::new(),
             align_mode: None,
             align_labels: Vec::new(),
-            on_lines: Vec::new(),
             on_line_mode: None,
             on_line_labels: Vec::new(),
-            tangents: Vec::new(),
-            text_fits: Vec::new(),
             text_fit_pick: None,
             text_fit_cache: Vec::new(),
-            offsets: Vec::new(),
             offset_edit: None,
             offset_labels: Vec::new(),
             font_picker: Default::default(),
@@ -1021,7 +993,7 @@ impl App {
             vars_job: [0.0; 3],
             editor_layer: None,
             egui_ctx: None,
-            paths_open: cc.storage.and_then(|s| s.get_string("cnccraft_paths_open")).map_or(true, |v| v != "false"),
+            paths_open: cc.storage.and_then(|s| s.get_string("cnccraft_paths_open")).is_none_or(|v| v != "false"),
             canvas_rect: Rect::NOTHING,
             swallow_press: false,
             sheet: sheet::Decorations::default(),
@@ -1152,8 +1124,8 @@ impl App {
             // a vector kept level, and a rectangle's side, to review the symbols
             if std::env::var("CNCCRAFT_SHOW_ALIGN").is_ok() {
                 let id = app.add_shape(shape_edit::Path::new(vec![[200.0, 150.0], [270.0, 158.0], [270.0, 178.0]], false));
-                app.aligns.push(shape_edit::Align { a: shape_edit::Anchor::Point(id, 5), b: shape_edit::Anchor::Point(id, 6), orient: shape_edit::Orient::Horizontal });
-                app.aligns.push(shape_edit::Align { a: shape_edit::Anchor::Point(id, 6), b: shape_edit::Anchor::Point(id, 7), orient: shape_edit::Orient::Vertical });
+                app.cons.aligns.push(shape_edit::Align { a: shape_edit::Anchor::Point(id, 5), b: shape_edit::Anchor::Point(id, 6), orient: shape_edit::Orient::Horizontal });
+                app.cons.aligns.push(shape_edit::Align { a: shape_edit::Anchor::Point(id, 6), b: shape_edit::Anchor::Point(id, 7), orient: shape_edit::Orient::Vertical });
                 app.show_dims = true;
             }
             // the "Neue Variable" dialog, to review it
@@ -1170,11 +1142,11 @@ impl App {
             if std::env::var("CNCCRAFT_SHOW_DISTANCE").is_ok() {
                 // a rectangle with a set width: its top and bottom side show black
                 let f = app.add_shape(RectShape::new([220.0, 150.0], 50.0, 30.0));
-                app.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Point(f, 0), to: shape_edit::Anchor::Point(f, 1), axis: shape_edit::Axis::Horizontal, expr: "50".into(), place: [220.0, 130.0], offset: None });
+                app.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Point(f, 0), to: shape_edit::Anchor::Point(f, 1), axis: shape_edit::Axis::Horizontal, expr: "50".into(), place: [220.0, 130.0], offset: None });
                 let a = app.add_shape(RectShape::new([60.0, 70.0], 40.0, 30.0));
                 let b = app.add_shape(RectShape::new([150.0, 90.0], 30.0, 30.0));
-                app.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Point(a, 1), to: shape_edit::Anchor::Point(b, 0), axis: shape_edit::Axis::Horizontal, expr: "breite/2".into(), place: [110.0, 140.0], offset: None });
-                app.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Edge(shape_edit::constraints::PLATE, 3), to: shape_edit::Anchor::Point(a, 0), axis: shape_edit::Axis::Aligned, expr: "25".into(), place: [20.0, 40.0], offset: None });
+                app.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Point(a, 1), to: shape_edit::Anchor::Point(b, 0), axis: shape_edit::Axis::Horizontal, expr: "breite/2".into(), place: [110.0, 140.0], offset: None });
+                app.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Edge(shape_edit::constraints::PLATE, 3), to: shape_edit::Anchor::Point(a, 0), axis: shape_edit::Axis::Aligned, expr: "25".into(), place: [20.0, 40.0], offset: None });
                 app.vars.set("breite", "30");
                 app.vars_dirty = true;
                 app.show_dims = true;
@@ -1260,44 +1232,22 @@ impl App {
         (self.shapes.clone(), self.layers.clone(), self.patterns.clone())
     }
 
-    /// The four constraint lists as one bundle, for the undo snapshot.
-    fn constraints_bundle(&self) -> crate::commandstack::Constraints {
-        crate::commandstack::Constraints {
-            distances: self.distances.clone(),
-            aligns: self.aligns.clone(),
-            on_lines: self.on_lines.clone(),
-            tangents: self.tangents.clone(),
-            text_fits: self.text_fits.clone(),
-            offsets: self.offsets.clone(),
-        }
-    }
-
-    /// Put a constraint bundle back (after an undo/redo restores it).
-    fn set_constraints(&mut self, c: crate::commandstack::Constraints) {
-        self.distances = c.distances;
-        self.aligns = c.aligns;
-        self.on_lines = c.on_lines;
-        self.tangents = c.tangents;
-        self.text_fits = c.text_fits;
-        self.offsets = c.offsets;
-    }
-
     fn push_undo(&mut self) {
         let s = self.snapshot();
-        let cmd = crate::commandstack::SnapshotCommand::new("edit", s.0, s.1, s.2, self.constraints_bundle());
+        let cmd = crate::commandstack::SnapshotCommand::new("edit", s.0, s.1, s.2, self.cons.clone());
         self.undo.push_executed(Box::new(cmd));
     }
 
     fn push_undo_from(&mut self, before: crate::commandstack::Snapshot) {
-        let mut cmd = crate::commandstack::SnapshotCommand::new("edit", before.0, before.1, before.2, self.constraints_bundle());
-        cmd.capture_after(&self.shapes, &self.layers, &self.patterns, &self.constraints_bundle());
+        let mut cmd = crate::commandstack::SnapshotCommand::new("edit", before.0, before.1, before.2, self.cons.clone());
+        cmd.capture_after(&self.shapes, &self.layers, &self.patterns, &self.cons.clone());
         self.undo.push_executed(Box::new(cmd));
     }
 
     fn execute_command(&mut self, cmd: Box<dyn crate::commandstack::Command>) {
-        let mut cons = self.constraints_bundle();
+        let mut cons = self.cons.clone();
         self.undo.execute(cmd, &mut self.shapes, &mut self.layers, &mut self.toolpaths, &mut self.guides, &mut self.patterns, &mut cons);
-        self.set_constraints(cons);
+        self.cons = cons;
     }
 
     fn add_shape(&mut self, shape: impl Into<Shape>) -> u64 {
@@ -1329,9 +1279,9 @@ impl App {
         let h3 = self.add_shape(Circle::new([245.0, 100.0], 3.0));
         let job = self.job.clone();
         let mut v = default_toolpath("vcarve", &self.lib, &job, vec![text, hexagon]);
-        v.name = t!("V-Carving Schrift").into();
+        v.name = t!("V-Carving Schrift");
         let mut p = default_toolpath("pocket", &self.lib, &job, vec![pocket]);
-        p.name = t!("Tasche Ellipse").into();
+        p.name = t!("Tasche Ellipse");
         let mut d = default_toolpath("drill", &self.lib, &job, vec![h1, h2, h3]);
         d.tool = self.lib.pick(&job.material, ToolKind::Drill, 3.0, None);
         d.cut_depth = 8.0;
@@ -1359,10 +1309,7 @@ impl App {
         self.vars_committed.clear();
         self.var_events.clear();
         self.vars_dirty = true;
-        self.distances.clear();
-        self.aligns.clear();
-        self.on_lines.clear();
-        self.tangents.clear();
+        self.cons = shape_edit::ConstraintSet::default();
         self.patterns.clear();
         self.pattern_dialog = None;
         // the construction lines on the rulers belong to the old job: a new job starts without any
@@ -1378,8 +1325,6 @@ impl App {
         self.on_line_mode = None;
         self.tangent_mode = None;
         self.text_fit_pick = None;
-        self.text_fits.clear();
-        self.offsets.clear();
         self.text_fit_cache.clear();
         self.dim_mode = None;
         self.distance_edit = None;
@@ -1397,7 +1342,7 @@ impl App {
 
     /// The document as project text, to tell whether it changed since it was last saved.
     fn project_text(&self) -> String {
-        let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.distances.clone(), aligns: self.aligns.clone(), on_lines: self.on_lines.clone(), tangents: self.tangents.clone(), text_fits: self.text_fits.clone(), offsets: self.offsets.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
+        let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.cons.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
         serde_json::to_string(&proj).unwrap_or_default()
     }
 
@@ -1495,7 +1440,7 @@ impl App {
         self.shapes.retain(|s| !sel.contains(&s.id));
         // deleting an offset ghost (or its source) drops the whole relation, so the ghost does not
         // come back on the next sync; a deleted source would orphan it anyway
-        self.offsets.retain(|o| !sel.contains(&o.ghost) && !sel.contains(&o.source));
+        self.cons.offsets.retain(|o| !sel.contains(&o.ghost) && !sel.contains(&o.source));
         self.sync_offsets();
         // a deleted pattern source takes its children (and the pattern record) with it
         self.sync_patterns();
@@ -1577,7 +1522,7 @@ impl App {
             let (tx, rx) = mpsc::channel();
             let ctx2 = ctx.clone();
             std::thread::spawn(move || {
-                for (tp, orig) in tps.iter_mut().zip(originals.into_iter()) {
+                for (tp, orig) in tps.iter_mut().zip(originals) {
                     if cancel2.load(Ordering::Relaxed) { return; }
                     tp.compute(&job, &shapes);
                     tp.shape_ids = orig; // keep the stored toolpath on the source only
@@ -1622,7 +1567,7 @@ impl App {
             ctx2.request_repaint();
         });
         self.bg_compute = Some(BgCompute { rx, computing: index, cancel });
-        self.status = t!("Berechne Werkzeugweg…").into();
+        self.status = t!("Berechne Werkzeugweg…");
     }
 
     fn poll_bg_compute(&mut self) {
@@ -1650,7 +1595,7 @@ impl App {
             }
             Err(mpsc::TryRecvError::Empty) => {}
             Err(mpsc::TryRecvError::Disconnected) => {
-                self.status = t!("Berechnung fehlgeschlagen").into();
+                self.status = t!("Berechnung fehlgeschlagen");
                 self.bg_compute = None;
             }
         }
@@ -1713,16 +1658,16 @@ impl App {
     // ---------------- UI ----------------
 
     fn do_undo(&mut self) {
-        let mut cons = self.constraints_bundle();
+        let mut cons = self.cons.clone();
         let change = self.undo.undo(&mut self.shapes, &mut self.layers, &mut self.toolpaths, &mut self.guides, &mut self.patterns, &mut cons);
-        self.set_constraints(cons);
+        self.cons = cons;
         self.after_history_change(change);
     }
 
     fn do_redo(&mut self) {
-        let mut cons = self.constraints_bundle();
+        let mut cons = self.cons.clone();
         let change = self.undo.redo(&mut self.shapes, &mut self.layers, &mut self.toolpaths, &mut self.guides, &mut self.patterns, &mut cons);
-        self.set_constraints(cons);
+        self.cons = cons;
         self.after_history_change(change);
     }
 
@@ -1985,7 +1930,7 @@ impl App {
                 }
             }
             if mark_free {
-                for (p, q) in shape_edit::constraints::fixed_edges(s, &self.distances) {
+                for (p, q) in shape_edit::constraints::fixed_edges(s, &self.cons.distances) {
                     painter.line_segment([self.to_screen(p), self.to_screen(q)], Stroke::new(2.0_f32, Color32::BLACK));
                 }
             }
@@ -2729,7 +2674,7 @@ impl App {
         self.distance_edit = None;
         self.selected_constraint = None;
         self.column_click(Icon::Draw(tool));
-        self.status = tool.tip().into();
+        self.status = tool.tip();
     }
 
     /// N: the selected vector into node editing (a drawn shape becomes a plain vector, as in
@@ -2737,7 +2682,7 @@ impl App {
     fn toggle_node_edit(&mut self) {
         if self.tool == DrawTool::NodeEdit {
             self.tool = DrawTool::Select;
-            self.status = DrawTool::Select.tip().into();
+            self.status = DrawTool::Select.tip();
             return;
         }
         if self.edit.selection.is_empty() {
@@ -2751,7 +2696,7 @@ impl App {
         self.dims = None;
         self.edit.rotate_mode = false;
         self.tool = DrawTool::NodeEdit;
-        self.status = DrawTool::NodeEdit.tip().into();
+        self.status = DrawTool::NodeEdit.tip();
     }
 
     /// Esc: stop a drag (putting the shapes back), else leave the rotate mode, else drop a line
@@ -2932,7 +2877,7 @@ impl App {
             if let Some(dir) = path.parent() {
                 let _ = std::fs::create_dir_all(dir);
             }
-            match image::save_buffer(&*path, &bytes, w as u32, h as u32, image::ExtendedColorType::Rgba8) {
+            match image::save_buffer(path, &bytes, w as u32, h as u32, image::ExtendedColorType::Rgba8) {
                 Ok(()) => eprintln!("Bild gespeichert: {}", path.display()),
                 Err(e) => eprintln!("Bild konnte nicht gespeichert werden: {e}"),
             }
@@ -3408,8 +3353,7 @@ impl App {
             crate::theme::Choice::System => t!("Design folgt dem System"),
             crate::theme::Choice::Light => t!("Helles Design"),
             crate::theme::Choice::Dark => t!("Dunkles Design"),
-        }
-        .into();
+        };
     }
 
     /// Bring the colours in line with the choice (and with the system when it follows it).

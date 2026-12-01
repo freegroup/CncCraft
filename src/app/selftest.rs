@@ -10,17 +10,44 @@ use std::collections::VecDeque;
 
 pub(super) type Check = Box<dyn Fn(&App) -> Result<String, String>>;
 
+/// What the workspace holds before a stage runs. A feature-opening stage asks for a clean baseline
+/// (empty, or the example drawing) so it runs isolated — no shapes or relations from an earlier
+/// feature sit under its clicks (picture-214: an accumulated drawing made a "D" click hit the wrong
+/// thing). `Keep` is the remainder not yet isolated; the aim is to retire it.
+#[derive(Clone, Copy, PartialEq)]
+enum Reset {
+    /// Carry on with whatever is on the sheet (a stage not yet isolated).
+    Keep,
+    /// An empty job (no shapes, no toolpaths): the stage builds its own geometry.
+    Empty,
+    /// The example drawing (shapes and toolpaths).
+    Example,
+}
+
 struct Stage {
     name: &'static str,
     /// Sets up the stage and returns the gesture plus the check to run after it.
     run: fn(&mut App) -> (Vec<Event>, Check),
     /// Keys held down during the gesture.
     held: Modifiers,
+    /// The workspace this stage starts from (see [`Reset`]).
+    reset: Reset,
 }
 
 const fn stage(name: &'static str, run: fn(&mut App) -> (Vec<Event>, Check)) -> Stage {
-    Stage { name, run, held: Modifiers::NONE }
+    Stage { name, run, held: Modifiers::NONE, reset: Reset::Keep }
 }
+
+/// A feature-opening stage on an empty workspace (builds its own geometry, runs isolated).
+const fn feature(name: &'static str, run: fn(&mut App) -> (Vec<Event>, Check)) -> Stage {
+    Stage { name, run, held: Modifiers::NONE, reset: Reset::Empty }
+}
+
+/// A feature-opening stage on the example drawing.
+const fn feature_on_example(name: &'static str, run: fn(&mut App) -> (Vec<Event>, Check)) -> Stage {
+    Stage { name, run, held: Modifiers::NONE, reset: Reset::Example }
+}
+
 
 pub(super) struct SelfTest {
     frame: u32,
@@ -32,6 +59,9 @@ pub(super) struct SelfTest {
     check: Option<Check>,
     settle: u32,
     failures: usize,
+    /// A stage's reset has run and we are waiting for the view to re-fit (and the layout to settle)
+    /// before the stage's setup turns world points into screen clicks.
+    resetting: bool
 }
 
 const STAGES: &[Stage] = &[
@@ -46,7 +76,7 @@ const STAGES: &[Stage] = &[
     stage("Erneut klicken dreht nicht mehr (Drehen kommt später als Winkel-Constraint)", no_rotation),
     stage("Eckenradius am eigenen Griff ziehen", corner_radius_grip),
     stage("Taste N: Knotenmodus", node_key),
-    Stage { name: "Mit ⌃ ziehen: Kopie", run: ctrl_copy, held: Modifiers::CTRL },
+    Stage { name: "Mit ⌃ ziehen: Kopie", run: ctrl_copy, held: Modifiers::CTRL, reset: Reset::Keep },
     stage("Variablen mit Vervollständigung in Breite und Höhe", vars_typed),
     stage("Variable ändern: die Form folgt, untere linke Ecke bleibt", vars_changed),
     stage("Unbekannte Variable: das Feld bleibt offen", vars_invalid_stays_open),
@@ -60,26 +90,26 @@ const STAGES: &[Stage] = &[
     stage("Eingetippte Größe ist ein Abstands-Constraint wie mit D", typed_size_is_a_constraint),
     stage("Constraint anklicken und Entf: der Wert bleibt, die Bindung fällt weg", delete_length_constraint),
     stage("Werte unverändert übernehmen ist kein Constraint", accept_untouched_values),
-    stage("Bemaßen (D): zwei Ecken wählen, platzieren, Abstand eintippen", distance_by_mouse),
+    feature("Bemaßen (D): zwei Ecken wählen, platzieren, Abstand eintippen", distance_by_mouse),
     stage("Die bemaßte Form und die Maßlinie folgen, wenn die erste sich bewegt", distance_follows),
     stage("Ziehen am Wert verschiebt das Maß", distance_label_drag),
     stage("Bemaßen mit der Kante der Platte als Bezug", distance_to_plate),
     stage("Zwei Punkte derselben Form bemaßen: die Form wird skaliert", distance_same_shape),
     stage("Eine Linie allein bemaßen: ihre Länge", distance_line_length),
     stage("D beendet das Bemaßen", distance_mode_off),
-    stage("H: eine schräge Vektorlinie anklicken, sie wird waagrecht", align_line),
+    feature("H: eine schräge Vektorlinie anklicken, sie wird waagrecht", align_line),
     stage("Symbol anklicken und Entf: die Linie bleibt, das Constraint ist weg", align_delete),
     stage("Zwei Punkte zweier Formen: waagrecht, die zweite Form folgt", align_two_points),
     stage("H beendet das Werkzeug", align_mode_off),
-    stage("K: Punkt einer Form auf die Kante einer anderen, die Form rückt auf die Linie", on_line_two_shapes),
-    stage("Tangente + Segment löschen: der Kreis bleibt, die Tangente geht weg, Undo bringt beides zurück", tangent_segment_delete_and_undo),
+    feature("K: Punkt einer Form auf die Kante einer anderen, die Form rückt auf die Linie", on_line_two_shapes),
+    feature("Tangente + Segment löschen: der Kreis bleibt, die Tangente geht weg, Undo bringt beides zurück", tangent_segment_delete_and_undo),
     stage("Undo nach dem Löschen: die Tangente ist wieder da", tangent_delete_undo_restores),
-    stage("Werkzeugweg-Liste: per Ziehen am Griff an eine andere Stelle", toolpath_list_drag),
+    feature_on_example("Werkzeugweg-Liste: per Ziehen am Griff an eine andere Stelle", toolpath_list_drag),
     stage("Tasten L, C, R wählen Linie, Kreis, Rechteck", tool_keys),
     stage("Taste S wählt den Selektionsmodus", tool_keys_back),
     stage("Abstand zur Plattenkante: senkrecht verschieben bleibt frei", plate_constraint_drag_vertical),
     stage("Abstand zur Plattenkante: die Höhe lässt sich ziehen", plate_constraint_resize_height),
-    Stage { name: "Großes S (mit Umschalt) im Bemaßen-Modus wählt ebenfalls Auswählen", run: capital_s_leaves_dimension_mode, held: Modifiers::SHIFT },
+    Stage { name: "Großes S (mit Umschalt) im Bemaßen-Modus wählt ebenfalls Auswählen", run: capital_s_leaves_dimension_mode, held: Modifiers::SHIFT, reset: Reset::Keep },
     stage("Neue Variable: Dialog mit markiertem Namen, OK legt sie an", new_variable_focus),
     stage("Neue Variable: der Ausdruck vervollständigt vorhandene Variablen", new_variable_autocomplete),
     stage("Abstands-Constraint: der Wert vervollständigt Variablen (Enter, Tab)", distance_value_autocomplete),
@@ -134,6 +164,7 @@ const STAGES: &[Stage] = &[
     stage("Teleprompter: während das Skript wartet, bedient die Person selbst, die virtuelle Maus folgt ihr", teleprompter_hand_while_waiting),
     stage("Teleprompter: die Leertaste gibt frei, das zweite teleprompt hält auf „Weiter“", teleprompter_second_holds),
     stage("Teleprompter: „Weiter“ zeigt den zweiten Text, das Skript läuft zu Ende und räumt auf", teleprompter_released),
+    stage("Skriptfenster schließen: Titel, Untertext, Avatar und die virtuelle Maus verschwinden aus dem Hauptfenster", closing_script_window_clears_overlays),
     // last: a new job clears the document the stages before worked on
     stage("Neuer Job: alle Hilfslinien in den Linealen sind weg", new_job_clears_guides),
 ];
@@ -791,7 +822,7 @@ fn typed_size_is_a_constraint(app: &mut App) -> (Vec<Event>, Check) {
 fn delete_length_constraint(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.selftest_rect.expect("made earlier");
     let Some(it) = app.shapes.iter().find(|s| s.id == id) else { return (vec![], Box::new(|_| Err("Rechteck fehlt".into()))) };
-    let index = app.distances.iter().position(|c| shape_edit::constraints::size_dim(it, c) == Some(Dim::Width));
+    let index = app.cons.distances.iter().position(|c| shape_edit::constraints::size_dim(it, c) == Some(Dim::Width));
     let Some((_, r)) = index.and_then(|i| app.distance_labels.iter().find(|(n, _)| *n == i).cloned()) else { return (vec![], Box::new(|_| Err("kein Wertfeld gezeichnet".into()))) };
     let at = r.center();
     let check: Check = Box::new(move |app| {
@@ -838,10 +869,10 @@ fn accept_untouched_values(app: &mut App) -> (Vec<Event>, Check) {
 /// value does not open.
 fn distance_label_drag(app: &mut App) -> (Vec<Event>, Check) {
     let Some((_, r)) = app.distance_labels.first().cloned() else { return (vec![], Box::new(|_| Err("kein Abstand gezeichnet".into()))) };
-    let before = app.distances[0].place;
+    let before = app.cons.distances[0].place;
     let at = r.center();
     let check: Check = Box::new(move |app| {
-        let now = app.distances[0].place;
+        let now = app.cons.distances[0].place;
         let msg = format!("Platz vorher {:.1}/{:.1}, jetzt {:.1}/{:.1}, Feld offen: {}", before[0], before[1], now[0], now[1], app.distance_edit.is_some());
         if (now[1] - before[1]).abs() > 5.0 && app.distance_edit.is_none() {
             Ok(msg)
@@ -858,7 +889,7 @@ fn distance_line_drag(app: &mut App) -> (Vec<Event>, Check) {
     // the middle of the first dimension line on the screen
     let mut items = app.shapes.clone();
     items.push(shape_edit::constraints::plate_item(app.job.width, app.job.height));
-    let Some(c) = app.distances.first().cloned() else { return (vec![], Box::new(|_| Err("kein Abstand vorhanden".into()))) };
+    let Some(c) = app.cons.distances.first().cloned() else { return (vec![], Box::new(|_| Err("kein Abstand vorhanden".into()))) };
     let Some(m) = c.measure(&items) else { return (vec![], Box::new(|_| Err("Abstand nicht messbar".into()))) };
     let n = [-m.dir[1], m.dir[0]];
     let place = c.place_world(&m);
@@ -873,10 +904,10 @@ fn distance_line_drag(app: &mut App) -> (Vec<Event>, Check) {
     app.tool = DrawTool::Select;
     app.show_dims = true;
     app.edit.selection.clear();
-    let places_before: Vec<[f64; 2]> = app.distances.iter().map(|c| c.place).collect();
+    let places_before: Vec<[f64; 2]> = app.cons.distances.iter().map(|c| c.place).collect();
     let shapes_before: Vec<_> = app.shapes.iter().map(|s| s.bounds()).collect();
     let check: Check = Box::new(move |app| {
-        let moved = app.distances.iter().zip(&places_before).filter(|(c, b)| (c.place[1] - b[1]).abs() > 5.0).count();
+        let moved = app.cons.distances.iter().zip(&places_before).filter(|(c, b)| (c.place[1] - b[1]).abs() > 5.0).count();
         let shapes_now: Vec<_> = app.shapes.iter().map(|s| s.bounds()).collect();
         let msg = format!("{moved} Maß(e) verschoben, Formen blieben: {}, Linien ohne Wert: {}", shapes_now == shapes_before, app.distance_lines.len());
         // only a dimension moved, not a shape it hangs on
@@ -974,8 +1005,8 @@ fn distance_by_mouse(app: &mut App) -> (Vec<Event>, Check) {
         let ll = |id: u64| app.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(lo, _)| lo);
         let ur = |id: u64| app.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(_, hi)| hi);
         let (Some(la), Some(ua), Some(lb)) = (ll(a), ur(a), ll(b)) else { return Err("Rechtecke fehlen".into()) };
-        let msg = format!("{} Abstand(e), Lücke {:.2}, Höhe unten gleich: {}, Modus an: {}, Werkzeug Auswählen: {}", app.distances.len(), lb[0] - ua[0], near(lb[1], la[1], 1e-9), app.dim_mode.is_some(), app.tool == DrawTool::Select);
-        if app.tool == DrawTool::Select && app.distances.iter().filter(|c| c.from.shape() != c.to.shape()).count() == 1 && near(lb[0] - ua[0], 25.0, 1e-9) && near(la[0], 220.0, 1e-9) && near(lb[1], 140.0, 1e-9) && app.distance_edit.is_none() {
+        let msg = format!("{} Abstand(e), Lücke {:.2}, Höhe unten gleich: {}, Modus an: {}, Werkzeug Auswählen: {}", app.cons.distances.len(), lb[0] - ua[0], near(lb[1], la[1], 1e-9), app.dim_mode.is_some(), app.tool == DrawTool::Select);
+        if app.tool == DrawTool::Select && app.cons.distances.iter().filter(|c| c.from.shape() != c.to.shape()).count() == 1 && near(lb[0] - ua[0], 25.0, 1e-9) && near(la[0], 220.0, 1e-9) && near(lb[1], 140.0, 1e-9) && app.distance_edit.is_none() {
             Ok(msg)
         } else {
             Err(msg)
@@ -991,7 +1022,7 @@ fn distance_follows(app: &mut App) -> (Vec<Event>, Check) {
     let world_place = move |app: &App| {
         let mut items = app.shapes.clone();
         items.push(shape_edit::constraints::plate_item(app.job.width, app.job.height));
-        let c = app.distances.iter().find(|c| c.from.shape() == a && c.to.shape() == b)?;
+        let c = app.cons.distances.iter().find(|c| c.from.shape() == a && c.to.shape() == b)?;
         let m = c.measure(&items)?;
         Some(c.place_world(&m))
     };
@@ -1033,8 +1064,8 @@ fn distance_to_plate(app: &mut App) -> (Vec<Event>, Check) {
     events.push(key(egui::Key::Enter));
     let check: Check = Box::new(move |app| {
         let Some((lo, _)) = app.shapes.iter().find(|s| s.id == a).and_then(|s| s.bounds()) else { return Err("Rechteck fehlt".into()) };
-        let msg = format!("{} Abstände, linke Seite bei x = {:.2}", app.distances.len(), lo[0]);
-        if app.distances.iter().filter(|c| c.from.shape() != c.to.shape()).count() == 2 && near(lo[0], 200.0, 1e-9) {
+        let msg = format!("{} Abstände, linke Seite bei x = {:.2}", app.cons.distances.len(), lo[0]);
+        if app.cons.distances.iter().filter(|c| c.from.shape() != c.to.shape()).count() == 2 && near(lo[0], 200.0, 1e-9) {
             Ok(msg)
         } else {
             Err(msg)
@@ -1089,7 +1120,7 @@ fn distance_same_shape(app: &mut App) -> (Vec<Event>, Check) {
     events.push(key(egui::Key::Enter));
     let check: Check = Box::new(move |app| {
         let Some((lo, hi)) = app.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()) else { return Err("Rechteck fehlt".into()) };
-        let msg = format!("{} Abstände, Breite {:.2}, Höhe {:.2}, links bei {:.2}", app.distances.len(), hi[0] - lo[0], hi[1] - lo[1], lo[0]);
+        let msg = format!("{} Abstände, Breite {:.2}, Höhe {:.2}, links bei {:.2}", app.cons.distances.len(), hi[0] - lo[0], hi[1] - lo[1], lo[0]);
         if near(hi[0] - lo[0], 50.0, 1e-9) && near(hi[1] - lo[1], 10.0, 1e-9) && near(lo[0], 140.0, 1e-9) {
             Ok(msg)
         } else {
@@ -1121,7 +1152,7 @@ fn distance_line_length(app: &mut App) -> (Vec<Event>, Check) {
     events.push(key(egui::Key::Enter));
     let check: Check = Box::new(move |app| {
         let Some((lo, hi)) = app.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()) else { return Err("Rechteck fehlt".into()) };
-        let msg = format!("{} Abstände {:?}, Breite {:.2}, Status: {}, Feld: {}", app.distances.len(), app.distances.iter().map(|c| (c.from, c.to, c.expr.clone())).collect::<Vec<_>>(), hi[0] - lo[0], app.status, app.distance_edit.is_some());
+        let msg = format!("{} Abstände {:?}, Breite {:.2}, Status: {}, Feld: {}", app.cons.distances.len(), app.cons.distances.iter().map(|c| (c.from, c.to, c.expr.clone())).collect::<Vec<_>>(), hi[0] - lo[0], app.status, app.distance_edit.is_some());
         if near(hi[0] - lo[0], 60.0, 1e-9) {
             Ok(msg)
         } else {
@@ -1143,7 +1174,7 @@ fn plate_constraint_drag_vertical(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Rect::new([270.0, 60.0], 20.0, 20.0));
     app.selftest_rect = Some(id);
     app.edit.selection.clear();
-    app.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Edge(shape_edit::constraints::PLATE, 3), to: shape_edit::Anchor::Point(id, 0), axis: shape_edit::Axis::Aligned, expr: "260".into(), place: [130.0, 30.0], offset: None });
+    app.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Edge(shape_edit::constraints::PLATE, 3), to: shape_edit::Anchor::Point(id, 0), axis: shape_edit::Axis::Aligned, expr: "260".into(), place: [130.0, 30.0], offset: None });
     let top = app.to_screen([270.0, 70.0]);
     let check: Check = Box::new(move |app| {
         let Some((lo, hi)) = app.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()) else { return Err("Rechteck fehlt".into()) };
@@ -1242,8 +1273,18 @@ fn new_variable_autocomplete(app: &mut App) -> (Vec<Event>, Check) {
 /// The value field of a distance constraint completes variables, as the size fields do: "plat" and
 /// Enter take `platte_b`, the next Enter sets the constraint; then the same with Tab.
 fn distance_value_autocomplete(app: &mut App) -> (Vec<Event>, Check) {
-    let (a, b) = app.selftest_pair.expect("made earlier");
-    let before = app.distances.len();
+    // the two rectangles this dimensions: reuse the earlier pair if it is still there, else make a
+    // fresh pair (an earlier feature's reset may have cleared the old one)
+    let (a, b) = match app.selftest_pair.filter(|(a, b)| app.shapes.iter().any(|s| s.id == *a) && app.shapes.iter().any(|s| s.id == *b)) {
+        Some(pair) => pair,
+        None => {
+            let a = app.add_shape(shape_edit::Rect::new([230.0, 150.0], 20.0, 20.0));
+            let b = app.add_shape(shape_edit::Rect::new([270.0, 150.0], 20.0, 20.0));
+            app.selftest_pair = Some((a, b));
+            (a, b)
+        }
+    };
+    let before = app.cons.distances.len();
     app.dim_mode = None;
     let draft = shape_edit::Distance { from: shape_edit::Anchor::Point(a, 1), to: shape_edit::Anchor::Point(b, 0), axis: shape_edit::Axis::Horizontal, expr: String::new(), place: [250.0, 190.0], offset: None };
     app.open_distance_edit(draft, "");
@@ -1255,9 +1296,9 @@ fn distance_value_autocomplete(app: &mut App) -> (Vec<Event>, Check) {
     events.extend(quiet(4));
     events.push(key(egui::Key::Enter));
     let check: Check = Box::new(move |app| {
-        let exprs: Vec<String> = app.distances.iter().map(|c| c.expr.clone()).collect();
-        let msg = format!("{} Abstände (vorher {before}), Ausdrücke {exprs:?}, Feld offen: {}", app.distances.len(), app.distance_edit.is_some());
-        if app.distances.iter().any(|c| c.expr == "platte_b") && app.distance_edit.is_none() {
+        let exprs: Vec<String> = app.cons.distances.iter().map(|c| c.expr.clone()).collect();
+        let msg = format!("{} Abstände (vorher {before}), Ausdrücke {exprs:?}, Feld offen: {}", app.cons.distances.len(), app.distance_edit.is_some());
+        if app.cons.distances.iter().any(|c| c.expr == "platte_b") && app.distance_edit.is_none() {
             Ok(msg)
         } else {
             Err(msg)
@@ -1277,8 +1318,8 @@ fn align_line(app: &mut App) -> (Vec<Event>, Check) {
     let on_segment = app.to_screen([115.0, 162.0]);
     let check: Check = Box::new(move |app| {
         let nodes = app.shapes.iter().find(|s| s.id == id).and_then(|s| s.nodes()).unwrap_or_default();
-        let msg = format!("{} Waagrecht/Senkrecht, Knoten {nodes:?}, Status: {}, Modus: {:?}, pick {:?}, s13 {:?}", app.aligns.len(), app.status, app.align_mode.is_some(), { let mut items = app.shapes.clone(); items.push(shape_edit::constraints::plate_item(app.job.width, app.job.height)); shape_edit::constraints::pick(&items, [45.0, 162.0], 4.0) }, app.shapes.iter().find(|s| s.id == 13).map(|s| (s.shape.label(), s.bounds())));
-        if app.aligns.len() == 1 && nodes.len() == 3 && near(nodes[1][1], nodes[0][1], 1e-6) && near(nodes[0][1], 160.0, 1e-6) && near(nodes[1][0], 160.0, 1e-6) {
+        let msg = format!("{} Waagrecht/Senkrecht, Knoten {nodes:?}, Status: {}, Modus: {:?}, pick {:?}, s13 {:?}", app.cons.aligns.len(), app.status, app.align_mode.is_some(), { let mut items = app.shapes.clone(); items.push(shape_edit::constraints::plate_item(app.job.width, app.job.height)); shape_edit::constraints::pick(&items, [45.0, 162.0], 4.0) }, app.shapes.iter().find(|s| s.id == 13).map(|s| (s.shape.label(), s.bounds())));
+        if app.cons.aligns.len() == 1 && nodes.len() == 3 && near(nodes[1][1], nodes[0][1], 1e-6) && near(nodes[0][1], 160.0, 1e-6) && near(nodes[1][0], 160.0, 1e-6) {
             Ok(msg)
         } else {
             Err(msg)
@@ -1301,8 +1342,8 @@ fn align_delete(app: &mut App) -> (Vec<Event>, Check) {
     let at = r.center();
     let check: Check = Box::new(move |app| {
         let nodes = app.shapes.iter().find(|s| s.id == id).and_then(|s| s.nodes()).unwrap_or_default();
-        let msg = format!("{} Waagrecht/Senkrecht, Knoten {nodes:?}", app.aligns.len());
-        if app.aligns.is_empty() && nodes.len() == 3 && near(nodes[1][1], nodes[0][1], 1e-6) {
+        let msg = format!("{} Waagrecht/Senkrecht, Knoten {nodes:?}", app.cons.aligns.len());
+        if app.cons.aligns.is_empty() && nodes.len() == 3 && near(nodes[1][1], nodes[0][1], 1e-6) {
             Ok(msg)
         } else {
             Err(msg)
@@ -1333,8 +1374,8 @@ fn align_two_points(app: &mut App) -> (Vec<Event>, Check) {
     let check: Check = Box::new(move |app| {
         let ll = |id: u64| app.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(lo, _)| lo);
         let (Some(la), Some(lb)) = (ll(a), ll(b)) else { return Err("Rechtecke fehlen".into()) };
-        let msg = format!("{} Waagrecht/Senkrecht, A unten links {:.1}/{:.1}, B {:.1}/{:.1}", app.aligns.len(), la[0], la[1], lb[0], lb[1]);
-        if app.aligns.len() == 1 && near(la[1], lb[1], 1e-6) && near(lb[0], 80.0, 1e-6) && near(la[1], 120.0, 1e-6) {
+        let msg = format!("{} Waagrecht/Senkrecht, A unten links {:.1}/{:.1}, B {:.1}/{:.1}", app.cons.aligns.len(), la[0], la[1], lb[0], lb[1]);
+        if app.cons.aligns.len() == 1 && near(la[1], lb[1], 1e-6) && near(lb[0], 80.0, 1e-6) && near(la[1], 120.0, 1e-6) {
             Ok(msg)
         } else {
             Err(msg)
@@ -1395,9 +1436,9 @@ fn on_line_two_shapes(app: &mut App) -> (Vec<Event>, Check) {
     let check: Check = Box::new(move |app| {
         let ll = |id: u64| app.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(lo, _)| lo);
         let (Some(la), Some(lb)) = (ll(a), ll(b)) else { return Err("Rechtecke fehlen".into()) };
-        let msg = format!("{} Punkt-auf-Linie, A unten links {:.1}/{:.1}, B {:.1}/{:.1}", app.on_lines.len(), la[0], la[1], lb[0], lb[1]);
+        let msg = format!("{} Punkt-auf-Linie, A unten links {:.1}/{:.1}, B {:.1}/{:.1}", app.cons.on_lines.len(), la[0], la[1], lb[0], lb[1]);
         // B's corner now on x = 70 (A's right side), its y (42) kept; A did not move
-        if app.on_lines.len() == 1 && near(lb[0], 70.0, 1e-6) && near(lb[1], 42.0, 1e-6) && near(la[0], 50.0, 1e-6) {
+        if app.cons.on_lines.len() == 1 && near(lb[0], 70.0, 1e-6) && near(lb[1], 42.0, 1e-6) && near(la[0], 50.0, 1e-6) {
             Ok(msg)
         } else {
             Err(msg)
@@ -1410,20 +1451,20 @@ fn on_line_two_shapes(app: &mut App) -> (Vec<Event>, Check) {
 /// is (not snap to another segment), the tangent is dropped, and an undo brings both back.
 fn tangent_segment_delete_and_undo(app: &mut App) -> (Vec<Event>, Check) {
     app.tool = DrawTool::Select;
-    app.tangents.clear();
+    app.cons.tangents.clear();
     // an L-shaped polyline (two segments) and a circle sitting on the first (bottom) segment
     let line = app.add_shape(shape_edit::Path::new(vec![[20.0, 40.0], [120.0, 40.0], [120.0, 110.0]], false));
     let circle = app.add_shape(shape_edit::Circle::new([70.0, 60.0], 20.0));
     // tangent of the bottom segment (edge index 4) to the circle; solve so it sits on it
-    app.tangents.push(shape_edit::Tangent { line: shape_edit::Anchor::Edge(line, 4), round: circle, moves_line: false });
+    app.cons.tangents.push(shape_edit::Tangent { line: shape_edit::Anchor::Edge(line, 4), round: circle, moves_line: false });
     app.apply_constraints();
     let centre = |app: &App, id: u64| app.shapes.iter().find(|s| s.id == id).and_then(|s| if let shape_edit::Shape::Circle(c) = &s.shape { Some(c.center) } else { None });
     let on_bottom = centre(app, circle);
     let check: Check = Box::new(move |app| {
         let now = centre(app, circle);
-        let msg = format!("{} Tangente(n), Kreis bei {now:?} (war auf dem unteren Segment {on_bottom:?})", app.tangents.len());
+        let msg = format!("{} Tangente(n), Kreis bei {now:?} (war auf dem unteren Segment {on_bottom:?})", app.cons.tangents.len());
         // after deleting the bottom segment: no tangent left, and the circle did not move
-        if app.tangents.is_empty() && now == on_bottom {
+        if app.cons.tangents.is_empty() && now == on_bottom {
             Ok(msg)
         } else {
             Err(msg)
@@ -1443,11 +1484,11 @@ fn tangent_segment_delete_and_undo(app: &mut App) -> (Vec<Event>, Check) {
 /// After the delete above: an undo brings the tangent and the full polyline back.
 fn tangent_delete_undo_restores(app: &mut App) -> (Vec<Event>, Check) {
     app.tool = DrawTool::Select;
-    let before = app.tangents.len();
+    let before = app.cons.tangents.len();
     app.do_undo();
     let check: Check = Box::new(move |app| {
-        let msg = format!("Tangenten vorher {before}, nach Undo {}", app.tangents.len());
-        if before == 0 && app.tangents.len() == 1 {
+        let msg = format!("Tangenten vorher {before}, nach Undo {}", app.cons.tangents.len());
+        if before == 0 && app.cons.tangents.len() == 1 {
             Ok(msg)
         } else {
             Err(msg)
@@ -1562,8 +1603,9 @@ fn ctrl_copy(app: &mut App) -> (Vec<Event>, Check) {
 
 /// The distances that sit on one shape (its own sizes), for the tests.
 fn own_distances(app: &App, id: u64) -> Vec<&shape_edit::Distance> {
-    app.distances.iter().filter(|c| c.from.shape() == id && c.to.shape() == id).collect()
+    app.cons.distances.iter().filter(|c| c.from.shape() == id && c.to.shape() == id).collect()
 }
+
 
 fn key(k: egui::Key) -> Event {
     Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::default() }
@@ -1679,7 +1721,7 @@ fn draw_snapped_rect(app: &mut App) -> (Vec<Event>, Check) {
 
 impl SelfTest {
     pub(super) fn new() -> Self {
-        SelfTest { frame: 0, stable: 0, last_view: None, stage: 0, queue: VecDeque::new(), check: None, settle: 0, failures: 0 }
+        SelfTest { frame: 0, stable: 0, last_view: None, stage: 0, queue: VecDeque::new(), check: None, settle: 0, failures: 0, resetting: false }
     }
 }
 
@@ -1830,7 +1872,7 @@ impl App {
         // wait until the window has its final size and the view has stopped changing: gestures
         // are computed from the view, and macOS may resize a new window a few frames late
         let view = (self.zoom.to_bits(), self.origin.x.to_bits(), self.origin.y.to_bits(), raw.screen_rect.map(|r| (r.width().to_bits(), r.height().to_bits())));
-        if t.stage == 0 && t.queue.is_empty() && t.last_view != Some(view) {
+        if (t.stage == 0 || t.resetting) && t.queue.is_empty() && t.last_view != Some(view) {
             t.last_view = Some(view);
             t.stable = 0;
         } else {
@@ -1859,10 +1901,30 @@ impl App {
                     }
                 }
             } else if t.stage < STAGES.len() {
-                let (events, check) = (STAGES[t.stage].run)(self);
-                t.queue.extend(events);
-                t.check = Some(check);
-                t.stage += 1;
+                // a stage that opens a new feature first resets the workspace to its baseline, then
+                // waits for the view to re-fit and the side panels to settle before its setup turns
+                // world points into screen clicks (a layout shift between setup and click moved a
+                // "D" click 125 px off its corner).
+                let reset = STAGES[t.stage].reset;
+                if reset != Reset::Keep && !t.resetting {
+                    match reset {
+                        Reset::Empty => self.new_job(self.job.clone()),
+                        Reset::Example => self.load_example(),
+                        Reset::Keep => {}
+                    }
+                    // an identical, stable layout: no transient tool-form panel, selecting tool
+                    self.tool_form = None;
+                    self.tool = DrawTool::Select;
+                    t.resetting = true;
+                    t.stable = 0;
+                    t.last_view = None;
+                } else {
+                    t.resetting = false;
+                    let (events, check) = (STAGES[t.stage].run)(self);
+                    t.queue.extend(events);
+                    t.check = Some(check);
+                    t.stage += 1;
+                }
             } else {
                 println!("{} von {} Prüfungen bestanden", STAGES.len() - t.failures, STAGES.len());
                 std::process::exit(if t.failures == 0 { 0 } else { 1 });
@@ -1870,6 +1932,37 @@ impl App {
         }
         self.selftest = Some(t);
     }
+}
+
+/// The script window is open with a teleprompter text showing and the virtual cursor busy; closing
+/// the window must take the prompt, the avatar and the virtual mouse away from the main window.
+fn closing_script_window_clears_overlays(app: &mut App) -> (Vec<Event>, Check) {
+    use super::demo::Step;
+    app.script_open = true;
+    app.script_was_open = true;
+    // a text to speak showing, and the virtual cursor working (busy): both belong to the script
+    app.presenter.prompt = Some("Hallo".into());
+    app.demo.push([Step::Wait(600)]);
+    let had_prompt = app.presenter.prompt.is_some();
+    let had_cursor = app.demo.busy();
+    // close the window (as its ✕ would); the teardown runs next frame in script_ui
+    app.script_open = false;
+    let check: Check = Box::new(move |app| {
+        let msg = format!(
+            "vorher Text {had_prompt} / Maus {had_cursor}; nachher Text {:?}, Maus {}, Avatar {}, Titel {}, Untertext {}",
+            app.presenter.prompt,
+            app.demo.busy(),
+            app.presenter.avatar.is_some(),
+            app.title_overlay.is_some(),
+            app.text_overlay.is_some(),
+        );
+        if had_prompt && had_cursor && app.presenter.prompt.is_none() && !app.demo.busy() && app.presenter.avatar.is_none() && app.title_overlay.is_none() && app.text_overlay.is_none() {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (let_frames_pass(app, 5), check)
 }
 
 /// The text goes to a second layer that is switched off: it is not picked by a click, and the
@@ -2076,11 +2169,11 @@ fn copy_paste(app: &mut App) -> (Vec<Event>, Check) {
     use shape_edit::{Anchor, Axis, Distance};
     let e = find(app, |s| matches!(s, Shape::Ellipse(_))).expect("example has the pocket ellipse");
     let plate = shape_edit::constraints::PLATE;
-    let base = app.distances.len();
+    let base = app.cons.distances.len();
     let own = Distance { from: Anchor::Point(e.id, 0), to: Anchor::Point(e.id, 1), axis: Axis::Horizontal, expr: "60".into(), place: [0.0, 0.0], offset: None };
     let to_plate = Distance { from: Anchor::Point(e.id, 4), to: Anchor::Edge(plate, 0), axis: Axis::Horizontal, expr: "100".into(), place: [0.0, 0.0], offset: None };
-    app.distances.push(own);
-    app.distances.push(to_plate);
+    app.cons.distances.push(own);
+    app.cons.distances.push(to_plate);
     let (shapes, paths) = (app.shapes.len(), app.toolpaths.len());
     app.tool = DrawTool::Select;
     app.edit.selection = vec![e.id];
@@ -2089,12 +2182,12 @@ fn copy_paste(app: &mut App) -> (Vec<Event>, Check) {
     let pasted = app.edit.selection.clone();
     let check: Check = Box::new(move |app| {
         let new_id = pasted.first().copied().unwrap_or(0);
-        let on_copy: Vec<&Distance> = app.distances.iter().filter(|c| c.from.shape() == new_id || c.to.shape() == new_id).collect();
+        let on_copy: Vec<&Distance> = app.cons.distances.iter().filter(|c| c.from.shape() == new_id || c.to.shape() == new_id).collect();
         let own_only = on_copy.len() == 1 && on_copy[0].from.shape() == new_id && on_copy[0].to.shape() == new_id;
         let copy_path = app.toolpaths.iter().filter(|t| t.shape_ids == vec![new_id]).count();
         let msg = format!(
             "Formen {}→{}, Werkzeugwege {}→{} (davon an der Kopie {}), Constraints an der Kopie {} (nur eigene: {}), insgesamt {}→{}",
-            shapes, app.shapes.len(), paths, app.toolpaths.len(), copy_path, on_copy.len(), own_only, base, app.distances.len()
+            shapes, app.shapes.len(), paths, app.toolpaths.len(), copy_path, on_copy.len(), own_only, base, app.cons.distances.len()
         );
         if pasted.len() == 1 && app.shapes.len() == shapes + 1 && app.toolpaths.len() == paths + 1 && copy_path == 1 && own_only {
             Ok(msg)
@@ -2317,7 +2410,7 @@ fn idle_frames(frames: usize) -> Vec<Event> {
 /// circle (a relation in `offsets`), driven (not resizable).
 fn offset_makes_a_ghost(app: &mut App) -> (Vec<Event>, Check) {
     app.edit.selection.clear();
-    app.offsets.clear();
+    app.cons.offsets.clear();
     let c = app.add_shape(shape_edit::Circle::new([120.0, 90.0], 25.0));
     app.selftest_offset_source = Some(c);
     let click = |p: Pos2| {
@@ -2332,12 +2425,12 @@ fn offset_makes_a_ghost(app: &mut App) -> (Vec<Event>, Check) {
     events.push(Event::Text("8".into()));
     events.push(key(egui::Key::Enter));
     let check: Check = Box::new(move |app| {
-        let rel = app.offsets.iter().find(|o| o.source == c).cloned();
+        let rel = app.cons.offsets.iter().find(|o| o.source == c).cloned();
         let ghost = rel.as_ref().and_then(|o| app.shapes.iter().find(|s| s.id == o.ghost));
         let (gw, resizable) = ghost.and_then(|g| g.bounds().map(|(lo, hi)| (hi[0] - lo[0], g.resizable))).unwrap_or((0.0, true));
         // the ghost is the circle (Ø 50) grown by the stored distance on each side
         let want_w = rel.as_ref().map_or(0.0, |o| 50.0 + 2.0 * o.dist);
-        let msg = format!("{} Versätze, Abstand {:?}, Geist-Breite {gw:.1} (soll {want_w:.1}), resizable {resizable}, Feld offen {}", app.offsets.len(), rel.as_ref().map(|o| o.dist), app.offset_edit.is_some());
+        let msg = format!("{} Versätze, Abstand {:?}, Geist-Breite {gw:.1} (soll {want_w:.1}), resizable {resizable}, Feld offen {}", app.cons.offsets.len(), rel.as_ref().map(|o| o.dist), app.offset_edit.is_some());
         let ok = rel.as_ref().is_some_and(|o| o.dist > 0.0) && near(gw, want_w, 2.0) && !resizable && app.offset_edit.is_none();
         if ok {
             Ok(msg)
@@ -2356,11 +2449,11 @@ fn offset_ghost_follows_and_is_driven(app: &mut App) -> (Vec<Event>, Check) {
         *it = it.translated(20.0, 0.0);
     }
     app.sync_offsets();
-    let gw_before = app.offsets.iter().find(|o| o.source == c).and_then(|o| app.shapes.iter().find(|s| s.id == o.ghost)).and_then(|g| g.bounds()).map(|(lo, hi)| hi[0] - lo[0]).unwrap_or(0.0);
+    let gw_before = app.cons.offsets.iter().find(|o| o.source == c).and_then(|o| app.shapes.iter().find(|s| s.id == o.ghost)).and_then(|g| g.bounds()).map(|(lo, hi)| hi[0] - lo[0]).unwrap_or(0.0);
     let check: Check = Box::new(move |app| {
         let Some((lo, hi)) = app.shapes.iter().find(|s| s.id == c).and_then(|s| s.bounds()) else { return Err("Kreis fehlt".into()) };
         let source_cx = (lo[0] + hi[0]) / 2.0;
-        let ghost = app.offsets.iter().find(|o| o.source == c).and_then(|o| app.shapes.iter().find(|s| s.id == o.ghost));
+        let ghost = app.cons.offsets.iter().find(|o| o.source == c).and_then(|o| app.shapes.iter().find(|s| s.id == o.ghost));
         let (gcx, gw, resizable) = ghost.and_then(|g| g.bounds().map(|(lo, hi)| ((lo[0] + hi[0]) / 2.0, hi[0] - lo[0], g.resizable))).unwrap_or((0.0, 0.0, true));
         let msg = format!("Kreis-Mitte x {source_cx:.1}, Geist-Mitte x {gcx:.1}, Geist-Breite {gw:.1} (vorher {gw_before:.1}), resizable {resizable}");
         let ok = near(gcx, source_cx, 1.0) && near(gw, gw_before, 1.0) && !resizable;
@@ -2377,14 +2470,14 @@ fn offset_ghost_follows_and_is_driven(app: &mut App) -> (Vec<Event>, Check) {
 /// no orphan is left in the drawing.
 fn offset_delete_removes_ghost(app: &mut App) -> (Vec<Event>, Check) {
     let c = app.selftest_offset_source.expect("made earlier");
-    let ghost = app.offsets.iter().find(|o| o.source == c).map(|o| o.ghost);
-    let index = app.offsets.iter().position(|o| o.source == c);
+    let ghost = app.cons.offsets.iter().find(|o| o.source == c).map(|o| o.ghost);
+    let index = app.cons.offsets.iter().position(|o| o.source == c);
     let had_ghost = ghost.is_some_and(|g| app.shapes.iter().any(|s| s.id == g));
     if let Some(i) = index {
         app.delete_offset(i);
     }
     let check: Check = Box::new(move |app| {
-        let relation_gone = !app.offsets.iter().any(|o| o.source == c);
+        let relation_gone = !app.cons.offsets.iter().any(|o| o.source == c);
         let ghost_gone = ghost.is_none_or(|g| !app.shapes.iter().any(|s| s.id == g));
         let msg = format!("vorher Geist da {had_ghost}, Beziehung weg {relation_gone}, Geist-Shape weg {ghost_gone}");
         if had_ghost && relation_gone && ghost_gone {
@@ -2417,7 +2510,7 @@ fn dimension_command_edges(app: &mut App) -> (Vec<Event>, Check) {
         let bounds = |id: u64| app.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds());
         let (Some((_, ha)), Some((lb, _))) = (bounds(a), bounds(b)) else { return Err("Rechtecke fehlen".into()) };
         use shape_edit::Anchor::Edge;
-        let made = app.distances.iter().any(|c| c.from == Edge(a, 1) && c.to == Edge(b, 3) && c.expr == "30");
+        let made = app.cons.distances.iter().any(|c| c.from == Edge(a, 1) && c.to == Edge(b, 3) && c.expr == "30");
         let msg = format!(
             "abgelehnt {refused:?}, nichts eingereiht {nothing_queued}, Antwort {result:?}, Constraint {made}, Lücke {:.2}, B unten {:.2} (vorher {y_before:?}), Modus an {}, Feld offen {}, Skript läuft {}, Status {:?}",
             lb[0] - ha[0],
@@ -2447,7 +2540,7 @@ fn dimension_command_plate(app: &mut App) -> (Vec<Event>, Check) {
         let Some((lb, _)) = app.shapes.iter().find(|s| s.id == b).and_then(|s| s.bounds()) else { return Err("Rechteck fehlt".into()) };
         use shape_edit::constraints::{Axis, PLATE};
         use shape_edit::Anchor::Point;
-        let made = app.distances.iter().any(|c| c.from == Point(PLATE, 0) && c.to == Point(b, 0) && c.axis == Axis::Vertical && c.expr == "20");
+        let made = app.cons.distances.iter().any(|c| c.from == Point(PLATE, 0) && c.to == Point(b, 0) && c.axis == Axis::Vertical && c.expr == "20");
         let msg = format!("Antwort {result:?}, Constraint {made}, B unten links {:.2}/{:.2} (x vorher {x_before:?}), Modus an {}, Skript läuft {}, Status {:?}", lb[0], lb[1], app.dim_mode.is_some(), app.script_busy(), app.status);
         let ok = result.is_ok() && made && near(lb[1], 20.0, 1e-6) && x_before.is_some_and(|x| near(lb[0], x, 1e-6)) && app.dim_mode.is_none() && !app.script_busy();
         if ok {

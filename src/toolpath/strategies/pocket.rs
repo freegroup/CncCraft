@@ -187,7 +187,7 @@ impl ToolpathKind for PocketTool {
     fn cut(&self, out: &mut Out, cx: &CutContext) -> Option<String> {
         let region = Region::from_contours(cx.contours);
         let inset = region.offset(-cx.radius());
-        let warning = (inset.is_empty() && !cx.contours.is_empty()).then(|| t!("Werkzeug zu groß für diese Tasche").into());
+        let warning = (inset.is_empty() && !cx.contours.is_empty()).then(|| t!("Werkzeug zu groß für diese Tasche"));
         let depths = cx.depths();
         // each separate piece cleared completely, every depth, then on to the nearest one left
         // (piece, its outer edge — what "nearest" is measured to)

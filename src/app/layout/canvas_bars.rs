@@ -142,7 +142,7 @@ impl App {
         for action in actions {
             match action {
                 crate::sheet::SheetAction::ShowToolHelp => {
-                    self.status = self.tool.tip().into();
+                    self.status = self.tool.tip();
                     self.shortcuts_open = true;
                 }
             }

@@ -118,11 +118,11 @@ impl App {
                 // when both ends are pinned by existing constraints
                 let vars = self.vars_resolved.clone();
                 let value = |e: &str| shape_edit::calc::eval(e, &vars).ok().filter(|v| *v > 0.0);
-                match ol.choose_mover(&items, &self.distances, &self.aligns, &self.on_lines, &self.tangents, &value) {
+                match ol.choose_mover(&items, &self.cons.distances, &self.cons.aligns, &self.cons.on_lines, &self.cons.tangents, &value) {
                     Some(chosen) => {
                         // the same pair twice is one constraint
-                        if !self.on_lines.iter().any(|o| o.point == chosen.point && o.line == chosen.line) {
-                            self.on_lines.push(chosen);
+                        if !self.cons.on_lines.iter().any(|o| o.point == chosen.point && o.line == chosen.line) {
+                            self.cons.on_lines.push(chosen);
                         }
                         self.apply_constraints();
                         self.status = "Punkt auf Linie festgelegt (Symbol anklicken und Entf löscht es)".into();
@@ -139,13 +139,13 @@ impl App {
     pub(super) fn draw_on_lines(&mut self, painter: &egui::Painter) {
         self.on_line_labels.clear();
         let mode_on = self.on_line_mode.is_some();
-        if self.on_lines.is_empty() && !mode_on {
+        if self.cons.on_lines.is_empty() && !mode_on {
             return;
         }
         let mut items = self.shapes.clone();
         items.push(constraints::plate_item(self.job.width, self.job.height));
         let mut labels = Vec::new();
-        for (i, ol) in self.on_lines.iter().enumerate() {
+        for (i, ol) in self.cons.on_lines.iter().enumerate() {
             // each constraint decides how much of it shows; while the mode is active all in full
             let view = if mode_on { ConstraintView::Full } else { ol.view(self.show_dims, &self.edit.selection) };
             if view == ConstraintView::Hidden {

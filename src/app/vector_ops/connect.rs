@@ -22,7 +22,7 @@ impl App {
         let p = self.snap(m);
         let Some(from) = self.vops.connect_from else {
             self.vops.connect_from = Some(p);
-            self.status = t!("Ersten Punkt gewählt – jetzt den zweiten anklicken (Esc bricht ab)").into();
+            self.status = t!("Ersten Punkt gewählt – jetzt den zweiten anklicken (Esc bricht ab)");
             return;
         };
         if shape_edit::geometry::dist(from, p) < 1e-6 {
@@ -37,16 +37,16 @@ impl App {
                 let grown = extend(path, end, p, tol);
                 let closed = grown.closed;
                 self.shapes[i].shape = Shape::Path(grown);
-                self.status = if closed { t!("Linienzug geschlossen") } else { t!("Linienzug verlängert") }.into();
+                self.status = if closed { t!("Linienzug geschlossen") } else { t!("Linienzug verlängert") };
             }
             (None, Some((i, end))) => {
                 let Shape::Path(path) = &self.shapes[i].shape else { return };
                 self.shapes[i].shape = Shape::Path(extend(path, end, from, tol));
-                self.status = t!("Linienzug verlängert").into();
+                self.status = t!("Linienzug verlängert");
             }
             (None, None) => {
                 self.add_shape(Path::new(vec![from, p], false));
-                self.status = t!("Linie erstellt").into();
+                self.status = t!("Linie erstellt");
             }
         }
         self.recompute_all();

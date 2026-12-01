@@ -98,15 +98,11 @@ impl Default for ImageData {
 }
 
 #[derive(Clone, Debug)]
+#[derive(Default)]
 pub struct ImageBehavior {
     pub image: ImageData,
 }
 
-impl Default for ImageBehavior {
-    fn default() -> Self {
-        ImageBehavior { image: ImageData::default() }
-    }
-}
 
 impl LayerBehavior for ImageBehavior {
     fn kind_key(&self) -> &'static str { "image" }

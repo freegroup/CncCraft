@@ -79,7 +79,7 @@ impl ViewCube {
         }
         let mut faces: Vec<Face> = Vec::new();
         for (index, (name, n, _, _)) in SIDES.iter().enumerate() {
-            let (_, facing) = Self::cube_point(&view.cam, *n);
+            let (_, facing) = Self::cube_point(view.cam, *n);
             if facing >= 0.0 {
                 continue;
             }
@@ -90,7 +90,7 @@ impl ViewCube {
                 _ => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
             };
             let corner = |a: f32, b: f32| [n[0] + u[0] * a + v[0] * b, n[1] + u[1] * a + v[1] * b, n[2] + u[2] * a + v[2] * b];
-            let poly: Vec<Pos2> = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].iter().map(|(a, b)| middle + Self::cube_point(&view.cam, corner(*a, *b)).0).collect();
+            let poly: Vec<Pos2> = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].iter().map(|(a, b)| middle + Self::cube_point(view.cam, corner(*a, *b)).0).collect();
             // light from above and the left: the top is brightest, the sides a little darker
             let shade = 0.78 + 0.2 * (-facing).min(1.0) + if index == 0 { 0.06 } else { 0.0 };
             faces.push(Face { name: name.get(), poly, facing, shade, index });
@@ -118,9 +118,9 @@ impl ViewCube {
         }
 
         // the axes from the corner at the origin of the job (−1, −1, −1): X red, Y green, Z blue
-        let o = Self::cube_point(&view.cam, [-1.0, -1.0, -1.0]).0;
+        let o = Self::cube_point(view.cam, [-1.0, -1.0, -1.0]).0;
         for (dir, colour, label) in [([1.0, 0.0, 0.0], Color32::from_rgb(0xe0, 0x20, 0x20), "X"), ([0.0, 1.0, 0.0], Color32::from_rgb(0x20, 0xb0, 0x30), "Y"), ([0.0, 0.0, 1.0], Color32::from_rgb(0x20, 0x40, 0xe0), "Z")] {
-            let tip = Self::cube_point(&view.cam, [-1.0 + dir[0] * 2.5, -1.0 + dir[1] * 2.5, -1.0 + dir[2] * 2.5]).0;
+            let tip = Self::cube_point(view.cam, [-1.0 + dir[0] * 2.5, -1.0 + dir[1] * 2.5, -1.0 + dir[2] * 2.5]).0;
             painter.line_segment([middle + o, middle + tip], Stroke::new(2.0_f32, colour));
             painter.text(middle + tip + (tip - o).normalized() * 8.0, Align2::CENTER_CENTER, label, FontId::proportional(11.0), colour);
         }

@@ -7,8 +7,10 @@ use super::tool_column::GAP;
 /// A pencil lying at 45°, tip at the lower left: a body with an eraser band and a pointed tip
 /// (drawn, because the font has no pencil glyph).
 pub(super) fn draw_pencil(painter: &egui::Painter, c: Pos2, tone: Color32) {
-    let d = Vec2::new(0.7071, -0.7071);
-    let n = Vec2::new(0.7071, 0.7071);
+    // 45°: the components of a unit vector turned an eighth turn (1/√2 each)
+    let q = std::f32::consts::FRAC_1_SQRT_2;
+    let d = Vec2::new(q, -q);
+    let n = Vec2::new(q, q);
     let h = 2.8;
     let tip = c - d * 7.5;
     let join = c - d * 3.0;

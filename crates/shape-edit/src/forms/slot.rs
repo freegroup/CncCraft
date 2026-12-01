@@ -36,7 +36,7 @@ impl Slot {
 
     /// The swept outline (the capsule the radius puffs the line into), as a region.
     fn swept(&self) -> Region {
-        Region::swept(&[self.line.points.clone()], self.radius)
+        Region::swept(std::slice::from_ref(&self.line.points), self.radius)
     }
 }
 

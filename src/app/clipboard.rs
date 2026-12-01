@@ -9,21 +9,22 @@ impl App {
         // a source carries the relation, which makes a fresh ghost on paste.
         let items: Vec<Item> = ids.iter().filter(|id| self.offset_of_ghost(**id).is_none()).filter_map(|id| self.shapes.iter().find(|s| s.id == *id)).cloned().collect();
         let own = |a: u64, b: u64| a == b && ids.contains(&a);
-        let distances = self.distances.iter().filter(|c| own(c.from.shape(), c.to.shape())).cloned().collect();
-        let aligns = self.aligns.iter().filter(|c| own(c.a.shape(), c.b.shape())).cloned().collect();
-        let on_lines = self.on_lines.iter().filter(|c| own(c.point.shape(), c.line.shape())).cloned().collect();
-        let tangents = self.tangents.iter().filter(|c| own(c.line.shape(), c.round)).cloned().collect();
+        let mut cons = shape_edit::ConstraintSet::default();
+        cons.distances = self.cons.distances.iter().filter(|c| own(c.from.shape(), c.to.shape())).cloned().collect();
+        cons.aligns = self.cons.aligns.iter().filter(|c| own(c.a.shape(), c.b.shape())).cloned().collect();
+        cons.on_lines = self.cons.on_lines.iter().filter(|c| own(c.point.shape(), c.line.shape())).cloned().collect();
+        cons.tangents = self.cons.tangents.iter().filter(|c| own(c.line.shape(), c.round)).cloned().collect();
         // a poured text comes along with its pouring only when its outline is copied too
-        let text_fits = self.text_fits.iter().filter(|f| ids.contains(&f.text) && ids.contains(&f.outline)).cloned().collect();
+        cons.text_fits = self.cons.text_fits.iter().filter(|f| ids.contains(&f.text) && ids.contains(&f.outline)).cloned().collect();
         // an offset relation comes along when its source is copied (the ghost is remade on paste)
-        let offsets = self.offsets.iter().filter(|o| ids.contains(&o.source)).cloned().collect();
+        cons.offsets = self.cons.offsets.iter().filter(|o| ids.contains(&o.source)).cloned().collect();
         let toolpaths = self
             .toolpaths
             .iter()
             .filter(|tp| tp.shape_ids.iter().any(|id| ids.contains(id)))
             .map(|tp| Toolpath { shape_ids: tp.shape_ids.iter().copied().filter(|id| ids.contains(id)).collect(), ..tp.clone() })
             .collect();
-        Clip { items, distances, aligns, on_lines, tangents, text_fits, offsets, toolpaths }
+        Clip { items, cons, toolpaths }
     }
 
     /// Give the copies (old id → new id) the constraints and toolpaths of what they were copied from;
@@ -34,36 +35,36 @@ impl App {
             shape_edit::Anchor::Point(id, k) => new(id).map(|n| shape_edit::Anchor::Point(n, k)),
             shape_edit::Anchor::Edge(id, k) => new(id).map(|n| shape_edit::Anchor::Edge(n, k)),
         };
-        for c in &clip.distances {
+        for c in &clip.cons.distances {
             if let (Some(from), Some(to)) = (anchor(c.from), anchor(c.to)) {
-                self.distances.push(shape_edit::Distance { from, to, place: [c.place[0] + shift[0], c.place[1] + shift[1]], ..c.clone() });
+                self.cons.distances.push(shape_edit::Distance { from, to, place: [c.place[0] + shift[0], c.place[1] + shift[1]], ..c.clone() });
             }
         }
-        for c in &clip.aligns {
+        for c in &clip.cons.aligns {
             if let (Some(a), Some(b)) = (anchor(c.a), anchor(c.b)) {
-                self.aligns.push(shape_edit::Align { a, b, ..c.clone() });
+                self.cons.aligns.push(shape_edit::Align { a, b, ..c.clone() });
             }
         }
-        for c in &clip.on_lines {
+        for c in &clip.cons.on_lines {
             if let (Some(point), Some(line)) = (anchor(c.point), anchor(c.line)) {
-                self.on_lines.push(shape_edit::OnLine { point, line, moves_line: c.moves_line });
+                self.cons.on_lines.push(shape_edit::OnLine { point, line, moves_line: c.moves_line });
             }
         }
-        for f in &clip.text_fits {
+        for f in &clip.cons.text_fits {
             if let (Some(text), Some(outline)) = (new(f.text), new(f.outline)) {
-                self.text_fits.push(shape_edit::vector::envelope::TextFit { text, outline });
+                self.cons.text_fits.push(shape_edit::vector::envelope::TextFit { text, outline });
             }
         }
         // an offset relation on a copied source gets a fresh ghost (sync_offsets fills in its shape)
-        for o in &clip.offsets {
+        for o in &clip.cons.offsets {
             if let Some(source) = new(o.source) {
                 let ghost = self.new_id();
-                self.offsets.push(shape_edit::Offset { source, ghost, dist: o.dist, expr: o.expr.clone() });
+                self.cons.offsets.push(shape_edit::Offset { source, ghost, dist: o.dist, expr: o.expr.clone() });
             }
         }
-        for c in &clip.tangents {
+        for c in &clip.cons.tangents {
             if let (Some(line), Some(round)) = (anchor(c.line), new(c.round)) {
-                self.tangents.push(shape_edit::Tangent { line, round, moves_line: c.moves_line });
+                self.cons.tangents.push(shape_edit::Tangent { line, round, moves_line: c.moves_line });
             }
         }
         let before = self.toolpaths.len();
@@ -85,7 +86,7 @@ impl App {
     pub(super) fn copy_selection(&mut self) {
         let clip = self.make_clip(&self.edit.selection.clone());
         if !clip.is_empty() {
-            self.status = format!("{} Objekt(e) kopiert, mit {} Werkzeugweg(en) und {} eigenen Constraint(s)", clip.items.len(), clip.toolpaths.len(), clip.distances.len() + clip.aligns.len() + clip.on_lines.len());
+            self.status = format!("{} Objekt(e) kopiert, mit {} Werkzeugweg(en) und {} eigenen Constraint(s)", clip.items.len(), clip.toolpaths.len(), clip.cons.distances.len() + clip.cons.aligns.len() + clip.cons.on_lines.len());
             self.clipboard = clip;
         }
     }

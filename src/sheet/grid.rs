@@ -23,7 +23,7 @@ impl Decoration for Grid {
             return;
         }
         let step = SheetView::nice_step(30.0 / view.zoom as f64);
-        let stroke = |k: usize| Stroke::new(1.0_f32, if k % 5 == 0 { Color32::from_gray(222) } else { Color32::from_gray(240) });
+        let stroke = |k: usize| Stroke::new(1.0_f32, if k.is_multiple_of(5) { Color32::from_gray(222) } else { Color32::from_gray(240) });
         for k in 0..=((view.width / step + 1e-6).floor() as usize) {
             let x = view.to_screen([k as f64 * step, 0.0]).x;
             painter.line_segment([Pos2::new(x, board.top()), Pos2::new(x, board.bottom())], stroke(k));

@@ -49,7 +49,7 @@ impl App {
                 ui.label(t!("Wert"));
                 match &value {
                     Ok(v) => ui.label(RichText::new(fmt(*v)).monospace().color(ink())),
-                    Err(e) => ui.label(RichText::new(crate::lang::calc_message(&e)).color(red)),
+                    Err(e) => ui.label(RichText::new(crate::lang::calc_message(e)).color(red)),
                 };
                 ui.end_row();
 

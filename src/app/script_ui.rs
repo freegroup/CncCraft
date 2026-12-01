@@ -66,6 +66,15 @@ impl App {
     /// The script window, in its own OS window so it is not trapped inside the main one.
     pub(in crate::app) fn script_ui(&mut self, ctx: &egui::Context) {
         if !self.script_open {
+            // the window was just closed (by its ✕, the embedded close, or the close button): take
+            // everything the script put on the main window with it — the title and subtitle
+            // overlays, the presenter's avatar, and the virtual mouse cursor — so nothing is left
+            // floating over the drawing.
+            if self.script_was_open {
+                self.presenter_abort();
+                let _ = self.agent_clear_overlays();
+                self.demo.clear();
+            }
             self.script_was_open = false;
             return;
         }

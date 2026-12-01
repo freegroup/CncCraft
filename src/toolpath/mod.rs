@@ -252,7 +252,7 @@ impl Toolpath {
         // height at the start and at safe_z between toolpaths and tools).
         let mut out = Out { moves: vec![], job, ramp_tan: self.ramp_angle.clamp(0.0, 89.0).to_radians().tan(), top: 0.0, ring_end: None };
         if contours.is_empty() {
-            self.warning = Some(t!("Keine Vektoren gewählt").into());
+            self.warning = Some(t!("Keine Vektoren gewählt"));
         } else {
             let cx = CutContext { tool: &self.tool, start_depth: self.start_depth, cut_depth: self.cut_depth, contours: &contours };
             if let Some(w) = self.strategy.kind().cut(&mut out, &cx) {

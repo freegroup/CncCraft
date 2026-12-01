@@ -372,12 +372,12 @@ impl App {
                 let out_item = self.shapes.iter().find(|s| s.id == outline).ok_or("no shape with that outline id")?;
                 TextFit::check_outline(out_item)?;
                 self.push_undo();
-                self.text_fits.retain(|f| f.text != text);
-                self.text_fits.push(TextFit { text, outline });
+                self.cons.text_fits.retain(|f| f.text != text);
+                self.cons.text_fits.push(TextFit { text, outline });
             }
             None => {
                 self.push_undo();
-                self.text_fits.retain(|f| f.text != text);
+                self.cons.text_fits.retain(|f| f.text != text);
             }
         }
         self.apply_text_fits();

@@ -24,6 +24,7 @@
 
 mod editor;
 pub mod calc;
+pub mod constraint_set;
 pub mod constraints;
 pub mod fonts;
 pub mod forms;
@@ -38,6 +39,7 @@ pub mod snap;
 pub mod vars;
 pub mod vector;
 
+pub use constraint_set::ConstraintSet;
 pub use constraints::{Align, Anchor, Axis, Constrains, ConstraintView, Distance, OnLine, Orient, SizeConstraint, Tangent};
 pub use editor::{Editor, Gesture, Outcome, Started, Tool, View};
 pub use forms::{Arc, Circle, Compound, Dim, DimLine, Draw, Ellipse, Flip, Form, Grip, GripKind, Path, Polygon, Rect, RefImage, Shape, Slot, SLOT_DEFAULT_RADIUS, Spline, SplineNode, Text};

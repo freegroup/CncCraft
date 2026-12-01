@@ -207,7 +207,7 @@ pub fn encode_aac(samples: &[f32], bitrate: u32) -> Result<Vec<Vec<u8>>, String>
     let delay = enc.info().map_err(|e| format!("AAC info failed: {e}"))?.nDelay as usize;
     // to i16, with `delay` silent frames appended so the encoder's priming can be dropped at the end
     let mut pcm: Vec<i16> = samples.iter().map(|s| (s.clamp(-1.0, 1.0) * 32767.0) as i16).collect();
-    pcm.extend(std::iter::repeat(0).take(delay * CHANNELS));
+    pcm.extend(std::iter::repeat_n(0, delay * CHANNELS));
     let mut frames: Vec<Vec<u8>> = Vec::new();
     let mut buf = vec![0u8; 8192];
     let mut at = 0usize;

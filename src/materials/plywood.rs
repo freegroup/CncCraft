@@ -40,7 +40,7 @@ fn layers(u: f32, v: f32) -> [f32; 3] {
     let t = v * LAYERS as f32 + 0.5;
     let layer = t.floor() as u32 % LAYERS;
     let within = t.fract();
-    let face = if layer % 2 == 0 {
+    let face = if layer.is_multiple_of(2) {
         scale(rgb(0xE8D2AA), 0.94 + 0.08 * fibres(u, v, 400, 33))
     } else {
         scale(rgb(0xCFAE80), 0.88 + 0.14 * noise(u, v, 160, 160, 34))

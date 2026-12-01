@@ -97,7 +97,7 @@ impl Default for Decorations {
         d.add(Box::new(Grid));
         d.add(Box::new(Rulers));
         d.add(Box::new(AxisCross));
-        d.add(Box::new(Hints::default()));
+        d.add(Box::new(Hints));
         d
     }
 }

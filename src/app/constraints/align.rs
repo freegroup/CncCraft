@@ -118,8 +118,8 @@ impl App {
         match al.check(&items) {
             Ok(()) => {
                 // the same line twice is one constraint
-                if !self.aligns.iter().any(|o| o.a == al.a && o.b == al.b || o.a == al.b && o.b == al.a) {
-                    self.aligns.push(al.clone());
+                if !self.cons.aligns.iter().any(|o| o.a == al.a && o.b == al.b || o.a == al.b && o.b == al.a) {
+                    self.cons.aligns.push(al.clone());
                 }
                 self.apply_constraints();
                 self.status = format!("{} festgelegt (Symbol anklicken und Entf löscht es)", if al.orient == Orient::Horizontal { "Waagrecht" } else { "Senkrecht" });
@@ -133,13 +133,13 @@ impl App {
     pub(super) fn draw_aligns(&mut self, painter: &egui::Painter) {
         self.align_labels.clear();
         let mode_on = self.align_mode.is_some();
-        if self.aligns.is_empty() && !mode_on {
+        if self.cons.aligns.is_empty() && !mode_on {
             return;
         }
         let mut items = self.shapes.clone();
         items.push(constraints::plate_item(self.job.width, self.job.height));
         let mut labels = Vec::new();
-        for (i, al) in self.aligns.iter().enumerate() {
+        for (i, al) in self.cons.aligns.iter().enumerate() {
             // each constraint decides how much of it shows; while the mode is active all in full
             let view = if mode_on { ConstraintView::Full } else { al.view(self.show_dims, &self.edit.selection) };
             if view == ConstraintView::Hidden {
@@ -156,7 +156,7 @@ impl App {
             // the symbol sits to the side of the line, away from the shape's middle when it can tell
             let along = if (sb - sa).length() > 0.5 { (sb - sa).normalized() } else { Vec2::X };
             let mut normal = Vec2::new(-along.y, along.x);
-            let centre = items.iter().find(|s| s.id == al.a.shape()).and_then(|s| shape_edit::Editable::bounds(s)).map(|(lo, hi)| self.to_screen([(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0]));
+            let centre = items.iter().find(|s| s.id == al.a.shape()).and_then(shape_edit::Editable::bounds).map(|(lo, hi)| self.to_screen([(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0]));
             if let Some(c) = centre {
                 if (mid - c).dot(normal) < 0.0 {
                     normal = -normal;

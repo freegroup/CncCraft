@@ -115,7 +115,7 @@ impl App {
                 for seg in 0..segs {
                     let (a, b) = (c.pts[seg], c.pts[(seg + 1) % n]);
                     let d = dist_to_segment(p, a, b);
-                    if d <= tol && best.as_ref().map_or(true, |b| d < b.dist) {
+                    if d <= tol && best.as_ref().is_none_or(|b| d < b.dist) {
                         best = Some(SegHit { shape: si, seg, dist: d });
                     }
                 }
@@ -145,7 +145,7 @@ impl App {
                             d = d.min(pts.windows(2).map(|w| dist_to_segment(p, w[0], w[1])).fold(f64::MAX, f64::min));
                         }
                     }
-                    if d <= tol && best.as_ref().map_or(true, |(bd, _)| d < *bd) {
+                    if d <= tol && best.as_ref().is_none_or(|(bd, _)| d < *bd) {
                         best = Some((d, CornerHit { index, path: pi, node, at }));
                     }
                 }
@@ -158,11 +158,11 @@ impl App {
     /// selected, as one undo step; `done` is what the status line then says.
     fn replace_selection(&mut self, count: usize, result: Option<Shape>, done: String) {
         if count < 2 {
-            self.status = t!("Dafür mindestens zwei Formen auswählen").into();
+            self.status = t!("Dafür mindestens zwei Formen auswählen");
             return;
         }
         let Some(result) = result else {
-            self.status = t!("Das Ergebnis wäre leer").into();
+            self.status = t!("Das Ergebnis wäre leer");
             return;
         };
         self.push_undo();
@@ -197,7 +197,7 @@ impl App {
     /// that kind (its radius then shows in the form), or switch it to `kind`.
     fn corner_click(&mut self, p: Pt, kind: CornerKind) {
         let Some(hit) = self.corner_at(p) else {
-            self.status = t!("Hier ist keine Ecke: eine Ecke eines Linienzugs, Rechtecks oder Polygons anklicken").into();
+            self.status = t!("Hier ist keine Ecke: eine Ecke eines Linienzugs, Rechtecks oder Polygons anklicken");
             return;
         };
         let id = self.shapes[hit.index].id;
@@ -208,7 +208,7 @@ impl App {
                 self.vops.picked = Some((id, hit.path, hit.node));
                 self.vops.picked_undo = false;
                 self.vops.radius_text = c.expr.clone().unwrap_or_else(|| super::fields::fmt(c.radius));
-                self.status = t!("Ecke gewählt: Radius links ändern oder die Rundung entfernen").into();
+                self.status = t!("Ecke gewählt: Radius links ändern oder die Rundung entfernen");
                 return;
             }
         }
@@ -235,7 +235,7 @@ impl App {
         let text = self.vops.radius_text.trim().to_string();
         let value = shape_edit::calc::eval(&text, &self.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
         if value <= 0.0 {
-            return Err(t!("Der Radius muss größer als 0 sein").into());
+            return Err(t!("Der Radius muss größer als 0 sein"));
         }
         let plain = !shape_edit::calc::is_formula(&text) && shape_edit::calc::names_in(&text).is_empty();
         Ok((value, (!plain).then_some(text)))
@@ -408,7 +408,7 @@ impl App {
         let text = c.expr.clone().unwrap_or_else(|| super::fields::fmt(c.radius));
         let rect = self.corner_labels.iter().find(|(i, p, n, _)| *i == id && *p == pi && *n == ni).map(|(_, _, _, r)| *r).unwrap_or(egui::Rect::NOTHING);
         self.corner_edit = Some(super::CornerEdit { id, path: pi, node: ni, text, rect, at: rect.center(), error: None, input: super::input::ConstraintInput::selecting(0) });
-        self.status = t!("Radius ändern · Feld leeren und Enter drücken entfernt die Rundung · Esc bricht ab").into();
+        self.status = t!("Radius ändern · Feld leeren und Enter drücken entfernt die Rundung · Esc bricht ab");
     }
 
     /// The inline edit field for a fillet radius: the shared number field (same as the shape
@@ -442,7 +442,7 @@ impl App {
         ce.rect = rect;
         match outcome {
             super::input::NumberOutcome::Open => self.corner_edit = Some(ce),
-            super::input::NumberOutcome::Cancel => self.status = t!("Abgebrochen").into(),
+            super::input::NumberOutcome::Cancel => self.status = t!("Abgebrochen"),
             super::input::NumberOutcome::Commit => self.take_corner_radius(ce),
         }
     }
@@ -455,7 +455,7 @@ impl App {
             self.push_undo();
             self.set_corner_by_id(ce.id, ce.path, ce.node, None);
             self.recompute_all();
-            self.status = t!("Rundung entfernt").into();
+            self.status = t!("Rundung entfernt");
             return;
         }
         let v = match shape_edit::calc::eval(&text, &self.vars_resolved) {
@@ -474,7 +474,7 @@ impl App {
         self.set_corner(index, ce.path, ce.node, Some((kind, v, expr)));
         self.vops.radius_text = text;
         self.recompute_all();
-        self.status = t!("Radius geändert").into();
+        self.status = t!("Radius geändert");
     }
 
     /// Move a corner's label offset by a world-space delta.

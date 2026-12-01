@@ -50,7 +50,7 @@ impl Region {
         let rings: Vec<&Vec<Pt>> = contours.iter().filter(|c| c.closed && c.pts.len() >= 3).map(|c| &c.pts).collect();
         // how many other rings surround each ring: even = solid, odd = hole
         let depth: Vec<usize> = rings.iter().enumerate().map(|(i, r)| rings.iter().enumerate().filter(|(j, o)| *j != i && point_in_ring(r[0], o)).count()).collect();
-        let mut polys: Vec<(usize, Polygon<f64>)> = rings.iter().enumerate().filter(|(i, _)| depth[*i] % 2 == 0).map(|(i, r)| (i, Polygon::new(line(r), vec![]))).collect();
+        let mut polys: Vec<(usize, Polygon<f64>)> = rings.iter().enumerate().filter(|(i, _)| depth[*i].is_multiple_of(2)).map(|(i, r)| (i, Polygon::new(line(r), vec![]))).collect();
         for (i, r) in rings.iter().enumerate().filter(|(i, _)| depth[*i] % 2 == 1) {
             // the hole belongs to the innermost solid ring around it
             let owner = polys.iter().rposition(|(oi, _)| depth[*oi] + 1 == depth[i] && point_in_ring(r[0], rings[*oi]));

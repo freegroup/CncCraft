@@ -334,7 +334,7 @@ impl App {
         let (outcome, _) = super::input::edit_number_field(&ctx, id, at, &mut e.text, &mut e.input, &names, &value, &self.vars_resolved, super::input::Accepts::Any, tab, false);
         match outcome {
             super::input::NumberOutcome::Open => self.guide_edit = Some(e),
-            super::input::NumberOutcome::Cancel => self.status = t!("Abgebrochen").into(),
+            super::input::NumberOutcome::Cancel => self.status = t!("Abgebrochen"),
             super::input::NumberOutcome::Commit => self.take_guide_value(&e),
         }
     }

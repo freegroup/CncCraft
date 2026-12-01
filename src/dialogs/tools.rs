@@ -63,9 +63,9 @@ impl App {
                             let label = &crate::tools::shown_name(if is_selected { &dlg.editing.name } else { &entry.tool.name });
                             let orig_tool = dlg.original.get(i).map(|e| &e.tool);
                             let changed = if is_selected {
-                                orig_tool.map_or(true, |b| dlg.editing != *b)
+                                orig_tool.is_none_or(|b| dlg.editing != *b)
                             } else {
-                                orig_tool.map_or(true, |b| entry.tool != *b)
+                                orig_tool.is_none_or(|b| entry.tool != *b)
                             };
                             let text = if changed {
                                 egui::RichText::new(label).color(crate::app::ACCENT)

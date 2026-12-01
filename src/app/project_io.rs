@@ -25,7 +25,7 @@ impl App {
     /// Write the project to `path` as JSON (pattern children are left out, as references). Shared by
     /// saving and the round-trip self-test.
     pub(super) fn write_project(&self, path: &std::path::Path) -> Result<(), String> {
-        let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.distances.clone(), aligns: self.aligns.clone(), on_lines: self.on_lines.clone(), tangents: self.tangents.clone(), text_fits: self.text_fits.clone(), offsets: self.offsets.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
+        let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.cons.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
         serde_json::to_string_pretty(&proj).map_err(|e| e.to_string()).and_then(|s| std::fs::write(path, s).map_err(|e| e.to_string()))
     }
 
@@ -46,12 +46,7 @@ impl App {
                 self.shapes = p.shapes;
                 self.toolpaths = p.toolpaths;
                 self.vars = p.vars;
-                self.distances = p.constraints;
-                self.aligns = p.aligns;
-                self.on_lines = p.on_lines;
-                self.tangents = p.tangents;
-                self.text_fits = p.text_fits;
-                self.offsets = p.offsets;
+                self.cons = p.constraints;
                 self.text_fit_cache.clear();
                 self.guides = p.guides;
                 self.guides_locked = p.guides_locked;
@@ -175,7 +170,7 @@ impl App {
         }
         let pp = self.pp().clone();
         let Some(file) = rfd::FileDialog::new()
-            .add_filter(&pp.label(), &[&pp.ext])
+            .add_filter(pp.label(), &[&pp.ext])
             .set_file_name(format!("{}.{}", self.export_stem(), pp.ext))
             .save_file()
         else {

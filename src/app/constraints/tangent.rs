@@ -111,10 +111,10 @@ impl App {
                             // else nothing — when both ends are pinned by existing constraints
                             let vars = self.vars_resolved.clone();
                             let value = |e: &str| shape_edit::calc::eval(e, &vars).ok().filter(|v| *v > 0.0);
-                            match tg.choose_mover(&items, &self.distances, &self.aligns, &self.on_lines, &self.tangents, &value) {
+                            match tg.choose_mover(&items, &self.cons.distances, &self.cons.aligns, &self.cons.on_lines, &self.cons.tangents, &value) {
                                 Some(chosen) => {
-                                    if !self.tangents.iter().any(|t| t.line == chosen.line && t.round == chosen.round) {
-                                        self.tangents.push(chosen);
+                                    if !self.cons.tangents.iter().any(|t| t.line == chosen.line && t.round == chosen.round) {
+                                        self.cons.tangents.push(chosen);
                                     }
                                     self.apply_constraints();
                                     self.status = "Tangente festgelegt (Symbol anklicken und Entf löscht es)".into();
@@ -134,13 +134,13 @@ impl App {
     pub(super) fn draw_tangents(&mut self, painter: &egui::Painter) {
         self.tangent_labels.clear();
         let mode_on = self.tangent_mode.is_some();
-        if self.tangents.is_empty() && !mode_on {
+        if self.cons.tangents.is_empty() && !mode_on {
             return;
         }
         let mut items = self.shapes.clone();
         items.push(constraints::plate_item(self.job.width, self.job.height));
         let mut labels = Vec::new();
-        for (i, tg) in self.tangents.iter().enumerate() {
+        for (i, tg) in self.cons.tangents.iter().enumerate() {
             let view = if mode_on { ConstraintView::Full } else { tg.view(self.show_dims, &self.edit.selection) };
             if view == ConstraintView::Hidden {
                 continue;
@@ -148,7 +148,7 @@ impl App {
             let slim = view == ConstraintView::Slim;
             let Anchor::Edge(il, ek) = tg.line else { continue };
             let Some((e0, e1)) = items.iter().find(|s| s.id == il).and_then(|s| constraints::edge_of(s, ek)) else { continue };
-            let Some(c) = items.iter().find(|s| s.id == tg.round).and_then(|s| constraints::round_of(s)).map(|(c, _)| c) else { continue };
+            let Some(c) = items.iter().find(|s| s.id == tg.round).and_then(constraints::round_of).map(|(c, _)| c) else { continue };
             let off = tg.error(&items).is_some_and(|e| e.abs() > 1e-6);
             let chosen = matches!(self.selected_constraint, Some(super::distance::LabelTarget::Tangent(j)) if j == i);
             let tone = if chosen { SELECT } else if off { crate::theme::error() } else { CONSTRAINT };

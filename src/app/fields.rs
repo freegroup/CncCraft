@@ -236,7 +236,7 @@ impl App {
             }
             for line in it.shape.decoration() {
                 // a size that is a distance constraint is drawn with the constraints
-                if self.distances.iter().any(|c| shape_edit::constraints::size_dim(it, c) == Some(line.dim)) {
+                if self.cons.distances.iter().any(|c| shape_edit::constraints::size_dim(it, c) == Some(line.dim)) {
                     continue;
                 }
                 let bound = it.bound.iter().find(|(d, _)| *d == line.dim).map(|(_, expr)| expr);
@@ -295,7 +295,7 @@ impl App {
             .into_iter()
             .map(|(d, v)| {
                 // a size that is a constraint shows its text (a number, a formula, variables)
-                let constraint = self.distances.iter().find(|c| shape_edit::constraints::size_dim(it, c) == Some(d)).map(|c| c.expr.clone());
+                let constraint = self.cons.distances.iter().find(|c| shape_edit::constraints::size_dim(it, c) == Some(d)).map(|c| c.expr.clone());
                 (d, constraint.or_else(|| it.bound.iter().find(|(b, _)| *b == d).map(|(_, expr)| expr.clone())).unwrap_or_else(|| fmt(v)))
             })
             .collect();
@@ -361,7 +361,7 @@ impl App {
         let text = text.trim().trim_end_matches('=');
         let v = calc::eval(text, &self.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
         if v <= 0.0 {
-            return Err(t!("muss größer als 0 sein").into());
+            return Err(t!("muss größer als 0 sein"));
         }
         Ok(v)
     }

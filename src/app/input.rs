@@ -212,7 +212,7 @@ pub(super) fn problem(text: &str, lookup: &dyn calc::Lookup, accepts: Accepts) -
         return None;
     }
     match calc::eval(t, lookup) {
-        Ok(v) if accepts != Accepts::Any && v <= 0.0 => Some(t!("muss größer als 0 sein").into()),
+        Ok(v) if accepts != Accepts::Any && v <= 0.0 => Some(t!("muss größer als 0 sein")),
         Ok(_) => None,
         Err(e) => Some(crate::lang::calc_message(&e)),
     }

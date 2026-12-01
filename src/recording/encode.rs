@@ -177,7 +177,7 @@ impl Video {
             return resample(image, w, h);
         }
         let mut out = vec![0u8; w * h * 4];
-        for (px, c) in out.chunks_exact_mut(4).zip(&image.pixels) {
+        for (px, c) in out.as_chunks_mut::<4>().0.iter_mut().zip(&image.pixels) {
             px.copy_from_slice(&c.to_array());
             px[3] = 255; // a video has no transparency
         }

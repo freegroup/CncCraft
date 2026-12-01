@@ -38,12 +38,12 @@ impl App {
         {
             let shapes = &self.shapes;
             let there = |id: u64| shapes.iter().any(|s| s.id == id);
-            self.text_fits.retain(|f| there(f.text) && there(f.outline));
+            self.cons.text_fits.retain(|f| there(f.text) && there(f.outline));
         }
         let mut cache = std::mem::take(&mut self.text_fit_cache);
-        let mut next = Vec::with_capacity(self.text_fits.len());
+        let mut next = Vec::with_capacity(self.cons.text_fits.len());
         let mut changed = false;
-        for fit in &self.text_fits {
+        for fit in &self.cons.text_fits {
             let (Some(text), Some(outline)) = (self.shapes.iter().find(|s| s.id == fit.text), self.shapes.iter().find(|s| s.id == fit.outline)) else { continue };
             let kept = cache.iter().position(|c| c.fit == *fit && c.text == text.shape && c.outline == outline.shape);
             let letters = match kept {
@@ -80,7 +80,7 @@ impl App {
 
     /// The relation the text `text` is poured in by, if any.
     fn text_fit_of(&self, text: u64) -> Option<&TextFit> {
-        self.text_fits.iter().find(|f| f.text == text)
+        self.cons.text_fits.iter().find(|f| f.text == text)
     }
 
     /// Start picking the outline for the text `text`: the next click in the drawing chooses it.
@@ -99,13 +99,13 @@ impl App {
         self.mode = super::ViewMode::TwoD;
         self.tool = super::DrawTool::Select;
         self.text_fit_pick = Some(text);
-        self.status = t!("Envelope: die Form in der Zeichnung anklicken, in die der Text soll · Esc bricht ab").into();
+        self.status = t!("Envelope: die Form in der Zeichnung anklicken, in die der Text soll · Esc bricht ab");
     }
 
     /// Esc while picking: stop. Returns whether it did anything.
     pub(super) fn cancel_text_fit_pick(&mut self) -> bool {
         if self.text_fit_pick.take().is_some() {
-            self.status = t!("Abgebrochen").into();
+            self.status = t!("Abgebrochen");
             true
         } else {
             false
@@ -132,7 +132,7 @@ impl App {
             return;
         }
         let Some(i) = self.text_fit_candidate(m, text) else {
-            self.status = t!("Hier ist keine Form – eine geschlossene Form anklicken (Esc bricht ab)").into();
+            self.status = t!("Hier ist keine Form – eine geschlossene Form anklicken (Esc bricht ab)");
             return;
         };
         if let Err(why) = TextFit::check_outline(&self.shapes[i]) {
@@ -141,12 +141,12 @@ impl App {
         }
         let outline = self.shapes[i].id;
         self.push_undo();
-        self.text_fits.retain(|f| f.text != text);
-        self.text_fits.push(TextFit { text, outline });
+        self.cons.text_fits.retain(|f| f.text != text);
+        self.cons.text_fits.push(TextFit { text, outline });
         self.text_fit_pick = None;
         self.edit.selection = vec![text];
         self.apply_text_fits();
-        self.status = t!("Text in die Form gegossen · in den Eigenschaften nimmt „Lösen“ ihn wieder heraus").into();
+        self.status = t!("Text in die Form gegossen · in den Eigenschaften nimmt „Lösen“ ihn wieder heraus");
     }
 
     /// Take the text `text` out of its outline again: plain text and outline, as before.
@@ -155,9 +155,9 @@ impl App {
             return;
         }
         self.push_undo();
-        self.text_fits.retain(|f| f.text != text);
+        self.cons.text_fits.retain(|f| f.text != text);
         self.apply_text_fits();
-        self.status = t!("Envelope gelöst: Text und Form sind wieder für sich").into();
+        self.status = t!("Envelope gelöst: Text und Form sind wieder für sich");
     }
 
     /// While picking: ring the shape under the pointer — in the constraint colour when it can take
@@ -170,7 +170,7 @@ impl App {
         let selection = self.edit.selection.clone();
         let show_all = self.show_dims;
         let mut labels = Vec::new();
-        for (i, fit) in self.text_fits.iter().enumerate() {
+        for (i, fit) in self.cons.text_fits.iter().enumerate() {
             let view = fit.view(show_all, &selection);
             if view == ConstraintView::Hidden {
                 continue;

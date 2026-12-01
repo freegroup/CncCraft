@@ -1,8 +1,7 @@
 use crate::layers::Layers;
 use crate::toolpath::Toolpath;
 use crate::guides::Guide;
-use shape_edit::constraints::{Distance, OnLine, Tangent};
-use shape_edit::{Align, Item};
+use shape_edit::Item;
 
 pub type Snapshot = (Vec<Item>, Layers, Vec<crate::app::Pattern>);
 
@@ -11,18 +10,8 @@ pub type Snapshot = (Vec<Item>, Layers, Vec<crate::app::Pattern>);
 /// (a parallel-line dimension gone non-parallel, or a tangent/point-on-line whose segment was
 /// deleted) is undone with the constraint brought back. The commands that touch layers, guides or
 /// toolpaths leave it untouched.
-#[derive(Clone, Debug, Default)]
-pub struct Constraints {
-    pub distances: Vec<Distance>,
-    pub aligns: Vec<Align>,
-    pub on_lines: Vec<OnLine>,
-    pub tangents: Vec<Tangent>,
-    /// Texts poured into a closed outline ("Envelope"): attached like a constraint, so taking one
-    /// off is undone like any other.
-    pub text_fits: Vec<shape_edit::vector::envelope::TextFit>,
-    /// Offset relations: a ghost outline bound to a source. Undone like the other constraints.
-    pub offsets: Vec<shape_edit::Offset>,
-}
+/// The relations as the undo system restores them: the document's own [`shape_edit::ConstraintSet`].
+pub use shape_edit::ConstraintSet as Constraints;
 
 pub trait Command: std::fmt::Debug {
     fn execute(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, guides: &mut Vec<Guide>, patterns: &mut Vec<crate::app::Pattern>, cons: &mut Constraints);

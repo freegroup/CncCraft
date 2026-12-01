@@ -129,7 +129,7 @@ impl Item {
     /// Whether one of this shape's bound sizes uses the variable.
     pub fn uses_variable(&self, name: &str) -> bool {
         let uses = |e: &str| crate::calc::names_in(e).iter().any(|n| n == name);
-        self.bound.iter().any(|(_, e)| uses(e)) || self.corner_exprs().any(|e| uses(e))
+        self.bound.iter().any(|(_, e)| uses(e)) || self.corner_exprs().any(uses)
     }
 
     /// The formulas of the corner radii (rounded corners and ears).

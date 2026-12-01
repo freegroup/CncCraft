@@ -38,7 +38,7 @@ impl App {
             self.unlink_pattern(group);
             self.push_undo_from(before);
             self.recompute_all();
-            self.status = t!("Muster aufgelöst: die Kopien stehen jetzt für sich").into();
+            self.status = t!("Muster aufgelöst: die Kopien stehen jetzt für sich");
             return;
         }
         if ungroup_items(&mut self.shapes, ids) {

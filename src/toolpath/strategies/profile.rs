@@ -28,7 +28,7 @@ impl ToolpathKind for ProfileTool {
         };
         let rings = region.offset(off).rings();
         if rings.is_empty() && !closed.is_empty() {
-            warning = Some(t!("Werkzeug zu groß für diese Form").into());
+            warning = Some(t!("Werkzeug zu groß für diese Form"));
         }
         let tab_top = -(cx.cut_depth - TAB_THICKNESS.min(cx.cut_depth));
         for ring in &rings {

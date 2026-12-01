@@ -276,7 +276,7 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
     let mut sections = Vec::with_capacity(paths.len());
     let mut s = String::new();
     s.push_str(&header(job, paths, pp, meta));
-    s.push_str("\n");
+    s.push('\n');
     s.push_str(if job.inches { "G20\n" } else { "G21\n" });
     s.push_str("G90 G17 G40 G49 G80 G94\n");
 
