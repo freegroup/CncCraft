@@ -64,7 +64,8 @@ impl App {
             return None;
         }
         let mut clicked = None;
-        ui.add_space(4.0);
+        ui.add_space(6.0);
+        ui.separator();
         if per_row > 1 {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(t!("Plugins")).small().color(muted()));
