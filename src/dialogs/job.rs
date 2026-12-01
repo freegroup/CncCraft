@@ -92,7 +92,7 @@ impl App {
                         ui.add(egui::DragValue::new(&mut job.safe_z).speed(0.1).range(0.5..=100.0).suffix(" mm"));
                         ui.add_space(10.0);
                         ui.label(egui::RichText::new(t!("Start Z")).color(ink()));
-                        ui.add(egui::DragValue::new(&mut job.home_z).speed(0.1).range(0.5..=200.0).suffix(" mm"));
+                        ui.add(egui::DragValue::new(&mut job.home_z).speed(0.1).range(job.safe_z..=200.0).suffix(" mm"));
                     });
                 });
 

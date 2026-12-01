@@ -75,6 +75,14 @@ pub struct Job {
     pub inches: bool,
 }
 
+impl Job {
+    /// The height the job starts at: never below the safe height, since the first travel goes from
+    /// there (old files may hold a lower one).
+    pub fn home_height(&self) -> f64 {
+        self.home_z.max(self.safe_z)
+    }
+}
+
 impl Default for Job {
     fn default() -> Self {
         Job {
@@ -336,7 +344,7 @@ impl Out<'_> {
         self.job.safe_z
     }
     pub fn cur(&self) -> [f64; 3] {
-        self.moves.last().map(|m| m.to).unwrap_or([0.0, 0.0, self.job.home_z])
+        self.moves.last().map(|m| m.to).unwrap_or([0.0, 0.0, self.job.home_height()])
     }
     pub fn rapid(&mut self, p: [f64; 3]) {
         self.moves.push(Move { to: p, rapid: true });

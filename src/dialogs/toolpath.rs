@@ -328,7 +328,7 @@ impl App {
                         ui.add(egui::DragValue::new(&mut safe_z).speed(0.1).range(0.5..=100.0).suffix(" mm")).on_hover_text(t!("Höhe über dem Material für die Fahrten zwischen den Schnitten; gilt für alle Werkzeugwege"));
                         ui.end_row();
                         ui.label(t!("Start Z"));
-                        ui.add(egui::DragValue::new(&mut home_z).speed(0.1).range(0.5..=200.0).suffix(" mm")).on_hover_text(t!("Höhe am Anfang und Ende des Jobs; gilt für alle Werkzeugwege"));
+                        ui.add(egui::DragValue::new(&mut home_z).speed(0.1).range(safe_z..=200.0).suffix(" mm")).on_hover_text(t!("Höhe am Anfang und Ende des Jobs; gilt für alle Werkzeugwege"));
                         ui.end_row();
                     });
                 });

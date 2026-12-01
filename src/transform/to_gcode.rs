@@ -172,7 +172,7 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
         },
     ));
     h.push_str(&row(t!("Sichere Höhe"), mm(job.safe_z)));
-    h.push_str(&row(t!("Referenzhöhe"), mm(job.home_z)));
+    h.push_str(&row(t!("Referenzhöhe"), mm(job.home_height())));
     h.push_str(&row(t!("Einheiten"), if job.inches { t!("Zoll (G20)") } else { t!("Millimeter (G21)") }));
     if job.inches {
         h.push_str(&row(String::new(), t!("Maße in diesem Kopf in mm")));
@@ -292,7 +292,7 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
     s.push_str("G90 G17 G40 G49 G80 G94\n");
 
     if let Some(first) = paths.first() {
-        let ctx = HookCtx { tool_number: numbers[0], rpm: first.tool.rpm, safe_z: job.safe_z + dz, home_z: job.home_z + dz, k };
+        let ctx = HookCtx { tool_number: numbers[0], rpm: first.tool.rpm, safe_z: job.safe_z + dz, home_z: job.home_height() + dz, k };
         let block = expand(&pp.job_start, &ctx);
         if !block.is_empty() {
             s.push_str(&t!("; -- Job Start --\n"));
@@ -303,7 +303,7 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
     let mut first = true;
     let mut last_nr: Option<u32> = None;
     for (tp, &nr) in paths.iter().zip(&numbers) {
-        let ctx = HookCtx { tool_number: nr, rpm: tp.tool.rpm, safe_z: job.safe_z + dz, home_z: job.home_z + dz, k };
+        let ctx = HookCtx { tool_number: nr, rpm: tp.tool.rpm, safe_z: job.safe_z + dz, home_z: job.home_height() + dz, k };
 
         // a tool change only where the tool number really changes — two paths with the same cutter
         // must not emit a second T#/M6 (and the extra stop its post-processor may add)
@@ -367,7 +367,7 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
     }
 
     if let Some(last) = paths.last() {
-        let ctx = HookCtx { tool_number: numbers[numbers.len() - 1], rpm: last.tool.rpm, safe_z: job.safe_z + dz, home_z: job.home_z + dz, k };
+        let ctx = HookCtx { tool_number: numbers[numbers.len() - 1], rpm: last.tool.rpm, safe_z: job.safe_z + dz, home_z: job.home_height() + dz, k };
         let block = expand(&pp.job_end, &ctx);
         if !block.is_empty() {
             s.push_str(&t!("; -- Job Ende --\n"));
@@ -562,6 +562,14 @@ mod tests {
             assert!(code.is_ascii(), "{code}");
             assert!(code.contains("; Aerger - suess \"90deg\" ?"), "{code}");
         }
+    }
+
+    #[test]
+    fn the_job_never_starts_below_the_safe_height() {
+        let mut j = job();
+        j.home_z = 1.0;
+        let code = write(&j, &[&simple_toolpath()], &builtins()[1]);
+        assert!(!code.contains("G0 Z1.000") && code.contains("G0 Z5.000"), "{code}");
     }
 
     #[test]
