@@ -12,7 +12,8 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// Every icon, once: its drawing is the file of that name in `icons/` (`draw` in it). This makes
 /// the [`Icon`] enum, the modules and the table [`ICONS`], so a new icon is a file and a line here
-/// (a drawing tool's icon also needs its [`DrawTool`]).
+/// (a drawing tool's icon also needs its [`DrawTool`]). Files that belong together share a prefix;
+/// the list below is in those groups and says what each is for.
 macro_rules! icons {
     (tools { $($tool:ident: $tool_file:ident,)* } icons { $($(#[$doc:meta])* $icon:ident: $file:ident,)* }) => {
         $(mod $tool_file;)*
@@ -33,106 +34,119 @@ macro_rules! icons {
 
 icons! {
     tools {
-        Select: draw_select,
-        NodeEdit: draw_node_edit,
-        Polyline: draw_polyline,
-        Spline: draw_spline,
-        Slot: draw_slot,
-        Rect: draw_rect,
-        Circle: draw_circle,
-        Arc: draw_arc,
-        Ellipse: draw_ellipse,
-        Polygon: draw_polygon,
-        Text: draw_text,
-        Trim: draw_trim,
-        Erase: draw_erase,
-        Connect: draw_connect,
-        FilletOuter: draw_fillet_outer,
-        FilletInner: draw_fillet_inner,
+        // tool_: the pointer tools
+        Select: tool_select,
+        NodeEdit: tool_node_edit,
+        // shape_: drawing a shape
+        Polyline: shape_polyline,
+        Spline: shape_spline,
+        Slot: shape_slot,
+        Rect: shape_rect,
+        Circle: shape_circle,
+        Arc: shape_arc,
+        Ellipse: shape_ellipse,
+        Polygon: shape_polygon,
+        Text: shape_text,
+        // vector_: working on the lines of a vector
+        Trim: vector_trim,
+        Erase: vector_erase,
+        Connect: vector_connect,
+        FilletOuter: vector_fillet_outer,
+        FilletInner: vector_fillet_inner,
     }
     icons {
-        Job: job,
-        MirrorH: mirror_h,
-        MirrorV: mirror_v,
-        Center: center,
-        Offset: offset,
-        Curves: curves,
-        /// The pattern tool: turn a shape into a rectangular grid of linked copies.
-        Array: array,
-        Union: union,
-        Subtract: subtract,
-        Intersect: intersect,
+        // vector_: working on the lines of a vector
         /// Weld the loose ends of several selected vectors into one shape (distance-based, not a drawn
         /// line like Connect). Only usable with two or more shapes selected.
-        Join: join,
-        Profile: profile,
-        Pocket: pocket,
-        Drill: drill,
-        VCarve: v_carve,
-        Cutout: cutout,
-        Transform: transform,
-        Grid: grid,
-        Snap: snap,
+        Join: vector_join,
+        Offset: vector_offset,
+        Curves: vector_curves,
+        // boolean_: combining shapes
+        Union: boolean_union,
+        Subtract: boolean_subtract,
+        Intersect: boolean_intersect,
+        // arrange_: placing, copying and grouping shapes
+        Transform: arrange_transform,
+        Center: arrange_center,
+        MirrorH: arrange_mirror_h,
+        MirrorV: arrange_mirror_v,
+        /// The pattern tool: turn a shape into a rectangular grid of linked copies.
+        Array: arrange_array,
+        /// Make the selection one group, and take the outermost group apart (under the boolean operations).
+        Group: arrange_group,
+        Ungroup: arrange_ungroup,
+        // constraint_: relations that hold shapes
+        /// The dimension mode: constrain the distance between two points or a point and a line.
+        Distance: constraint_distance,
+        /// Keep a line level or upright.
+        Align: constraint_align,
+        /// Keep a point on a line (Coincident).
+        OnLine: constraint_on_line,
+        /// Keep a line tangent to a circle/arc.
+        Tangent: constraint_tangent,
+        // snap_: what the pointer snaps to
+        Grid: snap_grid,
+        Snap: snap_geometry,
         /// Snap to the centre of another shape/group (two thin rings with a dot).
         SnapCenter: snap_center,
         /// Snap to an equal gap/spacing (two little boxes with a measured gap between).
         SnapGap: snap_gap,
-        ZoomFit: zoom_fit,
-        ZoomSelection: zoom_selection,
-        /// Opens the variables dialog (an f(x) button next to Job setup).
-        Variables: variables,
-        /// Brings in a drawing from a file (a page marked DXF); next to the shape tools.
-        ImportDxf: import_dxf,
-        /// Make the selection one group, and take the outermost group apart (under the boolean operations).
-        Group: group,
-        Ungroup: ungroup,
-        /// Shows or hides the dimension lines (a switch beside grid and magnet).
-        Dimensions: dimensions,
-        /// The dimension mode: constrain the distance between two points or a point and a line.
-        Distance: distance,
-        /// Keep a line level or upright.
-        Align: align,
-        /// Keep a point on a line (Coincident).
-        OnLine: on_line,
-        /// Keep a line tangent to a circle/arc.
-        Tangent: tangent,
-        /// Show or hide the origin: the axis cross of the sheet and the zero cross of the 3D view.
-        Origin: origin,
+        // decoration_: what is shown around the drawing
         /// Show or hide the rulers (and, with them, the construction lines).
-        Ruler: ruler,
+        Ruler: decoration_ruler,
+        /// Show or hide the origin: the axis cross of the sheet and the zero cross of the 3D view.
+        Origin: decoration_origin,
+        /// Shows or hides the dimension lines (a switch beside grid and magnet).
+        Dimensions: decoration_dimensions,
+        // view_: the part of the drawing in view
+        ZoomFit: view_zoom_fit,
+        ZoomSelection: view_zoom_selection,
+        // job_: the job and what it is made from
+        Job: job_setup,
+        /// Opens the variables dialog (an f(x) button next to Job setup).
+        Variables: job_variables,
+        /// Brings in a drawing from a file (a page marked DXF); next to the shape tools.
+        ImportDxf: job_import_dxf,
         /// Insert a reference image on the active image layer.
-        InsertImage: insert_image,
+        InsertImage: job_insert_image,
         /// Calibrate the reference image (click two points, enter distance).
-        Calibrate: calibrate,
+        Calibrate: job_calibrate_image,
+        // milling_: the milling operations and their settings
+        Profile: milling_profile,
+        Cutout: milling_cutout,
+        Pocket: milling_pocket,
+        Drill: milling_drill,
+        VCarve: milling_v_carve,
         /// Slot / trace milling strategy.
-        Slot: slot,
+        Slot: milling_slot,
         /// Slot side: cutter on the line.
-        SlotOnLine: slot_on_line,
+        SlotOnLine: milling_slot_on_line,
         /// Slot side: cutter left of the line.
-        SlotLeft: slot_left,
+        SlotLeft: milling_slot_left,
         /// Slot side: cutter right of the line.
-        SlotRight: slot_right,
+        SlotRight: milling_slot_right,
         /// Slot cap: outer (cutter reaches endpoint).
-        SlotCapOuter: slot_cap_outer,
+        SlotCapOuter: milling_slot_cap_outer,
         /// Slot cap: inner (cutter stops before endpoint).
-        SlotCapInner: slot_cap_inner,
+        SlotCapInner: milling_slot_cap_inner,
         /// Climb milling direction.
-        ClimbMilling: climb_milling,
+        ClimbMilling: milling_climb,
         /// Conventional milling direction.
-        ConventionalMilling: conventional_milling,
+        ConventionalMilling: milling_conventional,
         /// Pocket clearing: offset rings from inside out.
-        ClearOffset: clear_offset,
+        ClearOffset: milling_clear_offset,
         /// Pocket clearing: raster lines back and forth.
-        ClearRaster: clear_raster,
+        ClearRaster: milling_clear_raster,
         /// Pocket clearing: continuous spiral from inside out.
-        ClearSpiral: clear_spiral,
+        ClearSpiral: milling_clear_spiral,
     }
 }
 
-mod eye;
-mod layers;
-pub(crate) use eye::paint_eye;
-pub(super) use layers::paint_layers_symbol;
+// list_: symbols in the lists
+mod list_eye;
+mod list_layers;
+pub(crate) use list_eye::paint_eye;
+pub(super) use list_layers::paint_layers_symbol;
 
 /// Size of an icon button, and the width of every outline.
 const BUTTON: f32 = 38.0;
