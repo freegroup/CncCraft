@@ -271,8 +271,9 @@ impl App {
                         ghost.shape = outline;
                         changed = true;
                     }
-                    // selectable and movable, but driven: not resizable, rebuilt from the source each frame
-                    ghost.frozen = false;
+                    // movable, but driven: not resizable, rebuilt from the source each frame (whether
+                    // it is frozen is its layer's business: setting it here too would undo the layer
+                    // sync every frame, and so ask for a recalculation every frame)
                     ghost.resizable = false;
                     ghost.fitted = None;
                     ghost.layer = layer;
