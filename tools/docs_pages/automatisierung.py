@@ -20,7 +20,7 @@ YouTube Shorts</strong>: the big visible cursor, the on-screen captions and the 
 moves make clean, hands-free clips. Record the window, set a title and a subtitle, pick the speed,
 and let the script draw and mill while the mouse shows every step.</p></div>
 <h2>The script window</h2>
-<p>Open it with <em>Help ▸ Script…</em>. It is its own window you can move anywhere. It has an
+<p>Open it with <em>Help ▸ Automation…</em>. It is its own window you can move anywhere. It has an
 editor with autocomplete and syntax highlighting, a <strong>Run</strong> and a <strong>Stop</strong>
 button, a <strong>Command help</strong> window listing every command, and an <strong>agent.md</strong>
 button that copies a full guide for an AI assistant.</p>
@@ -62,7 +62,7 @@ die ruhigen, wiederholbaren Bewegungen ergeben saubere Clips ganz ohne Hand. Neh
 auf, setzen Sie Titel und Untertitel, wählen Sie das Tempo – und lassen Sie das Skript zeichnen und
 fräsen, während die Maus jeden Schritt vorführt.</p></div>
 <h2>Das Skriptfenster</h2>
-<p>Öffnen mit <em>Hilfe ▸ Skript…</em>. Es ist ein eigenes Fenster, das Sie überallhin schieben
+<p>Öffnen mit <em>Hilfe ▸ Automation…</em>. Es ist ein eigenes Fenster, das Sie überallhin schieben
 können. Es hat einen Editor mit Autovervollständigung und Syntaxhervorhebung, einen Knopf
 <strong>Ausführen</strong> und <strong>Stopp</strong>, ein Fenster <strong>Befehlshilfe</strong> mit
 allen Befehlen und einen <strong>agent.md</strong>-Knopf, der eine vollständige Anleitung für einen

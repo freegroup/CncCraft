@@ -27,8 +27,10 @@ macro_rules! t {
     };
 }
 
+pub mod api;
 mod engine;
 pub mod icon;
+pub mod library;
 pub mod outline;
 pub mod params;
 pub mod plugin;
@@ -37,9 +39,12 @@ pub use outline::{Outline, Vertex};
 pub use params::{Kind, Param, Value, Values};
 pub use plugin::Plugin;
 
-/// The plugins that come with the program, by their key.
+/// The plugins that come with the program: their key and their text.
+pub const BUILTIN: &[(&str, &str)] = &[("sign", include_str!("../plugins/sign.js"))];
+
+/// The same, ready to draw.
 pub fn builtin() -> std::collections::BTreeMap<String, Plugin> {
-    [("sign", include_str!("../plugins/sign.js"))].into_iter().filter_map(|(key, source)| Some((key.to_string(), Plugin::load(source).ok()?))).collect()
+    BUILTIN.iter().filter_map(|(key, source)| Some((key.to_string(), Plugin::load(source).ok()?))).collect()
 }
 
 /// What is wrong with a plugin, and where in its file when that is known (lines from 1).

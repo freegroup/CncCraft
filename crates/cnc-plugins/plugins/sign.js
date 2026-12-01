@@ -15,8 +15,9 @@ export default {
   },
 
   icon(pen) {
-    pen.solid(pen.rrect(0, 0, 22, 14, 3));
-    for (const x of [-7, 7]) pen.hollow(pen.disc(x, 0, 1.8));
+    pen.solid(pen.rrect(0, 0, 24, 18, 4));
+    for (const x of [-8, 8]) for (const y of [-5, 5]) pen.hollow(pen.disc(x, y, 1.6));
+    pen.line([[-4, 0], [4, 0]]);
   },
 
   draw({ width, height, corner, style, holes, hole, inset, frame }, cad) {

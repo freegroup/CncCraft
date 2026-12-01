@@ -7,7 +7,7 @@ with a visible virtual mouse. Every move, click and key press is shown on screen
 bottom-right corner shows the pressed button, keys appear as keycaps), so the result can be recorded
 as a tutorial or TikTok-style video. Captions can be faded in: a standing `text_title` and a changing `text_subtitle`.
 
-Use this guide to write scripts. Play them in CncCraft's script window (Help → Script…, then Play), or
+Use this guide to write scripts. Play them in CncCraft's script window (Help → Automation…, then Play), or
 send each line as a `tools/call` to the MCP server at `http://127.0.0.1:8787/` (JSON-RPC over HTTP,
 localhost only, no sign-in; it always runs while the app is open).
 

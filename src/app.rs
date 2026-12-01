@@ -5,6 +5,7 @@ mod agent;
 mod agent_script;
 mod array;
 mod outlines;
+mod plugin_window;
 mod plugins;
 mod recalc;
 mod cursor;
@@ -377,6 +378,7 @@ pub struct App {
     /// The plugin [`DrawTool::Plugin`] places, by its key; and its fields in the properties panel.
     plugin_tool: String,
     plugin_fields: Option<plugins::PluginFields>,
+    plugin_window: plugin_window::PluginWindow,
     /// The outlines chosen of plugin shapes (see `outlines`).
     parts: Vec<cnc_core::toolpath::Part>,
     editor: Option<Editor>,
@@ -706,7 +708,9 @@ impl App {
         // the finger (and keeps repainting for it). Turn that off so the number fields just edit.
         cc.egui_ctx.options_mut(|o| o.input_options.max_click_duration = f64::INFINITY);
         let mut app = App {
-            doc: Document { plugins: cnc_plugins::builtin(), ..Document::default() },
+            doc: Document::default(),
+            // the reviews and the self-test see only what comes along
+            plugin_window: plugin_window::PluginWindow::new(if shot.is_none() && !selftest { eframe::storage_dir("CncCraft").map(|d| d.join("plugins")) } else { None }),
             plugin_tool: String::new(),
             plugin_fields: None,
             parts: vec![],
@@ -888,6 +892,7 @@ impl App {
             image_textures: HashMap::new(),
             calibrate_mode: None,
         };
+        app.doc.plugins = app.plugin_window.plugins();
         // shipped materials the tool library has no tools for start from the hardwood tools, held
         // within their own limits
         for m in app.materials.list.iter().filter(|m| m.builtin) {
@@ -2878,6 +2883,7 @@ impl eframe::App for App {
         self.update_ui(ctx);
         self.demo_ui(ctx);
         self.script_ui(ctx);
+        self.plugin_window_ui(ctx);
         self.command_help_ui(ctx);
         if self.shortcuts_open {
             dialogs::shortcuts::window(ctx, &mut self.shortcuts_open);

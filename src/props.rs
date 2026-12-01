@@ -1,6 +1,6 @@
 //! The properties panel: editable fields for one selected shape, one block per shape class.
 
-use crate::theme::{ink, muted};
+use crate::theme::ink;
 use crate::widgets::FontPicker;
 use shape_edit::{Circle, Compound, Ellipse, Path, Polygon, Pt, Rect, Shape, Slot, Text};
 
@@ -160,8 +160,5 @@ pub fn edit(ui: &mut egui::Ui, shape: &mut Shape, fonts: &mut FontPicker) -> boo
             Shape::Spline(_) | Shape::RefImage(_) => {}
         }
     });
-    if let Some((lo, hi)) = shape.bounds() {
-        ui.label(egui::RichText::new(t!("Größe %{w} × %{h} mm", w = format!("{:.1}", hi[0] - lo[0]), h = format!("{:.1}", hi[1] - lo[1]))).small().color(muted()));
-    }
     *shape != before
 }

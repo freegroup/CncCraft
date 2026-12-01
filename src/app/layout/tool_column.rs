@@ -40,6 +40,9 @@ const GROUPS: [&[Icon]; GROUP_COUNT] = [
 /// How many groups the tool column has (one remembered choice each when folded).
 pub(in crate::app) const GROUP_COUNT: usize = 12;
 
+/// The group the plugins come before: the one after the shapes and the text.
+const AFTER_SHAPES: usize = 4;
+
 /// What each group is, for the folded column's tooltips.
 const GROUP_NAMES: [crate::lang::Tr; GROUP_COUNT] = [tr!("Modus"), tr!("Linien zeichnen"), tr!("Formen zeichnen"), tr!("Text"), tr!("Objekte bearbeiten"), tr!("Ausrichten und Spiegeln"), tr!("Versatz"), tr!("Vervielfältigen"), tr!("Vektoroperationen"), tr!("Boolesche Operationen"), tr!("Gruppieren"), tr!("Bildwerkzeuge")];
 
@@ -136,7 +139,11 @@ impl App {
                 }
                 if self.tools_open {
                     egui::ScrollArea::vertical().show(ui, |ui| {
-                        for group in GROUPS {
+                        for (g, group) in GROUPS.into_iter().enumerate() {
+                            // the plugins draw shapes too: right below them
+                            if g == AFTER_SHAPES {
+                                plugin = self.plugin_buttons(ui, per_row);
+                            }
                             let visible: Vec<Icon> = group.iter().copied().filter(|&i| self.icon_available_on_layer(i)).collect();
                             if visible.is_empty() { continue; }
                             ui.add_space(4.0);
@@ -150,7 +157,6 @@ impl App {
                                 });
                             }
                         }
-                        plugin = self.plugin_buttons(ui, per_row);
                         ui.add_space(6.0);
                         ui.separator();
                         // job setup and, next to it, the variables dialog (f(x))

@@ -59,12 +59,20 @@ impl App {
     }
 
     /// The plugins' buttons in the tool column; returns the one clicked.
-    pub(super) fn plugin_buttons(&self, ui: &mut egui::Ui, per_row: usize) -> Option<String> {
-        if !self.doc.layers.active_can_place_vectors() || self.doc.plugins.is_empty() {
+    pub(super) fn plugin_buttons(&mut self, ui: &mut egui::Ui, per_row: usize) -> Option<String> {
+        if !self.doc.layers.active_can_place_vectors() {
             return None;
         }
         let mut clicked = None;
         ui.add_space(4.0);
+        if per_row > 1 {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(t!("Plugins")).small().color(muted()));
+                if ui.small_button("+").on_hover_text(t!("Plugins ansehen, ändern und anlegen")).clicked() {
+                    self.open_plugins(None);
+                }
+            });
+        }
         let all: Vec<_> = self.doc.plugins.iter().collect();
         for row in all.chunks(per_row) {
             ui.horizontal(|ui| {
@@ -94,7 +102,12 @@ impl App {
         }
         let Some(mut fields) = self.plugin_fields.take() else { return };
         ui.add_space(4.0);
-        ui.label(egui::RichText::new(t!(plugin.name.as_str())).strong().color(ink()));
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(t!(plugin.name.as_str())).strong().color(ink()));
+            if ui.small_button(t!("Plugin bearbeiten")).clicked() {
+                self.open_plugins(Some(&key));
+            }
+        });
         if let Some((f, name)) = fields.input.click(ui.ctx()) {
             if let Some(text) = plugin.params.get(f).and_then(|p| fields.texts.get_mut(&p.id)) {
                 *text = shape_edit::vars::apply_completion(text, &name);

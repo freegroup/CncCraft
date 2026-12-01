@@ -30,6 +30,7 @@ mod lang;
 mod mcp;
 mod scripting;
 mod recording;
+mod plugin_editor;
 mod props;
 mod quit;
 mod safefile;

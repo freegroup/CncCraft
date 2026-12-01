@@ -26,7 +26,11 @@ impl App {
                 self.demo_open = true;
                 ui.close_menu();
             }
-            if ui.button(t!("Skript…")).clicked() {
+            if ui.button(t!("Plugins…")).clicked() {
+                self.open_plugins(None);
+                ui.close_menu();
+            }
+            if ui.button(t!("Automation…")).clicked() {
                 self.script_open = true;
                 ui.close_menu();
             }
