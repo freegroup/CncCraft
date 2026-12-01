@@ -47,7 +47,8 @@ pub fn builtins() -> Vec<PostProcessor> {
             job_start: "G54              ; Werkstück-Koordinatensystem 1\nG0 Z{home_z}     ; Eilgang zur Referenzhöhe".into(),
             job_end: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe\nM5               ; Spindel AUS".into(),
             on_tool_change: String::new(),
-            before_path: String::new(),
+            // G4 counts in seconds on GRBL; other controls differ, so only here
+            before_path: "G4 P3            ; Warten, bis die Spindel dreht".into(),
             after_path: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe".into(),
             builtin: true,
         },
