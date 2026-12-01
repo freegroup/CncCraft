@@ -179,6 +179,13 @@ pub trait ToolpathKind {
     fn cut(&self, out: &mut Out, cx: &CutContext) -> Option<String>;
 }
 
+/// One outline of a shape that has several with names (a plugin's shape).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Part {
+    pub shape: u64,
+    pub outline: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Toolpath {
     pub name: String,
@@ -193,6 +200,10 @@ pub struct Toolpath {
     #[serde(default)]
     pub cut_expr: Option<String>,
     pub shape_ids: Vec<u64>,
+    /// Of these shapes only the outlines listed are cut; of a shape with none listed, all of them.
+    /// Old files have none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<Part>,
     pub visible: bool,
     /// How steeply the cutter ramps into the material (degrees, 0 = straight down). Old files get
     /// the default.
@@ -253,7 +264,27 @@ impl Toolpath {
 
     pub fn compute(&mut self, job: &Job, shapes: &[Item]) {
         self.warning = None;
-        let contours: Vec<Contour> = shapes.iter().filter(|s| !s.hidden && self.shape_ids.contains(&s.id)).flat_map(|s| s.outlines()).collect();
+        let mut missing: Vec<&str> = vec![];
+        let mut contours: Vec<Contour> = vec![];
+        for s in shapes.iter().filter(|s| !s.hidden && self.shape_ids.contains(&s.id)) {
+            let mut parts = self.parts.iter().filter(|p| p.shape == s.id).peekable();
+            if parts.peek().is_none() {
+                contours.extend(s.outlines());
+                continue;
+            }
+            // only these, also when they are gone: never the whole shape instead
+            for p in parts {
+                let found = match &s.shape {
+                    shape_edit::Shape::Generated(g) => g.contours_of(&p.outline),
+                    _ => vec![],
+                };
+                if found.is_empty() {
+                    missing.push(&p.outline);
+                }
+                contours.extend(found);
+            }
+        }
+        let missing = (!missing.is_empty()).then(|| t!("Diese Umrisse gibt es nicht mehr: %{names}", names = missing.join(", ")));
         // A toolpath starts at its first cut and ends over its last one, lifted to safe_z. It never
         // visits home or 0/0: the way from home to the first toolpath, and from one toolpath to the
         // next, is the first move of the next one, at safe_z (the job's hooks put the machine at home
@@ -267,6 +298,7 @@ impl Toolpath {
                 self.warning = Some(w);
             }
         }
+        self.warning = missing.or(self.warning.take());
         out.retract();
         self.moves = out.moves;
         self.keep_above_cut_depth();
@@ -301,12 +333,12 @@ impl Toolpath {
 
     /// The same toolpath with other moves (for carving a part of it).
     pub fn with_moves(&self, moves: Vec<Move>) -> Toolpath {
-        Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: None, cut_expr: None, shape_ids: vec![], visible: self.visible, ramp_angle: self.ramp_angle, moves, warning: None }
+        Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: None, cut_expr: None, shape_ids: vec![], parts: vec![], visible: self.visible, ramp_angle: self.ramp_angle, moves, warning: None }
     }
 
     /// A clone without the computed moves (cheap to send to a background thread).
     pub fn without_moves(&self) -> Toolpath {
-        Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: self.start_expr.clone(), cut_expr: self.cut_expr.clone(), shape_ids: self.shape_ids.clone(), visible: self.visible, ramp_angle: self.ramp_angle, moves: vec![], warning: None }
+        Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: self.start_expr.clone(), cut_expr: self.cut_expr.clone(), shape_ids: self.shape_ids.clone(), parts: self.parts.clone(), visible: self.visible, ramp_angle: self.ramp_angle, moves: vec![], warning: None }
     }
 
     pub fn stats(&self) -> Stats {
@@ -791,7 +823,7 @@ pub fn default_toolpath(kind: &str, lib: &ToolLibrary, job: &Job, ids: Vec<u64>)
         "cutout" => t!("Ausschnitt").to_string(),
         _ => strategy.label(),
     };
-    Toolpath { name, strategy, tool, start_depth: 0.0, cut_depth: depth, start_expr: None, cut_expr: None, shape_ids: ids, visible: true, ramp_angle: RAMP_ANGLE, moves: vec![], warning: None }
+    Toolpath { name, strategy, tool, start_depth: 0.0, cut_depth: depth, start_expr: None, cut_expr: None, shape_ids: ids, parts: vec![], visible: true, ramp_angle: RAMP_ANGLE, moves: vec![], warning: None }
 }
 
 #[cfg(test)]

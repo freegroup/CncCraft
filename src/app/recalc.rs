@@ -30,7 +30,7 @@ pub(super) type BandArea = (Vec<[shape_edit::Pt; 3]>, Color32);
 /// while the worker ran never gets moves that are not its own. Name and visibility don't change
 /// the moves, so hiding a toolpath or renaming it costs no computation.
 pub(super) fn compute_key(tp: &Toolpath) -> String {
-    serde_json::to_string(&(&tp.strategy, &tp.tool, tp.start_depth, tp.cut_depth, &tp.shape_ids, tp.ramp_angle)).unwrap_or_default()
+    serde_json::to_string(&(&tp.strategy, &tp.tool, tp.start_depth, tp.cut_depth, &tp.shape_ids, &tp.parts, tp.ramp_angle)).unwrap_or_default()
 }
 
 /// A document-change event: everything the worker needs, owned, as the document stood at the end
@@ -159,11 +159,10 @@ impl App {
         }
         let job = self.doc.job.clone();
         let shapes = self.doc.shapes.clone();
-        for tp in &mut self.doc.toolpaths {
-            let orig = tp.shape_ids.clone();
-            tp.shape_ids = Self::toolpath_ids_with_children(&orig, &self.doc.patterns, &shapes);
-            tp.compute(&job, &shapes);
-            tp.shape_ids = orig;
+        for i in 0..self.doc.toolpaths.len() {
+            let mut copy = self.with_pattern_children(self.doc.toolpaths[i].without_moves());
+            copy.compute(&job, &shapes);
+            (self.doc.toolpaths[i].moves, self.doc.toolpaths[i].warning) = (copy.moves, copy.warning);
         }
     }
 

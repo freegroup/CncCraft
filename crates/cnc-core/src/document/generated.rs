@@ -323,6 +323,62 @@ mod tests {
     }
 
     #[test]
+    fn a_toolpath_cuts_just_the_outlines_chosen() {
+        use crate::toolpath::{default_toolpath, Part, Toolpath};
+        let mut doc = Document { plugins: cnc_plugins::builtin(), ..Document::default() };
+        doc.settle();
+        let id = doc.add_generated("sign", Values::new(), [100.0, 100.0]).unwrap();
+        let job = doc.job.clone();
+        let path = |kind: &str, names: &[&str]| {
+            let mut tp = default_toolpath(kind, &crate::tools::ToolLibrary::load(), &job, vec![id]);
+            tp.parts = names.iter().map(|n| Part { shape: id, outline: n.to_string() }).collect();
+            tp
+        };
+        let cut = |doc: &Document, tp: &Toolpath| {
+            let mut tp = doc.with_pattern_children(tp.clone());
+            tp.compute(&doc.job, &doc.shapes);
+            tp
+        };
+        // where it goes down into the material, each place once
+        let places = |tp: &Toolpath| {
+            let mut at: Vec<[i64; 2]> = tp.moves.iter().filter(|m| !m.rapid && m.to[2] < -0.01).map(|m| [m.to[0].round() as i64, m.to[1].round() as i64]).collect();
+            at.sort();
+            at.dedup();
+            at
+        };
+        let holes = path("drill", &["hole 1", "hole 2", "hole 3", "hole 4"]);
+        assert_eq!(places(&cut(&doc, &holes)), [[50, 80], [50, 120], [150, 80], [150, 120]], "the holes, and none in the middle of the plate");
+        assert_eq!(places(&cut(&doc, &path("drill", &["hole 2"]))), [[150, 80]]);
+        assert_eq!(places(&cut(&doc, &path("drill", &[]))).len(), 5, "without a choice the whole shape");
+        let around = cut(&doc, &path("cutout", &["plate"]));
+        let to_a_hole = |p: &[i64; 2]| (((p[0] - 100).abs() - 50) as f64).hypot(((p[1] - 100).abs() - 20) as f64);
+        assert!(places(&around).len() > 20 && places(&around).iter().all(|p| to_a_hole(p) > 9.0), "only round the plate");
+        // it keeps to the outlines when the values change
+        doc.set_generated_values(id, Values::from([("inset".to_string(), Value::Number(20.0))])).unwrap();
+        assert_eq!(places(&cut(&doc, &holes)), [[60, 90], [60, 110], [140, 90], [140, 110]]);
+        // a chosen outline that is gone is told, and nothing else is cut in its place
+        doc.set_generated_values(id, Values::from([("holes".to_string(), Value::Text("two".into()))])).unwrap();
+        let two = cut(&doc, &holes);
+        assert_eq!(places(&two), [[50, 100], [150, 100]]);
+        assert!(two.warning.as_deref().is_some_and(|w| w.contains("hole 3, hole 4")), "{:?}", two.warning);
+        let mut curves = doc.shapes.clone();
+        curves[0].shape = curves[0].shape.to_curves();
+        let mut lost = holes.clone();
+        lost.compute(&doc.job, &curves);
+        assert!(places(&lost).is_empty() && lost.warning.is_some(), "never the whole shape instead");
+        // a pattern's copies are cut at the same outlines
+        let group = doc.new_id();
+        doc.shapes[0].groups.push(group);
+        doc.patterns.push(Pattern { source: id, group, cols: "2".into(), rows: "1".into(), dist_x: "130".into(), dist_y: "0".into() });
+        doc.settle();
+        assert_eq!(places(&cut(&doc, &holes)), [[50, 100], [150, 100], [180, 100], [280, 100]]);
+        // saved with the toolpath; one without a choice is saved as before
+        let back: Toolpath = serde_json::from_str(&serde_json::to_string(&holes).unwrap()).unwrap();
+        assert_eq!(back.parts, holes.parts);
+        assert!(!serde_json::to_string(&path("drill", &[])).unwrap().contains("parts"));
+    }
+
+    #[test]
     fn no_constraint_turns_it_into_plain_curves() {
         let mut doc = doc();
         let id = doc.add_generated("plate", Values::new(), [50.0, 50.0]).unwrap();

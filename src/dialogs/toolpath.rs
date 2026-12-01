@@ -114,6 +114,10 @@ impl App {
                         ui.label(t!("Vektoren"));
                         ui.horizontal(|ui| {
                             ui.label(tp.shape_ids.len().to_string());
+                            if !tp.parts.is_empty() {
+                                let names: Vec<&str> = tp.parts.iter().map(|p| p.outline.as_str()).collect();
+                                ui.label(t!("(%{n} Umrisse)", n = names.len())).on_hover_text(names.join(", "));
+                            }
                             if ui.button(t!("Auswahl übernehmen (%{n})", n = sel_count)).clicked() {
                                 apply = true;
                             }
@@ -370,8 +374,10 @@ impl App {
             self.recompute_all();
         }
         if apply {
+            let parts = self.chosen_parts();
             if let Some(ed) = &mut self.editor {
                 ed.tp.shape_ids = self.edit.selection.clone();
+                ed.tp.parts = parts;
             }
         }
         if let Some(ed) = &self.editor {
@@ -385,6 +391,7 @@ impl App {
             let mut tp = ed.tp;
             if tp.shape_ids.is_empty() {
                 tp.shape_ids = self.edit.selection.clone();
+                tp.parts = self.chosen_parts();
             }
             self.compute_in_background(tp, ed.index, ui.ctx());
         }

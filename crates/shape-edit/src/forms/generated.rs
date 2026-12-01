@@ -1,5 +1,5 @@
 use super::{flip_point, rotate, scale_point, Compound, DimLine, Flip, Form, Path, Shape, Spline, SplineNode};
-use crate::geometry::{dist, Contour};
+use crate::geometry::{dist, dist_to_segment, point_in_ring, signed_area, Contour};
 use crate::{Pt, Value, Values};
 use serde::{Deserialize, Serialize};
 
@@ -61,6 +61,27 @@ impl Generated {
     /// Each outline as an ordinary shape: a path when all its corners are hard, else a spline.
     pub fn shapes(&self) -> Vec<Shape> {
         self.outlines.iter().map(|o| o.shape(&|p| self.place(p))).collect()
+    }
+
+    /// The outline called `name`, where it lies.
+    pub fn contours_of(&self, name: &str) -> Vec<Contour> {
+        self.outlines.iter().filter(|o| o.name == name).flat_map(|o| o.shape(&|p| self.place(p)).contours()).collect()
+    }
+
+    /// The outline a click at `p` means: the nearest line within `reach`, else the smallest closed
+    /// outline around it, unless that is the shape's outermost (its inside is the shape as a whole).
+    pub fn outline_at(&self, p: Pt, reach: f64) -> Option<&str> {
+        let all: Vec<(&str, Contour)> = self.outlines.iter().flat_map(|o| o.shape(&|p| self.place(p)).contours().into_iter().map(|c| (o.name.as_str(), c))).collect();
+        let away = |c: &Contour| c.segments().map(|(a, b)| dist_to_segment(p, a, b)).fold(f64::MAX, f64::min);
+        let near = all.iter().map(|(n, c)| (n, away(c))).filter(|(_, d)| *d <= reach).min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((name, _)) = near {
+            return Some(name);
+        }
+        let area = |c: &Contour| signed_area(&c.pts).abs();
+        let within = |c: &Contour, q: Pt| c.closed && point_in_ring(q, &c.pts);
+        let (name, inner) = all.iter().filter(|(_, c)| within(c, p)).min_by(|a, b| area(&a.1).total_cmp(&area(&b.1)))?;
+        // something lies around it: then it is not an outermost one
+        all.iter().any(|(_, c)| area(c) > area(inner) && within(c, inner.pts[0])).then_some(name)
     }
 
     /// The same as editable curves, no longer tied to the plugin.
@@ -232,6 +253,19 @@ mod tests {
         assert!(matches!(item.selection_style(), SelectionStyle::Driven));
         item.shape = item.shape.to_curves();
         assert!(matches!(item.selection_style(), SelectionStyle::Box));
+    }
+
+    #[test]
+    fn a_click_means_the_outline_under_it() {
+        let square = |name: &str, x: f64, r: f64, closed: bool| Outline { name: name.into(), closed, points: [[x - r, -r], [x + r, -r], [x + r, r], [x - r, r]].map(|pos| Vertex { pos, tension: 0.0, into: None, out: None }).to_vec() };
+        let g = Generated { outlines: vec![square("plate", 0.0, 50.0, true), square("left", -20.0, 5.0, true), square("right", 20.0, 5.0, true), square("core", 20.0, 2.0, true), square("line", 0.0, 30.0, false)], origin: [100.0, 100.0], ..l_shape() };
+        let at = |x: f64, y: f64| g.outline_at([100.0 + x, 100.0 + y], 1.0);
+        assert_eq!(at(49.5, 0.0), Some("plate"), "on its line");
+        assert_eq!((at(-20.0, 0.0), at(24.0, 4.0), at(20.0, 0.0)), (Some("left"), Some("right"), Some("core")), "inside it");
+        assert_eq!((at(0.0, -30.3), at(-31.5, 0.0)), (Some("line"), None), "an open one only on its line");
+        assert_eq!((at(0.0, 5.0), at(80.0, 0.0)), (None, None), "inside the outermost is the whole shape, outside is nothing");
+        let turned = Generated { rotation: 90.0, mirrored: true, ..g.clone() };
+        assert_eq!(turned.outline_at([100.0, 100.0 + 20.0], 1.0), Some("left"), "where it lies, not where it was drawn");
     }
 
     #[test]

@@ -298,7 +298,7 @@ impl App {
             return;
         }
         let (mut remove, mut edit) = (None, None);
-        let mut select_shapes: Option<Vec<u64>> = None;
+        let mut select_shapes: Option<(Vec<u64>, Vec<cnc_core::toolpath::Part>)> = None;
         let mut pick_row: Option<usize> = None;
         let mut rows: Vec<Rect> = Vec::new();
         let mut grips: Vec<Rect> = Vec::new();
@@ -376,7 +376,7 @@ impl App {
                         edit = Some(i);
                     } else if name.clicked() {
                         // one click shows what the path cuts, and makes it "the selected toolpath"
-                        select_shapes = Some(tp.shape_ids.clone());
+                        select_shapes = Some((tp.shape_ids.clone(), tp.parts.clone()));
                         pick_row = Some(i);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -462,7 +462,8 @@ impl App {
         if pick_row.is_some() {
             self.tp_selected = pick_row;
         }
-        if let Some(ids) = select_shapes {
+        if let Some((ids, parts)) = select_shapes {
+            self.parts = parts;
             self.edit.selection = ids;
             self.edit.retain_existing(&self.doc.shapes);
         }
@@ -482,6 +483,7 @@ impl App {
                 Strategy::Profile { .. } => "profile",
             };
             self.edit.selection = tp.shape_ids.clone();
+            self.parts = tp.parts.clone();
             self.editor = Some(Editor::new(tp, Some(i), kind));
         }
     }

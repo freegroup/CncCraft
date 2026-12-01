@@ -64,6 +64,12 @@ impl Document {
     /// A copy of `tp` whose `shape_ids` also list the pattern children of each source it cuts, so
     /// one toolpath covers the whole grid when its moves are worked out.
     pub fn with_pattern_children(&self, mut tp: Toolpath) -> Toolpath {
+        // a copy of a pattern is cut at the same outlines as its source
+        let copied = tp.parts.iter().flat_map(|p| {
+            let ids = Self::toolpath_ids_with_children(&[p.shape], &self.patterns, &self.shapes);
+            ids.into_iter().skip(1).map(|shape| crate::toolpath::Part { shape, outline: p.outline.clone() })
+        });
+        tp.parts = tp.parts.iter().cloned().chain(copied).collect();
         tp.shape_ids = Self::toolpath_ids_with_children(&tp.shape_ids, &self.patterns, &self.shapes);
         tp
     }

@@ -4,6 +4,7 @@
 mod agent;
 mod agent_script;
 mod array;
+mod outlines;
 mod plugins;
 mod recalc;
 mod cursor;
@@ -376,6 +377,8 @@ pub struct App {
     /// The plugin [`DrawTool::Plugin`] places, by its key; and its fields in the properties panel.
     plugin_tool: String,
     plugin_fields: Option<plugins::PluginFields>,
+    /// The outlines chosen of plugin shapes (see `outlines`).
+    parts: Vec<cnc_core::toolpath::Part>,
     editor: Option<Editor>,
     /// The recalculation service: toolpath moves and 2D bands, worked out on one background thread
     /// whenever the document changes (see `recalc`).
@@ -706,6 +709,7 @@ impl App {
             doc: Document { plugins: cnc_plugins::builtin(), ..Document::default() },
             plugin_tool: String::new(),
             plugin_fields: None,
+            parts: vec![],
             editor: None,
             recalc: recalc::Recalc::default(),
             lib: cc.storage.and_then(|s| s.get_string("cnccraft_tools")).map_or_else(ToolLibrary::load, |json| ToolLibrary::load_from(&json)),
@@ -1481,6 +1485,7 @@ impl App {
             self.text_fit_section(ui, id);
         }
         self.plugin_section(ui, id);
+        self.outline_list(ui, id);
     }
 
     fn open_editor(&mut self, kind: &'static str) {
@@ -1493,7 +1498,8 @@ impl App {
                 ids.push(bind);
             }
         }
-        let tp = default_toolpath(kind, &self.lib, &self.doc.job, ids);
+        let mut tp = default_toolpath(kind, &self.lib, &self.doc.job, ids);
+        tp.parts = self.chosen_parts();
         self.editor = Some(Editor::new(tp, None, kind));
         if self.edit.selection.is_empty() {
             self.status = "Tipp: zuerst Vektoren auswählen, dann den Werkzeugweg berechnen".into();
@@ -1702,6 +1708,8 @@ impl App {
                 }
             }
         }
+
+        self.draw_chosen_parts(&painter);
 
         // the selection, as the selected shape's class shows it: a box with eight handles, a ring
         // with four, or an open vector's own nodes and segments
@@ -2084,8 +2092,10 @@ impl App {
                     }
                 } else if resp.clicked() || resp.double_clicked() {
                     if let Some(p) = mouse {
+                        let before = self.edit.selection.clone();
                         self.edit.press(&self.doc.shapes, p, view, tool, additive);
                         self.edit.release(&self.doc.shapes);
+                        self.click_outline(p, view.tolerance, additive, &before);
                         // a click on a ghost child (frozen, so the editor ignored it) selects the
                         // pattern through its source
                         if self.edit.selection.is_empty() {

@@ -437,6 +437,7 @@ mod tests {
             start_expr: None,
             cut_expr: None,
             shape_ids: vec![],
+            parts: vec![],
             visible: true,
             ramp_angle: 0.0,
             moves: vec![

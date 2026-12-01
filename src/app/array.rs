@@ -218,11 +218,6 @@ impl App {
         self.doc.shapes_without_pattern_children()
     }
 
-    /// See [`cnc_core::document::Document::toolpath_ids_with_children`].
-    pub(super) fn toolpath_ids_with_children(ids: &[u64], patterns: &[Pattern], shapes: &[Item]) -> Vec<u64> {
-        Document::toolpath_ids_with_children(ids, patterns, shapes)
-    }
-
     /// See [`cnc_core::document::Document::sync_patterns`].
     pub(super) fn sync_patterns(&mut self) -> bool {
         self.doc.sync_patterns()
@@ -241,6 +236,8 @@ impl App {
             for tp in &source_tps {
                 let mut copy = tp.clone();
                 copy.shape_ids = vec![*child];
+                copy.parts.retain(|p| p.shape == pattern.source);
+                copy.parts.iter_mut().for_each(|p| p.shape = *child);
                 copy.moves.clear();
                 self.doc.toolpaths.push(copy);
             }

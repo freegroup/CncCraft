@@ -73,7 +73,8 @@ impl App {
             if ids.is_empty() {
                 continue;
             }
-            let copy = Toolpath { shape_ids: ids, name: t!("%{name} (Kopie)", name = tp.name), ..tp.clone() };
+            let parts = tp.parts.iter().filter_map(|p| Some(cnc_core::toolpath::Part { shape: new(p.shape)?, outline: p.outline.clone() })).collect();
+            let copy = Toolpath { shape_ids: ids, parts, name: t!("%{name} (Kopie)", name = tp.name), ..tp.clone() };
             self.doc.toolpaths.push(copy);
         }
         if self.doc.toolpaths.len() != before {
