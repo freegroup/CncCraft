@@ -221,6 +221,7 @@
  "Ecke zu spitz für diesen Fräser": "Corner too sharp for this tool",
  "Bohren braucht geschlossene Formen": "Drilling needs closed shapes",
  "%{name}: wird nicht exportiert (kein Schnitt)": "%{name}: not exported (nothing to cut)",
+ "Berechnung fehlgeschlagen": "Computation failed",
  "Keine Vektoren gewählt": "No vectors selected",
  "Ausschnitt": "Cutout",
  "Bohren": "Drilling",

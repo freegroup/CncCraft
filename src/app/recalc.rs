@@ -117,10 +117,18 @@ fn worker(events: mpsc::Receiver<Snapshot>, answers: mpsc::Sender<Outcome>, ctx:
         let mut paths = HashMap::new();
         for (mut tp, key, colour) in snap.toolpaths {
             let t = std::time::Instant::now();
-            tp.compute(&snap.job, &snap.shapes);
+            // a computation that fails must not take the worker along: nobody would ever answer again
+            let computed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                tp.compute(&snap.job, &snap.shapes);
+                toolpath_band_area(&tp, colour)
+            }));
+            let band = computed.unwrap_or_else(|_| {
+                tp.moves.clear();
+                tp.warning = Some(t!("Berechnung fehlgeschlagen"));
+                None
+            });
             let moves_ms = t.elapsed().as_secs_f64() * 1000.0;
-            let band = toolpath_band_area(&tp, colour);
-            trace_compute(|| format!("  {:?}: {} moves in {moves_ms:.1} ms, band in {:.1} ms", tp.name, tp.moves.len(), t.elapsed().as_secs_f64() * 1000.0 - moves_ms));
+            trace_compute(|| format!("  {:?}: {} moves and band in {moves_ms:.1} ms", tp.name, tp.moves.len()));
             paths.insert(key, (tp.moves, tp.warning, band));
         }
         trace_compute(|| format!("recalc #{} done in {:.1} ms", snap.seq, started.elapsed().as_secs_f64() * 1000.0));
