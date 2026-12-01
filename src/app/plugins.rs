@@ -58,6 +58,30 @@ impl App {
         self.tool = DrawTool::Select;
     }
 
+    /// Free the selected plugin shapes from their plugins: ordinary shapes from now on.
+    pub(super) fn unlink_plugin_shapes(&mut self) {
+        let (before, toolpaths) = (self.snapshot(), self.doc.toolpaths.clone());
+        let mut chosen = vec![];
+        let mut refused = None;
+        for id in self.edit.selection.clone() {
+            match self.doc.unlink_generated(id) {
+                Ok(ids) => chosen.extend(ids),
+                Err(why) => (chosen.push(id), refused = Some(why)).1,
+            }
+        }
+        self.edit.selection = chosen;
+        self.parts.clear();
+        self.plugin_fields = None;
+        if self.doc.shapes != before.0 {
+            // the toolpaths now cut other shapes: undo sets them back with the shapes
+            let mut cmd = crate::commandstack::SnapshotCommand::new("edit", before.0, before.1, before.2, self.doc.cons.clone()).with_toolpaths(toolpaths, self.doc.toolpaths.clone());
+            cmd.capture_after(&self.doc.shapes, &self.doc.layers, &self.doc.patterns, &self.doc.cons);
+            self.undo.push_executed(Box::new(cmd));
+            self.recompute_all();
+        }
+        self.status = refused.unwrap_or_else(|| t!("Vom Plugin gelöst – jetzt normale Formen"));
+    }
+
     /// The plugins' buttons in the tool column; returns the one clicked.
     pub(super) fn plugin_buttons(&mut self, ui: &mut egui::Ui, per_row: usize) -> Option<String> {
         if !self.doc.layers.active_can_place_vectors() {
@@ -95,6 +119,7 @@ impl App {
         let Some(plugin) = self.doc.plugins.get(&key).cloned() else {
             ui.add_space(4.0);
             ui.label(egui::RichText::new(t!("Das Plugin „%{name}“ ist nicht da. Die Form bleibt, wie sie ist.", name = key)).color(muted()));
+            self.unlink_button(ui);
             return;
         };
         if self.plugin_fields.as_ref().is_none_or(|f| f.id != id || f.values != values) {
@@ -108,6 +133,7 @@ impl App {
             if ui.small_button(t!("Plugin bearbeiten")).clicked() {
                 self.open_plugins(Some(&key));
             }
+            self.unlink_button(ui);
         });
         if let Some((f, name)) = fields.input.click(ui.ctx()) {
             if let Some(text) = plugin.params.get(f).and_then(|p| fields.texts.get_mut(&p.id)) {
@@ -146,6 +172,13 @@ impl App {
             ui.label(egui::RichText::new(format!("⚠ {message}")).color(crate::theme::error()));
         }
         self.plugin_fields = Some(fields);
+    }
+
+    fn unlink_button(&mut self, ui: &mut egui::Ui) {
+        let tip = t!("Macht daraus normale Formen, die sich wie jede andere bearbeiten lassen. Das Plugin zeichnet sie danach nicht mehr.");
+        if ui.small_button(t!("Vom Plugin lösen")).on_hover_text(tip).clicked() {
+            self.unlink_plugin_shapes();
+        }
     }
 
     /// One field; returns its new value once it is taken (Enter, or the field is left).

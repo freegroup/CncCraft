@@ -1368,6 +1368,13 @@ impl App {
     }
 
     fn to_curves(&mut self) {
+        // a plugin's shape becomes its outlines, each a shape of its own
+        if self.doc.shapes.iter().any(|s| self.edit.selection.contains(&s.id) && matches!(s.shape, Shape::Generated(_))) {
+            self.unlink_plugin_shapes();
+        }
+        if self.doc.shapes.iter().all(|s| !self.edit.selection.contains(&s.id) || s.shape.to_curves() == s.shape) {
+            return;
+        }
         self.map_selected(Shape::to_curves);
         self.drop_bindings_of_selection();
     }

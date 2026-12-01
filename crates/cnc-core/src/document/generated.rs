@@ -89,6 +89,62 @@ impl Document {
         changed
     }
 
+    /// Free the shape `id` from its plugin: each outline becomes an ordinary shape (a path, or a
+    /// spline where it has rounded corners), the first keeping the id, the others in a group with it.
+    /// Toolpaths go on cutting the same outlines. Returns the shapes now there, or why it can't be
+    /// done: what is tied to a shape of several outlines would not know which of them it means.
+    pub fn unlink_generated(&mut self, id: u64) -> Result<Vec<u64>, String> {
+        let Some(g) = self.generated(id).cloned() else { return Ok(vec![id]) };
+        let mut shapes = g.shapes().into_iter();
+        let Some(first) = shapes.next() else { return Ok(vec![id]) };
+        let rest: Vec<Shape> = shapes.collect();
+        if !rest.is_empty() && self.tied(id) {
+            return Err(t!("Die Form hat mehrere Umrisse und hängt an einem Muster, einem Versatz oder einer Bemaßung – das erst lösen"));
+        }
+        let at = self.shapes.iter().position(|s| s.id == id).expect("the shape is there");
+        self.shapes[at].shape = first;
+        let mut ids = vec![id];
+        for (k, shape) in rest.into_iter().enumerate() {
+            let new = self.new_id();
+            // right after it: then the toolpaths take the outlines in the same order as before
+            self.shapes.insert(at + 1 + k, Item { id: new, shape, ..self.shapes[at].clone() });
+            ids.push(new);
+        }
+        if ids.len() > 1 {
+            let group = self.new_id();
+            for s in self.shapes.iter_mut().filter(|s| ids.contains(&s.id)) {
+                s.groups.insert(0, group);
+            }
+        }
+        for tp in self.toolpaths.iter_mut().filter(|tp| tp.shape_ids.contains(&id)) {
+            let chosen: Vec<&str> = tp.parts.iter().filter(|p| p.shape == id).map(|p| p.outline.as_str()).collect();
+            let now: Vec<u64> = ids.iter().zip(&g.outlines).filter(|(_, o)| chosen.is_empty() || chosen.contains(&o.name.as_str())).map(|(i, _)| *i).collect();
+            let i = tp.shape_ids.iter().position(|s| *s == id).expect("it is there");
+            tp.shape_ids.splice(i..=i, now);
+            tp.parts.retain(|p| p.shape != id);
+        }
+        for group in self.patterns.iter().filter(|p| p.source == id).map(|p| p.group).collect::<Vec<_>>() {
+            self.regenerate_pattern(group);
+        }
+        self.plugin_problems.remove(&id);
+        Ok(ids)
+    }
+
+    /// Whether something else holds on to shape `id`: a pattern, an offset or a relation.
+    fn tied(&self, id: u64) -> bool {
+        use shape_edit::Constrains;
+        let c = &self.cons;
+        let lists: [Vec<Vec<u64>>; 6] = [
+            c.distances.iter().map(Constrains::shapes).collect(),
+            c.aligns.iter().map(Constrains::shapes).collect(),
+            c.on_lines.iter().map(Constrains::shapes).collect(),
+            c.tangents.iter().map(Constrains::shapes).collect(),
+            c.text_fits.iter().map(Constrains::shapes).collect(),
+            c.offsets.iter().map(Constrains::shapes).collect(),
+        ];
+        lists.iter().flatten().any(|ids| ids.contains(&id)) || self.patterns.iter().any(|p| p.source == id) || self.pattern_of_child(id).is_some()
+    }
+
     /// The shape `id`, when a plugin draws it.
     pub fn generated(&self, id: u64) -> Option<&Generated> {
         self.shapes.iter().find(|s| s.id == id).and_then(|s| match &s.shape {
@@ -325,6 +381,62 @@ mod tests {
             tp.compute(&doc.job, &doc.shapes);
             assert!(tp.moves.iter().any(|m| !m.rapid), "{kind}: {:?}", tp.warning);
         }
+    }
+
+    #[test]
+    fn freed_from_its_plugin_it_is_cut_just_the_same() {
+        use crate::toolpath::{default_toolpath, Part};
+        let mut doc = Document { plugins: sign(), ..Document::default() };
+        doc.settle();
+        let other = doc.new_id();
+        doc.shapes.push(Item::new(other, shape_edit::Circle::new([10.0, 10.0], 3.0)));
+        let id = doc.add_generated("sign", Values::new(), [100.0, 100.0]).unwrap();
+        doc.shapes.rotate_right(1); // it lies before the other shape: the copies go between them
+        let outer = doc.new_id();
+        doc.shapes[0].groups = vec![outer];
+        let lib = crate::tools::ToolLibrary::load();
+        let mut holes = default_toolpath("drill", &lib, &doc.job, vec![id, other]);
+        holes.parts = ["hole 2", "hole 4"].iter().map(|n| Part { shape: id, outline: n.to_string() }).collect();
+        doc.toolpaths = vec![holes, default_toolpath("pocket", &lib, &doc.job, vec![id]), default_toolpath("cutout", &lib, &doc.job, vec![other, id])];
+        let moves = |doc: &Document| {
+            doc.toolpaths.iter().map(|tp| {
+                let mut tp = tp.clone();
+                tp.compute(&doc.job, &doc.shapes);
+                assert!(!tp.moves.is_empty(), "{:?}", tp.warning);
+                (tp.warning.clone(), tp.moves.iter().map(|m| (m.to.map(|v| (v * 1e6).round() as i64), m.rapid)).collect::<Vec<_>>())
+            }).collect::<Vec<_>>()
+        };
+        let before = moves(&doc);
+        let ids = doc.unlink_generated(id).unwrap();
+        assert_eq!(ids.len(), 5, "the plate and its four holes");
+        assert_eq!(ids[0], id);
+        assert!(doc.shapes.iter().all(|s| !matches!(s.shape, Shape::Generated(_))));
+        assert!(matches!(doc.shapes[0].shape, Shape::Spline(_)), "the rounded corners stay curves");
+        let freed: Vec<&Item> = doc.shapes.iter().filter(|s| ids.contains(&s.id)).collect();
+        assert!(freed.iter().all(|s| s.groups.len() == 2 && s.groups[1] == outer && s.groups[0] == freed[0].groups[0]), "a group of their own, inside the one it was in");
+        assert_eq!(doc.toolpaths[0].shape_ids, [ids[2], ids[4], other], "just the holes chosen");
+        assert!(doc.toolpaths.iter().all(|tp| tp.parts.is_empty()));
+        assert_eq!(moves(&doc), before, "the same G-code");
+        assert_eq!(doc.unlink_generated(id), Ok(vec![id]), "once is enough");
+    }
+
+    #[test]
+    fn a_shape_of_one_outline_keeps_everything_one_of_several_tied_is_left() {
+        let mut doc = doc();
+        let id = doc.add_generated("plate", Values::from([("hole".to_string(), Value::Bool(false))]), [0.0, 0.0]).unwrap();
+        let group = doc.new_id();
+        doc.shapes[0].groups.push(group);
+        doc.patterns.push(Pattern { source: id, group, cols: "2".into(), rows: "1".into(), dist_x: "50".into(), dist_y: "0".into() });
+        doc.settle();
+        assert_eq!(doc.shapes.len(), 2);
+        assert_eq!(doc.unlink_generated(id), Ok(vec![id]));
+        assert!(doc.shapes.iter().all(|s| matches!(s.shape, Shape::Path(_))), "the copy follows");
+        let mut doc = self::doc();
+        let id = doc.add_generated("plate", Values::new(), [0.0, 0.0]).unwrap();
+        doc.cons.offsets.push(shape_edit::Offset { source: id, ghost: 99, dist: 2.0, expr: String::new() });
+        let before = doc.shapes.clone();
+        assert!(doc.unlink_generated(id).is_err());
+        assert!(doc.shapes == before);
     }
 
     #[test]

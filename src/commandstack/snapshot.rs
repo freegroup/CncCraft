@@ -17,6 +17,8 @@ pub struct SnapshotCommand {
     // comes back on undo.
     before_cons: Constraints,
     after_cons: Option<Constraints>,
+    /// The toolpaths before and after, for an edit that changes which shapes they cut.
+    toolpaths: Option<(Vec<Toolpath>, Vec<Toolpath>)>,
 }
 
 impl SnapshotCommand {
@@ -27,7 +29,14 @@ impl SnapshotCommand {
             after: None,
             before_cons,
             after_cons: None,
+            toolpaths: None,
         }
+    }
+
+    /// The edit changed the toolpaths too: undo and redo set them back.
+    pub fn with_toolpaths(mut self, before: Vec<Toolpath>, after: Vec<Toolpath>) -> Self {
+        self.toolpaths = Some((before, after));
+        self
     }
 
     pub fn capture_after(&mut self, shapes: &[Item], layers: &Layers, patterns: &[Pattern], cons: &Constraints) {
@@ -37,7 +46,10 @@ impl SnapshotCommand {
 }
 
 impl Command for SnapshotCommand {
-    fn execute(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, _toolpaths: &mut Vec<Toolpath>, _guides: &mut Vec<Guide>, patterns: &mut Vec<Pattern>, cons: &mut Constraints) {
+    fn execute(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, _guides: &mut Vec<Guide>, patterns: &mut Vec<Pattern>, cons: &mut Constraints) {
+        if let Some((_, after)) = &self.toolpaths {
+            *toolpaths = after.clone();
+        }
         if let Some((s, l, p)) = &self.after {
             *shapes = s.clone();
             *layers = l.clone();
@@ -48,7 +60,10 @@ impl Command for SnapshotCommand {
         }
     }
 
-    fn undo(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, _toolpaths: &mut Vec<Toolpath>, _guides: &mut Vec<Guide>, patterns: &mut Vec<Pattern>, cons: &mut Constraints) {
+    fn undo(&mut self, shapes: &mut Vec<Item>, layers: &mut Layers, toolpaths: &mut Vec<Toolpath>, _guides: &mut Vec<Guide>, patterns: &mut Vec<Pattern>, cons: &mut Constraints) {
+        if let Some((before, _)) = &self.toolpaths {
+            *toolpaths = before.clone();
+        }
         if self.after.is_none() {
             self.after = Some((shapes.clone(), layers.clone(), patterns.clone()));
             self.after_cons = Some(cons.clone());
@@ -63,5 +78,29 @@ impl Command for SnapshotCommand {
 
     fn description(&self) -> &str {
         self.description
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use shape_edit::Circle;
+
+    #[test]
+    fn toolpaths_go_back_and_forth_only_when_they_are_with_it() {
+        let job = crate::toolpath::Job::default();
+        let tp = |id| crate::toolpath::default_toolpath("drill", &crate::tools::ToolLibrary::load(), &job, vec![id]);
+        let shapes = vec![Item::new(1, Circle::new([0.0, 0.0], 1.0))];
+        let (mut s, mut l, mut g, mut p, mut c) = (shapes.clone(), Layers::default(), vec![], vec![], Constraints::default());
+        let mut tps = vec![tp(2)];
+        let mut cmd = SnapshotCommand::new("edit", shapes.clone(), l.clone(), vec![], c.clone()).with_toolpaths(vec![tp(1)], tps.clone());
+        cmd.capture_after(&s, &l, &p, &c);
+        cmd.undo(&mut s, &mut l, &mut tps, &mut g, &mut p, &mut c);
+        assert_eq!(tps[0].shape_ids, [1]);
+        cmd.execute(&mut s, &mut l, &mut tps, &mut g, &mut p, &mut c);
+        assert_eq!(tps[0].shape_ids, [2]);
+        let mut plain = SnapshotCommand::new("edit", shapes, l.clone(), vec![], c.clone());
+        plain.undo(&mut s, &mut l, &mut tps, &mut g, &mut p, &mut c);
+        assert_eq!(tps[0].shape_ids, [2], "a plain edit leaves them");
     }
 }
