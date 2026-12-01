@@ -14,7 +14,7 @@
 use crate::geometry::dist;
 use crate::region::Region;
 use crate::Pt;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// A corner of the outline sharper than this (inner angle, degrees) gets a centre line running
 /// into it, so a V-bit carves the corner out sharp; flatter ones are only the edge's sampling.
@@ -105,7 +105,9 @@ impl Graph {
             })
             .collect();
         let key = |a: usize, b: usize| (a.min(b), a.max(b));
-        let mut uses: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
+        // in a fixed order: the links are read from it, and a hash map's order differs from run to run,
+        // which gave the same letters other toolpaths every time
+        let mut uses: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
         for (ti, t) in tris.iter().enumerate() {
             for k in 0..3 {
                 uses.entry(key(t[k], t[(k + 1) % 3])).or_default().push(ti);
@@ -262,6 +264,16 @@ mod tests {
 
     fn region(shape: Shape) -> Region {
         Region::of(&shape)
+    }
+
+    #[test]
+    fn the_same_region_always_gives_the_same_lines() {
+        let region = Region::of(&crate::Text::new([100.0, 50.0], "Craft 8", 40.0).into());
+        let lines = || centre_lines(&region, 0.25).into_iter().map(|l| (l.pts, l.reach, l.closed)).collect::<Vec<_>>();
+        let first = lines();
+        for _ in 0..5 {
+            assert!(lines() == first);
+        }
     }
 
     #[test]
