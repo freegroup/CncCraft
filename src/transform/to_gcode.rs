@@ -258,10 +258,15 @@ fn beyond_material(paths: &[&Toolpath], material: &crate::materials::Material) -
         if material.feed_exceeded(tp.tool.plunge).is_some() {
             what.push(t!("Eintauchen %{v} mm/min", v = format!("{:.0}", tp.tool.plunge)));
         }
+        // a V-carve (along the line or filling an area) goes to its depth in one pass
+        let depth = match tp.strategy {
+            crate::toolpath::Strategy::VCarve { .. } => -tp.moves.iter().map(|m| m.to[2]).fold(0.0, f64::min) - tp.start_depth,
+            _ => tp.tool.stepdown,
+        };
         // a drill's depth per stroke is not a cut along the material
         if tp.tool.kind != crate::tools::ToolKind::Drill {
-            if let Some(max) = material.depth_exceeded(tp.tool.stepdown, tp.tool.diameter) {
-                what.push(t!("Zustellung %{v} mm (höchstens %{max} mm)", v = format!("{:.1}", tp.tool.stepdown), max = format!("{:.1}", max)));
+            if let Some(max) = material.depth_exceeded(depth, tp.tool.diameter) {
+                what.push(t!("Zustellung %{v} mm (höchstens %{max} mm)", v = format!("{:.1}", depth), max = format!("{:.1}", max)));
             }
         }
         if !what.is_empty() {
@@ -619,6 +624,20 @@ mod tests {
         slow.tool.stepdown = 1.0;
         let text = write_with_meta(&job(), &[&slow], &builtins()[0], &meta);
         assert!(!text.contains("ACHTUNG"), "slower and shallower than allowed is never warned about");
+    }
+
+    #[test]
+    fn a_v_carve_is_judged_by_the_depth_it_really_cuts() {
+        let alu = crate::materials::MaterialLibrary::load().get("Aluminium").unwrap().clone();
+        for mode in [toolpath::VCarveMode::Fill, toolpath::VCarveMode::OnLine] {
+            let mut tp = simple_toolpath();
+            tp.strategy = Strategy::VCarve { max_depth: 0.0, mode };
+            tp.tool.stepdown = 0.1; // a V-carve does not use it
+            let warned = |tp: &Toolpath| beyond_material(&[tp], &alu).iter().any(|w| w.contains("2.0 mm"));
+            assert!(warned(&tp), "2 mm deep in one pass");
+            tp.moves.iter_mut().for_each(|m| m.to[2] = m.to[2].max(-0.1));
+            assert!(!warned(&tp), "0.1 mm is fine");
+        }
     }
 
     #[test]
