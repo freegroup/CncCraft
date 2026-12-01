@@ -470,12 +470,6 @@ mod tests {
         let mut tp = default_toolpath("cutout", &lib, &job, vec![1]);
         tp.compute(&job, &[Item::new(1, ghost)]);
         assert!(tp.moves.len() > 100);
-        // write the real cutting run so a buffer experiment can read it
-        let mut run: Vec<[f64;2]>=vec![];
-        for w in tp.moves.windows(2){ if w[1].rapid { continue;} if run.is_empty(){run.push([w[0].to[0],w[0].to[1]]);} run.push([w[1].to[0],w[1].to[1]]); }
-        let dump: String = run.iter().map(|p| format!("{} {}", p[0], p[1])).collect::<Vec<_>>().join("\n");
-        std::fs::write("/tmp/cutrun.txt", dump).unwrap();
-        eprintln!("DUMPED {} pts; bbox {:?}", run.len(), run.iter().fold(([f64::MAX;2],[f64::MIN;2]), |(lo,hi),p| ([lo[0].min(p[0]),lo[1].min(p[1])],[hi[0].max(p[0]),hi[1].max(p[1])])));
         let t = std::time::Instant::now();
         let band = toolpath_band_area(&tp, Color32::YELLOW);
         assert!(band.is_some_and(|b| !b.0.is_empty()));
