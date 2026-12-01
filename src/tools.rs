@@ -181,7 +181,7 @@ impl ToolLibrary {
             }
         }
         best.cloned().unwrap_or(Tool {
-            name: format!("{} ({dia} mm)", kind.group()),
+            name: format!("{} ({dia} mm)", kind.german_group()),
             kind,
             diameter: dia,
             angle: angle.unwrap_or(90.0),
@@ -201,7 +201,7 @@ impl ToolLibrary {
             ToolKind::Drill => 3.0,
         };
         Tool {
-            name: format!("{} ({dia} mm)", kind.group()),
+            name: format!("{} ({dia} mm)", kind.german_group()),
             kind,
             diameter: dia,
             angle: if kind == ToolKind::VBit { 90.0 } else if kind == ToolKind::Drill { 118.0 } else { 0.0 },
@@ -232,6 +232,14 @@ fn within_limits(tool: &Tool, material: &Material) -> Tool {
 mod tests {
     use super::*;
     use crate::materials::MaterialLibrary;
+
+    #[test]
+    fn a_made_up_tool_has_the_same_name_in_every_language() {
+        // the name tells tools apart, so it is stored in German and translated when shown
+        let lib = ToolLibrary { entries: vec![] };
+        assert_eq!(lib.pick("Softwood", ToolKind::EndMill, 3.0, None).name, "Schaftfräser (3 mm)");
+        assert_eq!(ToolLibrary::default_tool(ToolKind::VBit).name, "V-Fräser (6 mm)");
+    }
 
     #[test]
     fn the_originals_own_tools_never_trip_their_materials_warnings() {
