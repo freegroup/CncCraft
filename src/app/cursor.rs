@@ -54,6 +54,7 @@ impl App {
             DrawTool::Arc => Some(Badge::Circle),
             DrawTool::Ellipse => Some(Badge::Ellipse),
             DrawTool::Polygon => Some(Badge::Polygon),
+            DrawTool::Plugin => Some(Badge::Rect),
             DrawTool::Text => Some(Badge::Text),
             DrawTool::Trim => Some(Badge::Trim),
             DrawTool::Erase => Some(Badge::Erase),

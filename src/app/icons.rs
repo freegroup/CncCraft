@@ -297,7 +297,16 @@ fn icon_button_bare(ui: &mut egui::Ui, icon: Icon, selected: bool) -> Response {
     icon_button_sized(ui, icon, selected, BUTTON)
 }
 
+/// The button of a plugin, with the icon it draws itself.
+pub(super) fn plugin_button(ui: &mut egui::Ui, icon: &[cnc_plugins::icon::Stroke], selected: bool) -> Response {
+    button(ui, selected, BUTTON, |pen| pen.strokes(icon))
+}
+
 pub(super) fn icon_button_sized(ui: &mut egui::Ui, icon: Icon, selected: bool, size: f32) -> Response {
+    button(ui, selected, size, |pen| pen.draw(icon))
+}
+
+fn button(ui: &mut egui::Ui, selected: bool, size: f32, draw: impl FnOnce(&Pen)) -> Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
     let enabled = ui.is_enabled();
     let hovered = resp.hovered() && enabled;
@@ -314,7 +323,7 @@ pub(super) fn icon_button_sized(ui: &mut egui::Ui, icon: Icon, selected: bool, s
         ui.painter().rect_filled(rect, 6.0, bg);
     }
     let scale = size / BUTTON;
-    Pen { p: ui.painter(), c: rect.center(), k: Colours::normal(), scale }.draw(icon);
+    draw(&Pen { p: ui.painter(), c: rect.center(), k: Colours::normal(), scale });
     resp
 }
 
@@ -480,6 +489,22 @@ impl Pen<'_> {
             self.p.line_segment([self.at(b.0, b.1), self.at(end.0, end.1)], edge);
         }
         self.p.add(Shape::line(arc.iter().map(|(x, y)| self.at(*x, *y)).collect(), red));
+    }
+
+    /// What a plugin drew as its icon.
+    pub(super) fn strokes(&self, icon: &[cnc_plugins::icon::Stroke]) {
+        use cnc_plugins::icon::Kind;
+        for s in icon {
+            let pts: Vec<Pos2> = s.points.iter().map(|p| self.at(p[0], p[1])).collect();
+            match s.kind {
+                Kind::Solid => self.solid(pts),
+                Kind::Hollow => self.hollow(pts),
+                Kind::Outline => self.outline(pts),
+                Kind::Line => drop(self.p.add(Shape::line(pts, self.stroke()))),
+                Kind::Dashed => self.dashed(&pts),
+                Kind::Node => s.points.iter().for_each(|p| self.node(p[0], p[1])),
+            }
+        }
     }
 
     pub(super) fn draw(&self, icon: Icon) {

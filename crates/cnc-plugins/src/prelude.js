@@ -49,9 +49,44 @@ globalThis.__draw = (values) => {
   return JSON.stringify(outlines);
 };
 
+// The pen an icon is drawn with: the same as the program's own icons, on a grid of 24 points.
+globalThis.__icon = () => {
+  const strokes = [];
+  const draw = kind => points => strokes.push({
+    kind,
+    points: points.map(([x, y]) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) throw new TypeError(`icon: a point is not a number (${x}, ${y})`);
+      return [x, y];
+    }),
+  });
+  const round = (n, point) => Array.from({ length: n }, (_, i) => point((i / n) * 2 * Math.PI));
+  const solid = draw("solid");
+  const pen = Object.freeze({
+    solid,
+    hollow: draw("hollow"),
+    outline: draw("outline"),
+    line: draw("line"),
+    dashed: draw("dashed"),
+    node: (x, y) => draw("node")([[x, y]]),
+    dot: (x, y) => solid(pen.disc(x, y, 2.3)),
+    disc: (x, y, r) => round(32, a => [x + r * Math.cos(a), y + r * Math.sin(a)]),
+    ellipse: (x, y, rx, ry) => round(40, a => [x + rx * Math.cos(a), y + ry * Math.sin(a)]),
+    polygon: (n, r, x = 0, y = 0) => round(n, a => [x + r * Math.sin(a), y - r * Math.cos(a)]),
+    rrect: (x, y, w, h, r) => {
+      const [hw, hh] = [w / 2 - r, h / 2 - r];
+      return [[hw, -hh, -0.5], [hw, hh, 0], [-hw, hh, 0.5], [-hw, -hh, 1]].flatMap(([cx, cy, from]) =>
+        Array.from({ length: 6 }, (_, i) => (from + i / 10) * Math.PI).map(a => [x + cx + r * Math.cos(a), y + cy + r * Math.sin(a)]));
+    },
+  });
+  if (typeof __plugin.icon === "function") __plugin.icon(pen);
+  // without an icon of its own: a puzzle piece's plain cousin, a square with a knob
+  else { pen.solid(pen.rrect(-1, 2, 16, 16, 2)); pen.hollow(pen.disc(7, -6, 4)); }
+  return strokes;
+};
+
 globalThis.__declare = () => {
   const p = __plugin;
   if (p === null || typeof p !== "object") throw new TypeError("export default { … } is missing");
   if (typeof p.draw !== "function") throw new TypeError("draw(values, cad) is missing");
-  return JSON.stringify({ name: p.name, params: Object.entries(p.params ?? {}).map(([id, def]) => ({ id, ...def })) });
+  return JSON.stringify({ name: p.name, help: p.help, icon: __icon(), params: Object.entries(p.params ?? {}).map(([id, def]) => ({ id, ...def })) });
 };

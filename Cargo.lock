@@ -685,6 +685,7 @@ dependencies = [
  "bytes",
  "chrono",
  "cnc-core",
+ "cnc-plugins",
  "cpal",
  "eframe",
  "egui",

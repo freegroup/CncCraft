@@ -1,11 +1,14 @@
 //! A plugin: its file, what it asks for, and what it draws.
 
-use crate::{engine, outline, Outline, Param, Problem, Values};
+use crate::{engine, icon, outline, Outline, Param, Problem, Values};
 use serde::Deserialize;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plugin {
     pub name: String,
+    /// One sentence for the tooltip.
+    pub help: String,
+    pub icon: Vec<icon::Stroke>,
     pub params: Vec<Param>,
     source: String,
 }
@@ -14,6 +17,9 @@ pub struct Plugin {
 struct Declared {
     #[serde(default)]
     name: Option<serde_json::Value>,
+    #[serde(default)]
+    help: Option<String>,
+    icon: Vec<icon::Stroke>,
     params: Vec<serde_json::Value>,
 }
 
@@ -26,7 +32,7 @@ impl Plugin {
             return Err(Problem::new(t!("„name“ fehlt")));
         }
         let params = declared.params.into_iter().map(Param::read).collect::<Result<_, _>>()?;
-        Ok(Plugin { name, params, source: source.to_string() })
+        Ok(Plugin { name, help: declared.help.unwrap_or_default(), icon: icon::checked(declared.icon)?, params, source: source.to_string() })
     }
 
     pub fn source(&self) -> &str {
@@ -192,6 +198,52 @@ mod tests {
         .unwrap();
         assert_eq!(o[0].points[0].pos, [10.0, 0.0]);
         assert!((o[0].points[1].pos[1] - 10.0 * (std::f64::consts::PI / 3.0).sin()).abs() < 1e-12);
+    }
+
+    #[test]
+    fn an_icon_is_drawn_with_the_pen_and_there_is_always_one() {
+        let p = Plugin::load("export default { name: 'x', draw() {}, icon(pen) { pen.solid(pen.disc(0, 0, 9)); pen.line([[0, 0], [5, 5]]); pen.node(1, 2); pen.dot(3, 4); pen.hollow(pen.rrect(0, 0, 10, 8, 2)); pen.outline(pen.polygon(6, 10)); } };").unwrap();
+        use icon::Kind::*;
+        assert_eq!(p.icon.iter().map(|s| s.kind).collect::<Vec<_>>(), [Solid, Line, Node, Solid, Hollow, Outline]);
+        let r = &p.icon[4].points;
+        assert!(r.iter().all(|[x, y]| x.abs() <= 5.0001 && y.abs() <= 4.0001) && r.len() == 24);
+        assert!(!plugin("", "").unwrap().icon.is_empty(), "one is made up");
+        assert!(Plugin::load("export default { name: 'x', draw() {}, icon(pen) { pen.line([[0, NaN], [1, 1]]); } };").is_err());
+        assert!(Plugin::load("export default { name: 'x', draw() {}, icon(pen) { for (let i = 0; i < 1000; i++) pen.dot(0, 0); } };").is_err());
+    }
+
+    #[test]
+    fn every_plugin_that_comes_with_the_program_draws_with_its_defaults() {
+        let all = crate::builtin();
+        assert_eq!(all.keys().collect::<Vec<_>>(), ["sign"]);
+        for (key, p) in &all {
+            let values = p.worked_out(&Values::new(), &shape_edit::calc::NoVars).unwrap();
+            assert!(!p.draw(&values).unwrap().is_empty() && !p.icon.is_empty() && !p.help.is_empty(), "{key}");
+        }
+    }
+
+    #[test]
+    fn the_sign_is_as_large_as_asked_and_its_corners_are_round() {
+        let sign = &crate::builtin()["sign"];
+        let draw = |w: f64, h: f64, r: f64, style: &str| {
+            let v = Values::from([("width".into(), Value::Number(w)), ("height".into(), Value::Number(h)), ("corner".into(), Value::Number(r)), ("style".into(), Value::Text(style.into()))]);
+            sign.draw(&v).unwrap()
+        };
+        for style in ["round", "cut"] {
+            let o = draw(120.0, 60.0, 10.0, style);
+            assert_eq!(o.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(), ["plate", "hole 1", "hole 2", "hole 3", "hole 4"]);
+            let (lo, hi) = shape(&o[0]).bounds().unwrap();
+            assert!((lo[0] + 60.0).abs() < 1e-6 && (hi[0] - 60.0).abs() < 1e-6 && (lo[1] + 30.0).abs() < 1e-6 && (hi[1] - 30.0).abs() < 1e-6, "{style}: {lo:?} {hi:?}");
+            // every point of a corner lies on its arc (or on the straight cut), and the hole is round
+            let corner: Vec<f64> = shape(&o[0]).contours()[0].pts.iter().filter(|p| p[0] > 50.0 && p[1] > 20.0).map(|p| (p[0] - 50.0).hypot(p[1] - 20.0)).collect();
+            assert!(corner.len() > 10 && (style == "cut" || corner.iter().all(|r| (r - 10.0).abs() < 0.02)), "{style}: {corner:?}");
+            assert!(shape(&o[1]).contours()[0].pts.iter().all(|p| ((p[0] + 50.0).hypot(p[1] + 20.0) - 2.5).abs() < 0.01));
+        }
+        // a radius larger than the sign, and none
+        for r in [500.0, 0.0] {
+            let (lo, hi) = shape(&draw(40.0, 20.0, r, "round")[0]).bounds().unwrap();
+            assert!((hi[0] - lo[0] - 40.0).abs() < 1e-6 && (hi[1] - lo[1] - 20.0).abs() < 1e-6, "{r}");
+        }
     }
 
     #[test]

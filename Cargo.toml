@@ -15,6 +15,7 @@ members = [".", "crates/cnc-core", "crates/cnc-plugins", "crates/shape-edit"]
 
 [dependencies]
 cnc-core = { path = "crates/cnc-core" }
+cnc-plugins = { path = "crates/cnc-plugins" }
 shape-edit = { path = "crates/shape-edit" }
 eframe = { version = "0.29.1", default-features = false, features = ["glow", "default_fonts", "persistence"] }
 egui = "0.29.1"

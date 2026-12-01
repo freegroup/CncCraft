@@ -28,6 +28,7 @@ macro_rules! t {
 }
 
 mod engine;
+pub mod icon;
 pub mod outline;
 pub mod params;
 pub mod plugin;
@@ -35,6 +36,11 @@ pub mod plugin;
 pub use outline::{Outline, Vertex};
 pub use params::{Kind, Param, Value, Values};
 pub use plugin::Plugin;
+
+/// The plugins that come with the program, by their key.
+pub fn builtin() -> std::collections::BTreeMap<String, Plugin> {
+    [("sign", include_str!("../plugins/sign.js"))].into_iter().filter_map(|(key, source)| Some((key.to_string(), Plugin::load(source).ok()?))).collect()
+}
 
 /// What is wrong with a plugin, and where in its file when that is known (lines from 1).
 #[derive(Clone, Debug, PartialEq)]

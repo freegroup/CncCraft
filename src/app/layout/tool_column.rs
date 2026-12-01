@@ -118,6 +118,7 @@ impl App {
         let per_row = if self.tools_open { ROW } else { 1 };
         let width = 14.0 + per_row as f32 * (CELL + GAP);
         let mut clicked = None;
+        let mut plugin = None;
         egui::SidePanel::left("tool_column")
             .exact_width(width)
             .resizable(false)
@@ -149,6 +150,7 @@ impl App {
                                 });
                             }
                         }
+                        plugin = self.plugin_buttons(ui, per_row);
                         ui.add_space(6.0);
                         ui.separator();
                         // job setup and, next to it, the variables dialog (f(x))
@@ -187,6 +189,7 @@ impl App {
                             }
                         }
                     }
+                    plugin = self.plugin_buttons(ui, per_row);
                     ui.add_space(6.0);
                     ui.separator();
                     if self.column_icon(ui, Icon::Job).clicked() {
@@ -204,6 +207,9 @@ impl App {
         }
         if let Some(icon) = clicked {
             self.column_click(icon);
+        }
+        if let Some(key) = plugin {
+            self.pick_plugin(&key);
         }
     }
 

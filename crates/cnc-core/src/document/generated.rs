@@ -15,6 +15,9 @@ pub type Problems = BTreeMap<u64, (Option<Values>, Problem)>;
 impl Document {
     /// Let the plugin `key` draw with `values`, its zero point at `at`. Returns the new shape's id.
     pub fn add_generated(&mut self, key: &str, values: Values, at: Pt) -> Result<u64, Problem> {
+        // the defaults are taken over now: those of a later version of the plugin don't change the shape
+        let defaults = self.plugins.get(key).into_iter().flat_map(|p| &p.params).map(|p| (p.id.clone(), p.default.clone()));
+        let values: Values = defaults.chain(values).collect();
         let (drawn, outlines) = self.plugin_draws(key, &values)?;
         let id = self.new_id();
         let mut item = Item::new(id, Generated { plugin: key.into(), values, drawn, outlines, origin: at, rotation: 0.0, mirrored: false });
@@ -301,6 +304,21 @@ mod tests {
             fresh.add_generated("flag", Values::from([("w".to_string(), Value::Number(w.parse().unwrap()))]), [60.0, 70.0]).unwrap();
             let (is, want) = (doc.shapes[0].outlines(), place(&fresh.shapes[0].shape.to_curves()).contours());
             assert!(is[0].pts.len() == want[0].pts.len() && is[0].pts.iter().zip(&want[0].pts).all(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-9), "w = {w}");
+        }
+    }
+
+    #[test]
+    fn the_sign_that_comes_along_can_be_placed_and_milled() {
+        let mut doc = Document { plugins: cnc_plugins::builtin(), ..Document::default() };
+        doc.settle();
+        let id = doc.add_generated("sign", Values::from([("width".to_string(), Value::formula("platte_b / 2"))]), [150.0, 100.0]).unwrap();
+        assert_eq!(doc.generated(id).unwrap().values.len(), doc.plugins["sign"].params.len(), "the defaults are kept with it");
+        let (lo, hi) = doc.shapes[0].bounds().unwrap();
+        assert!((hi[0] - lo[0] - doc.job.width / 2.0).abs() < 1e-6);
+        for kind in ["profile", "cutout", "pocket", "drill"] {
+            let mut tp = crate::toolpath::default_toolpath(kind, &crate::tools::ToolLibrary::load(), &doc.job, vec![id]);
+            tp.compute(&doc.job, &doc.shapes);
+            assert!(tp.moves.iter().any(|m| !m.rapid), "{kind}: {:?}", tp.warning);
         }
     }
 
