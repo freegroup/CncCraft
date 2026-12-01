@@ -26,7 +26,7 @@ impl App {
     /// saving and the round-trip self-test.
     pub(super) fn write_project(&self, path: &std::path::Path) -> Result<(), String> {
         let proj = Project { job: self.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.toolpaths.clone(), vars: self.vars.clone(), constraints: self.cons.clone(), layers: self.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.guides.clone(), guides_locked: self.guides_locked, patterns: self.patterns.clone() };
-        serde_json::to_string_pretty(&proj).map_err(|e| e.to_string()).and_then(|s| std::fs::write(path, s).map_err(|e| e.to_string()))
+        serde_json::to_string_pretty(&proj).map_err(|e| e.to_string()).and_then(|s| crate::safefile::write(path, s.as_bytes()).map_err(|e| e.to_string()))
     }
 
     pub(super) fn open_project(&mut self) {
@@ -172,10 +172,10 @@ impl App {
         // several tools and no tool change in the post-processor: split per tool into a ZIP
         if self.export_choice(&indices) && !self.pp().tool_change {
             let zip = path.with_extension("zip");
-            std::fs::write(&zip, self.export_bytes(&indices, true, &zip)).map_err(|e| e.to_string())?;
+            crate::safefile::write(&zip, &self.export_bytes(&indices, true, &zip)).map_err(|e| e.to_string())?;
             return Ok(format!("wrote {} files (one per tool) to {}", self.tool_groups(&indices).len(), zip.display()));
         }
-        std::fs::write(path, self.export_bytes(&indices, false, path)).map_err(|e| e.to_string())?;
+        crate::safefile::write(path, &self.export_bytes(&indices, false, path)).map_err(|e| e.to_string())?;
         Ok(format!("wrote {} toolpath(s) to {}", indices.len(), path.display()))
     }
 
@@ -201,7 +201,7 @@ impl App {
         let Some(file) = rfd::FileDialog::new().add_filter(label, &[&ext]).set_file_name(format!("{}.{ext}", self.export_stem())).save_file() else {
             return;
         };
-        if let Err(e) = std::fs::write(&file, self.export_bytes(indices, per_tool, &file)) {
+        if let Err(e) = crate::safefile::write(&file, &self.export_bytes(indices, per_tool, &file)) {
             self.status = format!("Fehler: {e}");
         }
     }

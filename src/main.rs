@@ -37,6 +37,7 @@ mod scripting;
 mod recording;
 mod props;
 mod quit;
+mod safefile;
 mod sheet;
 mod sim;
 mod theme;
