@@ -1,6 +1,6 @@
 # Release per Semantic Versioning aus den Commit-Messages (Conventional Commits) – ohne PR.
 #
-# Ablauf: Push auf main → semantic-release wertet die Commits seit dem letzten Tag aus,
+# Ablauf: Push auf main → Tests (Job `test`); nur wenn sie grün sind: semantic-release wertet die Commits seit dem letzten Tag aus,
 # bestimmt die neue Version, bumpt Cargo.toml + Cargo.lock, pflegt CHANGELOG.md, erstellt
 # Tag und GitHub-Release direkt. Danach bauen `linux` und `windows` die Pakete und hängen
 # sie an die Release.
@@ -22,7 +22,24 @@ permissions:
   pull-requests: write
 
 jobs:
+  # ohne grüne Tests keine Version und kein Release
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # Fenster/OpenGL; dazu der Ton (ALSA, für das Mikrofon des Avatars über cpal) und libclang
+      # (die Kamera-Anbindung v4l erzeugt ihre Bindings beim Bauen mit bindgen)
+      - name: Bibliotheken für Fenster, OpenGL, Ton und Kamera
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libx11-dev libxkbcommon-dev libwayland-dev libxcursor-dev libxrandr-dev libxi-dev libgtk-3-dev libasound2-dev libclang-dev pkg-config
+          # früh und verständlich scheitern, falls der Ton fehlt (statt erst mitten im Build)
+          pkg-config --exists alsa || { echo "::error::ALSA (libasound2-dev) fehlt"; exit 1; }
+      - run: cargo test --workspace --locked
+
   release:
+    needs: test
     runs-on: ubuntu-latest
     outputs:
       published: ${{ steps.sr.outputs.new_release_published }}
