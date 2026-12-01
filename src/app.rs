@@ -57,6 +57,7 @@ mod project_io;
 mod start_page;
 mod guides;
 
+pub(crate) use icons::Icon;
 use icons::{icon_button, icon_button_tip};
 use tooltip::{Tip, WithTip};
 use layout::ToolForm;
@@ -147,86 +148,6 @@ impl DrawTool {
 enum ViewMode {
     TwoD,
     ThreeD,
-}
-
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum Icon {
-    Draw(DrawTool),
-    Job,
-    MirrorH,
-    MirrorV,
-    Center,
-    Offset,
-    Curves,
-    /// The pattern tool: turn a shape into a rectangular grid of linked copies.
-    Array,
-    Union,
-    Subtract,
-    Intersect,
-    /// Weld the loose ends of several selected vectors into one shape (distance-based, not a drawn
-    /// line like Connect). Only usable with two or more shapes selected.
-    Join,
-    Profile,
-    Pocket,
-    Drill,
-    VCarve,
-    Cutout,
-    Transform,
-    Grid,
-    Snap,
-    /// Snap to the centre of another shape/group (two thin rings with a dot).
-    SnapCenter,
-    /// Snap to an equal gap/spacing (two little boxes with a measured gap between).
-    SnapGap,
-    ZoomFit,
-    ZoomSelection,
-    /// Opens the variables dialog (an f(x) button next to Job setup).
-    Variables,
-    /// Brings in a drawing from a file (a page marked DXF); next to the shape tools.
-    ImportDxf,
-    /// Make the selection one group, and take the outermost group apart (under the boolean operations).
-    Group,
-    Ungroup,
-    /// Shows or hides the dimension lines (a switch beside grid and magnet).
-    Dimensions,
-    /// The dimension mode: constrain the distance between two points or a point and a line.
-    Distance,
-    /// Keep a line level or upright.
-    Align,
-    /// Keep a point on a line (Coincident).
-    OnLine,
-    /// Keep a line tangent to a circle/arc.
-    Tangent,
-    /// Show or hide the origin: the axis cross of the sheet and the zero cross of the 3D view.
-    Origin,
-    /// Show or hide the rulers (and, with them, the construction lines).
-    Ruler,
-    /// Insert a reference image on the active image layer.
-    InsertImage,
-    /// Calibrate the reference image (click two points, enter distance).
-    Calibrate,
-    /// Slot / trace milling strategy.
-    Slot,
-    /// Slot side: cutter on the line.
-    SlotOnLine,
-    /// Slot side: cutter left of the line.
-    SlotLeft,
-    /// Slot side: cutter right of the line.
-    SlotRight,
-    /// Slot cap: outer (cutter reaches endpoint).
-    SlotCapOuter,
-    /// Slot cap: inner (cutter stops before endpoint).
-    SlotCapInner,
-    /// Climb milling direction.
-    ClimbMilling,
-    /// Conventional milling direction.
-    ConventionalMilling,
-    /// Pocket clearing: offset rings from inside out.
-    ClearOffset,
-    /// Pocket clearing: raster lines back and forth.
-    ClearRaster,
-    /// Pocket clearing: continuous spiral from inside out.
-    ClearSpiral,
 }
 
 /// What the right-click menu of the canvas works on: the shape under the pointer when it opened.

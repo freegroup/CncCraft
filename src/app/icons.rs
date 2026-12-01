@@ -4,11 +4,135 @@
 //! when they are only a guide), no other colours. The button around an icon is bare; it gets a
 //! light frame under the pointer and a blue tint with a fine edge when chosen.
 
-use super::{DrawTool, Icon};
+use super::DrawTool;
 use crate::theme::{icon_back, icon_bottom, icon_line, icon_top, ACCENT_DEEP};
 use egui::epaint::{Mesh, Vertex, WHITE_UV};
 use egui::{Color32, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Vec2};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
+
+/// Every icon, once: its drawing is the file of that name in `icons/` (`draw` in it). This makes
+/// the [`Icon`] enum, the modules and the table [`ICONS`], so a new icon is a file and a line here
+/// (a drawing tool's icon also needs its [`DrawTool`]).
+macro_rules! icons {
+    (tools { $($tool:ident: $tool_file:ident,)* } icons { $($(#[$doc:meta])* $icon:ident: $file:ident,)* }) => {
+        $(mod $tool_file;)*
+        $(mod $file;)*
+
+        #[derive(Clone, Copy, PartialEq)]
+        pub(crate) enum Icon {
+            Draw(DrawTool),
+            $($(#[$doc])* $icon,)*
+        }
+
+        const ICONS: &[(Icon, fn(&Pen))] = &[
+            $((Icon::Draw(DrawTool::$tool), $tool_file::draw),)*
+            $((Icon::$icon, $file::draw),)*
+        ];
+    };
+}
+
+icons! {
+    tools {
+        Select: draw_select,
+        NodeEdit: draw_node_edit,
+        Polyline: draw_polyline,
+        Spline: draw_spline,
+        Slot: draw_slot,
+        Rect: draw_rect,
+        Circle: draw_circle,
+        Arc: draw_arc,
+        Ellipse: draw_ellipse,
+        Polygon: draw_polygon,
+        Text: draw_text,
+        Trim: draw_trim,
+        Erase: draw_erase,
+        Connect: draw_connect,
+        FilletOuter: draw_fillet_outer,
+        FilletInner: draw_fillet_inner,
+    }
+    icons {
+        Job: job,
+        MirrorH: mirror_h,
+        MirrorV: mirror_v,
+        Center: center,
+        Offset: offset,
+        Curves: curves,
+        /// The pattern tool: turn a shape into a rectangular grid of linked copies.
+        Array: array,
+        Union: union,
+        Subtract: subtract,
+        Intersect: intersect,
+        /// Weld the loose ends of several selected vectors into one shape (distance-based, not a drawn
+        /// line like Connect). Only usable with two or more shapes selected.
+        Join: join,
+        Profile: profile,
+        Pocket: pocket,
+        Drill: drill,
+        VCarve: v_carve,
+        Cutout: cutout,
+        Transform: transform,
+        Grid: grid,
+        Snap: snap,
+        /// Snap to the centre of another shape/group (two thin rings with a dot).
+        SnapCenter: snap_center,
+        /// Snap to an equal gap/spacing (two little boxes with a measured gap between).
+        SnapGap: snap_gap,
+        ZoomFit: zoom_fit,
+        ZoomSelection: zoom_selection,
+        /// Opens the variables dialog (an f(x) button next to Job setup).
+        Variables: variables,
+        /// Brings in a drawing from a file (a page marked DXF); next to the shape tools.
+        ImportDxf: import_dxf,
+        /// Make the selection one group, and take the outermost group apart (under the boolean operations).
+        Group: group,
+        Ungroup: ungroup,
+        /// Shows or hides the dimension lines (a switch beside grid and magnet).
+        Dimensions: dimensions,
+        /// The dimension mode: constrain the distance between two points or a point and a line.
+        Distance: distance,
+        /// Keep a line level or upright.
+        Align: align,
+        /// Keep a point on a line (Coincident).
+        OnLine: on_line,
+        /// Keep a line tangent to a circle/arc.
+        Tangent: tangent,
+        /// Show or hide the origin: the axis cross of the sheet and the zero cross of the 3D view.
+        Origin: origin,
+        /// Show or hide the rulers (and, with them, the construction lines).
+        Ruler: ruler,
+        /// Insert a reference image on the active image layer.
+        InsertImage: insert_image,
+        /// Calibrate the reference image (click two points, enter distance).
+        Calibrate: calibrate,
+        /// Slot / trace milling strategy.
+        Slot: slot,
+        /// Slot side: cutter on the line.
+        SlotOnLine: slot_on_line,
+        /// Slot side: cutter left of the line.
+        SlotLeft: slot_left,
+        /// Slot side: cutter right of the line.
+        SlotRight: slot_right,
+        /// Slot cap: outer (cutter reaches endpoint).
+        SlotCapOuter: slot_cap_outer,
+        /// Slot cap: inner (cutter stops before endpoint).
+        SlotCapInner: slot_cap_inner,
+        /// Climb milling direction.
+        ClimbMilling: climb_milling,
+        /// Conventional milling direction.
+        ConventionalMilling: conventional_milling,
+        /// Pocket clearing: offset rings from inside out.
+        ClearOffset: clear_offset,
+        /// Pocket clearing: raster lines back and forth.
+        ClearRaster: clear_raster,
+        /// Pocket clearing: continuous spiral from inside out.
+        ClearSpiral: clear_spiral,
+    }
+}
+
+mod eye;
+mod layers;
+pub(crate) use eye::paint_eye;
+pub(super) use layers::paint_layers_symbol;
 
 /// Size of an icon button, and the width of every outline.
 const BUTTON: f32 = 38.0;
@@ -345,663 +469,53 @@ impl Pen<'_> {
     }
 
     pub(super) fn draw(&self, icon: Icon) {
-        match icon {
-            Icon::Draw(DrawTool::Select) => self.solid(vec![self.at(-5.0, -10.0), self.at(-5.0, 7.0), self.at(-0.8, 3.2), self.at(2.6, 10.0), self.at(5.2, 8.8), self.at(1.9, 2.0), self.at(7.0, 1.4)]),
-            Icon::Draw(DrawTool::NodeEdit) => {
-                self.line(&[(-9.0, 8.0), (-2.0, -7.0), (9.0, 1.0)]);
-                for (x, y) in [(-9.0, 8.0), (-2.0, -7.0), (9.0, 1.0)] {
-                    self.node(x, y);
-                }
-            }
-            Icon::Draw(DrawTool::Polyline) => {
-                let pts = [(-10.0, 9.0), (-4.0, -8.0), (3.0, 6.0), (10.0, -8.0)];
-                self.line(&pts);
-                for (x, y) in pts {
-                    self.dot(x, y);
-                }
-            }
-            Icon::Draw(DrawTool::Slot) => {
-                // a slot: a horizontal capsule (two round caps joined by straight sides) with the
-                // centre-line drawn through it, so it reads as "a fattened line"
-                let (hw, r) = (6.0_f32, 5.0_f32);
-                let cap = |cx: f32, from: f32, to: f32| (0..=12).map(move |i| from + (to - from) * i as f32 / 12.0).map(move |a: f32| (cx + a.cos() * r, a.sin() * r));
-                let mut ring: Vec<(f32, f32)> = cap(hw, -FRAC_PI_2, FRAC_PI_2).collect();
-                ring.extend(cap(-hw, FRAC_PI_2, FRAC_PI_2 + PI));
-                self.outline(ring.iter().map(|&(x, y)| self.at(x, y)).collect());
-                self.line(&[(-hw, 0.0), (hw, 0.0)]);
-                self.dot(-hw, 0.0);
-                self.dot(hw, 0.0);
-            }
-            Icon::Draw(DrawTool::Spline) => {
-                let curve: Vec<(f32, f32)> = (0..=16)
-                    .map(|i| {
-                        let t = i as f32 / 16.0;
-                        let u = 1.0 - t;
-                        let (u2, t2) = (u * u, t * t);
-                        let (u3, t3) = (u2 * u, t2 * t);
-                        let x = u3 * (-10.0) + 3.0 * u2 * t * (-6.0) + 3.0 * u * t2 * 6.0 + t3 * 10.0;
-                        let y = u3 * (-8.0) + 3.0 * u2 * t * 9.0 + 3.0 * u * t2 * (-9.0) + t3 * 8.0;
-                        (x, y)
-                    })
-                    .collect();
-                self.line(&curve);
-                self.dot(-10.0, -8.0);
-                self.dot(10.0, 8.0);
-            }
-            Icon::Draw(DrawTool::Rect) => self.solid(self.rrect(0.0, 0.0, 20.0, 15.0, 2.5)),
-            Icon::Draw(DrawTool::Circle) => self.solid(self.disc(0.0, 0.0, 9.5)),
-            Icon::Draw(DrawTool::Arc) => {
-                // an open arc (about 270°) with a dot at each end: a piece of a circle
-                let r = 9.5;
-                let (a0, a1) = (-FRAC_PI_2 * 0.5, TAU - FRAC_PI_2 * 0.5 - FRAC_PI_2);
-                let pts: Vec<Pos2> = (0..=28).map(|i| a0 + (a1 - a0) * i as f32 / 28.0).map(|a| self.at(r * a.cos(), r * a.sin())).collect();
-                let ends = [pts[0], pts[pts.len() - 1]];
-                self.p.add(Shape::line(pts, Stroke::new(LINE, self.k.line)));
-                for e in ends {
-                    self.p.circle_filled(e, 2.3, self.k.line);
-                }
-            }
-            Icon::Draw(DrawTool::Ellipse) => self.solid(self.ellipse(0.0, 0.0, 11.0, 7.0)),
-            Icon::Draw(DrawTool::Polygon) => self.solid(self.polygon(6, 10.5, None, 0.0, 0.5)),
-            Icon::Draw(DrawTool::Trim) => {
-                let red = Stroke::new(2.2_f32, Color32::from_rgb(0xe0, 0x4b, 0x3a));
-                let keep = Stroke::new(2.0_f32, self.k.line);
-                // a horizontal line split by a vertical one: left and right pieces stay (blue),
-                // the piece between the crossings is removed (red)
-                self.p.line_segment([self.at(-11.0, 0.0), self.at(-2.0, 0.0)], keep);
-                self.p.line_segment([self.at(-2.0, 0.0), self.at(2.0, 0.0)], red);
-                self.p.line_segment([self.at(2.0, 0.0), self.at(11.0, 0.0)], keep);
-                self.p.line_segment([self.at(0.0, -10.0), self.at(0.0, 10.0)], keep);
-                self.dot(-2.0, 0.0);
-                self.dot(2.0, 0.0);
-            }
-            Icon::Draw(DrawTool::Erase) => {
-                let red = Stroke::new(2.2_f32, Color32::from_rgb(0xe0, 0x4b, 0x3a));
-                let keep = Stroke::new(2.0_f32, self.k.line);
-                // a line with a gap: the removed segment is red, the rest stays (blue)
-                self.p.line_segment([self.at(-11.0, 0.0), self.at(-3.0, 0.0)], keep);
-                self.p.line_segment([self.at(-3.0, 0.0), self.at(3.0, 0.0)], red);
-                self.p.line_segment([self.at(3.0, 0.0), self.at(11.0, 0.0)], keep);
-                self.p.line_segment([self.at(-3.0, -5.0), self.at(-3.0, 5.0)], keep);
-                self.p.line_segment([self.at(3.0, -5.0), self.at(3.0, 5.0)], keep);
-            }
-            Icon::Draw(DrawTool::Connect) => {
-                let edge = Stroke::new(2.0_f32, self.k.line);
-                // two loose ends: existing segments, a new connecting segment (dashed)
-                self.p.line_segment([self.at(-11.0, 7.0), self.at(-4.0, 0.0)], edge);
-                self.p.line_segment([self.at(4.0, 0.0), self.at(11.0, -7.0)], edge);
-                self.dashed(&[self.at(-4.0, 0.0), self.at(4.0, 0.0)]);
-                self.dot(-4.0, 0.0);
-                self.dot(4.0, 0.0);
-            }
-            Icon::Draw(DrawTool::FilletInner) | Icon::Draw(DrawTool::FilletOuter) => self.corner_icon(icon == Icon::Draw(DrawTool::FilletOuter)),
-            Icon::Draw(DrawTool::Text) => {
-                self.line(&[(-8.0, -8.0), (8.0, -8.0)]);
-                self.line(&[(0.0, -8.0), (0.0, 9.0)]);
-                self.line(&[(-3.0, 9.0), (3.0, 9.0)]);
-            }
-            Icon::Job => {
-                // a board seen from above at an angle, with its thickness
-                self.hollow(vec![self.at(-10.0, -1.0), self.at(-10.0, 5.0), self.at(3.0, 5.0), self.at(3.0, -1.0)]);
-                self.hollow(vec![self.at(3.0, -1.0), self.at(3.0, 5.0), self.at(10.0, -2.0), self.at(10.0, -8.0)]);
-                self.solid(vec![self.at(-10.0, -1.0), self.at(-3.0, -8.0), self.at(10.0, -8.0), self.at(3.0, -1.0)]);
-            }
-            Icon::MirrorH | Icon::MirrorV => {
-                // a shape, the mirror line, and its reflection
-                let flip = |x: f32, y: f32| if icon == Icon::MirrorH { (x, y) } else { (y, x) };
-                let (a, b) = (flip(0.0, -11.0), flip(0.0, 11.0));
-                self.dashed(&[self.at(a.0, a.1), self.at(b.0, b.1)]);
-                let left = [flip(-3.0, -7.0), flip(-3.0, 7.0), flip(-11.0, 7.0)].map(|(x, y)| self.at(x, y));
-                let right = [flip(3.0, -7.0), flip(3.0, 7.0), flip(11.0, 7.0)].map(|(x, y)| self.at(x, y));
-                self.solid(left.to_vec());
-                self.hollow(right.to_vec());
-            }
-            Icon::Center => {
-                self.hollow(self.rrect(0.0, 0.0, 22.0, 18.0, 2.0));
-                self.solid(self.rrect(0.0, 0.0, 8.0, 6.0, 1.0));
-                for (from, to) in [((-11.0, 0.0), (-6.0, 0.0)), ((11.0, 0.0), (6.0, 0.0)), ((0.0, -9.0), (0.0, -5.0)), ((0.0, 9.0), (0.0, 5.0))] {
-                    self.line(&[from, to]);
-                }
-            }
-            Icon::SnapCenter => {
-                // two slim concentric rings with a centre dot and short cross ticks — thin lines
-                let thin = Stroke::new(1.3_f32, self.k.line);
-                self.p.add(Shape::closed_line(self.disc(0.0, 0.0, 8.5), thin));
-                self.p.add(Shape::closed_line(self.disc(0.0, 0.0, 3.0), thin));
-                for (a, b) in [((-11.0, 0.0), (-8.0, 0.0)), ((8.0, 0.0), (11.0, 0.0)), ((0.0, -11.0), (0.0, -8.0)), ((0.0, 8.0), (0.0, 11.0))] {
-                    self.p.line_segment([self.at(a.0, a.1), self.at(b.0, b.1)], thin);
-                }
-                self.dot(0.0, 0.0);
-            }
-            Icon::Offset => {
-                self.solid(self.rrect(0.0, 0.0, 10.0, 8.0, 1.5));
-                self.dashed_rect(Rect::from_center_size(self.c, Vec2::new(22.0, 20.0)));
-            }
-            Icon::Array => {
-                // a 3×2 grid of small squares: the top-left one solid (the original), the rest hollow
-                for (r, c) in (0..2).flat_map(|r| (0..3).map(move |c| (r, c))) {
-                    let x = -8.0 + c as f32 * 8.0;
-                    let y = -5.0 + r as f32 * 10.0;
-                    let cell = Rect::from_center_size(self.at(x, y), Vec2::new(self.w(5.5), self.w(5.5)));
-                    if r == 0 && c == 0 {
-                        self.p.rect_filled(cell, 1.0, self.k.line);
-                    } else {
-                        self.p.rect_stroke(cell, 1.0, self.stroke());
-                    }
-                }
-            }
-            Icon::Curves => {
-                let pts: Vec<Pos2> = (0..=24).map(|i| i as f32 / 24.0).map(|t| self.at(-10.0 + 20.0 * t, -(t * TAU).sin() * 7.0)).collect();
-                self.p.add(Shape::line(pts, self.stroke()));
-                self.node(-10.0, 0.0);
-                self.node(10.0, 0.0);
-            }
-            Icon::Union | Icon::Subtract | Icon::Intersect => self.combine(icon),
-            Icon::Join => {
-                // two separate line pieces whose near ends weld into one dot in the middle
-                self.p.add(Shape::line(vec![self.at(-10.0, -6.0), self.at(-1.0, -0.5)], self.stroke()));
-                self.p.add(Shape::line(vec![self.at(10.0, 6.0), self.at(1.0, 0.5)], self.stroke()));
-                self.node(-10.0, -6.0);
-                self.node(10.0, 6.0);
-                // the welded point in the centre, filled, where the two loose ends became one
-                let c = self.at(0.0, 0.0);
-                self.p.circle(c, self.w(3.0), self.k.bottom, Stroke::new(self.w(1.2), self.k.line));
-            }
-            // the toolpath operations: a slab of wood seen at an angle, with what the cutter does to it
-            Icon::Profile | Icon::Cutout => {
-                let w = self.wood();
-                let slab = self.slab();
-                let inside = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)];
-                let ring: Vec<(f32, f32)> = if icon == Icon::Profile { vec![(-0.68, -0.68), (0.68, -0.68), (0.68, 0.68), (-0.68, 0.68)] } else { vec![(-0.74, -0.74), (0.74, -0.74), (0.74, 0.74), (-0.74, 0.74)] };
-                let (groove, width) = if icon == Icon::Profile { (w.groove, 2.4) } else { (w.through, 3.2) };
-                let mut pts: Vec<Pos2> = ring.iter().map(|&(u, v)| slab.p(u, v)).collect();
-                pts.push(pts[0]);
-                self.p.add(Shape::line(pts, Stroke::new(self.w(width), groove)));
-                if icon == Icon::Cutout {
-                    // tabs: the cut leaves two bridges
-                    for (u, v) in [(0.0, -0.74), (0.0, 0.74)] {
-                        let c = slab.p(u, v);
-                        self.p.add(Shape::line(vec![c + Vec2::new(-1.6, -0.8) * self.scale, c + Vec2::new(1.6, 0.8) * self.scale], Stroke::new(self.w(3.0), w.top.0)));
-                    }
-                }
-                // the part that stays, lifted a little with a light edge
-                let part: Vec<Pos2> = inside.iter().map(|&(u, v)| slab.p(u, v)).collect();
-                fill_gradient(self.p, &part, w.top.0, w.top.1);
-                self.p.add(Shape::closed_line(part, Stroke::new(self.w(1.0), w.edge)));
-            }
-            Icon::Pocket => {
-                let w = self.wood();
-                let slab = self.slab();
-                let pit: Vec<Pos2> = [(-0.62, -0.62), (0.62, -0.62), (0.62, 0.62), (-0.62, 0.62)].iter().map(|&(u, v)| slab.p(u, v)).collect();
-                fill_gradient(self.p, &pit, w.pit.0, w.pit.1);
-                // the walls: dark on the far sides, a light lip on the near ones
-                let line = |a: (f32, f32), b: (f32, f32), wd: f32, c: Color32| self.p.line_segment([slab.p(a.0, a.1), slab.p(b.0, b.1)], Stroke::new(self.w(wd), c));
-                line((-0.62, -0.62), (0.62, -0.62), 2.0, w.groove);
-                line((-0.62, -0.62), (-0.62, 0.62), 2.0, w.groove);
-                line((0.62, -0.62), (0.62, 0.62), 1.2, w.lip);
-                line((-0.62, 0.62), (0.62, 0.62), 1.2, w.lip);
-            }
-            Icon::Drill => {
-                let w = self.wood();
-                let slab = self.slab();
-                for (u, v) in [(-0.55, -0.42), (0.0, -0.42), (0.55, -0.42), (-0.55, 0.42), (0.0, 0.42), (0.55, 0.42)] {
-                    let c = slab.p(u, v);
-                    let hole: Vec<Pos2> = (0..20).map(|i| c + Vec2::angled(i as f32 / 20.0 * TAU) * Vec2::new(3.3, 2.0) * self.scale).collect();
-                    fill_gradient(self.p, &hole, w.through, w.groove);
-                    // a light rim on the near edge
-                    let rim: Vec<Pos2> = (2..9).map(|i| c + Vec2::new(0.0, 0.3) * self.scale + Vec2::angled(i as f32 / 20.0 * TAU) * Vec2::new(2.8, 1.7) * self.scale).collect();
-                    self.p.add(Shape::line(rim, Stroke::new(self.w(0.9), w.lip)));
-                }
-            }
-            Icon::VCarve => {
-                let w = self.wood();
-                let slab = self.slab();
-                // the engraved V: a dark groove with a light edge beside it
-                let v = [self.at(-6.0, -6.5), self.at(0.0, 3.0), self.at(6.0, -6.5)];
-                self.p.add(Shape::line(v.to_vec(), Stroke::new(self.w(3.6), w.groove)));
-                self.p.add(Shape::line(v.iter().map(|q| *q + Vec2::new(0.0, 0.2) * self.scale).collect(), Stroke::new(self.w(1.4), w.through)));
-                let _ = slab;
-            }
-            Icon::Transform => {
-                self.dashed_rect(Rect::from_center_size(self.c, Vec2::splat(11.0)));
-                for d in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
-                    self.p.line_segment([self.c + d * 7.5, self.c + d * 11.5], self.stroke());
-                    self.arrow_head(self.c + d * 12.5, d);
-                }
-            }
-            Icon::Grid => {
-                self.solid(self.rrect(0.0, 0.0, 20.0, 20.0, 2.5));
-                for f in [-3.3_f32, 3.3] {
-                    self.p.line_segment([self.at(f, -9.0), self.at(f, 9.0)], Stroke::new(1.3_f32, self.k.back));
-                    self.p.line_segment([self.at(-9.0, f), self.at(9.0, f)], Stroke::new(1.3_f32, self.k.back));
-                }
-            }
-            Icon::Snap => {
-                // SnapToGeometry (bounding box): a slim dashed box with solid corner L-marks and a
-                // snapping dot — elegant thin lines, not a heavy filled magnet
-                let thin = Stroke::new(1.3_f32, self.k.line);
-                let b = Rect::from_center_size(self.c, Vec2::splat(18.0));
-                self.p.extend(Shape::dashed_line(&[b.left_top(), b.right_top(), b.right_bottom(), b.left_bottom(), b.left_top()], thin, 2.6, 2.2));
-                let corner = 4.0;
-                for (cx, cy, dx, dy) in [(-9.0, -9.0, 1.0, 1.0), (9.0, -9.0, -1.0, 1.0), (9.0, 9.0, -1.0, -1.0), (-9.0, 9.0, 1.0, -1.0)] {
-                    self.p.line_segment([self.at(cx, cy), self.at(cx + dx * corner, cy)], thin);
-                    self.p.line_segment([self.at(cx, cy), self.at(cx, cy + dy * corner)], thin);
-                }
-                self.dot(0.0, 0.0);
-            }
-            Icon::SnapGap => {
-                // two slim outlined boxes with a measured gap (a thin double arrow) between them
-                let thin = Stroke::new(1.3_f32, self.k.line);
-                self.p.add(Shape::closed_line(self.rrect(-8.0, 0.0, 5.0, 14.0, 1.0), thin));
-                self.p.add(Shape::closed_line(self.rrect(8.0, 0.0, 5.0, 14.0, 1.0), thin));
-                self.p.line_segment([self.at(-4.5, 0.0), self.at(4.5, 0.0)], thin);
-                self.thin_arrow(self.at(-4.5, 0.0), Vec2::new(-1.0, 0.0));
-                self.thin_arrow(self.at(4.5, 0.0), Vec2::new(1.0, 0.0));
-            }
-            Icon::ZoomFit | Icon::ZoomSelection => {
-                let b = Rect::from_center_size(self.at(-3.0, -3.0), Vec2::new(16.0, 14.0));
-                if icon == Icon::ZoomFit {
-                    self.solid(rounded_rect(b, 2.0));
-                } else {
-                    self.dashed_rect(b);
-                }
-                let lens = self.at(5.0, 5.0);
-                self.p.line_segment([lens + Vec2::splat(3.4), lens + Vec2::splat(7.0)], Stroke::new(LINE + 0.8, self.k.line));
-                let ring: Vec<Pos2> = (0..32).map(|i| lens + Vec2::angled(i as f32 / 32.0 * TAU) * 4.8).collect();
-                self.hollow(ring);
-            }
-            Icon::Dimensions => {
-                // a dimension line: two extension ticks, the dashed line between them, arrow heads
-                self.line(&[(-10.0, -8.0), (-10.0, 8.0)]);
-                self.line(&[(10.0, -8.0), (10.0, 8.0)]);
-                self.dashed(&[self.at(-8.0, 0.0), self.at(8.0, 0.0)]);
-                self.arrow_head(self.at(-10.0, 0.0), Vec2::new(-1.0, 0.0));
-                self.arrow_head(self.at(10.0, 0.0), Vec2::new(1.0, 0.0));
-            }
-            Icon::Align => {
-                // a level bar and an upright bar, each with a tick at its ends
-                self.line(&[(-9.0, -5.0), (9.0, -5.0)]);
-                self.line(&[(-9.0, -8.0), (-9.0, -2.0)]);
-                self.line(&[(9.0, -8.0), (9.0, -2.0)]);
-                self.line(&[(-6.0, 0.0), (-6.0, 10.0)]);
-                self.line(&[(-9.0, 0.0), (-3.0, 0.0)]);
-                self.line(&[(-9.0, 10.0), (-3.0, 10.0)]);
-            }
-            Icon::OnLine => {
-                // a line with a point sitting on it (Coincident: a point on a line)
-                self.line(&[(-9.0, 4.0), (9.0, 4.0)]);
-                self.solid(self.disc(0.0, 4.0, 3.2));
-            }
-            Icon::Tangent => {
-                // a circle with a line just grazing its underside (tangent)
-                self.outline(self.ellipse(0.0, -2.0, 6.0, 6.0));
-                self.line(&[(-9.0, 4.0), (9.0, 4.0)]);
-            }
-            Icon::Distance => {
-                // two points with a dimension line above them
-                for x in [-8.0, 8.0] {
-                    self.line(&[(x, 5.0), (x, -6.0)]);
-                    self.solid(self.disc(x, 7.0, 2.8));
-                }
-                self.line(&[(-8.0, -4.0), (8.0, -4.0)]);
-                self.arrow_head(self.at(-8.0, -4.0), Vec2::new(-1.0, 0.0));
-                self.arrow_head(self.at(8.0, -4.0), Vec2::new(1.0, 0.0));
-            }
-            Icon::Origin => {
-                // the axes seen from above with the zero point where they meet
-                self.line(&[(-9.0, 9.0), (-9.0, -9.0)]);
-                self.line(&[(-9.0, 9.0), (9.0, 9.0)]);
-                self.arrow_head(self.at(-9.0, -10.0), Vec2::new(0.0, -1.0));
-                self.arrow_head(self.at(10.0, 9.0), Vec2::new(1.0, 0.0));
-                self.solid(self.disc(-9.0, 9.0, 3.2));
-                self.dashed(&[self.at(-9.0, 9.0), self.at(5.0, -5.0)]);
-            }
-            Icon::Ruler => {
-                // a ruler: a long bar with tick marks, like the edge of a measuring rule
-                self.hollow(self.rrect(0.0, 0.0, 22.0, 9.0, 1.0));
-                for (i, x) in [-8.0, -4.0, 0.0, 4.0, 8.0].into_iter().enumerate() {
-                    let long = i % 2 == 0;
-                    self.line(&[(x, -4.5), (x, if long { 0.5 } else { -1.5 })]);
-                }
-            }
-            Icon::Group => {
-                // two shapes held together by a dashed frame
-                self.dashed_rect(Rect::from_center_size(self.c, Vec2::splat(22.0 * self.scale)));
-                self.solid(self.rrect(-3.5, -3.5, 9.0, 9.0, 1.5));
-                self.hollow(self.rrect(3.5, 3.5, 9.0, 9.0, 1.5));
-            }
-            Icon::Ungroup => {
-                // the frame is gone, the two shapes lie apart
-                self.solid(self.rrect(-6.0, -6.0, 9.0, 9.0, 1.5));
-                self.hollow(self.rrect(6.0, 6.0, 9.0, 9.0, 1.5));
-            }
-            Icon::ImportDxf => {
-                // a page with a folded corner, marked DXF
-                self.line(&[(-9.0, 11.0), (-9.0, -11.0), (3.0, -11.0), (9.0, -5.0), (9.0, 11.0), (-9.0, 11.0)]);
-                self.line(&[(3.0, -11.0), (3.0, -5.0), (9.0, -5.0)]);
-                self.p.text(self.at(0.0, 3.5), egui::Align2::CENTER_CENTER, "DXF", egui::FontId::proportional(9.5 * self.scale.max(0.7)), self.k.line);
-            }
-            Icon::Variables => {
-                // f(x): an italic f with a small (x) after it
-                self.p.text(self.at(-5.0, 0.0), egui::Align2::CENTER_CENTER, "ƒ", egui::FontId::proportional(20.0), self.k.line);
-                self.p.text(self.at(5.0, 1.0), egui::Align2::CENTER_CENTER, "(x)", egui::FontId::proportional(11.0), self.k.line);
-            }
-            Icon::InsertImage => {
-                // a picture frame with a mountain and sun
-                let r = Rect::from_center_size(self.at(0.0, 0.0), Vec2::new(20.0, 16.0));
-                self.solid(rounded_rect(r, 2.0));
-                // mountain
-                self.p.add(Shape::line(vec![
-                    Pos2::new(r.left() + 3.0, r.bottom() - 3.0),
-                    Pos2::new(r.left() + 8.0, r.top() + 4.0),
-                    Pos2::new(r.left() + 11.0, r.top() + 7.0),
-                    Pos2::new(r.left() + 14.0, r.top() + 4.5),
-                    Pos2::new(r.right() - 3.0, r.bottom() - 3.0),
-                ], Stroke::new(LINE, self.k.back)));
-                // sun
-                self.p.circle_filled(Pos2::new(r.right() - 5.5, r.top() + 5.0), 2.5, self.k.back);
-            }
-            Icon::Calibrate => {
-                // two crosshairs connected by a double-arrow with a ruler mark
-                let a = self.at(-6.0, -4.0);
-                let b = self.at(6.0, 4.0);
-                let arm = 3.5_f32;
-                // crosshair A
-                self.p.line_segment([a - Vec2::new(arm, 0.0), a + Vec2::new(arm, 0.0)], Stroke::new(LINE, self.k.line));
-                self.p.line_segment([a - Vec2::new(0.0, arm), a + Vec2::new(0.0, arm)], Stroke::new(LINE, self.k.line));
-                self.p.circle_stroke(a, 2.5, Stroke::new(LINE, self.k.line));
-                // crosshair B
-                self.p.line_segment([b - Vec2::new(arm, 0.0), b + Vec2::new(arm, 0.0)], Stroke::new(LINE, self.k.line));
-                self.p.line_segment([b - Vec2::new(0.0, arm), b + Vec2::new(0.0, arm)], Stroke::new(LINE, self.k.line));
-                self.p.circle_stroke(b, 2.5, Stroke::new(LINE, self.k.line));
-                // dashed line between
-                let mid = a + (b - a) * 0.5;
-                self.p.line_segment([a + Vec2::new(arm + 1.0, 0.0), mid - Vec2::new(1.0, 0.0)], Stroke::new(LINE * 0.8, self.k.line));
-                self.p.line_segment([mid + Vec2::new(1.0, 0.0), b - Vec2::new(arm + 1.0, 0.0)], Stroke::new(LINE * 0.8, self.k.line));
-                // dimension text
-                self.p.text(self.at(0.0, -1.0), egui::Align2::CENTER_BOTTOM, "d", egui::FontId::proportional(9.0), self.k.line);
-            }
-            Icon::Slot => {
-                // a groove milled along the slab surface (isometric, following the u-axis)
-                let w = self.wood();
-                let slab = self.slab();
-                let half = 0.14_f32;
-                let groove: Vec<Pos2> = vec![
-                    slab.p(-0.9, -half),
-                    slab.p(-0.9, half),
-                    slab.p(0.9, half),
-                    slab.p(0.9, -half),
-                ];
-                fill_gradient(self.p, &groove, w.pit.0, w.pit.1);
-                // dark wall on the far side, light lip on the near side
-                self.p.line_segment([slab.p(-0.9, -half), slab.p(0.9, -half)], Stroke::new(self.w(1.4), w.groove));
-                self.p.line_segment([slab.p(-0.9, half), slab.p(0.9, half)], Stroke::new(self.w(1.0), w.lip));
-            }
-            Icon::SlotOnLine => {
-                let line_s = Stroke::new(self.w(1.6), self.k.line);
-                let groove_s = Stroke::new(self.w(0.8), self.k.line.gamma_multiply(0.4));
-                self.p.line_segment([self.at(-10.0, 0.0), self.at(10.0, 0.0)], line_s);
-                self.p.line_segment([self.at(-10.0, -3.5), self.at(10.0, -3.5)], groove_s);
-                self.p.line_segment([self.at(-10.0, 3.5), self.at(10.0, 3.5)], groove_s);
-                let cutter: Vec<Pos2> = (0..24).map(|i| self.at(0.0, 0.0) + Vec2::angled(i as f32 / 24.0 * TAU) * 3.5 * self.scale).collect();
-                fill_gradient(self.p, &cutter, self.k.top, self.k.bottom);
-                self.p.add(Shape::closed_line(cutter, Stroke::new(self.w(1.0), self.k.line)));
-            }
-            Icon::SlotLeft => {
-                let line_s = Stroke::new(self.w(1.6), self.k.line);
-                let groove_s = Stroke::new(self.w(0.8), self.k.line.gamma_multiply(0.4));
-                self.p.line_segment([self.at(-10.0, 3.0), self.at(10.0, 3.0)], line_s);
-                self.p.line_segment([self.at(-10.0, -0.5), self.at(10.0, -0.5)], groove_s);
-                self.p.line_segment([self.at(-10.0, -7.5), self.at(10.0, -7.5)], groove_s);
-                let cutter: Vec<Pos2> = (0..24).map(|i| self.at(0.0, -4.0) + Vec2::angled(i as f32 / 24.0 * TAU) * 3.5 * self.scale).collect();
-                fill_gradient(self.p, &cutter, self.k.top, self.k.bottom);
-                self.p.add(Shape::closed_line(cutter, Stroke::new(self.w(1.0), self.k.line)));
-            }
-            Icon::SlotRight => {
-                let line_s = Stroke::new(self.w(1.6), self.k.line);
-                let groove_s = Stroke::new(self.w(0.8), self.k.line.gamma_multiply(0.4));
-                self.p.line_segment([self.at(-10.0, -3.0), self.at(10.0, -3.0)], line_s);
-                self.p.line_segment([self.at(-10.0, 0.5), self.at(10.0, 0.5)], groove_s);
-                self.p.line_segment([self.at(-10.0, 7.5), self.at(10.0, 7.5)], groove_s);
-                let cutter: Vec<Pos2> = (0..24).map(|i| self.at(0.0, 4.0) + Vec2::angled(i as f32 / 24.0 * TAU) * 3.5 * self.scale).collect();
-                fill_gradient(self.p, &cutter, self.k.top, self.k.bottom);
-                self.p.add(Shape::closed_line(cutter, Stroke::new(self.w(1.0), self.k.line)));
-            }
-            Icon::SlotCapOuter => {
-                let line_s = Stroke::new(self.w(1.6), self.k.line);
-                let groove_s = Stroke::new(self.w(0.8), self.k.line.gamma_multiply(0.4));
-                self.p.line_segment([self.at(-10.0, 0.0), self.at(4.0, 0.0)], line_s);
-                self.dot(4.0, 0.0);
-                self.p.line_segment([self.at(-10.0, -3.5), self.at(7.5, -3.5)], groove_s);
-                self.p.line_segment([self.at(-10.0, 3.5), self.at(7.5, 3.5)], groove_s);
-                let cap: Vec<Pos2> = (0..13).map(|i| {
-                    let a = -FRAC_PI_2 + i as f32 / 12.0 * PI;
-                    self.at(4.0 + a.cos() * 3.5, a.sin() * 3.5)
-                }).collect();
-                self.p.add(Shape::line(cap, groove_s));
-                let cutter: Vec<Pos2> = (0..24).map(|i| self.at(4.0, 0.0) + Vec2::angled(i as f32 / 24.0 * TAU) * 3.5 * self.scale).collect();
-                fill_gradient(self.p, &cutter, self.k.top, self.k.bottom);
-                self.p.add(Shape::closed_line(cutter, Stroke::new(self.w(1.0), self.k.line)));
-            }
-            Icon::SlotCapInner => {
-                let line_s = Stroke::new(self.w(1.6), self.k.line);
-                let groove_s = Stroke::new(self.w(0.8), self.k.line.gamma_multiply(0.4));
-                self.p.line_segment([self.at(-10.0, 0.0), self.at(4.0, 0.0)], line_s);
-                self.dot(4.0, 0.0);
-                self.p.line_segment([self.at(-10.0, -3.5), self.at(0.5, -3.5)], groove_s);
-                self.p.line_segment([self.at(-10.0, 3.5), self.at(0.5, 3.5)], groove_s);
-                let cap: Vec<Pos2> = (0..13).map(|i| {
-                    let a = -FRAC_PI_2 + i as f32 / 12.0 * PI;
-                    self.at(0.5 + a.cos() * 3.5, a.sin() * 3.5)
-                }).collect();
-                self.p.add(Shape::line(cap, groove_s));
-                let cutter: Vec<Pos2> = (0..24).map(|i| self.at(0.5, 0.0) + Vec2::angled(i as f32 / 24.0 * TAU) * 3.5 * self.scale).collect();
-                fill_gradient(self.p, &cutter, self.k.top, self.k.bottom);
-                self.p.add(Shape::closed_line(cutter, Stroke::new(self.w(1.0), self.k.line)));
-            }
-            Icon::ClimbMilling => {
-                // Climb: feed →, cutter on right edge, cleared step on right
-                // Workpiece with step cut out on the right
-                let block: Vec<Pos2> = vec![
-                    self.at(-11.0, -1.0), self.at(2.0, -1.0),
-                    self.at(2.0, -6.0), self.at(11.0, -6.0),
-                    self.at(11.0, 8.0), self.at(-11.0, 8.0),
-                ];
-                fill_gradient(self.p, &block, self.k.bottom, shade(self.k.bottom, 0.7));
-                self.p.add(Shape::closed_line(block, Stroke::new(self.w(0.8), self.k.line)));
-                // Cutter circle at the step edge
-                let cx = 2.0;
-                let cy = -6.0;
-                let r = 5.0;
-                let rs = r * self.scale;
-                let cutter: Vec<Pos2> = (0..24).map(|i| self.at(cx, cy) + Vec2::angled(i as f32 / 24.0 * TAU) * rs).collect();
-                fill_gradient(self.p, &cutter, self.k.top, self.k.bottom);
-                self.p.add(Shape::closed_line(cutter, Stroke::new(self.w(1.0), self.k.line)));
-                // 4-flute cross
-                let fl = 3.2;
-                self.p.line_segment([self.at(cx - fl, cy), self.at(cx + fl, cy)], Stroke::new(self.w(0.8), self.k.line));
-                self.p.line_segment([self.at(cx, cy - fl), self.at(cx, cy + fl)], Stroke::new(self.w(0.8), self.k.line));
-                // Rotation arrow: clockwise (top-left → right → bottom)
-                let ra = r + 2.0;
-                let arc: Vec<Pos2> = (0..10).map(|i| {
-                    let a = PI * 1.15 + i as f32 / 9.0 * PI * 1.2;
-                    self.at(cx + a.cos() * ra, cy + a.sin() * ra)
-                }).collect();
-                let arc_tip = arc.last().copied();
-                self.p.add(Shape::line(arc, Stroke::new(self.w(1.2), self.k.line)));
-                if let Some(last) = arc_tip {
-                    let a_end = PI * 1.15 + PI * 1.2;
-                    self.arrow_head(last, Vec2::new(-a_end.sin(), a_end.cos()));
-                }
-                // Feed arrow: left → right, below block
-                self.p.line_segment([self.at(-9.0, 11.0), self.at(7.0, 11.0)], Stroke::new(self.w(1.2), self.k.line));
-                self.arrow_head(self.at(8.5, 11.0), Vec2::new(1.0, 0.0));
-            }
-            Icon::ConventionalMilling => {
-                // Conventional: feed →, cutter on left edge, cleared step on left
-                // Workpiece with step cut out on the left
-                let block: Vec<Pos2> = vec![
-                    self.at(-11.0, -6.0), self.at(-2.0, -6.0),
-                    self.at(-2.0, -1.0), self.at(11.0, -1.0),
-                    self.at(11.0, 8.0), self.at(-11.0, 8.0),
-                ];
-                fill_gradient(self.p, &block, self.k.bottom, shade(self.k.bottom, 0.7));
-                self.p.add(Shape::closed_line(block, Stroke::new(self.w(0.8), self.k.line)));
-                // Cutter circle at the step edge
-                let cx = -2.0;
-                let cy = -6.0;
-                let r = 5.0;
-                let rs = r * self.scale;
-                let cutter: Vec<Pos2> = (0..24).map(|i| self.at(cx, cy) + Vec2::angled(i as f32 / 24.0 * TAU) * rs).collect();
-                fill_gradient(self.p, &cutter, self.k.top, self.k.bottom);
-                self.p.add(Shape::closed_line(cutter, Stroke::new(self.w(1.0), self.k.line)));
-                // 4-flute cross
-                let fl = 3.2;
-                self.p.line_segment([self.at(cx - fl, cy), self.at(cx + fl, cy)], Stroke::new(self.w(0.8), self.k.line));
-                self.p.line_segment([self.at(cx, cy - fl), self.at(cx, cy + fl)], Stroke::new(self.w(0.8), self.k.line));
-                // Rotation arrow: clockwise, arc on right side (sweeps right→bottom→left)
-                let ra = r + 2.0;
-                let arc: Vec<Pos2> = (0..10).map(|i| {
-                    let a = -PI * 0.15 - i as f32 / 9.0 * PI * 1.2;
-                    self.at(cx + a.cos() * ra, cy + a.sin() * ra)
-                }).collect();
-                let arc_tip = arc.last().copied();
-                self.p.add(Shape::line(arc, Stroke::new(self.w(1.2), self.k.line)));
-                if let Some(last) = arc_tip {
-                    let a_end = -PI * 0.15 - PI * 1.2;
-                    self.arrow_head(last, Vec2::new(-a_end.sin(), a_end.cos()));
-                }
-                // Feed arrow: right → left, below block
-                self.p.line_segment([self.at(9.0, 11.0), self.at(-7.0, 11.0)], Stroke::new(self.w(1.2), self.k.line));
-                self.arrow_head(self.at(-8.5, 11.0), Vec2::new(-1.0, 0.0));
-            }
-            Icon::ClearOffset => {
-                // Concentric shrinking rectangles (top-down view of offset clearing)
-                let s = Stroke::new(self.w(1.0), self.k.line);
-                let dim = Stroke::new(self.w(0.7), self.k.line.gamma_multiply(0.45));
-                // outer boundary
-                self.p.add(Shape::closed_line(vec![
-                    self.at(-11.0, -9.0), self.at(11.0, -9.0),
-                    self.at(11.0, 9.0), self.at(-11.0, 9.0),
-                ], s));
-                // inner rings
-                for i in 1..=3 {
-                    let m = i as f32 * 2.8;
-                    self.p.add(Shape::closed_line(vec![
-                        self.at(-11.0 + m, -9.0 + m), self.at(11.0 - m, -9.0 + m),
-                        self.at(11.0 - m, 9.0 - m), self.at(-11.0 + m, 9.0 - m),
-                    ], dim));
-                }
-            }
-            Icon::ClearRaster => {
-                // Parallel horizontal lines with turn-arounds (top-down raster pattern)
-                let s = Stroke::new(self.w(1.0), self.k.line);
-                let dim = Stroke::new(self.w(0.7), self.k.line.gamma_multiply(0.45));
-                // outer boundary
-                self.p.add(Shape::closed_line(vec![
-                    self.at(-11.0, -9.0), self.at(11.0, -9.0),
-                    self.at(11.0, 9.0), self.at(-11.0, 9.0),
-                ], s));
-                // horizontal raster lines
-                let lines = 5;
-                let top = -7.0_f32;
-                let bot = 7.0_f32;
-                let step = (bot - top) / (lines - 1) as f32;
-                for i in 0..lines {
-                    let y = top + i as f32 * step;
-                    self.p.line_segment([self.at(-9.0, y), self.at(9.0, y)], dim);
-                }
-                // small U-turns connecting alternating ends
-                for i in 0..lines - 1 {
-                    let y0 = top + i as f32 * step;
-                    let y1 = y0 + step;
-                    let x = if i % 2 == 0 { 9.0 } else { -9.0 };
-                    let arc: Vec<Pos2> = (0..6).map(|j| {
-                        let a = if x > 0.0 { -FRAC_PI_2 + j as f32 / 5.0 * PI } else { FRAC_PI_2 - j as f32 / 5.0 * PI };
-                        self.at(x + a.cos() * step / 2.0, (y0 + y1) / 2.0 + a.sin() * step / 2.0)
-                    }).collect();
-                    self.p.add(Shape::line(arc, dim));
-                }
-            }
-            Icon::ClearSpiral => {
-                // Continuous spiral from center outward (top-down view)
-                let s = Stroke::new(self.w(1.0), self.k.line);
-                let dim = Stroke::new(self.w(0.7), self.k.line.gamma_multiply(0.45));
-                // outer boundary
-                self.p.add(Shape::closed_line(vec![
-                    self.at(-11.0, -9.0), self.at(11.0, -9.0),
-                    self.at(11.0, 9.0), self.at(-11.0, 9.0),
-                ], s));
-                // rectangular spiral from inside out
-                let steps = 3;
-                let mut pts: Vec<Pos2> = vec![self.at(0.0, 0.0)];
-                for i in 1..=steps {
-                    let f = i as f32;
-                    let mx = f * 3.2;
-                    let my = f * 2.6;
-                    // right, up, left, down — each ring goes one step further out
-                    pts.push(self.at(mx, my - 2.6));
-                    pts.push(self.at(mx, -my));
-                    pts.push(self.at(-mx, -my));
-                    pts.push(self.at(-mx, my));
-                    pts.push(self.at(mx + 3.2, my));
-                }
-                self.p.add(Shape::line(pts, dim));
-            }
+        if let Some((_, draw)) = ICONS.iter().find(|(i, _)| *i == icon) {
+            draw(self);
         }
     }
 
-    /// Two overlapping rounded squares; the gradient area is what the operation keeps.
-    fn combine(&self, icon: Icon) {
-        let a = Rect::from_center_size(self.at(-3.0, -3.0), Vec2::splat(14.0));
-        let b = Rect::from_center_size(self.at(3.0, 3.0), Vec2::splat(14.0));
-        let overlap = a.intersect(b);
-        match icon {
-            Icon::Union => {
-                fill_gradient(self.p, &rounded_rect(a, 2.0), self.k.top, self.k.bottom);
-                fill_gradient(self.p, &rounded_rect(b, 2.0), self.k.top, self.k.bottom);
-                self.outline(rounded_rect(a, 2.0));
-                self.outline(rounded_rect(b, 2.0));
-            }
-            Icon::Subtract => {
-                self.solid(rounded_rect(a, 2.0));
-                fill_gradient(self.p, &rounded_rect(overlap, 0.0), self.k.back, self.k.back);
-                self.dashed(&[b.left_top(), b.right_top(), b.right_bottom(), b.left_bottom(), b.left_top()]);
-            }
-            _ => {
-                self.hollow(rounded_rect(a, 2.0));
-                self.hollow(rounded_rect(b, 2.0));
-                self.solid(rounded_rect(overlap, 0.5));
-            }
-        }
+    /// A shape, the mirror line, and its reflection; `flip` turns the picture the way it mirrors.
+    fn mirrored(&self, flip: fn(f32, f32) -> (f32, f32)) {
+        let (a, b) = (flip(0.0, -11.0), flip(0.0, 11.0));
+        self.dashed(&[self.at(a.0, a.1), self.at(b.0, b.1)]);
+        let left = [flip(-3.0, -7.0), flip(-3.0, 7.0), flip(-11.0, 7.0)].map(|(x, y)| self.at(x, y));
+        let right = [flip(3.0, -7.0), flip(3.0, 7.0), flip(11.0, 7.0)].map(|(x, y)| self.at(x, y));
+        self.solid(left.to_vec());
+        self.hollow(right.to_vec());
     }
-}
 
-/// An eye (crossed out when hidden), in the icon colours; also used by the lists.
-pub(crate) fn paint_eye(p: &Painter, c: Pos2, open: bool, k: Colours, hover: bool) {
-    let lid: Vec<Pos2> = (0..=16)
-        .map(|i| c + Vec2::angled(PI * (1.0 + i as f32 / 16.0)) * Vec2::new(8.5, 5.5))
-        .chain((0..=16).map(|i| c + Vec2::angled(PI * (i as f32 / 16.0)) * Vec2::new(8.5, 5.5)))
-        .collect();
-    let line = if hover { k.bottom } else { k.line };
-    fill_gradient(p, &lid, k.back, k.back);
-    p.add(Shape::closed_line(lid, Stroke::new(1.6_f32, line)));
-    let pupil: Vec<Pos2> = (0..24).map(|i| c + Vec2::angled(i as f32 / 24.0 * TAU) * 2.9).collect();
-    fill_gradient(p, &pupil, k.top, k.bottom);
-    p.add(Shape::closed_line(pupil, Stroke::new(1.2_f32, line)));
-    if !open {
-        p.line_segment([c + Vec2::new(-8.5, 6.5), c + Vec2::new(8.5, -6.5)], Stroke::new(1.8_f32, line));
+    /// A cut round the slab's top, `reach` out from its middle.
+    fn cut_round(&self, slab: &Slab, reach: f32, colour: Color32, width: f32) {
+        let mut pts: Vec<Pos2> = [(-reach, -reach), (reach, -reach), (reach, reach), (-reach, reach)].iter().map(|&(u, v)| slab.p(u, v)).collect();
+        pts.push(pts[0]);
+        self.p.add(Shape::line(pts, Stroke::new(self.w(width), colour)));
     }
-}
 
-/// Two stacked sheets: the symbol of the layer list.
-pub(super) fn paint_layers_symbol(p: &Painter, c: Pos2, k: Colours) {
-    let sheet = |dy: f32| vec![c + Vec2::new(-8.0, dy + 3.5), c + Vec2::new(-4.5, dy - 3.5), c + Vec2::new(8.0, dy - 3.5), c + Vec2::new(4.5, dy + 3.5)];
-    let (back, front) = (sheet(-3.5), sheet(2.5));
-    fill_gradient(p, &back, k.top, k.bottom);
-    p.add(Shape::closed_line(back, Stroke::new(LINE, k.line)));
-    fill_gradient(p, &front, k.back, k.back);
-    p.add(Shape::closed_line(front, Stroke::new(LINE, k.line)));
+    /// The part that stays in the middle of the slab, lifted a little with a light edge.
+    fn part_left(&self, slab: &Slab) {
+        let w = self.wood();
+        let part: Vec<Pos2> = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)].iter().map(|&(u, v)| slab.p(u, v)).collect();
+        fill_gradient(self.p, &part, w.top.0, w.top.1);
+        self.p.add(Shape::closed_line(part, Stroke::new(self.w(1.0), w.edge)));
+    }
+
+    /// The frame of what a zoom icon looks at.
+    fn zoomed(&self) -> Rect {
+        Rect::from_center_size(self.at(-3.0, -3.0), Vec2::new(16.0, 14.0))
+    }
+
+    /// The magnifying glass of a zoom icon.
+    fn lens(&self) {
+        let lens = self.at(5.0, 5.0);
+        self.p.line_segment([lens + Vec2::splat(3.4), lens + Vec2::splat(7.0)], Stroke::new(LINE + 0.8, self.k.line));
+        let ring: Vec<Pos2> = (0..32).map(|i| lens + Vec2::angled(i as f32 / 32.0 * TAU) * 4.8).collect();
+        self.hollow(ring);
+    }
+
+    /// The two overlapping squares of a boolean operation; the gradient area is what it keeps.
+    fn two_squares(&self) -> [Rect; 2] {
+        [Rect::from_center_size(self.at(-3.0, -3.0), Vec2::splat(14.0)), Rect::from_center_size(self.at(3.0, 3.0), Vec2::splat(14.0))]
+    }
 }
 
 /// The small picture of what a toolpath does, for a row of the toolpath list: the same slab as the
