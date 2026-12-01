@@ -60,8 +60,11 @@ pub(super) struct Recalc {
     sent: u64,
     done: u64,
     /// The history revision the last event was published for; a higher one means the document
-    /// changed and its toolpaths and bands are worked out again. This is the ONLY trigger.
+    /// changed and its toolpaths and bands are worked out again. The other trigger is the document
+    /// itself no longer being what was published (see [`App::document_drifted`]).
     seen_revision: u64,
+    /// The document the last event described: the job, the shapes and the toolpaths' keys.
+    published: Option<(Job, Vec<Item>, Vec<String>)>,
     /// The ready band area of each toolpath, by its key (drawn every frame; cheap).
     bands: HashMap<String, BandArea>,
     /// The toolpath just created or edited, to report its moves and time once they are there.
@@ -80,6 +83,25 @@ impl Recalc {
     pub(super) fn published_revision(&self) -> u64 {
         self.seen_revision
     }
+}
+
+/// How far (mm) an outline may move without its toolpaths counting as out of date: a solver that
+/// trembles below this must not recalculate for ever.
+const DRIFT_TOL: f64 = 1e-6;
+
+/// Whether the two items are milled along the same outlines (to within [`DRIFT_TOL`]).
+fn same_outlines(a: &Item, b: &Item) -> bool {
+    if a.hidden != b.hidden {
+        return false;
+    }
+    if a.shape == b.shape && a.fitted == b.fitted {
+        return true;
+    }
+    let (a, b) = (a.outlines(), b.outlines());
+    a.len() == b.len()
+        && a.iter().zip(&b).all(|(x, y)| {
+            x.closed == y.closed && x.pts.len() == y.pts.len() && x.pts.iter().zip(&y.pts).all(|(p, q)| !((p[0] - q[0]).abs() > DRIFT_TOL || (p[1] - q[1]).abs() > DRIFT_TOL))
+        })
 }
 
 /// The worker: one event at a time, the queue flushed before each computation, nothing cancelled.
@@ -161,23 +183,62 @@ impl App {
     }
 
     /// Whether the toolpaths on screen may be out of date: a document change has been noted but not
-    /// yet published to the worker (`revision` moved past the last published one), or the worker is
-    /// still computing a published change (`Recalc::busy`). The export guard waits on this, so it
-    /// also covers a change made in the very frame of the export, before the end-of-frame publish.
+    /// yet published to the worker (`revision` moved past the last published one), the worker is
+    /// still computing a published change (`Recalc::busy`), variables wait to be worked out, or the
+    /// document is not what was published. The export guard waits on this, so it also covers a
+    /// change made in the very frame of the export, before the end-of-frame publish.
     pub(super) fn recompute_pending(&self) -> bool {
-        self.undo.revision() != self.recalc.published_revision() || self.recalc.busy()
+        self.undo.revision() != self.recalc.published_revision() || self.recalc.busy() || self.vars_dirty || !self.var_events.is_empty() || self.document_drifted()
+    }
+
+    /// Whether the document differs from the one last published in anything the moves depend on,
+    /// however it came about: constraints move shapes without a command recording it.
+    fn document_drifted(&self) -> bool {
+        let Some((job, shapes, keys)) = &self.recalc.published else { return !self.toolpaths.is_empty() };
+        *job != self.job
+            || shapes.len() != self.shapes.len()
+            || shapes.iter().zip(&self.shapes).any(|(a, b)| a.id != b.id || !same_outlines(a, b))
+            || keys.len() != self.toolpaths.len()
+            || keys.iter().zip(&self.toolpaths).any(|(k, tp)| *k != compute_key(tp))
+    }
+
+    /// Apply everything that follows from the document, so it is complete: variables, constraints,
+    /// offset outlines and the copies of a pattern whose source moved. The recalculation and the
+    /// export both start from here, so preview and file come from the same shapes.
+    pub(super) fn settle_document(&mut self) {
+        self.refresh_vars();
+        self.apply_constraints();
+        self.sync_offsets();
+        let moved = |id: u64| {
+            let find = |list: &[Item]| list.iter().position(|s| s.id == id);
+            let Some((_, old, _)) = &self.recalc.published else { return true };
+            match (find(old), find(&self.shapes)) {
+                (Some(i), Some(k)) => !same_outlines(&old[i], &self.shapes[k]),
+                (before, now) => before.is_some() != now.is_some(),
+            }
+        };
+        if self.patterns.iter().any(|p| moved(p.source)) {
+            self.sync_patterns();
+        }
     }
 
     /// The listener on the document, at the end of every frame: when the history's revision moved
-    /// since the last event, ONE event with a snapshot of the document goes to the worker (started
-    /// on the first event). The history revision is the single trigger. Nothing is computed here.
+    /// since the last event, or the document is not what the last event described, ONE event with a
+    /// snapshot of the document goes to the worker (started on the first event). Nothing is computed here.
     pub(super) fn publish_document_changes(&mut self) {
-        let revision = self.undo.revision();
-        if revision == self.recalc.seen_revision {
+        let Some(ctx) = self.egui_ctx.clone() else {
+            self.recalc.seen_revision = self.undo.revision();
+            return;
+        };
+        // a drag changes the shapes every frame: it is computed once, when the button is let go
+        let dragging = ctx.input(|i| i.pointer.any_down());
+        if self.undo.revision() == self.recalc.seen_revision && (dragging || !self.document_drifted()) {
             return;
         }
+        self.settle_document();
+        let revision = self.undo.revision();
         self.recalc.seen_revision = revision;
-        let Some(ctx) = self.egui_ctx.clone() else { return };
+        self.recalc.published = Some((self.job.clone(), self.shapes.clone(), self.toolpaths.iter().map(compute_key).collect()));
         if self.recalc.tx.is_none() {
             let (tx, events) = mpsc::channel();
             let (answers, rx) = mpsc::channel();
@@ -374,6 +435,17 @@ fn footprint_runs(runs: &[Vec<shape_edit::Pt>]) -> Vec<Vec<shape_edit::Pt>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_moved_or_hidden_shape_counts_as_changed_and_solver_noise_does_not() {
+        let at = |x: f64| Item::new(1, shape_edit::Rect::new([x, 10.0], 20.0, 10.0));
+        assert!(same_outlines(&at(50.0), &at(50.0)));
+        assert!(same_outlines(&at(50.0), &at(50.0 + 1e-9)), "noise");
+        assert!(!same_outlines(&at(50.0), &at(50.01)), "moved");
+        let mut hidden = at(50.0);
+        hidden.hidden = true;
+        assert!(!same_outlines(&at(50.0), &hidden));
+    }
 
     #[test]
     fn a_retraced_pass_adds_nothing_and_a_new_one_stays() {

@@ -100,6 +100,7 @@ impl App {
     pub(super) fn export_gcode(&mut self) {
         // never write stale paths: if a change is still on its way to the toolpaths, say so and stop
         // (the export dialog's button is already disabled then; this guards the other ways in too)
+        self.settle_document();
         if self.recompute_pending() {
             self.status = t!("Werkzeugwege werden noch berechnet …");
             return;
