@@ -2798,8 +2798,12 @@ impl eframe::App for App {
             // the synthetic events come one per frame, so keep the frames coming
             ctx.request_repaint();
         }
-        // closing the window (or quitting) with unsaved changes asks first
-        if ctx.input(|i| i.viewport().close_requested()) && self.shot.is_none() && self.selftest.is_none() && self.is_dirty() {
+        // closing the window (or quitting) with unsaved changes asks first: about the plugins, then
+        // about the drawing
+        let closing = ctx.input(|i| i.viewport().close_requested()) && self.shot.is_none() && self.selftest.is_none();
+        if closing && self.plugins_hold_quit() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        } else if ctx.input(|i| i.viewport().close_requested()) && self.shot.is_none() && self.selftest.is_none() && self.is_dirty() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.unsaved = Some(Pending::Close);
         }
@@ -2809,10 +2813,12 @@ impl eframe::App for App {
             self.dirty_checked = now;
             self.dirty_shown = self.is_dirty();
         }
-        crate::quit::set_dirty(self.dirty_shown);
+        crate::quit::set_dirty(self.dirty_shown || self.plugin_window.unsaved());
         // "Quit" from the Dock (or ⌘Q) was held back by the system because of unsaved changes
         if crate::quit::take_request() && self.shot.is_none() && self.selftest.is_none() {
-            if self.is_dirty() {
+            if self.plugins_hold_quit() {
+                // asked about first
+            } else if self.is_dirty() {
                 self.unsaved = Some(Pending::Close);
             } else {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);

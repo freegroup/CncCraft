@@ -40,6 +40,17 @@ pub(super) struct PluginWindow {
     /// The plugin that is deleted when the button is clicked once more.
     doomed: Option<String>,
     message: String,
+    /// The question what to do with unsaved changes, while it is open.
+    asking: Option<Asking>,
+}
+
+/// What waits for the answer about unsaved changes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Asking {
+    /// The plugin window is to be closed.
+    Close,
+    /// The program is to be ended.
+    Quit,
 }
 
 impl PluginWindow {
@@ -47,7 +58,7 @@ impl PluginWindow {
         // a folder that can't be written leaves the first plugins usable all the same
         let dir = dir.filter(|d| library::place_first(d).is_ok());
         let files = dir.as_deref().map_or_else(library::first, library::read);
-        PluginWindow { open: false, dir, files, looked: Instant::now(), key: None, drafts: BTreeMap::new(), text: String::new(), code: Code::default(), values: Values::new(), plugin: None, drawn: vec![], problem: None, stale: None, checking: None, doomed: None, message: String::new() }
+        PluginWindow { open: false, dir, files, looked: Instant::now(), key: None, drafts: BTreeMap::new(), text: String::new(), code: Code::default(), values: Values::new(), plugin: None, drawn: vec![], problem: None, stale: None, checking: None, doomed: None, message: String::new(), asking: None }
     }
 
     /// The plugins that load.
@@ -82,6 +93,58 @@ impl PluginWindow {
         } else {
             self.drafts.insert(key, self.text.clone());
         }
+    }
+
+    /// Whether a text was changed and not saved.
+    pub(super) fn unsaved(&self) -> bool {
+        let here = self.key.as_ref().is_some_and(|k| self.saved(k).as_ref() != Some(&self.text));
+        here || self.drafts.keys().any(|k| Some(k) != self.key.as_ref())
+    }
+
+    /// Save every changed text; a text with a mistake too. Returns the keys of what was saved, also
+    /// when the rest could not be.
+    fn save_all(&mut self) -> Vec<String> {
+        self.keep();
+        self.doomed = None;
+        let Some(dir) = self.dir.clone() else { return vec![] };
+        let mut done = vec![];
+        for (key, text) in self.drafts.clone() {
+            let name = Plugin::load(&text).map(|p| p.name).unwrap_or_default();
+            let to = if key == NEW { library::key_for(&name, &|k| library::file(&dir, k).exists()) } else { key.clone() };
+            let saved = std::fs::create_dir_all(&dir).and_then(|()| crate::safefile::write(&library::file(&dir, &to), text.as_bytes()));
+            if let Err(e) = saved {
+                self.message = t!("Speichern fehlgeschlagen: %{e}", e = e);
+                break;
+            }
+            self.drafts.remove(&key);
+            if self.key.as_ref() == Some(&key) {
+                self.key = Some(to.clone());
+            }
+            self.message = t!("Gespeichert: %{file}", file = library::file(&dir, &to).display());
+            done.push(to);
+        }
+        self.files = library::read(&dir);
+        done
+    }
+
+    /// Forget every change that was not saved.
+    fn discard(&mut self) {
+        self.drafts.clear();
+        match self.key.take() {
+            Some(key) if self.saved(&key).is_some() => {
+                // what is shown is the saved text again
+                self.text = self.saved(&key).unwrap_or_default();
+                self.show(&key);
+            }
+            _ => self.clear(),
+        }
+    }
+
+    /// Nothing in the editor.
+    fn clear(&mut self) {
+        (self.key, self.doomed, self.plugin, self.problem) = (None, None, None, None);
+        self.text.clear();
+        self.drawn.clear();
     }
 
     /// A new plugin with this text, not saved yet.
@@ -171,12 +234,14 @@ impl App {
             if class == egui::ViewportClass::Embedded {
                 let mut open = true;
                 egui::Window::new(t!("Plugins")).id(egui::Id::new("plugin_window_embedded")).open(&mut open).default_size([1000.0, 620.0]).show(ctx, |ui| self.plugin_window_body(ui));
-                self.plugin_window.open = open;
+                if !open {
+                    self.close_plugins();
+                }
             } else {
                 egui::CentralPanel::default().frame(egui::Frame::none().fill(crate::theme::panel()).inner_margin(8.0)).show(ctx, |ui| self.plugin_window_body(ui));
                 if ctx.input(|i| i.viewport().close_requested()) {
-                    self.plugin_window.keep();
-                    self.plugin_window.open = false;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                    self.close_plugins();
                 }
             }
         });
@@ -184,8 +249,10 @@ impl App {
 
     fn plugin_window_body(&mut self, ui: &mut egui::Ui) {
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S)) {
-            self.save_plugin();
+            self.save_plugins();
         }
+        // first, so it runs under everything else
+        egui::TopBottomPanel::bottom("plugins_bar").frame(egui::Frame::none()).show_separator_line(false).show_inside(ui, |ui| self.plugin_bar(ui));
         egui::SidePanel::left("plugins_list").resizable(true).default_width(190.0).frame(egui::Frame::none()).show_inside(ui, |ui| self.plugin_list(ui));
         egui::SidePanel::right("plugins_preview").resizable(true).default_width(300.0).frame(egui::Frame::none().inner_margin(egui::Margin { left: 8.0, ..Default::default() })).show_inside(ui, |ui| self.plugin_preview(ui));
         let w = &mut self.plugin_window;
@@ -235,10 +302,6 @@ impl App {
                 let copy = t!("%{name} (Kopie)", name = name);
                 let text = self.plugin_window.text.replacen(&format!("\"{name}\""), &format!("\"{copy}\""), 1);
                 self.plugin_window.start(text);
-            }
-            let dirty = current.as_deref().is_some_and(|k| self.plugin_window.drafts.contains_key(k));
-            if ui.add_enabled(dirty && has_folder, egui::Button::new(t!("Speichern"))).clicked() {
-                self.save_plugin();
             }
             let sure = current.is_some() && self.plugin_window.doomed == current;
             let label = if sure { t!("Wirklich löschen?") } else { t!("Löschen") };
@@ -312,24 +375,73 @@ impl App {
         }
     }
 
-    /// Save the text in the editor. A text with a mistake is saved too, but the plugin in use and its
-    /// shapes stay as they are.
-    fn save_plugin(&mut self) {
-        let w = &mut self.plugin_window;
-        let (Some(dir), Some(key)) = (w.dir.clone(), w.key.clone()) else { return };
-        let name = Plugin::load(&w.text).map(|p| p.name).unwrap_or_default();
-        let to = if key == NEW { library::key_for(&name, &|k| library::file(&dir, k).exists()) } else { key.clone() };
-        let done = std::fs::create_dir_all(&dir).and_then(|()| crate::safefile::write(&library::file(&dir, &to), w.text.as_bytes()));
-        if let Err(e) = done {
-            w.message = t!("Speichern fehlgeschlagen: %{e}", e = e);
-            return;
+    /// Save all changes. A plugin with a mistake is saved too, but the one in use and its shapes stay
+    /// as they are. Returns whether everything could be saved.
+    fn save_plugins(&mut self) -> bool {
+        let saved = self.plugin_window.save_all();
+        if !saved.is_empty() {
+            self.plugins_changed(&saved);
         }
-        w.drafts.remove(&key);
-        w.files = library::read(&dir);
-        w.key = Some(to.clone());
-        w.doomed = None;
-        w.message = t!("Gespeichert: %{file}", file = library::file(&dir, &to).display());
-        self.plugins_changed(&[to]);
+        !self.plugin_window.unsaved()
+    }
+
+    /// Close the plugin window, asking first when something is not saved.
+    fn close_plugins(&mut self) {
+        if self.plugin_window.unsaved() {
+            self.plugin_window.asking = Some(Asking::Close);
+        } else {
+            self.plugin_window.open = false;
+        }
+    }
+
+    /// The program is to be ended: whether changed plugins have to be asked about first. The question
+    /// is put then, and the program goes on ending once it is answered.
+    pub(super) fn plugins_hold_quit(&mut self) -> bool {
+        if !self.plugin_window.unsaved() {
+            return false;
+        }
+        self.plugin_window.open = true;
+        self.plugin_window.asking = Some(Asking::Quit);
+        true
+    }
+
+    /// The bar at the bottom: save, or go without the changes; or the question about them.
+    fn plugin_bar(&mut self, ui: &mut egui::Ui) {
+        let main = |text: String| egui::Button::new(egui::RichText::new(text).strong().color(INK)).fill(ACCENT).min_size(Vec2::new(110.0, 28.0)).rounding(4.0);
+        let plain = |text: String| egui::Button::new(text).min_size(Vec2::new(110.0, 28.0)).rounding(4.0);
+        let (can_save, unsaved) = (self.plugin_window.dir.is_some(), self.plugin_window.unsaved());
+        let mut answered = None;
+        dialogs::dialog_buttons(ui, |ui| match self.plugin_window.asking {
+            Some(asking) => {
+                if ui.add_enabled(can_save, main(t!("Speichern"))).clicked() && self.save_plugins() {
+                    answered = Some(asking);
+                }
+                if ui.add(plain(t!("Nicht speichern"))).clicked() {
+                    self.plugin_window.discard();
+                    answered = Some(asking);
+                }
+                if ui.add(plain(t!("Weiter bearbeiten"))).clicked() {
+                    self.plugin_window.asking = None;
+                }
+                ui.label(egui::RichText::new(t!("Es gibt ungespeicherte Änderungen.")).color(crate::theme::warning()));
+            }
+            None => {
+                if ui.add_enabled(can_save && unsaved, main(t!("Speichern"))).on_hover_text("⌘S").clicked() {
+                    self.save_plugins();
+                }
+                if ui.add(plain(t!("Abbrechen"))).on_hover_text(t!("Verwirft alle ungespeicherten Änderungen und schließt das Fenster")).clicked() {
+                    self.plugin_window.discard();
+                    self.plugin_window.open = false;
+                }
+            }
+        });
+        if let Some(asking) = answered {
+            self.plugin_window.asking = None;
+            self.plugin_window.open = false;
+            if asking == Asking::Quit {
+                ui.ctx().send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
+            }
+        }
     }
 
     fn delete_plugin(&mut self, key: &str) {
@@ -342,10 +454,7 @@ impl App {
             }
             w.files = library::read(&dir);
         }
-        (w.key, w.doomed) = (None, None);
-        w.text.clear();
-        w.drawn.clear();
-        (w.plugin, w.problem) = (None, None);
+        w.clear();
         self.plugins_changed(&[key.to_string()]);
     }
 
@@ -439,5 +548,76 @@ fn paint_outlines(painter: &egui::Painter, rect: Rect, outlines: &[Outline]) {
         for v in outline.points.iter().take(400) {
             painter.circle_filled(at(v.pos), 2.0, crate::theme::icon_line());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const A: &str = "export default { name: 'Erstes', draw(v, cad) { cad.circle('c', 0, 0, 5); } };";
+
+    /// A window on a folder of its own with two plugins, a and b.
+    fn window(name: &str) -> (PluginWindow, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("cnccraft-window-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for key in ["a", "b"] {
+            std::fs::write(library::file(&dir, key), A).unwrap();
+        }
+        (PluginWindow::new(Some(dir.clone())), dir)
+    }
+
+    #[test]
+    fn saving_writes_every_changed_text_and_a_new_one_gets_a_name() {
+        let (mut w, dir) = window("save");
+        w.show("a");
+        assert!(!w.unsaved() && w.save_all().is_empty(), "nothing to save");
+        w.text.push_str("// a");
+        assert!(w.unsaved());
+        w.show("b");
+        w.text = "export default {".into();
+        w.start(A.replace("Erstes", "Mein Neues"));
+        assert!(w.unsaved());
+        let mut saved = w.save_all();
+        saved.sort();
+        assert_eq!(saved, ["a", "b", "mein-neues"]);
+        assert!(!w.unsaved() && w.key.as_deref() == Some("mein-neues"));
+        assert_eq!(std::fs::read_to_string(library::file(&dir, "a")).unwrap(), format!("{A}// a"));
+        assert_eq!(std::fs::read_to_string(library::file(&dir, "b")).unwrap(), "export default {", "one with a mistake too");
+        assert!(w.plugins().contains_key("mein-neues") && !w.plugins().contains_key("b"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn cancelling_takes_over_nothing() {
+        let (mut w, dir) = window("cancel");
+        w.show("a");
+        w.text.push_str("// a");
+        w.show("b");
+        w.text.push_str("// b");
+        w.discard();
+        assert!(!w.unsaved() && w.text == A && w.key.as_deref() == Some("b"));
+        w.show("a");
+        assert_eq!(w.text, A);
+        w.start("new".into());
+        w.discard();
+        assert!(!w.unsaved() && w.key.is_none() && w.text.is_empty(), "a new one is gone");
+        assert!(["a", "b"].iter().all(|k| std::fs::read_to_string(library::file(&dir, k)).unwrap() == A));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_change_taken_back_is_no_change() {
+        let (mut w, dir) = window("back");
+        w.show("a");
+        w.text.push('x');
+        w.keep();
+        assert!(w.unsaved());
+        w.text.pop();
+        assert!(!w.unsaved(), "also before the list has noticed");
+        w.keep();
+        assert!(w.drafts.is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
