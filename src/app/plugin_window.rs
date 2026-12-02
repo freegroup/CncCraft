@@ -497,6 +497,10 @@ impl App {
                     self.plugin_window.discard();
                     self.plugin_window.open = false;
                 }
+                // on the left: where to see what plugins can do, and every command
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.hyperlink_to(t!("Galerie, Beispiele und Hilfe zu Plugins ↗"), GALLERY_URL).on_hover_text(GALLERY_URL);
+                });
             }
         });
         if let Some(asking) = answered {
@@ -565,6 +569,9 @@ const ROW_HEIGHT: f32 = 38.0;
 /// Where a row's icon has its middle, and where its name starts.
 const ICON_X: f32 = 22.0;
 const TEXT_X: f32 = 44.0;
+
+/// The plugin gallery on the website: many examples, live, with the help on writing plugins.
+const GALLERY_URL: &str = "https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-galerie/index.html";
 
 fn paint_row(ui: &egui::Ui, rect: Rect, chosen: bool, over: bool) {
     let fill = match (chosen, over) {
