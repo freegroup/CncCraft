@@ -16,8 +16,7 @@ impl App {
                 let (ok, cancel) = new_layer_window(ctx, &mut text, &mut image, fresh);
                 if ok {
                     self.last_layer_image = image;
-                    let cmd = crate::commandstack::LayerAddCommand::new(text.clone(), image);
-                    self.execute_command(Box::new(cmd));
+                    self.change(|doc| if image { doc.layers.add_image(&text) } else { doc.layers.add(&text) });
                     let id = self.doc.layers.list.last().map_or(0, |l| l.id);
                     if image {
                         self.tool = DrawTool::Select;
@@ -35,7 +34,7 @@ impl App {
             LayerDialog::Rename { id, mut text, fresh } => {
                 let (ok, cancel) = name_window(ctx, &t!("Ebene umbenennen"), &mut text, fresh);
                 if ok {
-                    self.execute_command(Box::new(crate::commandstack::LayerRenameCommand::new(id, text.clone())));
+                    self.change(|doc| doc.layers.rename(id, &text));
                     keep = false;
                 } else if cancel {
                     keep = false;

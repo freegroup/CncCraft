@@ -541,7 +541,7 @@ impl App {
                 self.doc.redraw_plugin(key);
             }
         }
-        if before.0 != self.doc.shapes {
+        if before.shapes != self.doc.shapes {
             self.push_undo_from(before);
         }
         if self.tool == DrawTool::Plugin && !self.doc.derived.plugins.contains_key(&self.plugin_tool) {

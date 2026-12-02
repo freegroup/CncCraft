@@ -446,13 +446,13 @@ impl App {
         self.guide_drag.is_some()
     }
 
-    /// Add a guide through the command stack (undoable) and return its id.
+    /// Add a guide in an undo step and return its id.
     fn add_guide(&mut self, id: crate::guides::GuideId, axis: GuideAxis, offset: f64) -> crate::guides::GuideId {
-        self.execute_command(Box::new(crate::commandstack::GuideAddCommand::new(Guide::new(id, axis, offset))));
+        self.change(|doc| doc.guides.push(Guide::new(id, axis, offset)));
         id
     }
 
-    /// Move a guide through the command stack (undoable): its attached shapes move with it, and a
+    /// Move a guide in an undo step: its attached shapes move with it, and a
     /// hand move drops any formula. Recomputes if shapes followed.
     fn move_guide(&mut self, id: crate::guides::GuideId, offset: f64) {
         self.move_guide_with(id, offset, None);
@@ -465,11 +465,15 @@ impl App {
         if (g.offset - offset).abs() < 1e-9 && g.expr == expr {
             return;
         }
-        let (from, had_attached) = (g.offset, !g.attached.is_empty());
-        self.execute_command(Box::new(crate::commandstack::GuideMoveCommand::new(id, from, offset).with_expr(expr)));
+        let had_attached = !g.attached.is_empty();
+        // an attached pattern source takes its children along
+        self.change(|doc| {
+            doc.apply_guide_move(id, offset);
+            if let Some(g) = doc.guides.iter_mut().find(|g| g.id == id) {
+                g.expr = expr;
+            }
+        });
         if had_attached {
-            // a moved attached pattern source rebuilds its children to follow
-            self.sync_patterns();
             self.recompute_all();
         }
     }
@@ -479,13 +483,13 @@ impl App {
         self.doc.apply_guide_move(id, offset)
     }
 
-    /// Delete the selected guide through the command stack (undoable); its shapes stay put.
+    /// Delete the selected guide in an undo step; its shapes stay put.
     pub(super) fn delete_selected_guide(&mut self) -> bool {
         if self.doc.guides_locked {
             return false;
         }
         let Some(id) = self.guide_selected else { return false };
-        self.execute_command(Box::new(crate::commandstack::GuideRemoveCommand::new(id)));
+        self.change(|doc| doc.guides.retain(|g| g.id != id));
         self.guide_selected = None;
         true
     }

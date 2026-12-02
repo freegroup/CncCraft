@@ -1989,7 +1989,7 @@ impl App {
                 // the background work this stage set off must have landed first (at most 15 s)
                 // busy = work is on its way through the recalc service, OR a change is noted but
                 // not yet published this frame (the stage's setup just marked the document changed)
-                let busy = self.recalc.busy() || self.recalc.published_revision() != self.undo.revision();
+                let busy = self.recalc.busy() || self.recalc.unpublished();
                 let waited_out = t.busy_since.get_or_insert_with(std::time::Instant::now).elapsed().as_secs_f64() > 15.0;
                 if t.settle < 3 || (busy && !waited_out) {
                     t.settle += 1;

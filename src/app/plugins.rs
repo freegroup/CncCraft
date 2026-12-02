@@ -60,7 +60,7 @@ impl App {
 
     /// Free the selected plugin shapes from their plugins: ordinary shapes from now on.
     pub(super) fn unlink_plugin_shapes(&mut self) {
-        let (before, toolpaths) = (self.snapshot(), self.doc.toolpaths.clone());
+        let before = self.snapshot();
         let mut chosen = vec![];
         let mut refused = None;
         for id in self.edit.selection.clone() {
@@ -72,9 +72,9 @@ impl App {
         self.edit.selection = chosen;
         self.parts.clear();
         self.plugin_fields = None;
-        if self.doc.shapes != before.0 {
+        if self.doc.shapes != before.shapes {
             // the toolpaths now cut other shapes
-            self.push_undo_with_toolpaths(before, toolpaths);
+            self.push_undo_from(before);
             self.recompute_all();
         }
         self.status = refused.unwrap_or_else(|| t!("Vom Plugin gelöst – jetzt normale Formen"));

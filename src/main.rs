@@ -23,7 +23,6 @@ macro_rules! tr {
 mod app;
 mod appicon;
 mod camera;
-mod commandstack;
 mod export;
 mod import;
 mod lang;

@@ -78,7 +78,6 @@ impl App {
             self.doc.toolpaths.push(copy);
         }
         if self.doc.toolpaths.len() != before {
-            self.undo.note_paste(map.iter().map(|(_, n)| *n).collect());
             self.recompute_all();
         }
         self.vars_dirty = true;

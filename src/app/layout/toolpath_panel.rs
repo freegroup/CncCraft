@@ -441,7 +441,10 @@ impl App {
                 // the toolpath goes before row `to` (counted before it was taken out)
                 let target = if to > from { to - 1 } else { to };
                 if target != from && from < self.doc.toolpaths.len() {
-                    self.execute_command(Box::new(crate::commandstack::ToolpathReorderCommand::new(from, to)));
+                    self.change(|doc| {
+                        let tp = doc.toolpaths.remove(from);
+                        doc.toolpaths.insert(target.min(doc.toolpaths.len()), tp);
+                    });
                     if let Some(ed) = &mut self.editor {
                         if let Some(k) = ed.index {
                             ed.index = Some(if k == from {
@@ -470,7 +473,7 @@ impl App {
         }
         if let Some(i) = remove {
             self.tp_selected = None;
-            self.execute_command(Box::new(crate::commandstack::ToolpathDeleteCommand::new(i)));
+            self.change(|doc| drop((i < doc.toolpaths.len()).then(|| doc.toolpaths.remove(i))));
             self.editor = None;
             self.sim = None;
         }

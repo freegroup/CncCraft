@@ -387,7 +387,8 @@ pub struct App {
     pp_dialog: Option<PpDialog>,
     tool_dialog: Option<ToolDialog>,
     material_dialog: Option<MaterialDialog>,
-    undo: crate::commandstack::CommandStack,
+    /// The undo steps; whoever wants to hear of a change listens to it.
+    history: cnc_core::history::History,
     path: Option<PathBuf>,
     recent_files: Vec<PathBuf>,
     thumb_pending: u8,
@@ -711,7 +712,7 @@ impl App {
             pp_dialog: None,
             tool_dialog: None,
             material_dialog: None,
-            undo: crate::commandstack::CommandStack::new(100),
+            history: cnc_core::history::History::new(100),
             path: None,
             recent_files: cc.storage
                 .and_then(|s| s.get_string("cnccraft_recent"))
@@ -864,6 +865,8 @@ impl App {
             calibrate_mode: None,
         };
         app.doc.derived.plugins = std::sync::Arc::new(app.plugin_window.plugins());
+        // the toolpaths are worked out again whenever the history tells of a change
+        app.recalc.listen(app.history.subscribe());
         // shipped materials the tool library has no tools for start from the hardwood tools, held
         // within their own limits
         for m in app.materials.list.iter().filter(|m| m.builtin) {
@@ -1075,35 +1078,28 @@ impl App {
         Guid::new()
     }
 
-    /// A snapshot of everything the undo system restores: the shapes, the layers and the patterns.
-    fn snapshot(&self) -> crate::commandstack::Snapshot {
-        (self.doc.shapes.clone(), self.doc.layers.clone(), self.doc.patterns.clone())
+    /// The document as it is now, for an undo step.
+    fn snapshot(&self) -> Document {
+        self.doc.state()
     }
 
+    /// The document is about to change: what it is now becomes an undo step.
     fn push_undo(&mut self) {
-        let s = self.snapshot();
-        let cmd = crate::commandstack::SnapshotCommand::new("edit", s.0, s.1, s.2, self.doc.cons.clone());
-        self.undo.push_executed(Box::new(cmd));
+        let before = self.doc.state();
+        self.history.record(before);
     }
 
-    fn push_undo_from(&mut self, before: crate::commandstack::Snapshot) {
-        let mut cmd = crate::commandstack::SnapshotCommand::new("edit", before.0, before.1, before.2, self.doc.cons.clone());
-        cmd.capture_after(&self.doc.shapes, &self.doc.layers, &self.doc.patterns, &self.doc.cons.clone());
-        self.undo.push_executed(Box::new(cmd));
+    /// The document changed: `before` (from [`Self::snapshot`]) becomes an undo step.
+    fn push_undo_from(&mut self, before: Document) {
+        self.history.record(before);
     }
 
-    /// Like [`Self::push_undo_from`], for an edit that changed the toolpaths too (`toolpaths` as they
-    /// were before): undo and redo set them back with the shapes.
-    fn push_undo_with_toolpaths(&mut self, before: crate::commandstack::Snapshot, toolpaths: Vec<Toolpath>) {
-        let mut cmd = crate::commandstack::SnapshotCommand::new("edit", before.0, before.1, before.2, self.doc.cons.clone()).with_toolpaths(toolpaths, self.doc.toolpaths.clone());
-        cmd.capture_after(&self.doc.shapes, &self.doc.layers, &self.doc.patterns, &self.doc.cons);
-        self.undo.push_executed(Box::new(cmd));
-    }
-
-    fn execute_command(&mut self, cmd: Box<dyn crate::commandstack::Command>) {
-        let mut cons = self.doc.cons.clone();
-        self.undo.execute(cmd, &mut self.doc.shapes, &mut self.doc.layers, &mut self.doc.toolpaths, &mut self.doc.guides, &mut self.doc.patterns, &mut cons);
-        self.doc.cons = cons;
+    /// Change the document in one undo step; returns what the change returns.
+    fn change<R>(&mut self, f: impl FnOnce(&mut Document) -> R) -> R {
+        let before = self.doc.state();
+        let result = f(&mut self.doc);
+        self.history.record(before);
+        result
     }
 
     fn add_shape(&mut self, shape: impl Into<Shape>) -> Guid {
@@ -1179,7 +1175,7 @@ impl App {
         self.distance_edit = None;
         self.calibrate_mode = None;
         self.edit = ShapeEditor::default();
-        self.undo.clear();
+        self.history.clear();
         self.editor = None;
         self.sim = None;
         self.path = None;
@@ -1265,7 +1261,7 @@ impl App {
         if self.edit.is_busy() {
             self.edit.cancel(&mut self.doc.shapes);
             if self.gesture_undo {
-                self.undo.pop_last();
+                self.history.take_back();
                 self.gesture_undo = false;
             }
         }
@@ -1408,31 +1404,23 @@ impl App {
     // ---------------- UI ----------------
 
     fn do_undo(&mut self) {
-        let mut cons = self.doc.cons.clone();
-        let change = self.undo.undo(&mut self.doc.shapes, &mut self.doc.layers, &mut self.doc.toolpaths, &mut self.doc.guides, &mut self.doc.patterns, &mut cons);
-        self.doc.cons = cons;
-        self.after_history_change(change);
+        if self.history.undo(&mut self.doc) {
+            self.after_history_change();
+        }
     }
 
     fn do_redo(&mut self) {
-        let mut cons = self.doc.cons.clone();
-        let change = self.undo.redo(&mut self.doc.shapes, &mut self.doc.layers, &mut self.doc.toolpaths, &mut self.doc.guides, &mut self.doc.patterns, &mut cons);
-        self.doc.cons = cons;
-        self.after_history_change(change);
+        if self.history.redo(&mut self.doc) {
+            self.after_history_change();
+        }
     }
 
-    /// React to an undo/redo the CommandStack just applied: reconcile only the caches the app owns
-    /// (the selection, the derived variables, the toolpath simulation). The stack itself has
-    /// already restored the document and rolled back any toolpaths an undone paste had grown.
-    fn after_history_change(&mut self, change: crate::commandstack::HistoryChange) {
-        if !change.changed {
-            return;
-        }
+    /// An undo or redo put another document in place: what the window keeps of it follows (the
+    /// selection, the chosen toolpath, the simulation, the worked-out values).
+    fn after_history_change(&mut self) {
         self.edit.retain_existing(&self.doc.shapes);
-        if change.toolpaths_truncated {
-            self.tp_selected = None;
-            self.sim = None;
-        }
+        self.tp_selected = self.tp_selected.filter(|&i| i < self.doc.toolpaths.len());
+        self.sim = None;
         self.vars_dirty = true;
         self.recompute_all();
     }
@@ -2005,7 +1993,7 @@ impl App {
                 // a gesture begun before the mode came on is taken back, not finished in it
                 self.edit.cancel(&mut self.doc.shapes);
                 if self.gesture_undo {
-                    self.undo.pop_last();
+                    self.history.take_back();
                     self.gesture_undo = false;
                 }
             }
@@ -2116,7 +2104,7 @@ impl App {
                         return;
                     }
                     if self.gesture_undo && !outcome.changed_shapes() {
-                        self.undo.pop_last();
+                        self.history.take_back();
                     }
                     self.gesture_undo = false;
                     match outcome {
@@ -2497,7 +2485,7 @@ impl App {
         if self.edit.is_busy() {
             self.edit.cancel(&mut self.doc.shapes);
             if self.gesture_undo {
-                self.undo.pop_last();
+                self.history.take_back();
                 self.gesture_undo = false;
             }
         } else if self.edit.rotate_mode {

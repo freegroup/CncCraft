@@ -1,12 +1,12 @@
 //! The recalculation service: the toolpaths' moves (the G-code) and the 2D "Show G-code motion"
 //! bands are worked out on ONE long-lived background thread, driven by document-change events.
 //!
-//! **The source of the events is the document.** Its history, the [`CommandStack`], counts every
-//! change it records — a command done, undone, redone, taken back, the history cleared
-//! ([`CommandStack::revision`]). The service listens to that counter. Changes that follow from a
-//! command without being one themselves (constraints settling, a poured text following its outline,
-//! an offset ghost rebuilt, a toolpath created or edited in its dialog, a variable changed) call
-//! [`App::recompute_all`], which only notes that the document changed. At the end of every frame the
+//! **The source of the events is the document.** Its history ([`History`]) tells everyone who
+//! listens of every change it records — a step done, undone, redone, taken back, the history
+//! cleared — and does not know who they are. The service is one of them. Changes that follow from
+//! a step without being one themselves (constraints settling, a poured text following its outline,
+//! an offset ghost rebuilt, a variable changed) call [`App::recompute_all`], which asks the service
+//! itself to work the toolpaths out again. At the end of every frame the
 //! listener ([`App::publish_document_changes`]) turns whatever changed in that frame into ONE event
 //! carrying a snapshot of the document — so a gesture that touches many things is still one event.
 //!
@@ -16,8 +16,7 @@
 //! for the next event. So a burst of changes costs at most the computation running plus one after
 //! it, and the drawing shows the last finished result meanwhile — it never waits and never blanks.
 //!
-//! [`CommandStack`]: crate::commandstack::CommandStack
-//! [`CommandStack::revision`]: crate::commandstack::CommandStack::revision
+//! [`History`]: cnc_core::history::History
 
 use super::*;
 use std::collections::HashMap;
@@ -59,10 +58,12 @@ pub(super) struct Recalc {
     /// The number of the last event sent, and of the last event whose outcome came back.
     sent: u64,
     done: u64,
-    /// The history revision the last event was published for; a higher one means the document
-    /// changed and its toolpaths and bands are worked out again. The other trigger is the document
-    /// itself no longer being what was published (see [`App::document_drifted`]).
-    seen_revision: u64,
+    /// What the history tells of the changes of the document: each asks for the toolpaths and bands
+    /// to be worked out again. The other trigger is the document itself no longer being what was
+    /// published (see [`App::document_drifted`]).
+    changes: Option<mpsc::Receiver<cnc_core::history::Change>>,
+    /// A change was heard, or asked for, that is not published yet.
+    heard: std::cell::Cell<bool>,
     /// The document the last event described: the job, the shapes and the toolpaths' keys.
     published: Option<(Job, Vec<Item>, Vec<String>)>,
     /// The ready band area of each toolpath, by its key (drawn every frame; cheap).
@@ -78,10 +79,25 @@ impl Recalc {
         self.sent != self.done
     }
 
-    /// The history revision the last published event was for (so the app can tell whether a change
-    /// is noted but not yet published).
-    pub(super) fn published_revision(&self) -> u64 {
-        self.seen_revision
+    /// Hear of the changes of the document from now on.
+    pub(super) fn listen(&mut self, changes: mpsc::Receiver<cnc_core::history::Change>) {
+        self.changes = Some(changes);
+    }
+
+    /// Ask for the toolpaths to be worked out again: for a change no undo step tells of (the
+    /// variables worked out anew, a document opened).
+    pub(super) fn request(&self) {
+        self.heard.set(true);
+    }
+
+    /// Whether a change was heard or asked for that is not published yet.
+    pub(super) fn unpublished(&self) -> bool {
+        if let Some(changes) = &self.changes {
+            while changes.try_recv().is_ok() {
+                self.heard.set(true);
+            }
+        }
+        self.heard.get()
     }
 }
 
@@ -140,11 +156,10 @@ fn worker(events: mpsc::Receiver<Snapshot>, answers: mpsc::Sender<Outcome>, ctx:
 }
 
 impl App {
-    /// The document changed without a command recording it (a constraint settled, a poured text
-    /// followed its outline, an offset ghost was rebuilt, variables changed, shapes removed by a
-    /// cleanup): drop toolpaths whose shapes are all gone, and tell the history the document changed
-    /// (`CommandStack::touch`) so the listener recomputes. The history revision stays the single
-    /// source of "must recompute". Without a window (tests) the toolpaths are worked out right here.
+    /// The document changed, as a step or by following one (a constraint settled, a poured text
+    /// followed its outline, an offset ghost was rebuilt, variables changed): drop toolpaths whose
+    /// shapes are all gone, and ask the service to work the toolpaths out again. Without a window
+    /// (tests) they are worked out right here.
     pub(super) fn recompute_all(&mut self) {
         // a toolpath whose shapes are all gone goes too — but an offset ghost counts as there while
         // its relation lives: the ghost is not stored and is rebuilt from its source every frame, so
@@ -154,7 +169,7 @@ impl App {
         self.image_textures.retain(|&lid, _| self.doc.shapes.iter().any(|s| matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == lid)));
         self.sim = None;
         if self.egui_ctx.is_some() {
-            self.undo.touch();
+            self.recalc.request();
             return;
         }
         let job = self.doc.job.clone();
@@ -169,10 +184,12 @@ impl App {
     /// A toolpath was created (`index` = None) or edited in its dialog: it goes into the list at
     /// once, and its moves follow from the recalculation service; they are reported when they are
     /// there.
+    /// Making or changing it is an undo step.
     pub(super) fn compute_in_background(&mut self, mut tp: Toolpath, index: Option<usize>, _ctx: &egui::Context) {
         trace_compute(|| format!("toolpath {:?} {}", tp.name, if index.is_some() { "edited" } else { "added" }));
         tp.moves.clear();
         tp.warning = None;
+        self.push_undo();
         let i = match index {
             Some(i) if i < self.doc.toolpaths.len() => {
                 self.doc.toolpaths[i] = tp;
@@ -185,17 +202,16 @@ impl App {
         };
         self.sim = None;
         self.recalc.announce = Some(i);
-        self.undo.touch();
         self.status = t!("Berechne Werkzeugweg…");
     }
 
     /// Whether the toolpaths on screen may be out of date: a document change has been noted but not
-    /// yet published to the worker (`revision` moved past the last published one), the worker is
+    /// yet published to the worker (the history told of it, or it was asked for), the worker is
     /// still computing a published change (`Recalc::busy`), variables wait to be worked out, or the
     /// document is not what was published. The export guard waits on this, so it also covers a
     /// change made in the very frame of the export, before the end-of-frame publish.
     pub(super) fn recompute_pending(&self) -> bool {
-        self.undo.revision() != self.recalc.published_revision() || self.recalc.busy() || self.vars_dirty || !self.var_events.is_empty() || self.document_drifted()
+        self.recalc.unpublished() || self.recalc.busy() || self.vars_dirty || !self.var_events.is_empty() || self.document_drifted()
     }
 
     /// Whether the document differs from the one last published in anything the moves depend on,
@@ -218,22 +234,23 @@ impl App {
         self.doc.follow_shapes();
     }
 
-    /// The listener on the document, at the end of every frame: when the history's revision moved
+    /// The listener on the document, at the end of every frame: when the history told of a change
     /// since the last event, or the document is not what the last event described, ONE event with a
     /// snapshot of the document goes to the worker (started on the first event). Nothing is computed here.
     pub(super) fn publish_document_changes(&mut self) {
         let Some(ctx) = self.egui_ctx.clone() else {
-            self.recalc.seen_revision = self.undo.revision();
+            // without a window the toolpaths are worked out where they change (recompute_all)
+            self.recalc.unpublished();
+            self.recalc.heard.set(false);
             return;
         };
         // a drag changes the shapes every frame: it is computed once, when the button is let go
         let dragging = ctx.input(|i| i.pointer.any_down());
-        if self.undo.revision() == self.recalc.seen_revision && (dragging || !self.document_drifted()) {
+        if !self.recalc.unpublished() && (dragging || !self.document_drifted()) {
             return;
         }
         self.settle_document();
-        let revision = self.undo.revision();
-        self.recalc.seen_revision = revision;
+        self.recalc.heard.set(false);
         self.recalc.published = Some((self.doc.job.clone(), self.doc.shapes.clone(), self.doc.toolpaths.iter().map(compute_key).collect()));
         if self.recalc.tx.is_none() {
             let (tx, events) = mpsc::channel();
@@ -251,7 +268,7 @@ impl App {
             .collect();
         self.recalc.sent += 1;
         let snap = Snapshot { seq: self.recalc.sent, job: self.doc.job.clone(), shapes: self.doc.shapes.clone(), toolpaths };
-        trace_compute(|| format!("event #{} published (history revision {revision})", snap.seq));
+        trace_compute(|| format!("event #{} published", snap.seq));
         if let Some(tx) = &self.recalc.tx {
             let _ = tx.send(snap);
         }
