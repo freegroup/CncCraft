@@ -1,3 +1,4 @@
+use crate::Guid;
 use super::*;
 
 /// "This point lies on this line" — the Fusion "Coincident" case of a point on a line/edge. The
@@ -29,7 +30,7 @@ impl OnLine {
 
     /// The shape this moves (the mover) and the one it holds still (the reference), for a
     /// between-shapes point-on-line.
-    pub(super) fn mover_ref(&self) -> (u64, u64) {
+    pub(super) fn mover_ref(&self) -> (Guid, Guid) {
         if self.moves_line {
             (self.line.shape(), self.point.shape())
         } else {

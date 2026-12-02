@@ -4,11 +4,11 @@ impl App {
     /// Gather what copying `ids` takes along: the shapes, the constraints that belong to a single
     /// one of them (width, height, diameter, point positions, level/upright) and the toolpaths
     /// that cut them.
-    pub(super) fn make_clip(&self, ids: &[u64]) -> Clip {
+    pub(super) fn make_clip(&self, ids: &[Guid]) -> Clip {
         // an offset ghost is never copied on its own: it is regenerated from its relation. Copying
         // a source carries the relation, which makes a fresh ghost on paste.
         let items: Vec<Item> = ids.iter().filter(|id| self.offset_of_ghost(**id).is_none()).filter_map(|id| self.doc.shapes.iter().find(|s| s.id == *id)).cloned().collect();
-        let own = |a: u64, b: u64| a == b && ids.contains(&a);
+        let own = |a: Guid, b: Guid| a == b && ids.contains(&a);
         let mut cons = shape_edit::ConstraintSet::default();
         cons.distances = self.doc.cons.distances.iter().filter(|c| own(c.from.shape(), c.to.shape())).cloned().collect();
         cons.aligns = self.doc.cons.aligns.iter().filter(|c| own(c.a.shape(), c.b.shape())).cloned().collect();
@@ -29,8 +29,8 @@ impl App {
 
     /// Give the copies (old id → new id) the constraints and toolpaths of what they were copied from;
     /// `shift` is how far the copies lie from the originals.
-    pub(super) fn add_extras(&mut self, clip: &Clip, map: &[(u64, u64)], shift: [f64; 2]) {
-        let new = |id: u64| map.iter().find(|(old, _)| *old == id).map(|(_, n)| *n);
+    pub(super) fn add_extras(&mut self, clip: &Clip, map: &[(Guid, Guid)], shift: [f64; 2]) {
+        let new = |id: Guid| map.iter().find(|(old, _)| *old == id).map(|(_, n)| *n);
         let anchor = |a: shape_edit::Anchor| match a {
             shape_edit::Anchor::Point(id, k) => new(id).map(|n| shape_edit::Anchor::Point(n, k)),
             shape_edit::Anchor::Edge(id, k) => new(id).map(|n| shape_edit::Anchor::Edge(n, k)),
@@ -69,7 +69,7 @@ impl App {
         }
         let before = self.doc.toolpaths.len();
         for tp in &clip.toolpaths {
-            let ids: Vec<u64> = tp.shape_ids.iter().filter_map(|id| new(*id)).collect();
+            let ids: Vec<Guid> = tp.shape_ids.iter().filter_map(|id| new(*id)).collect();
             if ids.is_empty() {
                 continue;
             }
@@ -145,7 +145,7 @@ impl App {
                 s.groups = m.groups;
             }
         }
-        let old: Vec<u64> = map.iter().map(|(o, _)| *o).collect();
+        let old: Vec<Guid> = map.iter().map(|(o, _)| *o).collect();
         let clip = self.make_clip(&old);
         self.add_extras(&clip, &map, [0.0, 0.0]);
         self.edit.selection = copies;

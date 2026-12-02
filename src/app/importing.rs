@@ -1,6 +1,7 @@
 //! Bringing drawings in from files of other programs (see `crate::import`), and reading them from
 //! disk again when the file changed. Every imported shape remembers its file (`Item::source`).
 
+use shape_edit::Guid;
 use super::{App, ViewMode};
 use crate::import;
 use shape_edit::{Shape, Source};
@@ -33,7 +34,7 @@ fn note(format: &str, imp: &import::Import) -> Option<String> {
 /// `file`, copies too, each by its number in the file, at the offset it was imported with. The items
 /// keep their ids; one whose number the file no longer has is removed, a number no item has is added.
 /// `new_file` is where the file is now (it may have been looked up again).
-fn reload_items(items: &mut Vec<shape_edit::Item>, file: &str, new_file: &str, format: &str, fresh: &[Shape], mut new_id: impl FnMut() -> u64) {
+fn reload_items(items: &mut Vec<shape_edit::Item>, file: &str, new_file: &str, format: &str, fresh: &[Shape], mut new_id: impl FnMut() -> Guid) {
     let group: Vec<usize> = (0..items.len()).filter(|&i| items[i].source.as_ref().is_some_and(|s| s.file == file)).collect();
     let Some(&first) = group.first() else { return };
     let (first_offset, layer, groups) = (items[first].source.as_ref().map_or([0.0, 0.0], |s| s.offset), items[first].layer, items[first].groups.clone());
@@ -174,7 +175,7 @@ mod tests {
     use super::*;
     use shape_edit::{Circle, Item};
 
-    fn imported(id: u64, index: usize, r: f64, file: &str) -> Item {
+    fn imported(id: Guid, index: usize, r: f64, file: &str) -> Item {
         let mut item = Item::new(id, Circle::new([0.0, 0.0], r));
         item.source = Some(Source { file: file.into(), format: "DXF".into(), index, offset: [100.0, 0.0] });
         item
@@ -191,9 +192,9 @@ mod tests {
 
     #[test]
     fn a_reload_reads_every_shape_of_the_file_back_by_its_number() {
-        let mut items = vec![imported(1, 0, 1.0, "/a.dxf"), imported(2, 1, 2.0, "/a.dxf"), Item::new(3, Circle::new([0.0, 0.0], 9.0)), imported(4, 0, 1.0, "/b.dxf")];
+        let mut items = vec![imported(Guid::from(1), 0, 1.0, "/a.dxf"), imported(Guid::from(2), 1, 2.0, "/a.dxf"), Item::new(Guid::from(3), Circle::new([0.0, 0.0], 9.0)), imported(Guid::from(4), 0, 1.0, "/b.dxf")];
         reload_items(&mut items, "/a.dxf", "/a.dxf", "DXF", &fresh(&[10.0, 20.0]), || unreachable!());
-        assert_eq!(items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![1, 2, 3, 4], "ids stay");
+        assert_eq!(items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![Guid::from(1), Guid::from(2), Guid::from(3), Guid::from(4)], "ids stay");
         assert_eq!((radius(&items[0]), radius(&items[1])), (10.0, 20.0));
         assert_eq!(radius(&items[2]), 9.0, "a shape of the person's own is left alone");
         assert_eq!(radius(&items[3]), 1.0, "so is one from another file");
@@ -203,7 +204,7 @@ mod tests {
 
     #[test]
     fn a_copy_is_read_back_too() {
-        let mut items = vec![imported(1, 0, 1.0, "/a.dxf"), imported(7, 0, 1.0, "/a.dxf")];
+        let mut items = vec![imported(Guid::from(1), 0, 1.0, "/a.dxf"), imported(Guid::from(7), 0, 1.0, "/a.dxf")];
         reload_items(&mut items, "/a.dxf", "/a.dxf", "DXF", &fresh(&[5.0]), || unreachable!());
         assert_eq!(items.len(), 2, "the copy is not taken for a leftover");
         assert!(items.iter().all(|i| radius(i) == 5.0));
@@ -211,24 +212,24 @@ mod tests {
 
     #[test]
     fn shapes_the_file_lost_go_and_new_ones_come() {
-        let mut items = vec![imported(1, 0, 1.0, "/a.dxf"), imported(2, 1, 2.0, "/a.dxf")];
+        let mut items = vec![imported(Guid::from(1), 0, 1.0, "/a.dxf"), imported(Guid::from(2), 1, 2.0, "/a.dxf")];
         reload_items(&mut items, "/a.dxf", "/a.dxf", "DXF", &fresh(&[5.0]), || unreachable!());
-        assert_eq!(items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![1], "number 1 is gone from the file");
+        assert_eq!(items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![Guid::from(1)], "number 1 is gone from the file");
 
-        items[0].groups = vec![5];
+        items[0].groups = vec![Guid::from(5)];
         let mut next = 10;
         reload_items(&mut items, "/a.dxf", "/a.dxf", "DXF", &fresh(&[5.0, 6.0, 7.0]), || {
             next += 1;
-            next
+            Guid::from(next)
         });
-        assert_eq!(items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![1, 11, 12]);
+        assert_eq!(items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![Guid::from(1), Guid::from(11), Guid::from(12)]);
         assert_eq!(items[2].source.as_ref().map(|s| (s.index, s.offset)), Some((2, [100.0, 0.0])));
-        assert_eq!(items[2].groups, vec![5], "a shape the file gained joins the group of the import");
+        assert_eq!(items[2].groups, vec![Guid::from(5)], "a shape the file gained joins the group of the import");
     }
 
     #[test]
     fn a_file_found_elsewhere_becomes_the_new_source() {
-        let mut items = vec![imported(1, 0, 1.0, "/alt.dxf")];
+        let mut items = vec![imported(Guid::from(1), 0, 1.0, "/alt.dxf")];
         reload_items(&mut items, "/alt.dxf", "/neu/ort.dxf", "DXF", &fresh(&[3.0]), || unreachable!());
         assert_eq!(items[0].source.as_ref().map(|s| s.file.as_str()), Some("/neu/ort.dxf"));
     }

@@ -7,6 +7,7 @@
 //! `Backend`. That keeps this module generic: the transport and the tool set here, the behaviour in
 //! the app.
 
+use shape_edit::Guid;
 use crate::app::App;
 use serde_json::{json, Value};
 
@@ -63,9 +64,9 @@ pub fn string(description: &str) -> Value {
 pub fn boolean(description: &str) -> Value {
     json!({"type": "boolean", "description": description})
 }
-/// A list of numbers (e.g. shape ids).
-pub fn num_array(description: &str) -> Value {
-    json!({"type": "array", "items": {"type": "number"}, "description": description})
+/// A list of ids (GUIDs, as text).
+pub fn id_array(description: &str) -> Value {
+    json!({"type": "array", "items": {"type": "string"}, "description": description})
 }
 /// A text parameter that takes one of fixed `values`.
 pub fn one_of(values: &[&str], description: &str) -> Value {
@@ -104,12 +105,16 @@ impl Args<'_> {
     pub fn bool(&self, key: &str) -> Option<bool> {
         self.0.get(key).and_then(|v| v.as_bool())
     }
-    /// The ids of a numeric array argument (e.g. shape ids), or empty.
-    pub fn ids(&self, key: &str) -> Vec<u64> {
+    /// An id (a GUID, as text).
+    pub fn id(&self, key: &str) -> Option<Guid> {
+        self.str(key).and_then(|s| s.parse().ok())
+    }
+    /// The ids of an array argument (e.g. shape ids), or empty.
+    pub fn ids(&self, key: &str) -> Vec<Guid> {
         self.0
             .get(key)
             .and_then(|v| v.as_array())
-            .map(|a| a.iter().filter_map(|v| v.as_u64()).collect())
+            .map(|a| a.iter().filter_map(|v| v.as_str()?.parse().ok()).collect())
             .unwrap_or_default()
     }
 

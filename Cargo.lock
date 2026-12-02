@@ -3644,6 +3644,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ttf-parser",
+ "uuid",
 ]
 
 [[package]]

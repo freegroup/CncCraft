@@ -14,6 +14,7 @@
 //! source and distance each frame (and drops a relation whose source is gone). The geometry is in
 //! `shape_edit::Offset`.
 
+use shape_edit::Guid;
 use super::fields::fmt;
 use super::{App, DrawTool};
 use crate::theme::{muted, CONSTRAINT};
@@ -43,7 +44,7 @@ enum Stage {
     PickSource,
     /// A source is chosen; the value field is open. `index` is the relation being changed (an
     /// existing one), or `None` for a new one on `source`.
-    Typing { source: u64, index: Option<usize> },
+    Typing { source: Guid, index: Option<usize> },
 }
 
 impl App {
@@ -96,12 +97,12 @@ impl App {
     }
 
     /// See [`cnc_core::document::Document::offset_of_ghost`].
-    pub(in crate::app) fn offset_of_ghost(&self, id: u64) -> Option<&Offset> {
+    pub(in crate::app) fn offset_of_ghost(&self, id: Guid) -> Option<&Offset> {
         self.doc.offset_of_ghost(id)
     }
 
     /// See [`cnc_core::document::Document::is_offset_ghost`].
-    pub(in crate::app) fn is_offset_ghost(&self, id: u64) -> bool {
+    pub(in crate::app) fn is_offset_ghost(&self, id: Guid) -> bool {
         self.doc.is_offset_ghost(id)
     }
 
@@ -132,7 +133,7 @@ impl App {
 
     /// Open the value field for a new offset on `source` (index `None`) or an existing relation,
     /// with `text` as the starting value (so a variable or formula is kept).
-    fn begin_offset_edit_text(&mut self, source: u64, index: Option<usize>, text: String) {
+    fn begin_offset_edit_text(&mut self, source: Guid, index: Option<usize>, text: String) {
         if let Some(e) = &mut self.offset_edit {
             e.stage = Stage::Typing { source, index };
             e.text = text;

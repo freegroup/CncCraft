@@ -240,6 +240,7 @@ fn line_intersect(a1: Pt, a2: Pt, b1: Pt, b2: Pt) -> Option<Pt> {
 
 #[cfg(test)]
 mod tests {
+    use shape_edit::Guid;
     use super::*;
     use crate::toolpath::{default_toolpath, Job, Strategy};
     use crate::tools::ToolLibrary;
@@ -262,10 +263,10 @@ mod tests {
     #[test]
     fn a_line_shorter_than_its_inner_caps_is_warned_about_and_not_plunged() {
         let job = Job::default();
-        let mut tp = default_toolpath("slot", &ToolLibrary::load(), &job, vec![1]);
+        let mut tp = default_toolpath("slot", &ToolLibrary::load(), &job, vec![Guid::from(1)]);
         tp.strategy = Strategy::Slot { side: Side::On, climb: true, caps: Cap::Inner };
         tp.tool.diameter = 6.0;
-        tp.compute(&job, &[shape_edit::Item::new(1, shape_edit::Path::new(vec![[10.0, 10.0], [14.0, 10.0]], false))]);
+        tp.compute(&job, &[shape_edit::Item::new(Guid::from(1), shape_edit::Path::new(vec![[10.0, 10.0], [14.0, 10.0]], false))]);
         assert!(tp.warning.is_some());
         assert!(tp.moves.is_empty(), "{:?}", tp.moves);
     }

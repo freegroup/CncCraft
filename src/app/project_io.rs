@@ -48,7 +48,7 @@ impl App {
                 // from each source and its pattern record now. Resolve the variables first so
                 // formula-based counts/distances build right away.
                 self.doc.derived.vars_resolved = self.doc.vars.resolve(&self.doc.job_vars());
-                let groups: Vec<u64> = self.doc.patterns.iter().map(|p| p.group).collect();
+                let groups: Vec<Guid> = self.doc.patterns.iter().map(|p| p.group).collect();
                 for g in groups {
                     self.regenerate_pattern(g);
                 }

@@ -1,3 +1,4 @@
+use crate::Guid;
 use super::*;
 
 /// "This line is tangent to this circle (or arc)": the perpendicular distance from the round
@@ -9,7 +10,7 @@ use super::*;
 pub struct Tangent {
     pub line: Anchor,
     /// The circle or arc the line must touch (its shape id).
-    pub round: u64,
+    pub round: Guid,
     /// Which shape the solver moves to meet the other. By default the round shape moves and the
     /// line stays; when the round shape can't move (pinned by other constraints) but the line can,
     /// this is set so the line is the one that moves instead. Old files have none (round moves).
@@ -39,7 +40,7 @@ impl Tangent {
     }
 
     /// The shape this tangent moves (the mover) and the one it holds still (the reference).
-    pub(super) fn mover_ref(&self) -> (u64, u64) {
+    pub(super) fn mover_ref(&self) -> (Guid, Guid) {
         if self.moves_line {
             (self.line.shape(), self.round)
         } else {

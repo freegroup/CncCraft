@@ -5,6 +5,7 @@
 //! whether vectors can be placed, and how the user interacts with it. `VectorBehavior` is the
 //! default (drawing shapes); `ImageBehavior` holds a reference picture for tracing.
 
+use shape_edit::Guid;
 use serde::{Deserialize, Serialize};
 use shape_edit::Item;
 
@@ -406,7 +407,7 @@ impl Layers {
     /// Like [`sync`], but `also_frozen(id)` marks extra shapes frozen on top of their layer's lock
     /// (pattern children: passive ghosts that are never picked or edited). Keeping it in the one
     /// pass means the flag is stable frame to frame, so it does not look like a change every time.
-    pub fn sync_with(&self, items: &mut [Item], also_frozen: impl Fn(u64) -> bool) -> bool {
+    pub fn sync_with(&self, items: &mut [Item], also_frozen: impl Fn(Guid) -> bool) -> bool {
         let first = self.list.first().map_or(1, |l| l.id);
         let mut changed = false;
         for it in items {
@@ -443,10 +444,8 @@ impl Layers {
         };
         self.list.insert(at + 1, new_layer);
         let clones: Vec<Item> = items.iter().filter(|i| i.layer == id).cloned().collect();
-        let mut max_id = items.iter().map(|i| i.id).max().unwrap_or(0);
         for mut c in clones {
-            max_id += 1;
-            c.id = max_id;
+            c.id = Guid::new();
             c.layer = new_id;
             items.push(c);
         }
@@ -510,7 +509,7 @@ mod tests {
     use shape_edit::Rect;
 
     fn items() -> Vec<Item> {
-        let mut v: Vec<Item> = (1..=3).map(|i| Item::new(i, Rect::new([0.0, 0.0], 1.0, 1.0))).collect();
+        let mut v: Vec<Item> = (1..=3).map(|i| Item::new(Guid::from(i), Rect::new([0.0, 0.0], 1.0, 1.0))).collect();
         v[2].layer = 2;
         v
     }
@@ -588,7 +587,7 @@ mod tests {
 
     #[test]
     fn old_files_without_layers_still_load() {
-        let item: Item = serde_json::from_str(r#"{"id":1,"shape":{"Rect":{"center":[0.0,0.0],"w":1.0,"h":1.0,"rotation":0.0}}}"#).unwrap_or_else(|_| Item::new(1, Rect::new([0.0, 0.0], 1.0, 1.0)));
+        let item: Item = serde_json::from_str(r#"{"id":1,"shape":{"Rect":{"center":[0.0,0.0],"w":1.0,"h":1.0,"rotation":0.0}}}"#).unwrap_or_else(|_| Item::new(Guid::from(1), Rect::new([0.0, 0.0], 1.0, 1.0)));
         assert_eq!(item.layer, 1);
         assert!(!item.hidden);
     }

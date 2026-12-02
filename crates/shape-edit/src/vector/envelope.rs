@@ -15,6 +15,7 @@
 //! tolerance from a straight chord; outlines stay closed and holes (in letters) stay holes, so the
 //! result can be pocketed or V-carved like any other shape.
 
+use crate::Guid;
 use crate::geometry::{dist, Contour};
 use crate::{Item, Pt, Shape};
 use serde::{Deserialize, Serialize};
@@ -495,13 +496,13 @@ pub const FIT_TOLERANCE: f64 = 0.02;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TextFit {
     /// The text that is poured in.
-    pub text: u64,
+    pub text: Guid,
     /// The shape whose closed outline it fills.
-    pub outline: u64,
+    pub outline: Guid,
 }
 
 impl crate::Constrains for TextFit {
-    fn shapes(&self) -> Vec<u64> {
+    fn shapes(&self) -> Vec<Guid> {
         vec![self.text, self.outline]
     }
 }
@@ -871,14 +872,14 @@ mod tests {
 
     #[test]
     fn a_text_fit_pours_the_text_and_only_accepts_the_right_shapes() {
-        let text = Item::new(1, crate::Text::new([500.0, 500.0], "OK", 10.0));
-        let outline = Item::new(2, crate::Ellipse::new([50.0, 50.0], 40.0, 20.0)); // radii: 10..90 × 30..70
-        let line = Item::new(3, crate::Path::new(vec![[0.0, 0.0], [10.0, 0.0]], false));
+        let text = Item::new(Guid::from(1), crate::Text::new([500.0, 500.0], "OK", 10.0));
+        let outline = Item::new(Guid::from(2), crate::Ellipse::new([50.0, 50.0], 40.0, 20.0)); // radii: 10..90 × 30..70
+        let line = Item::new(Guid::from(3), crate::Path::new(vec![[0.0, 0.0], [10.0, 0.0]], false));
         assert!(TextFit::check_outline(&outline).is_ok(), "an ellipse is a closed outline");
         assert!(TextFit::check_outline(&line).is_err(), "an open line is not");
         assert!(TextFit::check_outline(&text).is_err(), "lettering is not an outline");
         assert!(TextFit::check_text(&text).is_ok() && TextFit::check_text(&outline).is_err());
-        let rel = TextFit { text: 1, outline: 2 };
+        let rel = TextFit { text: Guid::from(1), outline: Guid::from(2) };
         let items = vec![text, outline];
         let fitted = rel.fitted(&items).expect("it pours");
         let (lo, hi) = bounds(&fitted).unwrap();

@@ -6,7 +6,7 @@ use crate::guides::Guide;
 use crate::layers::Layers;
 use crate::pattern::Pattern;
 use crate::toolpath::{Job, Toolpath};
-use shape_edit::{ConstraintSet, Offset, Resolved, Variables};
+use shape_edit::{ConstraintSet, Guid, Offset, Resolved, Variables};
 
 mod generated;
 mod offsets;
@@ -66,13 +66,11 @@ pub struct Derived {
     pub plugins: std::sync::Arc<Plugins>,
     /// What went wrong when a plugin was to draw a shape again, by the shape.
     pub plugin_problems: Problems,
-    /// The id the next new shape or group gets. It only ever goes up, so an id is never given twice.
-    pub next_id: u64,
 }
 
 impl Default for Derived {
     fn default() -> Derived {
-        Derived { vars_resolved: Resolved::default(), text_fit_cache: vec![], plugins: Default::default(), plugin_problems: Problems::default(), next_id: 1 }
+        Derived { vars_resolved: Resolved::default(), text_fit_cache: vec![], plugins: Default::default(), plugin_problems: Problems::default() }
     }
 }
 
@@ -104,7 +102,6 @@ impl Document {
         }
         state.derived = std::mem::take(&mut self.derived);
         state.derived.text_fit_cache.clear();
-        state.derived.next_id = state.derived.next_id.max(state.first_free_id());
         *self = state;
     }
 
@@ -123,20 +120,6 @@ impl Document {
         doc.layers = std::mem::take(&mut doc.layers).repaired();
         doc.layers.sync(&mut doc.shapes);
         Ok(doc)
-    }
-
-    /// The least id no shape, group, offset outline or pattern uses: those that are built again
-    /// (offset outlines, pattern copies) keep theirs in their relation.
-    fn first_free_id(&self) -> u64 {
-        let shapes = self.shapes.iter().flat_map(|s| std::iter::once(s.id).chain(s.groups.iter().copied()));
-        let ghosts = self.cons.offsets.iter().map(|o| o.ghost);
-        let groups = self.patterns.iter().map(|p| p.group);
-        shapes.chain(ghosts).chain(groups).max().unwrap_or(0) + 1
-    }
-
-    pub fn new_id(&mut self) -> u64 {
-        self.derived.next_id += 1;
-        self.derived.next_id
     }
 
     /// Let the shapes that are driven by others follow them: what plugins draw, offset outlines and
@@ -159,16 +142,28 @@ impl Document {
 mod tests {
     use super::*;
 
-    /// A project file with a bit of everything, as the app wrote it before the document was saved
-    /// as a whole.
+    /// A project file with a bit of everything.
     const FILE: &str = include_str!("../testdata/project.cnccraft");
+    /// The same as an older version wrote it, with numbers for ids.
+    const NUMBERS: &str = include_str!("../testdata/project-numbers.cnccraft");
+
+    fn json(text: &str) -> serde_json::Value {
+        serde_json::from_str(text).unwrap()
+    }
+
+    #[test]
+    fn a_file_with_numbers_for_ids_opens_with_everything_still_tied_together() {
+        let doc = Document::from_file(NUMBERS).expect("it opens");
+        assert_eq!(json(&doc.to_file()), json(FILE), "each number is always the same id");
+        let hole = doc.shapes[1].id;
+        assert!(doc.toolpaths[0].shape_ids.contains(&hole) && doc.cons.distances[0].to.shape() == hole);
+    }
 
     #[test]
     fn a_project_file_comes_back_as_it_was() {
         let doc = Document::from_file(FILE).expect("it opens");
         assert_eq!(doc.shapes.len(), 5);
-        let (was, is): (serde_json::Value, serde_json::Value) = (serde_json::from_str(FILE).unwrap(), serde_json::from_str(&doc.to_file()).unwrap());
-        assert_eq!(is, was);
+        assert_eq!(json(&doc.to_file()), json(FILE));
     }
 
     #[test]
@@ -178,35 +173,33 @@ mod tests {
         doc.toolpaths[0].moves = vec![crate::toolpath::Move { to: [1.0, 2.0, 3.0], rapid: false }];
         let before = doc.state();
         assert!(before.toolpaths[0].moves.is_empty(), "no moves in an undo step");
-        let id = doc.new_id();
-        doc.shapes.push(Item::new(id, shape_edit::Circle::new([0.0, 0.0], 1.0)));
+        doc.shapes.push(Item::new(Guid::new(), shape_edit::Circle::new([0.0, 0.0], 1.0)));
         doc.guides.clear();
         doc.restore(before);
-        assert_eq!(serde_json::from_str::<serde_json::Value>(&doc.to_file()).unwrap(), serde_json::from_str::<serde_json::Value>(FILE).unwrap());
+        assert_eq!(json(&doc.to_file()), json(FILE));
         assert_eq!(doc.derived.vars_resolved.value("loch"), Ok(16.0), "what follows from it stays");
         assert_eq!(doc.toolpaths[0].moves.len(), 1, "a toolpath set as before keeps its moves");
-        assert!(doc.new_id() > id, "an id is never given twice");
     }
     use crate::tools::ToolLibrary;
     use crate::toolpath::default_toolpath;
     use shape_edit::{constraints, Anchor, Axis, Distance, Editable, Rect};
 
     /// A 300 × 200 job with a 20 × 10 rectangle, its middle at `x`, 100.
-    fn doc(x: f64) -> (Document, u64) {
+    fn doc(x: f64) -> (Document, Guid) {
         let mut doc = Document { job: Job { width: 300.0, height: 200.0, ..Job::default() }, ..Document::default() };
-        let id = doc.new_id();
+        let id = Guid::new();
         doc.shapes.push(Item::new(id, Rect::new([x, 100.0], 20.0, 10.0)));
         (doc, id)
     }
 
-    fn middle(doc: &Document, id: u64) -> f64 {
+    fn middle(doc: &Document, id: Guid) -> f64 {
         let (lo, hi) = doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).expect("the shape");
         (lo[0] + hi[0]) / 2.0
     }
 
     /// Keep the shape's right edge `expr` away from the plate's.
-    fn keep_from_plates_right(doc: &mut Document, id: u64, expr: &str) {
-        let right = |items: &[Item], id: u64| {
+    fn keep_from_plates_right(doc: &mut Document, id: Guid, expr: &str) {
+        let right = |items: &[Item], id: Guid| {
             let item = items.iter().find(|s| s.id == id).expect("the item");
             let (_, hi) = item.bounds().expect("its bounds");
             (0..4).map(|k| Anchor::Edge(id, k)).find(|&a| {
@@ -247,8 +240,8 @@ mod tests {
         assert!((middle(&doc, id) - 340.0).abs() < 1e-6, "{}", middle(&doc, id));
     }
 
-    fn pattern(doc: &mut Document, source: u64) {
-        let group = doc.new_id();
+    fn pattern(doc: &mut Document, source: Guid) {
+        let group = Guid::new();
         doc.shapes.iter_mut().for_each(|s| s.groups.push(group));
         doc.patterns.push(Pattern { source, group, cols: "3".into(), rows: "1".into(), dist_x: "25".into(), dist_y: "0".into() });
     }
@@ -269,7 +262,7 @@ mod tests {
     #[test]
     fn an_offset_outline_follows_its_source() {
         let (mut doc, id) = doc(40.0);
-        let ghost = doc.new_id();
+        let ghost = Guid::new();
         doc.cons.offsets.push(Offset { source: id, ghost, dist: 5.0, expr: String::new() });
         doc.settle();
         assert!((middle(&doc, ghost) - 40.0).abs() < 1e-6);
@@ -283,7 +276,7 @@ mod tests {
         let (mut doc, id) = doc(100.0);
         pattern(&mut doc, id);
         keep_from_plates_right(&mut doc, id, "platte_b / 2");
-        let ghost = doc.new_id();
+        let ghost = Guid::new();
         doc.cons.offsets.push(Offset { source: id, ghost, dist: 2.0, expr: String::new() });
         doc.settle();
         let moves = |doc: &Document| {

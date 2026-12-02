@@ -3,6 +3,7 @@
 //! polylines, a circle or arc into arcs of the same circle, a spline into exact sub-splines. Only a
 //! compound shape (holes) is split here, outline by outline, keeping the other outlines together.
 
+use shape_edit::Guid;
 use super::super::App;
 use shape_edit::geometry::{dist_to_segment, Contour};
 use shape_edit::vector::trim::{split_at_crossings, Cutters};
@@ -76,7 +77,7 @@ impl App {
         }
         self.push_undo();
         let original = self.doc.shapes.remove(index);
-        let make = |id: u64, shape: Shape| {
+        let make = |id: Guid, shape: Shape| {
             let mut item = Item::new(id, shape);
             item.layer = original.layer;
             item.groups = original.groups.clone();
@@ -94,7 +95,7 @@ impl App {
             new_items.push(make(id, piece));
         }
         // toolpaths that cut the vector cut all its pieces
-        let ids: Vec<u64> = new_items.iter().map(|i| i.id).collect();
+        let ids: Vec<Guid> = new_items.iter().map(|i| i.id).collect();
         for tp in &mut self.doc.toolpaths {
             if tp.shape_ids.contains(&original.id) {
                 tp.shape_ids.retain(|s| *s != original.id);

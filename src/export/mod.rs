@@ -5,6 +5,7 @@
 pub mod dxf;
 pub mod svg;
 
+use shape_edit::Guid;
 use shape_edit::geometry::Contour;
 use shape_edit::{Item, Shape};
 
@@ -17,11 +18,11 @@ pub struct Piece {
     /// The name of its layer.
     pub layer: String,
     /// The groups it is in, outermost first.
-    pub groups: Vec<u64>,
+    pub groups: Vec<Guid>,
 }
 
 impl Piece {
-    pub fn new(shape: Shape, layer: impl Into<String>, groups: Vec<u64>) -> Self {
+    pub fn new(shape: Shape, layer: impl Into<String>, groups: Vec<Guid>) -> Self {
         Piece { shape, fitted: None, layer: layer.into(), groups }
     }
 
@@ -172,7 +173,7 @@ mod tests {
     #[test]
     fn a_bent_shape_is_exported_as_it_is_seen_and_milled() {
         // a shape a relation bends (a text poured into an outline): the file gets the bent outlines
-        let mut item = Item::new(1, Circle::new([50.0, 50.0], 10.0));
+        let mut item = Item::new(Guid::from(1), Circle::new([50.0, 50.0], 10.0));
         let bent = vec![Contour::closed(vec![[0.0, 0.0], [80.0, 0.0], [80.0, 20.0], [0.0, 20.0]])];
         item.fitted = Some(bent);
         let piece = Piece::of_item(&item, "Ebene 1");

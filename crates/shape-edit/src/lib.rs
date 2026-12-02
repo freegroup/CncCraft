@@ -11,8 +11,8 @@
 //! accumulates rounding error and can always be cancelled.
 //!
 //! ```
-//! use shape_edit::{Editor, Item, Rect, Shape, Tool, View};
-//! let mut items = vec![Item::new(1, Rect::new([5.0, 5.0], 10.0, 10.0))];
+//! use shape_edit::{Editor, Guid, Item, Rect, Shape, Tool, View};
+//! let mut items = vec![Item::new(Guid::new(), Rect::new([5.0, 5.0], 10.0, 10.0))];
 //! let mut ed = Editor::default();
 //! let view = View { tolerance: 1.0, handle_pad: 0.0 };
 //! // shapes are picked on their line: grab the left edge and drag it 10 to the right
@@ -29,6 +29,7 @@ pub mod constraints;
 pub mod fonts;
 pub mod forms;
 pub mod geometry;
+mod guid;
 mod handles;
 mod item;
 pub mod medial;
@@ -45,6 +46,7 @@ pub use constraints::{Align, Anchor, Axis, Constrains, ConstraintView, Distance,
 pub use editor::{Editor, Gesture, Outcome, Started, Tool, View};
 pub use forms::{Arc, Circle, Compound, Dim, DimLine, Draw, Ellipse, Flip, Form, Generated, Grip, GripKind, Outline, Path, Polygon, Rect, RefImage, Shape, Slot, SLOT_DEFAULT_RADIUS, Spline, SplineNode, Text, Vertex};
 pub use geometry::Contour;
+pub use guid::Guid;
 pub use handles::{anchor_for, handle_at, handle_point, selection_bounds, Handle};
 pub use item::{can_group, group_items, ungroup_items, Item, Source};
 pub use offset::Offset;
@@ -82,7 +84,7 @@ pub type Pt = [f64; 2];
 /// What the editor needs to know about a shape. Transform methods return a new shape so the
 /// editor can always rebuild from the snapshot taken when a gesture began.
 pub trait Editable: Clone {
-    fn id(&self) -> u64;
+    fn id(&self) -> Guid;
     /// Axis-aligned bounds in world coordinates.
     fn bounds(&self) -> Option<(Pt, Pt)>;
     /// The point the selection's centre mark (the move handle) sits on when this shape is the one
@@ -110,7 +112,7 @@ pub trait Editable: Clone {
         0
     }
     /// The outermost group the shape is in: picking one member of a group picks all of them.
-    fn group(&self) -> Option<u64> {
+    fn group(&self) -> Option<Guid> {
         None
     }
     fn translated(&self, dx: f64, dy: f64) -> Self;

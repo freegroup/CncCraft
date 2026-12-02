@@ -5,12 +5,12 @@ use super::*;
 impl Document {
     /// The offset relation whose ghost is shape `id`, if any (so a ghost is left out of copy/save
     /// and drawn as a ghost).
-    pub fn offset_of_ghost(&self, id: u64) -> Option<&Offset> {
+    pub fn offset_of_ghost(&self, id: Guid) -> Option<&Offset> {
         self.cons.offsets.iter().find(|o| o.ghost == id)
     }
 
     /// Whether shape `id` is an offset ghost (a driven, frozen child).
-    pub fn is_offset_ghost(&self, id: u64) -> bool {
+    pub fn is_offset_ghost(&self, id: Guid) -> bool {
         self.offset_of_ghost(id).is_some()
     }
 
@@ -20,7 +20,7 @@ impl Document {
     /// changed (so toolpaths are redone once a drag ends).
     pub fn sync_offsets(&mut self) -> bool {
         // relations whose source vanished go, and their ghosts with them
-        let gone: Vec<u64> = self.cons.offsets.iter().filter(|o| !self.shapes.iter().any(|s| s.id == o.source)).map(|o| o.ghost).collect();
+        let gone: Vec<Guid> = self.cons.offsets.iter().filter(|o| !self.shapes.iter().any(|s| s.id == o.source)).map(|o| o.ghost).collect();
         if !gone.is_empty() {
             self.cons.offsets.retain(|o| !gone.contains(&o.ghost));
         }
@@ -39,7 +39,7 @@ impl Document {
         }
         // each relation: compute the ghost outline and put it on the ghost item (made if missing)
         let relations = self.cons.offsets.clone();
-        let mut drop_relations: Vec<u64> = Vec::new();
+        let mut drop_relations: Vec<Guid> = Vec::new();
         for o in &relations {
             let Some(source) = self.shapes.iter().find(|s| s.id == o.source) else { continue };
             let Some(outline) = Offset::outline_of(&source.shape, o.dist) else {

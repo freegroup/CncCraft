@@ -1,5 +1,6 @@
 //! [`Item`]: a shape with an id, ready for the [`crate::Editor`].
 
+use crate::Guid;
 use crate::forms::{Compound, Dim, Grip, GripKind, Path, Shape, Spline, SplineNode};
 use crate::snap::SnapKind;
 use crate::geometry::{dist_to_segment, point_in_ring, Contour};
@@ -23,7 +24,7 @@ pub struct Source {
 /// A shape in a drawing, with the id the selection refers to.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Item {
-    pub id: u64,
+    pub id: Guid,
     pub shape: Shape,
     /// The file the shape was imported from, if it was. Any shape can have one. Old project files
     /// have none.
@@ -33,7 +34,7 @@ pub struct Item {
     /// member picks the whole outermost group; ungrouping takes the shape out of its outermost
     /// group only. Old project files have none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub groups: Vec<u64>,
+    pub groups: Vec<Guid>,
     /// Sizes typed as a formula or variable (e.g. `Höhe = "hoehe"`): the expression is the source
     /// of truth and the shape's number is derived from it whenever the variables change. Old
     /// project files have none.
@@ -84,8 +85,8 @@ fn first_layer() -> u32 {
 
 /// Whether the items with these ids can be grouped: they are at least two things, where a whole
 /// group counts as one thing (a single group, however many shapes it holds, is nothing to group).
-pub fn can_group(items: &[Item], ids: &[u64]) -> bool {
-    let mut units: Vec<(bool, u64)> = Vec::new();
+pub fn can_group(items: &[Item], ids: &[Guid]) -> bool {
+    let mut units: Vec<(bool, Guid)> = Vec::new();
     for item in items.iter().filter(|i| ids.contains(&i.id)) {
         let unit = match item.groups.last() {
             Some(group) => (true, *group),
@@ -101,11 +102,11 @@ pub fn can_group(items: &[Item], ids: &[u64]) -> bool {
 /// Put the items with these ids (and the rest of their outermost groups) into a new group
 /// `group_id`. Groups inside groups work: a group that is grouped becomes part of the new one.
 /// Returns whether anything was grouped (see [`can_group`]).
-pub fn group_items(items: &mut [Item], ids: &[u64], group_id: u64) -> bool {
+pub fn group_items(items: &mut [Item], ids: &[Guid], group_id: Guid) -> bool {
     if !can_group(items, ids) {
         return false;
     }
-    let tops: Vec<u64> = items.iter().filter(|i| ids.contains(&i.id)).filter_map(|i| i.groups.last().copied()).collect();
+    let tops: Vec<Guid> = items.iter().filter(|i| ids.contains(&i.id)).filter_map(|i| i.groups.last().copied()).collect();
     let members: Vec<usize> = (0..items.len()).filter(|&k| ids.contains(&items[k].id) || items[k].groups.last().is_some_and(|g| tops.contains(g))).collect();
     for k in members {
         items[k].groups.push(group_id);
@@ -115,8 +116,8 @@ pub fn group_items(items: &mut [Item], ids: &[u64], group_id: u64) -> bool {
 
 /// Take the items with these ids (and the rest of their outermost groups) out of their outermost
 /// group: the group is dissolved, a group inside it stays. Returns whether there was a group.
-pub fn ungroup_items(items: &mut [Item], ids: &[u64]) -> bool {
-    let tops: Vec<u64> = items.iter().filter(|i| ids.contains(&i.id)).filter_map(|i| i.groups.last().copied()).collect();
+pub fn ungroup_items(items: &mut [Item], ids: &[Guid]) -> bool {
+    let tops: Vec<Guid> = items.iter().filter(|i| ids.contains(&i.id)).filter_map(|i| i.groups.last().copied()).collect();
     for item in items.iter_mut() {
         if item.groups.last().is_some_and(|g| tops.contains(g)) {
             item.groups.pop();
@@ -201,7 +202,7 @@ impl Item {
         self.bound.len() != before || corners || generated
     }
 
-    pub fn new(id: u64, shape: impl Into<Shape>) -> Self {
+    pub fn new(id: Guid, shape: impl Into<Shape>) -> Self {
         Item { id, shape: shape.into(), source: None, groups: vec![], bound: vec![], dim_offsets: vec![], locked: (false, false), layer: 1, hidden: false, frozen: false, fitted: None, resizable: true }
     }
 
@@ -306,7 +307,7 @@ fn recompute_smooth_handles(spline: &mut Spline, i: usize) {
 }
 
 impl Editable for Item {
-    fn id(&self) -> u64 {
+    fn id(&self) -> Guid {
         self.id
     }
 
@@ -329,7 +330,7 @@ impl Editable for Item {
         self.hidden
     }
 
-    fn group(&self) -> Option<u64> {
+    fn group(&self) -> Option<Guid> {
         self.groups.last().copied()
     }
 
@@ -661,7 +662,7 @@ impl Editable for Item {
 mod tests {
     #[test]
     fn bound_sizes_follow_renames_and_are_released_on_delete() {
-        let mut item = Item::new(1, Rect::new([0.0, 0.0], 20.0, 10.0));
+        let mut item = Item::new(Guid::from(1), Rect::new([0.0, 0.0], 20.0, 10.0));
         item.bound.push((Dim::Width, "breite - 2*rand".into()));
         item.bound.push((Dim::Height, "hoehe".into()));
         assert!(item.rename_variable("rand", "rahmen"));
@@ -680,7 +681,7 @@ mod tests {
     #[test]
     fn hit_outline_inside_and_holes() {
         let ring = Item::new(
-            1,
+            Guid::from(1),
             Compound::new(vec![
                 Path::new(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]], true),
                 Path::new(vec![[3.0, 3.0], [7.0, 3.0], [7.0, 7.0], [3.0, 7.0]], true),
@@ -691,17 +692,17 @@ mod tests {
         assert!(!ring.contains([5.0, 5.0]), "inside the hole");
         assert!(ring.hit([5.0, 3.05], 0.1), "on the hole's edge");
         assert!(ring.hit([10.05, 5.0], 0.1), "on the outer edge");
-        assert!(Item::new(2, Text::new([0.0, 0.0], "I I", 10.0)).hit([0.0, 0.0], 0.1), "text box");
+        assert!(Item::new(Guid::from(2), Text::new([0.0, 0.0], "I I", 10.0)).hit([0.0, 0.0], 0.1), "text box");
     }
 
     #[test]
     fn snap_points_per_class() {
         let kinds = |i: &Item, k: SnapKind| i.snap_points().iter().filter(|(_, kk)| *kk == k).count();
-        let rect = Item::new(1, Rect::new([5.0, 5.0], 10.0, 4.0));
+        let rect = Item::new(Guid::from(1), Rect::new([5.0, 5.0], 10.0, 4.0));
         assert_eq!((kinds(&rect, SnapKind::Centre), kinds(&rect, SnapKind::Node), kinds(&rect, SnapKind::MidPoint)), (1, 4, 4));
-        let circle = Item::new(2, Circle::new([1.0, 2.0], 3.0));
+        let circle = Item::new(Guid::from(2), Circle::new([1.0, 2.0], 3.0));
         assert_eq!(circle.snap_points(), vec![([1.0, 2.0], SnapKind::Centre)]);
-        let open = Item::new(3, Path::new(vec![[0.0, 0.0], [4.0, 0.0], [4.0, 2.0]], false));
+        let open = Item::new(Guid::from(3), Path::new(vec![[0.0, 0.0], [4.0, 0.0], [4.0, 2.0]], false));
         assert_eq!((kinds(&open, SnapKind::Node), kinds(&open, SnapKind::MidPoint), kinds(&open, SnapKind::Centre)), (3, 2, 0));
     }
 
@@ -710,13 +711,13 @@ mod tests {
         use crate::forms::Arc;
         use std::f64::consts::FRAC_PI_2;
         // a quarter arc in the first quadrant: its bounds middle is not the circle centre
-        let arc = Item::new(1, Arc::new([0.0, 0.0], 10.0, 0.0, FRAC_PI_2));
+        let arc = Item::new(Guid::from(1), Arc::new([0.0, 0.0], 10.0, 0.0, FRAC_PI_2));
         let (lo, hi) = arc.bounds().unwrap();
         let box_mid = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
         assert!(box_mid != [0.0, 0.0], "the box middle differs from the circle centre");
         assert_eq!(arc.centre_point(), Some([0.0, 0.0]), "the mark sits on the circle centre");
         // other shapes keep the box middle
-        let rect = Item::new(2, Rect::new([5.0, 5.0], 10.0, 4.0));
+        let rect = Item::new(Guid::from(2), Rect::new([5.0, 5.0], 10.0, 4.0));
         assert_eq!(rect.centre_point(), Some([5.0, 5.0]));
     }
 
@@ -726,11 +727,11 @@ mod tests {
         use crate::forms::Arc;
         use std::f64::consts::FRAC_PI_2;
         // a resting arc whose circle centre sits outside its bounding box
-        let arc = Item::new(1, Arc::new([0.0, 0.0], 10.0, 0.0, FRAC_PI_2));
-        let rect = Item::new(2, Rect::new([50.0, 50.0], 4.0, 4.0));
+        let arc = Item::new(Guid::from(1), Arc::new([0.0, 0.0], 10.0, 0.0, FRAC_PI_2));
+        let rect = Item::new(Guid::from(2), Rect::new([50.0, 50.0], 4.0, 4.0));
         let shapes = vec![arc, rect];
         // moving the rect (skip id 2): the arc's circle centre is among the snap targets
-        let targets = Editor::<Item>::move_targets(&shapes, &[2]);
+        let targets = Editor::<Item>::move_targets(&shapes, &[Guid::from(2)]);
         assert!(
             targets.iter().any(|(p, k)| *k == SnapKind::Centre && (p[0]).abs() < 1e-6 && (p[1]).abs() < 1e-6),
             "the arc's circle centre [0,0] is a move-snap target: {targets:?}"
@@ -738,7 +739,7 @@ mod tests {
     }
 
     fn dots(n: u64) -> Vec<Item> {
-        (1..=n).map(|id| Item::new(id, Circle::new([id as f64 * 10.0, 0.0], 2.0))).collect()
+        (1..=n).map(|id| Item::new(Guid::from(id), Circle::new([id as f64 * 10.0, 0.0], 2.0))).collect()
     }
 
     #[test]
@@ -749,11 +750,11 @@ mod tests {
         use std::f64::consts::FRAC_PI_2;
         // an arc keeps its proportions: a side handle grows it evenly (radius changes), so it can
         // never be stretched into an ellipse — that is why the handles no longer morph it
-        let arc = Item::new(1, Arc::new([0.0, 0.0], 10.0, 0.0, FRAC_PI_2));
+        let arc = Item::new(Guid::from(1), Arc::new([0.0, 0.0], 10.0, 0.0, FRAC_PI_2));
         assert!(arc.keeps_proportions(), "an arc keeps proportions");
         let mut items = vec![arc];
         let mut ed = Editor::default();
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         // press the right-edge handle and drag it outward (a non-uniform pull if it were free)
         let (lo, hi) = items[0].bounds().unwrap();
         let right = crate::handle_point(lo, hi, VIEW.handle_pad, Handle::Right);
@@ -766,24 +767,24 @@ mod tests {
     #[test]
     fn a_click_on_a_member_picks_the_whole_group() {
         let mut items = dots(4);
-        assert!(group_items(&mut items, &[1, 2], 100));
+        assert!(group_items(&mut items, &[Guid::from(1), Guid::from(2)], Guid::from(100)));
         let mut ed = Editor::default();
         assert!(matches!(ed.press(&items, [20.0, 2.0], VIEW, Tool::Select, false), Started::Move));
         ed.release(&items);
         let mut picked = ed.selection.clone();
         picked.sort();
-        assert_eq!(picked, vec![1, 2], "one member brings the other");
+        assert_eq!(picked, vec![Guid::from(1), Guid::from(2)], "one member brings the other");
 
         // a shape of its own is picked alone, and a band picks a group when it takes one member
         assert!(matches!(ed.press(&items, [30.0, 2.0], VIEW, Tool::Select, false), Started::Move));
         ed.release(&items);
-        assert_eq!(ed.selection, vec![3]);
+        assert_eq!(ed.selection, vec![Guid::from(3)]);
         ed.press(&items, [5.0, 20.0], VIEW, Tool::Select, false);
         ed.drag(&mut items, [15.0, -5.0], false);
         ed.release(&items);
         let mut picked = ed.selection.clone();
         picked.sort();
-        assert_eq!(picked, vec![1, 2]);
+        assert_eq!(picked, vec![Guid::from(1), Guid::from(2)]);
 
         // shift-click on a member of the selected group takes the whole group out again
         assert!(matches!(ed.press(&items, [10.0, 2.0], VIEW, Tool::Select, true), Started::Move));
@@ -795,76 +796,76 @@ mod tests {
     fn a_click_on_one_of_several_selected_shapes_picks_that_one_alone() {
         let mut items = dots(3);
         let mut ed = Editor::default();
-        ed.selection = vec![1, 2, 3];
+        ed.selection = vec![Guid::from(1), Guid::from(2), Guid::from(3)];
         ed.press(&items, [10.0, 2.0], VIEW, Tool::Select, false);
         ed.release(&items);
-        assert_eq!(ed.selection, vec![1], "a click without moving narrows the selection");
+        assert_eq!(ed.selection, vec![Guid::from(1)], "a click without moving narrows the selection");
 
         // dragging one of several selected shapes still moves them all and keeps the selection
-        ed.selection = vec![1, 2, 3];
+        ed.selection = vec![Guid::from(1), Guid::from(2), Guid::from(3)];
         ed.press(&items, [10.0, 2.0], VIEW, Tool::Select, false);
         ed.drag(&mut items, [15.0, 2.0], false);
         ed.release(&items);
-        assert_eq!(ed.selection, vec![1, 2, 3]);
+        assert_eq!(ed.selection, vec![Guid::from(1), Guid::from(2), Guid::from(3)]);
 
         // in a group the click narrows to the group
         let mut items = dots(3);
-        group_items(&mut items, &[1, 2], 100);
-        ed.selection = vec![1, 2, 3];
+        group_items(&mut items, &[Guid::from(1), Guid::from(2)], Guid::from(100));
+        ed.selection = vec![Guid::from(1), Guid::from(2), Guid::from(3)];
         ed.press(&items, [10.0, 2.0], VIEW, Tool::Select, false);
         ed.release(&items);
         ed.selection.sort();
-        assert_eq!(ed.selection, vec![1, 2]);
+        assert_eq!(ed.selection, vec![Guid::from(1), Guid::from(2)]);
 
         // a shift-click still adds and removes
         ed.press(&items, [30.0, 2.0], VIEW, Tool::Select, true);
         ed.release(&items);
         ed.selection.sort();
-        assert_eq!(ed.selection, vec![1, 2, 3]);
+        assert_eq!(ed.selection, vec![Guid::from(1), Guid::from(2), Guid::from(3)]);
     }
 
     #[test]
     fn groups_nest_and_ungroup_one_level_at_a_time() {
         let mut items = dots(4);
-        assert!(group_items(&mut items, &[1, 2], 100));
+        assert!(group_items(&mut items, &[Guid::from(1), Guid::from(2)], Guid::from(100)));
         // the group and a loose shape make a bigger group
-        assert!(group_items(&mut items, &[1, 3], 200));
-        assert_eq!(items[0].groups, vec![100, 200]);
-        assert_eq!(items[1].groups, vec![100, 200], "the rest of the group came along");
-        assert_eq!(items[2].groups, vec![200]);
+        assert!(group_items(&mut items, &[Guid::from(1), Guid::from(3)], Guid::from(200)));
+        assert_eq!(items[0].groups, vec![Guid::from(100), Guid::from(200)]);
+        assert_eq!(items[1].groups, vec![Guid::from(100), Guid::from(200)], "the rest of the group came along");
+        assert_eq!(items[2].groups, vec![Guid::from(200)]);
         assert!(items[3].groups.is_empty());
         // one group already: nothing to do
-        assert!(!group_items(&mut items, &[1, 2, 3], 300));
-        assert!(!group_items(&mut items, &[4], 300), "one shape alone");
+        assert!(!group_items(&mut items, &[Guid::from(1), Guid::from(2), Guid::from(3)], Guid::from(300)));
+        assert!(!group_items(&mut items, &[Guid::from(4)], Guid::from(300)), "one shape alone");
 
-        assert!(ungroup_items(&mut items, &[3]));
-        assert_eq!((items[0].groups.clone(), items[1].groups.clone(), items[2].groups.clone()), (vec![100], vec![100], vec![]));
-        assert!(ungroup_items(&mut items, &[1]));
+        assert!(ungroup_items(&mut items, &[Guid::from(3)]));
+        assert_eq!((items[0].groups.clone(), items[1].groups.clone(), items[2].groups.clone()), (vec![Guid::from(100)], vec![Guid::from(100)], vec![]));
+        assert!(ungroup_items(&mut items, &[Guid::from(1)]));
         assert!(items.iter().all(|i| i.groups.is_empty()));
-        assert!(!ungroup_items(&mut items, &[1, 2, 3]), "nothing left to ungroup");
+        assert!(!ungroup_items(&mut items, &[Guid::from(1), Guid::from(2), Guid::from(3)]), "nothing left to ungroup");
     }
 
     #[test]
     fn grouping_needs_two_things_and_ungrouping_takes_every_selected_group_apart() {
         let mut items = dots(5);
-        assert!(!can_group(&items, &[1]), "one shape");
-        assert!(can_group(&items, &[1, 2]));
-        group_items(&mut items, &[1, 2], 100);
-        group_items(&mut items, &[3, 4], 200);
-        assert!(!can_group(&items, &[1, 2]), "a whole group is one thing");
-        assert!(!can_group(&items, &[1, 2, 99]), "an id that is not there counts for nothing");
-        assert!(can_group(&items, &[1, 2, 5]), "a group and a shape");
-        assert!(can_group(&items, &[1, 3]), "two groups");
+        assert!(!can_group(&items, &[Guid::from(1)]), "one shape");
+        assert!(can_group(&items, &[Guid::from(1), Guid::from(2)]));
+        group_items(&mut items, &[Guid::from(1), Guid::from(2)], Guid::from(100));
+        group_items(&mut items, &[Guid::from(3), Guid::from(4)], Guid::from(200));
+        assert!(!can_group(&items, &[Guid::from(1), Guid::from(2)]), "a whole group is one thing");
+        assert!(!can_group(&items, &[Guid::from(1), Guid::from(2), Guid::from(99)]), "an id that is not there counts for nothing");
+        assert!(can_group(&items, &[Guid::from(1), Guid::from(2), Guid::from(5)]), "a group and a shape");
+        assert!(can_group(&items, &[Guid::from(1), Guid::from(3)]), "two groups");
 
         // two groups selected: both are dissolved, the shape outside any group is left as it is
-        assert!(ungroup_items(&mut items, &[1, 2, 3, 4, 5]));
+        assert!(ungroup_items(&mut items, &[Guid::from(1), Guid::from(2), Guid::from(3), Guid::from(4), Guid::from(5)]));
         assert!(items.iter().all(|i| i.groups.is_empty()));
     }
 
     #[test]
     fn compound_nodes_span_paths() {
         let mut items = vec![Item::new(
-            1,
+            Guid::from(1),
             Compound::new(vec![Path::new(vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]], true), Path::new(vec![[5.0, 5.0], [6.0, 5.0]], false)]),
         )];
         assert_eq!(items[0].nodes().unwrap().len(), 5);
@@ -876,7 +877,7 @@ mod tests {
         assert!(items[0].without_node(3).is_none());
 
         let mut ed = Editor::default();
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         assert!(ed.insert_node(&mut items, [5.5, 5.0], VIEW));
         assert_eq!(items[0].nodes().unwrap().len(), 6);
         assert!(ed.delete_active_node(&mut items));
@@ -887,12 +888,12 @@ mod tests {
     fn selected_decoration_grips_per_class() {
         use crate::forms::{Circle, GripKind};
         use crate::Outcome;
-        let mut items = vec![Item::new(1, Rect::new([0.0, 0.0], 20.0, 10.0)), Item::new(2, Circle::new([50.0, 0.0], 10.0))];
+        let mut items = vec![Item::new(Guid::from(1), Rect::new([0.0, 0.0], 20.0, 10.0)), Item::new(Guid::from(2), Circle::new([50.0, 0.0], 10.0))];
         let mut ed = Editor::default();
         assert!(ed.grips(&items).is_empty(), "nothing selected, no grips");
 
         // the rectangle's corner-radius grip: drag it 3 mm further in along the diagonal
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         let g = ed.grips(&items)[0];
         assert_eq!(g.kind, GripKind::CornerRadius);
         assert_eq!(ed.press(&items, g.at, VIEW, Tool::Select, false), Started::Grip(GripKind::CornerRadius));
@@ -905,13 +906,13 @@ mod tests {
         assert!((ed.grips(&items)[0].at[0] - (g.at[0] - 3.0)).abs() < 1e-9);
 
         // a circle has no extra handle
-        ed.selection = vec![2];
+        ed.selection = vec![Guid::from(2)];
         assert!(ed.grips(&items).is_empty());
 
         // two selected shapes, or the rotate mode: no grips
-        ed.selection = vec![1, 2];
+        ed.selection = vec![Guid::from(1), Guid::from(2)];
         assert!(ed.grips(&items).is_empty());
-        ed.selection = vec![2];
+        ed.selection = vec![Guid::from(2)];
         ed.rotate_mode = true;
         assert!(ed.grips(&items).is_empty());
     }
@@ -920,12 +921,12 @@ mod tests {
     fn a_size_tied_to_a_formula_cannot_be_dragged() {
         // width is bound: the side handles do nothing, the top/bottom ones still work, and a
         // corner only moves the free direction
-        let mut rect = Item::new(1, Rect::new([5.0, 5.0], 10.0, 10.0));
+        let mut rect = Item::new(Guid::from(1), Rect::new([5.0, 5.0], 10.0, 10.0));
         rect.bound.push((Dim::Width, "breite".into()));
         assert_eq!(rect.locked_axes(), (true, false));
         let mut items = vec![rect];
         let mut ed = Editor::default();
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         assert_eq!(ed.locked_axes(&items), (true, false));
 
         assert_eq!(ed.press(&items, [0.0, 5.0], VIEW, Tool::Select, false), Started::Nothing, "left handle is inert");
@@ -946,23 +947,23 @@ mod tests {
         assert!(r.height > 14.0, "height still moves: {}", r.height);
 
         // one number that sizes the whole shape locks both directions
-        let mut circle = Item::new(2, Circle::new([0.0, 0.0], 3.0));
+        let mut circle = Item::new(Guid::from(2), Circle::new([0.0, 0.0], 3.0));
         circle.bound.push((Dim::Diameter, "d".into()));
         assert_eq!(circle.locked_axes(), (true, true));
         // a quarter turn swaps the sides: "width" now runs up the page
-        let mut turned = Item::new(3, Rect { rotation: 90.0, ..Rect::new([0.0, 0.0], 10.0, 4.0) });
+        let mut turned = Item::new(Guid::from(3), Rect { rotation: 90.0, ..Rect::new([0.0, 0.0], 10.0, 4.0) });
         turned.bound.push((Dim::Width, "b".into()));
         assert_eq!(turned.locked_axes(), (false, true));
         // free shapes are not locked
-        assert_eq!(Item::new(4, Rect::new([0.0, 0.0], 1.0, 1.0)).locked_axes(), (false, false));
+        assert_eq!(Item::new(Guid::from(4), Rect::new([0.0, 0.0], 1.0, 1.0)).locked_axes(), (false, false));
     }
 
 
     #[test]
     fn editor_resizes_real_shapes_from_the_left() {
-        let mut items = vec![Item::new(1, Rect::new([5.0, 5.0], 10.0, 10.0)), Item::new(2, Circle::new([50.0, 50.0], 2.0))];
+        let mut items = vec![Item::new(Guid::from(1), Rect::new([5.0, 5.0], 10.0, 10.0)), Item::new(Guid::from(2), Circle::new([50.0, 50.0], 2.0))];
         let mut ed = Editor::default();
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         assert!(matches!(ed.press(&items, [0.0, 5.0], VIEW, Tool::Select, false), Started::Resize(_)));
         ed.drag(&mut items, [-10.0, 5.0], false);
         ed.release(&items);
@@ -976,29 +977,29 @@ mod tests {
         use crate::forms::{Circle, Ellipse, Polygon};
         use crate::{handle_point, Handle, Outcome, SelectionStyle};
         let items = vec![
-            Item::new(1, Rect::new([0.0, 0.0], 20.0, 10.0)),
-            Item::new(2, Circle::new([50.0, 0.0], 8.0)),
-            Item::new(3, Ellipse::new([100.0, 0.0], 9.0, 4.0)),
-            Item::new(4, Path::new(vec![[0.0, 40.0], [30.0, 50.0]], false)),
-            Item::new(5, Path::new(vec![[0.0, 80.0], [30.0, 80.0], [30.0, 100.0]], false)),
-            Item::new(6, Polygon::new([100.0, 80.0], 8.0, 6)),
+            Item::new(Guid::from(1), Rect::new([0.0, 0.0], 20.0, 10.0)),
+            Item::new(Guid::from(2), Circle::new([50.0, 0.0], 8.0)),
+            Item::new(Guid::from(3), Ellipse::new([100.0, 0.0], 9.0, 4.0)),
+            Item::new(Guid::from(4), Path::new(vec![[0.0, 40.0], [30.0, 50.0]], false)),
+            Item::new(Guid::from(5), Path::new(vec![[0.0, 80.0], [30.0, 80.0], [30.0, 100.0]], false)),
+            Item::new(Guid::from(6), Polygon::new([100.0, 80.0], 8.0, 6)),
         ];
-        let style = |ids: &[u64]| {
+        let style = |ids: &[Guid]| {
             let mut ed = Editor::default();
             ed.selection = ids.to_vec();
             ed.style(&items)
         };
-        assert_eq!(style(&[1]), SelectionStyle::Box);
-        assert_eq!(style(&[2]), SelectionStyle::Ring);
-        assert_eq!(style(&[3]), SelectionStyle::Ring);
-        assert_eq!(style(&[4]), SelectionStyle::Polyline, "a straight line");
-        assert_eq!(style(&[5]), SelectionStyle::Polyline, "an open vector of three nodes");
-        assert_eq!(style(&[6]), SelectionStyle::Box);
-        assert_eq!(style(&[2, 4]), SelectionStyle::Box, "several shapes: the box");
+        assert_eq!(style(&[Guid::from(1)]), SelectionStyle::Box);
+        assert_eq!(style(&[Guid::from(2)]), SelectionStyle::Ring);
+        assert_eq!(style(&[Guid::from(3)]), SelectionStyle::Ring);
+        assert_eq!(style(&[Guid::from(4)]), SelectionStyle::Polyline, "a straight line");
+        assert_eq!(style(&[Guid::from(5)]), SelectionStyle::Polyline, "an open vector of three nodes");
+        assert_eq!(style(&[Guid::from(6)]), SelectionStyle::Box);
+        assert_eq!(style(&[Guid::from(2), Guid::from(4)]), SelectionStyle::Box, "several shapes: the box");
 
         // a ring answers only on its four sides, a line has no box handles but a handle per node
         let mut ed = Editor::default();
-        ed.selection = vec![2];
+        ed.selection = vec![Guid::from(2)];
         assert_eq!(ed.visible_handles(&items).len(), 4);
         let corner = handle_point([42.0, -8.0], [58.0, 8.0], VIEW.handle_pad, Handle::TopRight);
         assert!(ed.handle_under(&items, corner, VIEW).is_none(), "the corner of a circle's box does nothing");
@@ -1006,7 +1007,7 @@ mod tests {
         assert_eq!(ed.handle_under(&items, side, VIEW), Some(Handle::Right));
 
         let mut items = items;
-        ed.selection = vec![4];
+        ed.selection = vec![Guid::from(4)];
         assert!(ed.visible_handles(&items).is_empty());
         assert_eq!(ed.node_handles(&items).len(), 2);
         // pressing on the end starts moving that end; the other stays
@@ -1015,9 +1016,9 @@ mod tests {
         assert_eq!(ed.release(&items), Outcome::NodeMoved);
         assert_eq!(items[3].nodes().unwrap(), vec![[0.0, 40.0], [34.0, 56.0]]);
         // a circle stays a circle when a side handle is dragged
-        let mut circles = vec![Item::new(1, Circle::new([0.0, 0.0], 8.0))];
+        let mut circles = vec![Item::new(Guid::from(1), Circle::new([0.0, 0.0], 8.0))];
         let mut ed2 = Editor::default();
-        ed2.selection = vec![1];
+        ed2.selection = vec![Guid::from(1)];
         assert_eq!(ed2.press(&circles, [8.0 + VIEW.handle_pad, 0.0], VIEW, Tool::Select, false), Started::Resize(Handle::Right));
         ed2.drag(&mut circles, [8.0 + VIEW.handle_pad + 4.0, 0.0], false);
         ed2.release(&circles);
@@ -1032,13 +1033,13 @@ mod tests {
         use crate::{handle_point, Handle, Outcome, SelectionStyle, Text};
         // a text with poured letters on its `fitted` (as the app puts there while it fills an
         // outline): it shows as driven
-        let mut text = Item::new(1, Text::new([50.0, 50.0], "Hallo", 20.0));
+        let mut text = Item::new(Guid::from(1), Text::new([50.0, 50.0], "Hallo", 20.0));
         text.fitted = Some(text.shape.contours());
         // the app marks a poured text as driven (not resizable); the style follows that one flag
         text.resizable = false;
         let mut items = vec![text];
         let mut ed = Editor::default();
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         assert_eq!(ed.style(&items), SelectionStyle::Driven);
         assert!(ed.visible_handles(&items).is_empty(), "a driven shape shows no resize handles");
         let (lo, hi) = items[0].bounds().unwrap();
@@ -1049,7 +1050,7 @@ mod tests {
         // and the shape is still a text afterwards, not baked into curves
         assert!(matches!(items[0].shape, Shape::Text(_)), "still a text");
         // selected, it can be moved by its centre mark (the move handle) and stays a text
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         let centre = items[0].centre_point().unwrap();
         assert_eq!(ed.press(&items, centre, VIEW, Tool::Select, false), Started::Move);
         ed.drag(&mut items, [centre[0] + 10.0, centre[1]], false);
@@ -1061,9 +1062,9 @@ mod tests {
     fn a_slot_is_edited_exactly_like_a_polyline() {
         use crate::{Outcome, SelectionStyle, Slot};
         // a slot drawn as an L-shaped centre-line, radius 5
-        let mut items = vec![Item::new(1, Slot::new(vec![[0.0, 0.0], [40.0, 0.0], [40.0, 30.0]], 5.0))];
+        let mut items = vec![Item::new(Guid::from(1), Slot::new(vec![[0.0, 0.0], [40.0, 0.0], [40.0, 30.0]], 5.0))];
         let mut ed = Editor::default();
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         // it selects as a polyline: node handles, no box, no width/height dimension
         assert_eq!(ed.style(&items), SelectionStyle::Polyline);
         assert_eq!(ed.node_handles(&items).len(), 3, "a handle on every centre-line node");
@@ -1085,9 +1086,9 @@ mod tests {
     fn an_open_polyline_is_edited_node_by_node_and_segment_by_segment() {
         use crate::{Outcome, SelectionStyle};
         // an L: (0,0) → (40,0) → (40,30); open, so it shows its nodes, not a box
-        let mut items = vec![Item::new(1, Path::new(vec![[0.0, 0.0], [40.0, 0.0], [40.0, 30.0]], false))];
+        let mut items = vec![Item::new(Guid::from(1), Path::new(vec![[0.0, 0.0], [40.0, 0.0], [40.0, 30.0]], false))];
         let mut ed = Editor::default();
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         assert_eq!(ed.style(&items), SelectionStyle::Polyline);
         assert!(ed.visible_handles(&items).is_empty(), "no box handles");
         assert_eq!(ed.node_handles(&items).len(), 3, "a handle on every node");
@@ -1102,7 +1103,7 @@ mod tests {
         // the bottom segment drags parallel to itself: up moves it, sideways is ignored; its free
         // start goes straight up, its other end slides along the neighbour, which keeps its angle
         assert_eq!(ed.press(&items, [12.0, 0.0], VIEW, Tool::Select, false), Started::Segment);
-        assert_eq!(ed.active_segment, Some((1, 0)), "the segment is picked");
+        assert_eq!(ed.active_segment, Some((Guid::from(1), 0)), "the segment is picked");
         assert_eq!(ed.active_node, None, "a node and a segment are never picked at once");
         ed.drag(&mut items, [25.0, 5.0], false);
         assert_eq!(ed.release(&items), Outcome::NodeMoved);
@@ -1133,7 +1134,7 @@ mod tests {
     #[test]
     fn moving_a_segment_parallel_keeps_every_angle() {
         // a U: (0,30) ↓ (0,0) → (40,0) ↑ (40,30), plus a slanted tail (40,30) → (60,50)
-        let u = |pts: Vec<Pt>| Item::new(1, Path::new(pts, false));
+        let u = |pts: Vec<Pt>| Item::new(Guid::from(1), Path::new(pts, false));
         let mut items = vec![u(vec![[0.0, 30.0], [0.0, 0.0], [40.0, 0.0], [40.0, 30.0], [60.0, 50.0]])];
         let angles = |it: &Item| it.nodes().unwrap().windows(2).map(|w| (w[1][1] - w[0][1]).atan2(w[1][0] - w[0][0])).collect::<Vec<f64>>();
         let before = angles(&items[0]);
@@ -1168,13 +1169,13 @@ mod tests {
     fn a_press_on_the_selection_moves_it_all_a_press_beside_it_picks_one_segment() {
         use crate::Outcome;
         // a Z: (0,0) → (40,0) → (0,30) → (40,30)
-        let mut items = vec![Item::new(1, Path::new(vec![[0.0, 0.0], [40.0, 0.0], [0.0, 30.0], [40.0, 30.0]], false))];
+        let mut items = vec![Item::new(Guid::from(1), Path::new(vec![[0.0, 0.0], [40.0, 0.0], [0.0, 30.0], [40.0, 30.0]], false))];
         let mut ed = Editor::default();
         // a selection box round it selects the whole polyline, nothing of it picked
         assert_eq!(ed.press(&items, [-5.0, -5.0], VIEW, Tool::Select, false), Started::Band);
         ed.drag(&mut items, [45.0, 35.0], false);
         assert_eq!(ed.release(&items), Outcome::Selected);
-        assert_eq!(ed.selection, vec![1]);
+        assert_eq!(ed.selection, vec![Guid::from(1)]);
         assert!(ed.polyline_whole(&items), "the whole polyline is selected");
 
         // a drag on any of its segments now moves the whole selection
@@ -1187,11 +1188,11 @@ mod tests {
         // a click on a segment of the whole selection (no drag) narrows it to that segment
         assert_eq!(ed.press(&items, [25.0, 33.0], VIEW, Tool::Select, false), Started::Move);
         assert_eq!(ed.release(&items), Outcome::Selected);
-        assert_eq!(ed.active_segment, Some((1, 2)), "just the top segment is picked now");
+        assert_eq!(ed.active_segment, Some((Guid::from(1), 2)), "just the top segment is picked now");
 
         // with one segment picked, a drag on another segment picks that one and moves it alone
         assert_eq!(ed.press(&items, [25.0, 3.0], VIEW, Tool::Select, false), Started::Segment);
-        assert_eq!(ed.active_segment, Some((1, 0)), "the bottom segment is the selection now");
+        assert_eq!(ed.active_segment, Some((Guid::from(1), 0)), "the bottom segment is the selection now");
         ed.drag(&mut items, [25.0, -1.0], false);
         assert_eq!(ed.release(&items), Outcome::NodeMoved);
         let n = items[0].nodes().unwrap();
@@ -1204,7 +1205,7 @@ mod tests {
     fn a_dragged_segment_snaps_its_line_onto_a_node() {
         use crate::snap::{SnapPolicies, Snapping};
         // the bottom segment of an L is pulled up to 9.6; a lone node of another shape sits at y = 10
-        let mut items = vec![Item::new(1, Path::new(vec![[0.0, 0.0], [40.0, 0.0], [40.0, 30.0]], false)), Item::new(2, Path::new(vec![[80.0, 10.0], [90.0, 20.0]], false))];
+        let mut items = vec![Item::new(Guid::from(1), Path::new(vec![[0.0, 0.0], [40.0, 0.0], [40.0, 30.0]], false)), Item::new(Guid::from(2), Path::new(vec![[80.0, 10.0], [90.0, 20.0]], false))];
         let mut ed = Editor::default();
         ed.snapping = Snapping { policies: SnapPolicies::default(), grid: None, radius: 1.0 };
         assert_eq!(ed.press(&items, [20.0, 0.0], VIEW, Tool::Select, false), Started::Segment);

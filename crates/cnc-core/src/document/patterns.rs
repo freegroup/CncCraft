@@ -5,14 +5,14 @@ use shape_edit::Editable;
 
 impl Document {
     /// Which pattern a shape is a child of (not the source), if any.
-    pub fn pattern_of_child(&self, id: u64) -> Option<&Pattern> {
+    pub fn pattern_of_child(&self, id: Guid) -> Option<&Pattern> {
         let item = self.shapes.iter().find(|s| s.id == id)?;
         self.patterns.iter().find(|p| p.source != id && item.groups.contains(&p.group))
     }
 
     /// The ids of every pattern child (a group member that is not the source). Pattern children are
     /// passive ghosts: frozen so only the source is picked, selected and shows edit handles.
-    pub fn pattern_child_ids(&self) -> std::collections::HashSet<u64> {
+    pub fn pattern_child_ids(&self) -> std::collections::HashSet<Guid> {
         self.patterns
             .iter()
             .flat_map(|p| self.shapes.iter().filter(move |s| s.id != p.source && s.groups.contains(&p.group)).map(|s| s.id))
@@ -26,7 +26,7 @@ impl Document {
     /// toolpath bindings and selection survive a source edit; cells added by a larger count get new
     /// ids, cells removed by a smaller count drop out. Assumes the caller wraps this in an undo
     /// step. Does not recompute toolpaths.
-    pub fn regenerate_pattern(&mut self, group: u64) {
+    pub fn regenerate_pattern(&mut self, group: Guid) {
         let Some(pattern) = self.patterns.iter().find(|p| p.group == group).cloned() else { return };
         let Some((cols, rows, dist_x, dist_y)) = pattern.resolved(&self.derived.vars_resolved) else { return };
         if cols.saturating_mul(rows) > MAX_CELLS {
@@ -34,7 +34,7 @@ impl Document {
         }
         let Some(src) = self.shapes.iter().find(|s| s.id == pattern.source).cloned() else { return };
         // the ids of the current children, in reading order, to reuse cell by cell
-        let mut free: std::collections::VecDeque<u64> = self.shapes.iter().filter(|s| s.groups.contains(&group) && s.id != pattern.source).map(|s| s.id).collect();
+        let mut free: std::collections::VecDeque<Guid> = self.shapes.iter().filter(|s| s.groups.contains(&group) && s.id != pattern.source).map(|s| s.id).collect();
         // drop the current children; we add them back (reusing ids) so positions stay in order
         self.shapes.retain(|s| !(s.groups.contains(&group) && s.id != pattern.source));
         for r in 0..rows {
@@ -44,7 +44,7 @@ impl Document {
                 }
                 // rows grow downward (−Y), columns to the right (+X), centre to centre
                 let shift = [c as f64 * dist_x, -(r as f64) * dist_y];
-                let id = free.pop_front().unwrap_or_else(|| self.new_id());
+                let id = free.pop_front().unwrap_or_else(|| Guid::new());
                 let mut child = src.translated(shift[0], shift[1]);
                 child.id = id;
                 child.source = None; // a child is not an imported shape
@@ -83,7 +83,7 @@ impl Document {
 
     /// `ids` with every pattern source's children added (no duplicates). A free function so it can
     /// run on the background compute thread, which has only the patterns and shapes, not the App.
-    pub fn toolpath_ids_with_children(ids: &[u64], patterns: &[Pattern], shapes: &[Item]) -> Vec<u64> {
+    pub fn toolpath_ids_with_children(ids: &[Guid], patterns: &[Pattern], shapes: &[Item]) -> Vec<Guid> {
         let mut out = ids.to_vec();
         for &id in ids {
             if let Some(p) = patterns.iter().find(|p| p.source == id) {
@@ -101,9 +101,9 @@ impl Document {
     /// exists; patterns whose source is gone are dropped (with their children). Call after a shape
     /// edit. Returns whether anything changed.
     pub fn sync_patterns(&mut self) -> bool {
-        let groups: Vec<u64> = self.patterns.iter().map(|p| p.group).collect();
+        let groups: Vec<Guid> = self.patterns.iter().map(|p| p.group).collect();
         // drop patterns whose source vanished, and their children
-        let gone: Vec<u64> = self.patterns.iter().filter(|p| !self.shapes.iter().any(|s| s.id == p.source)).map(|p| p.group).collect();
+        let gone: Vec<Guid> = self.patterns.iter().filter(|p| !self.shapes.iter().any(|s| s.id == p.source)).map(|p| p.group).collect();
         if !gone.is_empty() {
             self.shapes.retain(|s| !s.groups.iter().any(|g| gone.contains(g)));
             self.patterns.retain(|p| !gone.contains(&p.group));
@@ -119,7 +119,7 @@ impl Document {
 
     /// Rebuild the patterns whose copies are not what their source and settings ask for.
     pub fn sync_stale_patterns(&mut self) {
-        let stale: Vec<u64> = self.patterns.iter().filter(|p| self.pattern_is_stale(p)).map(|p| p.group).collect();
+        let stale: Vec<Guid> = self.patterns.iter().filter(|p| self.pattern_is_stale(p)).map(|p| p.group).collect();
         for group in stale {
             self.regenerate_pattern(group);
         }

@@ -6,6 +6,7 @@
 //! only while the user drags that shape onto it (within the snap radius); the guide then owns the
 //! attachment. Dragging the shape away releases it. Moving a guide never attaches a resting shape.
 
+use shape_edit::Guid;
 use super::input::ConstraintInput;
 use super::App;
 use crate::guides::{Guide, GuideAxis, Side};
@@ -42,7 +43,7 @@ pub(super) fn guide_colour() -> Color32 {
 
 impl App {
     /// The X (vertical guide) or Y (horizontal) a shape part sits at, for a given guide.
-    fn part_value(&self, shape: u64, axis: GuideAxis, side: Side) -> Option<f64> {
+    fn part_value(&self, shape: Guid, axis: GuideAxis, side: Side) -> Option<f64> {
         let item = self.doc.shapes.iter().find(|s| s.id == shape)?;
         let (lo, hi) = item.bounds()?;
         let k = if axis == GuideAxis::Vertical { 0 } else { 1 };
@@ -492,7 +493,7 @@ impl App {
     /// While the user drags `moved` shapes, snap each of their edges/centre that comes within the
     /// snap radius of a matching guide, and attach it to that guide. Dragging away releases it.
     /// Returns an extra offset to apply so the snapped edge sits exactly on the guide.
-    pub(super) fn guide_snap_offset(&mut self, moved: &[u64]) -> [f64; 2] {
+    pub(super) fn guide_snap_offset(&mut self, moved: &[Guid]) -> [f64; 2] {
         if self.doc.guides.is_empty() || moved.is_empty() {
             return [0.0, 0.0];
         }
@@ -519,7 +520,7 @@ impl App {
     /// For each axis (X, Y), the guide `moved` would snap to now: the closest edge or centre of any
     /// of the shapes within the snap radius of a guide, as (distance, the shift that puts it on the
     /// guide, the guide, which part). Only looks, changes nothing.
-    fn guide_snap_candidates(&self, moved: &[u64]) -> [Option<(f64, f64, crate::guides::GuideId, Side)>; 2] {
+    fn guide_snap_candidates(&self, moved: &[Guid]) -> [Option<(f64, f64, crate::guides::GuideId, Side)>; 2] {
         let tol = SNAP_PX as f64 / self.zoom as f64;
         let mut best: [Option<(f64, f64, crate::guides::GuideId, Side)>; 2] = [None, None];
         for &shape in moved {
@@ -547,7 +548,7 @@ impl App {
     }
 
     /// Attach `shape` to `guide` by `side`, removing it from any other guide of the same axis.
-    fn attach_shape(&mut self, shape: u64, guide: crate::guides::GuideId, side: Side) {
+    fn attach_shape(&mut self, shape: Guid, guide: crate::guides::GuideId, side: Side) {
         let axis = self.doc.guides.iter().find(|g| g.id == guide).map(|g| g.axis);
         for g in &mut self.doc.guides {
             if g.id == guide {
@@ -559,7 +560,7 @@ impl App {
     }
 
     /// Release `shape` from every guide of `axis`.
-    fn detach_shape_from_axis(&mut self, shape: u64, axis: GuideAxis) {
+    fn detach_shape_from_axis(&mut self, shape: Guid, axis: GuideAxis) {
         for g in &mut self.doc.guides {
             if g.axis == axis {
                 g.detach(shape);
@@ -569,7 +570,7 @@ impl App {
 
     /// Drop attachments to shapes that no longer exist (after a delete).
     pub(super) fn prune_guide_attachments(&mut self) {
-        let ids: std::collections::HashSet<u64> = self.doc.shapes.iter().map(|s| s.id).collect();
+        let ids: std::collections::HashSet<Guid> = self.doc.shapes.iter().map(|s| s.id).collect();
         for g in &mut self.doc.guides {
             g.attached.retain(|a| ids.contains(&a.shape));
         }
@@ -591,7 +592,7 @@ impl App {
                 GuideAxis::Vertical => "vertical",
                 GuideAxis::Horizontal => "horizontal",
             };
-            let attached: Vec<u64> = g.attached.iter().map(|a| a.shape).collect();
+            let attached: Vec<Guid> = g.attached.iter().map(|a| a.shape).collect();
             serde_json::json!({"id": g.id, "axis": axis, "offset": g.offset, "expr": g.expr, "attached": attached})
         }).collect();
         serde_json::json!({"rulers_shown": self.rulers_shown(), "locked": self.doc.guides_locked, "guides": guides}).to_string()

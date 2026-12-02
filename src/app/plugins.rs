@@ -8,7 +8,7 @@ use cnc_plugins::{Kind, Param, Value, Values};
 
 /// The fields of the plugin shape in the properties panel, as they are typed.
 pub(super) struct PluginFields {
-    id: u64,
+    id: Guid,
     /// The values the fields were filled from: others (an undo) fill them again.
     values: Values,
     texts: std::collections::BTreeMap<String, String>,
@@ -112,7 +112,7 @@ impl App {
     }
 
     /// The fields of plugin shape `id` in the properties panel.
-    pub(super) fn plugin_section(&mut self, ui: &mut egui::Ui, id: u64) {
+    pub(super) fn plugin_section(&mut self, ui: &mut egui::Ui, id: Guid) {
         let Some((key, values)) = self.doc.generated(id).map(|g| (g.plugin.clone(), g.values.clone())) else { return };
         let Some(plugin) = self.doc.derived.plugins.get(&key).cloned() else {
             ui.add_space(4.0);
@@ -180,7 +180,7 @@ impl App {
     }
 
     /// One field; returns its new value once it is taken (Enter, or the field is left).
-    fn plugin_field(&self, ui: &mut egui::Ui, (id, i): (u64, usize), p: &Param, value: &Value, fields: &mut PluginFields) -> Option<Value> {
+    fn plugin_field(&self, ui: &mut egui::Ui, (id, i): (Guid, usize), p: &Param, value: &Value, fields: &mut PluginFields) -> Option<Value> {
         match (p.kind, value) {
             (Kind::Bool, _) => {
                 let mut on = *value == Value::Bool(true);

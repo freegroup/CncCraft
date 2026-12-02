@@ -1,7 +1,7 @@
 //! `select`: select shapes by id (clears the previous selection). Returns the selected ids.
 
 use crate::app::App;
-use crate::mcp::tool::{num_array, spec, Args, Tool, ToolResult};
+use crate::mcp::tool::{id_array, spec, Args, Tool, ToolResult};
 use serde_json::{json, Value};
 
 pub struct Select;
@@ -14,7 +14,7 @@ impl Tool for Select {
         "JSON {\"selected\": [ids]}."
     }
     fn spec(&self) -> Value {
-        spec(self.name(), "Select shapes by their ids (clears the previous selection). Returns {\"selected\": [...]}.", json!({"ids": num_array("The ids of the shapes to select.")}), &["ids"])
+        spec(self.name(), "Select shapes by their ids (clears the previous selection). Returns {\"selected\": [...]}.", json!({"ids": id_array("The ids of the shapes to select.")}), &["ids"])
     }
     fn call(&self, app: &mut App, _ctx: &egui::Context, args: &Value) -> ToolResult {
         let ids = Args(args).ids("ids");

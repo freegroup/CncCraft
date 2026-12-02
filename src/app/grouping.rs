@@ -2,6 +2,7 @@
 //! groups, and ungrouping takes one level off at a time. A shape lists its groups in
 //! `Item::groups` (see `shape_edit::group_items`).
 
+use shape_edit::Guid;
 use super::App;
 use shape_edit::{group_items, ungroup_items};
 
@@ -26,7 +27,7 @@ impl App {
     }
 
     /// Dissolve the outermost group of the shapes `ids`.
-    pub(super) fn ungroup(&mut self, ids: &[u64]) {
+    pub(super) fn ungroup(&mut self, ids: &[Guid]) {
         let (before, toolpaths) = (self.snapshot(), self.doc.toolpaths.clone());
         // a pattern group is freed specially: the children become independent shapes, each gets the
         // source's toolpaths copied onto it, and the pattern record goes away
@@ -62,7 +63,7 @@ impl App {
     /// Copies get groups of their own: every group the copied shapes are in is made anew (inner and
     /// outer alike), so a copy never joins the group of its original.
     pub(super) fn regroup_copies(&mut self, copies: &mut [shape_edit::Item]) {
-        let mut made: Vec<(u64, u64)> = Vec::new();
+        let mut made: Vec<(Guid, Guid)> = Vec::new();
         for item in copies {
             for group in &mut item.groups {
                 let new = match made.iter().find(|(old, _)| old == group) {
@@ -81,16 +82,17 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+    use shape_edit::Guid;
     use shape_edit::{group_items, Circle, Item};
 
     #[test]
     fn groups_survive_saving_and_old_files_have_none() {
-        let mut items: Vec<Item> = (1..=2).map(|id| Item::new(id, Circle::new([id as f64, 0.0], 1.0))).collect();
-        group_items(&mut items, &[1, 2], 7);
+        let mut items: Vec<Item> = (1..=2).map(|id| Item::new(Guid::from(id), Circle::new([id as f64, 0.0], 1.0))).collect();
+        group_items(&mut items, &[Guid::from(1), Guid::from(2)], Guid::from(7));
         let json = serde_json::to_string(&items).unwrap();
         let back: Vec<Item> = serde_json::from_str(&json).unwrap();
-        assert_eq!(back[0].groups, vec![7]);
-        let plain = serde_json::to_string(&Item::new(9, Circle::new([0.0, 0.0], 1.0))).unwrap();
+        assert_eq!(back[0].groups, vec![Guid::from(7)]);
+        let plain = serde_json::to_string(&Item::new(Guid::from(9), Circle::new([0.0, 0.0], 1.0))).unwrap();
         assert!(!plain.contains("groups"), "a shape in no group writes nothing");
         assert!(serde_json::from_str::<Item>(&plain).unwrap().groups.is_empty());
     }

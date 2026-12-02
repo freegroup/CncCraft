@@ -27,7 +27,7 @@ impl Tool for GuideMove {
     }
     fn call(&self, app: &mut App, _ctx: &egui::Context, args: &Value) -> ToolResult {
         let a = Args(args);
-        match (a.str("id").and_then(|s| s.parse().ok()), a.num("offset")) {
+        match (a.id("id"), a.num("offset")) {
             (Some(id), Some(offset)) => ToolResult::from(app.agent_guide_move(id, offset)),
             _ => ToolResult::err("need id and offset (mm)"),
         }

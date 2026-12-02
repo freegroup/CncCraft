@@ -188,6 +188,7 @@ pub(in crate::app) fn fmt(v: f64) -> String {
 
 #[cfg(test)]
 mod tests {
+    use shape_edit::Guid;
     use super::name_problem;
     use shape_edit::{Dim, Item, Rect, Variables};
 
@@ -230,7 +231,7 @@ mod tests {
 
     #[test]
     fn bindings_and_variables_survive_saving_and_old_files_still_load() {
-        let mut item = Item::new(7, Rect::new([10.0, 10.0], 20.0, 10.0));
+        let mut item = Item::new(Guid::from(7), Rect::new([10.0, 10.0], 20.0, 10.0));
         item.bound.push((Dim::Height, "hoehe/2".into()));
         let mut vars = Variables::default();
         vars.set("hoehe", "40");
@@ -244,6 +245,6 @@ mod tests {
         let mut json: serde_json::Value = serde_json::to_value(&item).unwrap();
         json.as_object_mut().unwrap().remove("bound");
         let old: Item = serde_json::from_value(json).unwrap();
-        assert!(old.bound.is_empty() && old.id == 7);
+        assert!(old.bound.is_empty() && old.id == Guid::from(7));
     }
 }

@@ -1,4 +1,5 @@
 //! Rectangular patterns: one shape, and a grid of copies that follow it.
+use shape_edit::Guid;
 
 /// A rectangular pattern: a parametric grid of copies ("children") of one source shape. The
 /// source and all its children share the group id `group`, so picking, moving and scaling treat
@@ -10,9 +11,9 @@
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Pattern {
     /// The shape the grid is built from. Cell (0, 0) is the source itself.
-    pub source: u64,
+    pub source: Guid,
     /// The group the source and its children all belong to.
-    pub group: u64,
+    pub group: Guid,
     pub cols: String,
     pub rows: String,
     /// Centre-to-centre distance between neighbouring columns (X) and rows (Y), in millimetres.

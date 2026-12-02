@@ -24,7 +24,7 @@ impl App {
     /// Open the pattern dialog for shape `source`: pre-filled from its pattern if it has one, else
     /// with sensible starting values based on the shape's size (distance = size, so copies sit edge
     /// to edge to begin with).
-    pub(super) fn open_pattern_dialog(&mut self, source: u64) {
+    pub(super) fn open_pattern_dialog(&mut self, source: Guid) {
         let existing = self.doc.patterns.iter().find(|p| p.source == source).cloned();
         let dialog = match existing {
             Some(p) => PatternDialog { source, group: Some(p.group), cols: p.cols, rows: p.rows, dist_x: p.dist_x, dist_y: p.dist_y, error: None },
@@ -68,7 +68,7 @@ impl App {
                 field(ui, t!("Abstand"), &mut d.dist_y, "pat_dist_y");
             });
             // the live result, or why it can't be worked out
-            let probe = Pattern { source: d.source, group: 0, cols: d.cols.clone(), rows: d.rows.clone(), dist_x: d.dist_x.clone(), dist_y: d.dist_y.clone() };
+            let probe = Pattern { source: d.source, group: Guid::new(), cols: d.cols.clone(), rows: d.rows.clone(), dist_x: d.dist_x.clone(), dist_y: d.dist_y.clone() };
             match probe.resolved(&self.doc.derived.vars_resolved) {
                 Some((c, r, _, _)) if c.saturating_mul(r) <= MAX_CELLS => {
                     d.error = None;
@@ -125,17 +125,17 @@ impl App {
     }
 
     /// See [`cnc_core::document::Document::pattern_of_child`].
-    pub(super) fn pattern_of_child(&self, id: u64) -> Option<&Pattern> {
+    pub(super) fn pattern_of_child(&self, id: Guid) -> Option<&Pattern> {
         self.doc.pattern_of_child(id)
     }
 
     /// If `id` is a pattern child, the id of its source; otherwise `None`.
-    pub(super) fn pattern_source_of(&self, id: u64) -> Option<u64> {
+    pub(super) fn pattern_source_of(&self, id: Guid) -> Option<Guid> {
         self.pattern_of_child(id).map(|p| p.source)
     }
 
     /// See [`cnc_core::document::Document::pattern_child_ids`].
-    pub(super) fn pattern_child_ids(&self) -> std::collections::HashSet<u64> {
+    pub(super) fn pattern_child_ids(&self) -> std::collections::HashSet<Guid> {
         self.doc.pattern_child_ids()
     }
 
@@ -150,7 +150,7 @@ impl App {
 
     /// The source of the pattern child nearest the point `p` on screen (within the view tolerance),
     /// so a click on a ghost child can select the pattern through its source.
-    pub(super) fn pattern_child_source_at(&self, p: Pt, view: shape_edit::View) -> Option<u64> {
+    pub(super) fn pattern_child_source_at(&self, p: Pt, view: shape_edit::View) -> Option<Guid> {
         // a frozen child is skipped by the editor's hit test, so test the children directly here
         let tol = view.tolerance;
         self.doc.shapes
@@ -204,7 +204,7 @@ impl App {
     }
 
     /// See [`cnc_core::document::Document::regenerate_pattern`].
-    pub(super) fn regenerate_pattern(&mut self, group: u64) {
+    pub(super) fn regenerate_pattern(&mut self, group: Guid) {
         self.doc.regenerate_pattern(group)
     }
 
@@ -222,9 +222,9 @@ impl App {
     /// and the pattern record goes away. Each former child gets the source's toolpaths copied onto
     /// it, so every piece now stands on its own and can take its own milling operations. Assumes
     /// the caller wraps this in an undo step.
-    pub(super) fn unlink_pattern(&mut self, group: u64) {
+    pub(super) fn unlink_pattern(&mut self, group: Guid) {
         let Some(pattern) = self.doc.patterns.iter().find(|p| p.group == group).cloned() else { return };
-        let children: Vec<u64> = self.doc.shapes.iter().filter(|s| s.id != pattern.source && s.groups.contains(&group)).map(|s| s.id).collect();
+        let children: Vec<Guid> = self.doc.shapes.iter().filter(|s| s.id != pattern.source && s.groups.contains(&group)).map(|s| s.id).collect();
         // the source's toolpaths, now copied onto every former child
         let source_tps: Vec<Toolpath> = self.doc.toolpaths.iter().filter(|tp| tp.shape_ids.contains(&pattern.source)).cloned().collect();
         for child in &children {

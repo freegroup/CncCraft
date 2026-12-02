@@ -4,6 +4,7 @@
 //! this module only draws them. Every field accepts a formula; finishing it with "=" puts the
 //! result in the field.
 
+use shape_edit::Guid;
 use super::input::{ConstraintInput, Keys};
 use super::{App, DrawTool};
 use crate::theme::{CONSTRAINT, INK, MUTED, SELECT};
@@ -19,7 +20,7 @@ const RADIUS_FIELD_GAP: f32 = 30.0;
 
 /// The dimension fields of one shape.
 pub(super) struct DimEdit {
-    id: u64,
+    id: Guid,
     fields: Vec<(Dim, String)>,
     /// Fields the person typed in. A typed size is a length constraint of that edge; a value taken
     /// over from drawing is just a value.
@@ -161,7 +162,7 @@ impl App {
     }
 
     /// Pull a shape's dimension line out or push it in by a pointer movement (screen px).
-    pub(super) fn nudge_dim_line(&mut self, id: u64, dim: Dim, delta: Vec2) {
+    pub(super) fn nudge_dim_line(&mut self, id: Guid, dim: Dim, delta: Vec2) {
         let Some(idx) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
         let Some(line) = self.doc.shapes[idx].shape.decoration().into_iter().find(|l| l.dim == dim) else { return };
         let out = self.dim_out(&line);
@@ -275,7 +276,7 @@ impl App {
 
     /// Open the size fields of a shape with the cursor in one size (the shape is selected first
     /// when it isn't). Used when a shown dimension value is held on.
-    pub(super) fn open_dim_label(&mut self, id: u64, dim: Dim) {
+    pub(super) fn open_dim_label(&mut self, id: Guid, dim: Dim) {
         self.edit.selection = vec![id];
         self.open_dims(id);
         let at = self.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.shape.dimensions().iter().position(|(d, _)| *d == dim)).unwrap_or(0);
@@ -287,7 +288,7 @@ impl App {
 
     /// Show the dimension fields for a shape (just drawn, or chosen with Enter). A size bound to a
     /// formula shows that formula, not just its number.
-    pub(super) fn open_dims(&mut self, id: u64) {
+    pub(super) fn open_dims(&mut self, id: Guid) {
         let Some(it) = self.doc.shapes.iter().find(|s| s.id == id) else { return };
         let fields: Vec<(Dim, String)> = it
             .shape
@@ -399,7 +400,7 @@ impl App {
 
     /// After a typed size has changed shape `id`: if it is a pattern source, rebuild its children so
     /// they take the new size too (dragging a handle already does this on the gesture path).
-    pub(super) fn propagate_source_dims(&mut self, id: u64) {
+    pub(super) fn propagate_source_dims(&mut self, id: Guid) {
         if self.doc.patterns.iter().any(|p| p.source == id) && self.sync_patterns() {
             self.recompute_all();
         }

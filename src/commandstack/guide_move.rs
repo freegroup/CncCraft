@@ -1,3 +1,4 @@
+use shape_edit::Guid;
 use super::Command;
 use crate::guides::{Guide, GuideAxis};
 use crate::layers::Layers;
@@ -37,7 +38,7 @@ impl GuideMoveCommand {
         if dx == 0.0 && dy == 0.0 {
             return;
         }
-        let attached: Vec<u64> = g.attached.iter().map(|a| a.shape).collect();
+        let attached: Vec<Guid> = g.attached.iter().map(|a| a.shape).collect();
         for s in shapes.iter_mut() {
             if attached.contains(&s.id) {
                 *s = s.translated(dx, dy);
@@ -81,8 +82,8 @@ mod tests {
     #[test]
     fn moving_a_guide_drags_its_shape_and_undo_puts_both_back() {
         let id = crate::guides::new_guide_id();
-        let mut guides = vec![Guide { id, axis: GuideAxis::Vertical, offset: 50.0, expr: None, attached: vec![Attachment { shape: 9, side: Side::Low }] }];
-        let mut shapes = vec![Item::new(9, shape_edit::Rect::from_drag([0.0, 0.0], [10.0, 10.0]))];
+        let mut guides = vec![Guide { id, axis: GuideAxis::Vertical, offset: 50.0, expr: None, attached: vec![Attachment { shape: Guid::from(9), side: Side::Low }] }];
+        let mut shapes = vec![Item::new(Guid::from(9), shape_edit::Rect::from_drag([0.0, 0.0], [10.0, 10.0]))];
         let (mut layers, mut tps) = (Layers::default(), vec![]);
         let mut patterns = vec![];
         let mut cons = crate::commandstack::Constraints::default();

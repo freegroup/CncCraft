@@ -38,14 +38,14 @@ impl Document {
         // level/upright, point-on-line and tangent constraints whose shapes are gone are forgotten
         {
             let shapes = &self.shapes;
-            let there = |id: u64| id == constraints::PLATE || shapes.iter().any(|s| s.id == id);
+            let there = |id: Guid| id == constraints::PLATE || shapes.iter().any(|s| s.id == id);
             self.cons.aligns.retain(|al| there(al.a.shape()) && there(al.b.shape()));
             self.cons.on_lines.retain(|ol| there(ol.point.shape()) && there(ol.line.shape()));
             self.cons.tangents.retain(|tg| there(tg.line.shape()) && there(tg.round));
         }
         let before = self.cons.distances.len();
         let shapes = &self.shapes;
-        let there = |id: u64| id == constraints::PLATE || shapes.iter().any(|s| s.id == id);
+        let there = |id: Guid| id == constraints::PLATE || shapes.iter().any(|s| s.id == id);
         self.cons.distances.retain(|c| there(c.from.shape()) && there(c.to.shape()));
         if self.cons.distances.len() != before {
             dropped.gone = true;

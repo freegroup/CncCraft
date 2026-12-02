@@ -83,6 +83,7 @@ impl Command for SnapshotCommand {
 
 #[cfg(test)]
 mod tests {
+    use shape_edit::Guid;
     use super::*;
     use shape_edit::Circle;
 
@@ -90,17 +91,17 @@ mod tests {
     fn toolpaths_go_back_and_forth_only_when_they_are_with_it() {
         let job = crate::toolpath::Job::default();
         let tp = |id| crate::toolpath::default_toolpath("drill", &crate::tools::ToolLibrary::load(), &job, vec![id]);
-        let shapes = vec![Item::new(1, Circle::new([0.0, 0.0], 1.0))];
+        let shapes = vec![Item::new(Guid::from(1), Circle::new([0.0, 0.0], 1.0))];
         let (mut s, mut l, mut g, mut p, mut c) = (shapes.clone(), Layers::default(), vec![], vec![], Constraints::default());
-        let mut tps = vec![tp(2)];
-        let mut cmd = SnapshotCommand::new("edit", shapes.clone(), l.clone(), vec![], c.clone()).with_toolpaths(vec![tp(1)], tps.clone());
+        let mut tps = vec![tp(Guid::from(2))];
+        let mut cmd = SnapshotCommand::new("edit", shapes.clone(), l.clone(), vec![], c.clone()).with_toolpaths(vec![tp(Guid::from(1))], tps.clone());
         cmd.capture_after(&s, &l, &p, &c);
         cmd.undo(&mut s, &mut l, &mut tps, &mut g, &mut p, &mut c);
-        assert_eq!(tps[0].shape_ids, [1]);
+        assert_eq!(tps[0].shape_ids, [Guid::from(1)]);
         cmd.execute(&mut s, &mut l, &mut tps, &mut g, &mut p, &mut c);
-        assert_eq!(tps[0].shape_ids, [2]);
+        assert_eq!(tps[0].shape_ids, [Guid::from(2)]);
         let mut plain = SnapshotCommand::new("edit", shapes, l.clone(), vec![], c.clone());
         plain.undo(&mut s, &mut l, &mut tps, &mut g, &mut p, &mut c);
-        assert_eq!(tps[0].shape_ids, [2], "a plain edit leaves them");
+        assert_eq!(tps[0].shape_ids, [Guid::from(2)], "a plain edit leaves them");
     }
 }

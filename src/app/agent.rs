@@ -6,6 +6,7 @@
 //! Pointer and keyboard actions are played through the visible [`super::demo`] cursor so a recording
 //! shows them; the data operations act straight on the model and recompute.
 
+use shape_edit::Guid;
 use super::demo::Step;
 use super::{App, DrawTool, ViewMode};
 use crate::toolpath::Job;
@@ -292,14 +293,14 @@ impl App {
 
     // ---------------- shapes ----------------
 
-    fn add_and_select(&mut self, shape: impl Into<Shape>) -> u64 {
+    fn add_and_select(&mut self, shape: impl Into<Shape>) -> Guid {
         let id = self.add_shape(shape);
         self.edit.selection = vec![id];
         id
     }
 
     /// Add a rectangle; returns its id.
-    pub(crate) fn agent_rectangle(&mut self, cx: f64, cy: f64, w: f64, h: f64, corner_radius: Option<f64>) -> u64 {
+    pub(crate) fn agent_rectangle(&mut self, cx: f64, cy: f64, w: f64, h: f64, corner_radius: Option<f64>) -> Guid {
         let mut r = RectShape::new([cx, cy], w, h);
         if let Some(cr) = corner_radius {
             r.corner_radius = cr;
@@ -308,24 +309,24 @@ impl App {
     }
 
     /// Add a circle; returns its id.
-    pub(crate) fn agent_circle(&mut self, cx: f64, cy: f64, radius: f64) -> u64 {
+    pub(crate) fn agent_circle(&mut self, cx: f64, cy: f64, radius: f64) -> Guid {
         self.add_and_select(Circle::new([cx, cy], radius))
     }
 
     /// Add an ellipse by full width/height; returns its id.
-    pub(crate) fn agent_ellipse(&mut self, cx: f64, cy: f64, w: f64, h: f64) -> u64 {
+    pub(crate) fn agent_ellipse(&mut self, cx: f64, cy: f64, w: f64, h: f64) -> Guid {
         self.add_and_select(Ellipse::new([cx, cy], w / 2.0, h / 2.0))
     }
 
     /// Add a regular polygon; returns its id.
-    pub(crate) fn agent_polygon(&mut self, cx: f64, cy: f64, radius: f64, sides: u32) -> u64 {
+    pub(crate) fn agent_polygon(&mut self, cx: f64, cy: f64, radius: f64, sides: u32) -> Guid {
         self.add_and_select(Polygon::new([cx, cy], radius, sides.max(3)))
     }
 
     /// Add text in the font `font` (a full font name or a family; `None` for the built-in font),
     /// bold and/or italic if asked and the family has it; returns its id, or why the font can't be
     /// used.
-    pub(crate) fn agent_text(&mut self, cx: f64, cy: f64, text: &str, height: f64, font: Option<&str>, bold: bool, italic: bool) -> Result<u64, String> {
+    pub(crate) fn agent_text(&mut self, cx: f64, cy: f64, text: &str, height: f64, font: Option<&str>, bold: bool, italic: bool) -> Result<Guid, String> {
         let font = shape_edit::fonts::resolve(font.unwrap_or(""), bold, italic).ok_or_else(|| format!("no font named {:?} is installed (list_fonts shows them)", font.unwrap_or("")))?;
         Ok(self.add_and_select(Text { font, ..Text::new([cx, cy], text, height) }))
     }
@@ -343,7 +344,7 @@ impl App {
     }
 
     /// Delete shapes by id.
-    pub(crate) fn agent_delete_shapes(&mut self, ids: &[u64]) -> Result<String, String> {
+    pub(crate) fn agent_delete_shapes(&mut self, ids: &[Guid]) -> Result<String, String> {
         self.push_undo();
         self.doc.shapes.retain(|s| !ids.contains(&s.id));
         self.sync_patterns();
@@ -353,7 +354,7 @@ impl App {
     }
 
     /// Select shapes by id (clears the previous selection).
-    pub(crate) fn agent_select(&mut self, ids: &[u64]) -> Result<String, String> {
+    pub(crate) fn agent_select(&mut self, ids: &[Guid]) -> Result<String, String> {
         self.edit.selection = self.doc.shapes.iter().filter(|s| ids.contains(&s.id)).map(|s| s.id).collect();
         Ok(format!("selected {}", self.edit.selection.len()))
     }
@@ -366,7 +367,7 @@ impl App {
     /// little from the one asked for. Returns {"id", "from", "to"}.
     /// Pour the text `text` into the closed outline `outline` ("Envelope"), or take it back out
     /// when `outline` is `None`.
-    pub(crate) fn agent_text_fit(&mut self, text: u64, outline: Option<u64>) -> Result<String, String> {
+    pub(crate) fn agent_text_fit(&mut self, text: Guid, outline: Option<Guid>) -> Result<String, String> {
         use shape_edit::vector::envelope::TextFit;
         let text_item = self.doc.shapes.iter().find(|s| s.id == text).ok_or("no shape with that text id")?;
         TextFit::check_text(text_item)?;
@@ -390,7 +391,7 @@ impl App {
     /// A point in mm where the mouse can grab shape `id`: its centre when that picks it
     /// (rectangles, circles, ellipses, polygons, text), else the middle of its first outline segment
     /// (vectors are picked on their line). `None` when the shape has no outline.
-    fn shape_grab_point(&self, id: u64) -> Option<[f64; 2]> {
+    fn shape_grab_point(&self, id: Guid) -> Option<[f64; 2]> {
         let item = self.doc.shapes.iter().find(|s| s.id == id)?;
         let (lo, hi) = item.bounds()?;
         let tolerance = 3.0 / self.zoom as f64;
@@ -402,7 +403,7 @@ impl App {
         first.map(|(a, b)| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0])
     }
 
-    pub(crate) fn agent_drag_shape(&mut self, id: u64, left: f64, top: f64) -> Result<String, String> {
+    pub(crate) fn agent_drag_shape(&mut self, id: Guid, left: f64, top: f64) -> Result<String, String> {
         let item = self.doc.shapes.iter().find(|s| s.id == id).ok_or_else(|| format!("no shape with id {id}"))?;
         if item.hidden || item.frozen {
             return Err(format!("shape {id} is hidden or locked and cannot be dragged"));
@@ -441,7 +442,7 @@ impl App {
     }
 
     /// The ids of the current selection (for tools that report what they changed).
-    pub(crate) fn selection_ids(&self) -> Vec<u64> {
+    pub(crate) fn selection_ids(&self) -> Vec<Guid> {
         self.edit.selection.clone()
     }
 
@@ -468,12 +469,12 @@ impl App {
         if self.start_page {
             return Err("no drawing is open: run new_job first".into());
         }
-        let shape_id = |s: &str| -> Result<u64, String> {
+        let shape_id = |s: &str| -> Result<Guid, String> {
             let s = s.trim();
             if s.eq_ignore_ascii_case("plate") {
                 Ok(PLATE)
             } else {
-                s.parse::<u64>().map_err(|_| format!("`{s}` is not a shape: give a shape id or plate"))
+                s.parse::<Guid>().map_err(|_| format!("`{s}` is not a shape: give a shape id or plate"))
             }
         };
         let anchor = |shape: &str, location: &str| -> Result<Anchor, String> {
@@ -580,7 +581,7 @@ impl App {
             }
         });
         self.run_script(script);
-        let shape_name = |id: u64| if id == PLATE { serde_json::json!("plate") } else { serde_json::json!(id) };
+        let shape_name = |id: Guid| if id == PLATE { serde_json::json!("plate") } else { serde_json::json!(id) };
         let end = |a: Anchor, location: &str| serde_json::json!({"shape": shape_name(a.shape()), "location": location.trim().to_ascii_lowercase()});
         let (loc_from, loc_to) = if swapped { (location2, location1) } else { (location1, location2) };
         let axis_name = match axis {
@@ -599,7 +600,7 @@ impl App {
     /// (which opens its editor, pre-filled with the material's depths and cutter), types `cut_depth`
     /// and the per-pass depth `max_depth_per_pass` into their fields when given (each a number or a
     /// variable/formula like `platte_d`), and clicks "Anwenden". Returns {"kind", "shape_ids"}.
-    pub(crate) fn agent_add_toolpath(&mut self, kind: &str, ids: Vec<u64>, cut_depth: Option<String>, max_depth_per_pass: Option<String>) -> Result<String, String> {
+    pub(crate) fn agent_add_toolpath(&mut self, kind: &str, ids: Vec<Guid>, cut_depth: Option<String>, max_depth_per_pass: Option<String>) -> Result<String, String> {
         if !matches!(kind, "profile" | "cutout" | "pocket" | "slot" | "drill" | "vcarve") {
             return Err("kind must be profile, cutout, pocket, slot, drill or vcarve".into());
         }

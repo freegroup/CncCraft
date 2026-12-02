@@ -214,6 +214,7 @@ impl Form for Generated {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Guid;
 
     fn l_shape() -> Generated {
         let points = [[0.0, 0.0], [20.0, 0.0], [20.0, 5.0], [5.0, 5.0], [5.0, 30.0], [0.0, 30.0]].map(|pos| Vertex { pos, tension: if pos == [20.0, 5.0] { 0.3 } else { 0.0 }, into: None, out: None });
@@ -249,7 +250,7 @@ mod tests {
     #[test]
     fn it_shows_no_handles_until_it_is_plain_curves() {
         use crate::{Editable, Item, SelectionStyle};
-        let mut item = Item::new(1, l_shape());
+        let mut item = Item::new(Guid::from(1), l_shape());
         assert!(matches!(item.selection_style(), SelectionStyle::Driven));
         item.shape = item.shape.to_curves();
         assert!(matches!(item.selection_style(), SelectionStyle::Box));

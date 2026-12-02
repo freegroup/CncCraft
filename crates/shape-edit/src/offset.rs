@@ -9,6 +9,7 @@
 //! A positive distance grows the outline (outside), a negative one shrinks it (inside). The maths
 //! is [`crate::region`]'s buffer, the same the old one-shot Offset tool used.
 
+use crate::Guid;
 use crate::{Item, Region, Shape};
 use serde::{Deserialize, Serialize};
 
@@ -19,9 +20,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Offset {
     /// The shape the ghost is bound to.
-    pub source: u64,
+    pub source: Guid,
     /// The ghost shape produced from it (frozen: selectable, not editable on its own).
-    pub ghost: u64,
+    pub ghost: Guid,
     /// The distance in mm: positive grows the outline (outside), negative shrinks it (inside).
     pub dist: f64,
     /// The value as typed (a number, a formula or variables). Empty in files from before this.
@@ -30,7 +31,7 @@ pub struct Offset {
 }
 
 impl crate::Constrains for Offset {
-    fn shapes(&self) -> Vec<u64> {
+    fn shapes(&self) -> Vec<Guid> {
         vec![self.source, self.ghost]
     }
 }
@@ -78,7 +79,7 @@ mod tests {
     #[test]
     fn a_text_is_no_offset_source() {
         use crate::Text;
-        assert!(!Offset::can_offset(&Item::new(1, Text::new([0.0, 0.0], "x", 10.0))));
-        assert!(Offset::can_offset(&Item::new(2, Circle::new([0.0, 0.0], 5.0))));
+        assert!(!Offset::can_offset(&Item::new(Guid::from(1), Text::new([0.0, 0.0], "x", 10.0))));
+        assert!(Offset::can_offset(&Item::new(Guid::from(2), Circle::new([0.0, 0.0], 5.0))));
     }
 }

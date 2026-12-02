@@ -1,3 +1,4 @@
+use shape_edit::Guid;
 use crate::layers::Layers;
 use crate::toolpath::Toolpath;
 use crate::guides::Guide;
@@ -40,7 +41,7 @@ pub struct CommandStack {
     /// the entry), and redoing the shapes puts them back — so paste → undo → redo restores the
     /// toolpaths too, not only the shapes. A paste's own toolpaths are the ones whose shapes are all
     /// among its ids, so they are found by identity, never by a position that later pastes shift.
-    paste_log: Vec<(Vec<u64>, Vec<Toolpath>)>,
+    paste_log: Vec<(Vec<Guid>, Vec<Toolpath>)>,
     /// Counts every change of the document the history records (a command done, undone, redone,
     /// taken back, the history cleared). The recalculation service listens to it: whenever it moved
     /// since the last look, the document changed and its toolpaths and bands are worked out again.
@@ -54,7 +55,7 @@ impl CommandStack {
 
     /// Record that a paste added `ids`. Its toolpaths are recognised later by those ids, so no count
     /// is kept.
-    pub fn note_paste(&mut self, ids: Vec<u64>) {
+    pub fn note_paste(&mut self, ids: Vec<Guid>) {
         self.paste_log.push((ids, Vec::new()));
     }
 

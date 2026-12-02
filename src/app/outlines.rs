@@ -7,7 +7,7 @@ use cnc_core::toolpath::Part;
 
 impl App {
     /// After a click in the drawing at `p`: choose the outline there. Returns whether there was one.
-    pub(super) fn click_outline(&mut self, p: Pt, reach: f64, additive: bool, before: &[u64]) -> bool {
+    pub(super) fn click_outline(&mut self, p: Pt, reach: f64, additive: bool, before: &[Guid]) -> bool {
         // what lies on top comes first
         let hit = self.doc.shapes.iter().rev().filter(|s| !s.hidden && !s.frozen).find_map(|s| {
             let g = self.doc.generated(s.id)?;

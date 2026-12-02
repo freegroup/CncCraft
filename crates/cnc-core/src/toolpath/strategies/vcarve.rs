@@ -112,6 +112,7 @@ impl<'a> Carve<'a> {
 
 #[cfg(test)]
 pub(super) mod tests {
+    use shape_edit::Guid;
     use super::VMode;
     use crate::tools::{Tool, ToolKind, ToolLibrary};
     use crate::toolpath::{default_toolpath, Job, Strategy, Toolpath};
@@ -127,12 +128,12 @@ pub(super) mod tests {
 
     pub(in crate::toolpath::strategies) fn carve_mode(shape: impl Into<shape_edit::Shape>, depth: f64, flat: f64, mode: VMode) -> Toolpath {
         let job = Job::default();
-        let mut tp = default_toolpath("vcarve", &ToolLibrary::load(), &job, vec![1]);
+        let mut tp = default_toolpath("vcarve", &ToolLibrary::load(), &job, vec![Guid::from(1)]);
         tp.strategy = Strategy::VCarve { max_depth: flat, mode };
         tp.tool = vbit();
         tp.start_depth = 0.0;
         tp.cut_depth = depth;
-        tp.compute(&job, &[Item::new(1, shape)]);
+        tp.compute(&job, &[Item::new(Guid::from(1), shape)]);
         tp
     }
 

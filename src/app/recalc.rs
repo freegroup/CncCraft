@@ -149,7 +149,7 @@ impl App {
         // a toolpath whose shapes are all gone goes too — but an offset ghost counts as there while
         // its relation lives: the ghost is not stored and is rebuilt from its source every frame, so
         // right after loading it is missing for a moment, and a cut-out on it was deleted then
-        let ghosts: Vec<u64> = self.doc.cons.offsets.iter().map(|o| o.ghost).collect();
+        let ghosts: Vec<Guid> = self.doc.cons.offsets.iter().map(|o| o.ghost).collect();
         self.doc.toolpaths.retain(|tp| tp.shape_ids.iter().any(|sid| ghosts.contains(sid) || self.doc.shapes.iter().any(|s| s.id == *sid)));
         self.image_textures.retain(|&lid, _| self.doc.shapes.iter().any(|s| matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == lid)));
         self.sim = None;
@@ -434,7 +434,7 @@ mod tests {
 
     #[test]
     fn a_moved_or_hidden_shape_counts_as_changed_and_solver_noise_does_not() {
-        let at = |x: f64| Item::new(1, shape_edit::Rect::new([x, 10.0], 20.0, 10.0));
+        let at = |x: f64| Item::new(Guid::from(1), shape_edit::Rect::new([x, 10.0], 20.0, 10.0));
         assert!(same_outlines(&at(50.0), &at(50.0)));
         assert!(same_outlines(&at(50.0), &at(50.0 + 1e-9)), "noise");
         assert!(!same_outlines(&at(50.0), &at(50.01)), "moved");
@@ -463,8 +463,8 @@ mod tests {
         let job = Job { width: 300.0, height: 200.0, thickness: 18.0, ..Job::default() };
         let outline = shape_edit::Path::new(vec![[20.0, 95.0], [150.0, 85.0], [280.0, 95.0], [280.0, 125.0], [150.0, 135.0], [20.0, 125.0]], true);
         let ghost = shape_edit::Offset::outline_of(&outline.into(), 5.0).expect("an offset outline");
-        let mut tp = default_toolpath("cutout", &lib, &job, vec![1]);
-        tp.compute(&job, &[Item::new(1, ghost)]);
+        let mut tp = default_toolpath("cutout", &lib, &job, vec![Guid::from(1)]);
+        tp.compute(&job, &[Item::new(Guid::from(1), ghost)]);
         assert!(tp.moves.len() > 100);
         let t = std::time::Instant::now();
         let band = toolpath_band_area(&tp, Color32::YELLOW);

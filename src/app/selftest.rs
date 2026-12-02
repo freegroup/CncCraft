@@ -2,6 +2,7 @@
 //! (move, press, drag in small steps, release), and checks what happened to the shapes. Prints a
 //! line per check and exits with status 1 if any failed.
 
+use shape_edit::Guid;
 use super::{App, DrawTool};
 use crate::geom::{Item, Pt};
 use egui::{Event, Modifiers, PointerButton, Pos2, Vec2};
@@ -211,7 +212,7 @@ fn pattern_source_moves(app: &mut App) -> (Vec<Event>, Check) {
     app.apply_pattern_dialog(&d);
     // move the whole group (source + child) by +100 mm in X
     let group = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group).unwrap();
-    let members: Vec<u64> = app.doc.shapes.iter().filter(|s| s.groups.contains(&group)).map(|s| s.id).collect();
+    let members: Vec<Guid> = app.doc.shapes.iter().filter(|s| s.groups.contains(&group)).map(|s| s.id).collect();
     for m in &members {
         if let Some(it) = app.doc.shapes.iter_mut().find(|s| s.id == *m) {
             *it = it.translated(100.0, 0.0);
@@ -241,14 +242,14 @@ fn pattern_source_resized(app: &mut App) -> (Vec<Event>, Check) {
     let d = super::PatternDialog { source: id, group: None, cols: "2".into(), rows: "1".into(), dist_x: "60".into(), dist_y: "15".into(), error: None };
     app.apply_pattern_dialog(&d);
     let group = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group).unwrap();
-    let child_before: Vec<u64> = app.doc.shapes.iter().filter(|s| s.id != id && s.groups.contains(&group)).map(|s| s.id).collect();
+    let child_before: Vec<Guid> = app.doc.shapes.iter().filter(|s| s.id != id && s.groups.contains(&group)).map(|s| s.id).collect();
     // resize the source to 40×30 (keeping its centre) and sync
     if let Some(it) = app.doc.shapes.iter_mut().find(|s| s.id == id) {
         it.shape = shape_edit::Rect::new([40.0, 100.0], 40.0, 30.0).into();
     }
     app.sync_patterns();
     let check: Check = Box::new(move |app| {
-        let child_after: Vec<u64> = app.doc.shapes.iter().filter(|s| s.id != id && s.groups.contains(&group)).map(|s| s.id).collect();
+        let child_after: Vec<Guid> = app.doc.shapes.iter().filter(|s| s.id != id && s.groups.contains(&group)).map(|s| s.id).collect();
         let ids_kept = child_after == child_before;
         // the child one column right (source centre 40, distance 60 → child centre 100) is now 40×30
         let child_sized = app.doc.shapes.iter().find(|s| s.id != id && s.groups.contains(&group)).and_then(|s| s.bounds()).map(|(lo, hi)| (hi[0] - lo[0], hi[1] - lo[1]));
@@ -295,7 +296,7 @@ fn pattern_ungroup(app: &mut App) -> (Vec<Event>, Check) {
     let d = super::PatternDialog { source: id, group: None, cols: "3".into(), rows: "1".into(), dist_x: "12".into(), dist_y: "12".into(), error: None };
     app.apply_pattern_dialog(&d);
     let group = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group).unwrap();
-    let children: Vec<u64> = app.doc.shapes.iter().filter(|s| s.id != id && s.groups.contains(&group)).map(|s| s.id).collect();
+    let children: Vec<Guid> = app.doc.shapes.iter().filter(|s| s.id != id && s.groups.contains(&group)).map(|s| s.id).collect();
     // a drill toolpath on the source (its id only)
     app.doc.toolpaths.push(crate::toolpath::default_toolpath("drill", &app.lib, &app.doc.job, vec![id]));
     app.edit.selection = vec![id];
@@ -504,7 +505,7 @@ fn dxf_import_is_a_group(app: &mut App) -> (Vec<Event>, Check) {
     let before = app.doc.shapes.len();
     app.import_file(&path);
     let _ = std::fs::remove_file(&path);
-    let ids: Vec<u64> = app.doc.shapes.iter().skip(before).map(|s| s.id).collect();
+    let ids: Vec<Guid> = app.doc.shapes.iter().skip(before).map(|s| s.id).collect();
     app.edit.selection.clear();
     // on the circle's left edge
     let at = app.to_screen([30.0, 100.0]);
@@ -558,7 +559,7 @@ fn dxf_single_shape(app: &mut App) -> (Vec<Event>, Check) {
     let before = app.doc.shapes.len();
     app.import_file(&path);
     let _ = std::fs::remove_file(&path);
-    let ids: Vec<u64> = app.doc.shapes.iter().skip(before).map(|s| s.id).collect();
+    let ids: Vec<Guid> = app.doc.shapes.iter().skip(before).map(|s| s.id).collect();
     let check: Check = Box::new(move |app| {
         let grouped = ids.iter().all(|id| app.doc.shapes.iter().find(|s| s.id == *id).is_some_and(|s| s.groups.len() == 1));
         let (group_on, ungroup_on) = (app.icon_state(super::Icon::Group).1, app.icon_state(super::Icon::Ungroup).1);
@@ -1010,8 +1011,8 @@ fn distance_by_mouse(app: &mut App) -> (Vec<Event>, Check) {
     events.push(Event::Text("25".into()));
     events.push(key(egui::Key::Enter));
     let check: Check = Box::new(move |app| {
-        let ll = |id: u64| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(lo, _)| lo);
-        let ur = |id: u64| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(_, hi)| hi);
+        let ll = |id: Guid| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(lo, _)| lo);
+        let ur = |id: Guid| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(_, hi)| hi);
         let (Some(la), Some(ua), Some(lb)) = (ll(a), ur(a), ll(b)) else { return Err("Rechtecke fehlen".into()) };
         let msg = format!("{} Abstand(e), Lücke {:.2}, Höhe unten gleich: {}, Modus an: {}, Werkzeug Auswählen: {}", app.doc.cons.distances.len(), lb[0] - ua[0], near(lb[1], la[1], 1e-9), app.dim_mode.is_some(), app.tool == DrawTool::Select);
         if app.tool == DrawTool::Select && app.doc.cons.distances.iter().filter(|c| c.from.shape() != c.to.shape()).count() == 1 && near(lb[0] - ua[0], 25.0, 1e-9) && near(la[0], 220.0, 1e-9) && near(lb[1], 140.0, 1e-9) && app.distance_edit.is_none() {
@@ -1039,8 +1040,8 @@ fn distance_follows(app: &mut App) -> (Vec<Event>, Check) {
         *it = it.translated(10.0, 0.0);
     }
     let check: Check = Box::new(move |app| {
-        let ll = |id: u64| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(lo, _)| lo);
-        let ur = |id: u64| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(_, hi)| hi);
+        let ll = |id: Guid| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(lo, _)| lo);
+        let ur = |id: Guid| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(_, hi)| hi);
         let (Some(ua), Some(lb)) = (ur(a), ll(b)) else { return Err("Rechtecke fehlen".into()) };
         // the dimension line went along with the shapes (10 mm right), it didn't stay where it was
         let after = world_place(app);
@@ -1326,7 +1327,7 @@ fn align_line(app: &mut App) -> (Vec<Event>, Check) {
     let on_segment = app.to_screen([115.0, 162.0]);
     let check: Check = Box::new(move |app| {
         let nodes = app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.nodes()).unwrap_or_default();
-        let msg = format!("{} Waagrecht/Senkrecht, Knoten {nodes:?}, Status: {}, Modus: {:?}, pick {:?}, s13 {:?}", app.doc.cons.aligns.len(), app.status, app.align_mode.is_some(), { let mut items = app.doc.shapes.clone(); items.push(shape_edit::constraints::plate_item(app.doc.job.width, app.doc.job.height)); shape_edit::constraints::pick(&items, [45.0, 162.0], 4.0) }, app.doc.shapes.iter().find(|s| s.id == 13).map(|s| (s.shape.label(), s.bounds())));
+        let msg = format!("{} Waagrecht/Senkrecht, Knoten {nodes:?}, Status: {}, Modus: {:?}, pick {:?}", app.doc.cons.aligns.len(), app.status, app.align_mode.is_some(), { let mut items = app.doc.shapes.clone(); items.push(shape_edit::constraints::plate_item(app.doc.job.width, app.doc.job.height)); shape_edit::constraints::pick(&items, [45.0, 162.0], 4.0) });
         if app.doc.cons.aligns.len() == 1 && nodes.len() == 3 && near(nodes[1][1], nodes[0][1], 1e-6) && near(nodes[0][1], 160.0, 1e-6) && near(nodes[1][0], 160.0, 1e-6) {
             Ok(msg)
         } else {
@@ -1380,7 +1381,7 @@ fn align_two_points(app: &mut App) -> (Vec<Event>, Check) {
     events.extend(click(app.to_screen([30.0, 120.0])));
     events.extend(click(app.to_screen([80.0, 130.0])));
     let check: Check = Box::new(move |app| {
-        let ll = |id: u64| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(lo, _)| lo);
+        let ll = |id: Guid| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(lo, _)| lo);
         let (Some(la), Some(lb)) = (ll(a), ll(b)) else { return Err("Rechtecke fehlen".into()) };
         let msg = format!("{} Waagrecht/Senkrecht, A unten links {:.1}/{:.1}, B {:.1}/{:.1}", app.doc.cons.aligns.len(), la[0], la[1], lb[0], lb[1]);
         if app.doc.cons.aligns.len() == 1 && near(la[1], lb[1], 1e-6) && near(lb[0], 80.0, 1e-6) && near(la[1], 120.0, 1e-6) {
@@ -1533,7 +1534,7 @@ fn on_line_two_shapes(app: &mut App) -> (Vec<Event>, Check) {
     events.extend(click(app.to_screen([92.0, 42.0])));
     events.extend(click(app.to_screen([70.0, 40.0])));
     let check: Check = Box::new(move |app| {
-        let ll = |id: u64| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(lo, _)| lo);
+        let ll = |id: Guid| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(lo, _)| lo);
         let (Some(la), Some(lb)) = (ll(a), ll(b)) else { return Err("Rechtecke fehlen".into()) };
         let msg = format!("{} Punkt-auf-Linie, A unten links {:.1}/{:.1}, B {:.1}/{:.1}", app.doc.cons.on_lines.len(), la[0], la[1], lb[0], lb[1]);
         // B's corner now on x = 70 (A's right side), its y (42) kept; A did not move
@@ -1557,7 +1558,7 @@ fn tangent_segment_delete_and_undo(app: &mut App) -> (Vec<Event>, Check) {
     // tangent of the bottom segment (edge index 4) to the circle; solve so it sits on it
     app.doc.cons.tangents.push(shape_edit::Tangent { line: shape_edit::Anchor::Edge(line, 4), round: circle, moves_line: false });
     app.apply_constraints();
-    let centre = |app: &App, id: u64| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| if let shape_edit::Shape::Circle(c) = &s.shape { Some(c.center) } else { None });
+    let centre = |app: &App, id: Guid| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| if let shape_edit::Shape::Circle(c) = &s.shape { Some(c.center) } else { None });
     let on_bottom = centre(app, circle);
     let check: Check = Box::new(move |app| {
         let now = centre(app, circle);
@@ -1701,7 +1702,7 @@ fn ctrl_copy(app: &mut App) -> (Vec<Event>, Check) {
 }
 
 /// The distances that sit on one shape (its own sizes), for the tests.
-fn own_distances(app: &App, id: u64) -> Vec<&shape_edit::Distance> {
+fn own_distances(app: &App, id: Guid) -> Vec<&shape_edit::Distance> {
     app.doc.cons.distances.iter().filter(|c| c.from.shape() == id && c.to.shape() == id).collect()
 }
 
@@ -1710,7 +1711,7 @@ fn key(k: egui::Key) -> Event {
     Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::default() }
 }
 
-fn new_rect(app: &App) -> Option<(u64, shape_edit::Rect)> {
+fn new_rect(app: &App) -> Option<(Guid, shape_edit::Rect)> {
     app.doc.shapes.iter().rev().find_map(|s| match &s.shape {
         Shape::Rect(r) if r.corner_radius == 0.0 => Some((s.id, r.clone())),
         _ => None,
@@ -1797,7 +1798,7 @@ fn draw_snapped_rect(app: &mut App) -> (Vec<Event>, Check) {
     app.snap_to_gap = true;
     // a shape to snap onto: its lower-left corner sits at (50, 50)
     let anchor = app.add_shape(shape_edit::Rect::new([60.0, 60.0], 20.0, 20.0));
-    let before: Vec<u64> = app.doc.shapes.iter().map(|s| s.id).collect();
+    let before: Vec<Guid> = app.doc.shapes.iter().map(|s| s.id).collect();
     // start a new rectangle 4 px off that shape's lower-left corner (50, 50): inside the snap radius.
     // The workpiece corner is no longer a snap anchor — only elements and groups are.
     let from = app.to_screen([50.0, 50.0]) + Vec2::new(4.0, -3.0);
@@ -1838,7 +1839,7 @@ fn find(app: &App, f: impl Fn(&Shape) -> bool) -> Option<Item> {
     app.doc.shapes.iter().find(|s| f(&s.shape)).cloned()
 }
 
-fn bounds_of(app: &App, id: u64) -> (Pt, Pt) {
+fn bounds_of(app: &App, id: Guid) -> (Pt, Pt) {
     app.doc.shapes.iter().find(|s| s.id == id).and_then(Editable::bounds).unwrap_or_default()
 }
 
@@ -1846,7 +1847,7 @@ fn near(a: f64, b: f64, tol: f64) -> bool {
     (a - b).abs() <= tol
 }
 
-fn handle_screen(app: &App, id: u64, h: Handle) -> Pos2 {
+fn handle_screen(app: &App, id: Guid, h: Handle) -> Pos2 {
     let (lo, hi) = selection_bounds(&app.doc.shapes, &[id]).unwrap_or_default();
     app.to_screen(handle_point(lo, hi, app.view().handle_pad, h))
 }
@@ -1920,7 +1921,7 @@ fn move_shape(app: &mut App) -> (Vec<Event>, Check) {
 
 fn band_select(app: &mut App) -> (Vec<Event>, Check) {
     app.edit.selection.clear();
-    let holes: Vec<u64> = app.doc.shapes.iter().filter(|s| matches!(s.shape, Shape::Circle(_))).map(|s| s.id).collect();
+    let holes: Vec<Guid> = app.doc.shapes.iter().filter(|s| matches!(s.shape, Shape::Circle(_))).map(|s| s.id).collect();
     // a box around the three drill holes on the right, starting on empty material
     let from = app.to_screen([235.0, 175.0]);
     // far enough right for the hole an earlier stage enlarged (by pixels, so it depends on zoom)
@@ -2286,7 +2287,7 @@ fn copy_paste(app: &mut App) -> (Vec<Event>, Check) {
     app.run(Action::Paste);
     let pasted = app.edit.selection.clone();
     let check: Check = Box::new(move |app| {
-        let new_id = pasted.first().copied().unwrap_or(0);
+        let new_id = pasted.first().copied().unwrap_or_default();
         let on_copy: Vec<&Distance> = app.doc.cons.distances.iter().filter(|c| c.from.shape() == new_id || c.to.shape() == new_id).collect();
         let own_only = on_copy.len() == 1 && on_copy[0].from.shape() == new_id && on_copy[0].to.shape() == new_id;
         let copy_path = app.doc.toolpaths.iter().filter(|t| t.shape_ids == vec![new_id]).count();
@@ -2644,7 +2645,7 @@ fn dimension_command_edges(app: &mut App) -> (Vec<Event>, Check) {
     let result = app.agent_dimension(&sa, "right", &sb, "left", Some("30".into()), None);
     let y_before = app.doc.shapes.iter().find(|s| s.id == b).and_then(|s| s.bounds()).map(|(lo, _)| lo[1]);
     let check: Check = Box::new(move |app| {
-        let bounds = |id: u64| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds());
+        let bounds = |id: Guid| app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds());
         let (Some((_, ha)), Some((lb, _))) = (bounds(a), bounds(b)) else { return Err("Rechtecke fehlen".into()) };
         use shape_edit::Anchor::Edge;
         let made = app.doc.cons.distances.iter().any(|c| c.from == Edge(a, 1) && c.to == Edge(b, 3) && c.expr == "30");

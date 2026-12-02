@@ -414,6 +414,7 @@ fn ascii(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use shape_edit::Guid;
     use super::*;
     use crate::gcode::builtins;
     use crate::toolpath::{self, Move, Strategy};
@@ -456,7 +457,7 @@ mod tests {
     }
 
     /// A profile toolpath around a 20 × 10 rectangle at `centre`, worked out for real.
-    fn profile_around(id: u64, centre: [f64; 2], items: &mut Vec<shape_edit::Item>, job: &Job) -> Toolpath {
+    fn profile_around(id: Guid, centre: [f64; 2], items: &mut Vec<shape_edit::Item>, job: &Job) -> Toolpath {
         items.push(shape_edit::Item::new(id, shape_edit::Rect::new(centre, 20.0, 10.0)));
         let mut tp = simple_toolpath();
         tp.shape_ids = vec![id];
@@ -469,8 +470,8 @@ mod tests {
     fn toolpaths_never_visit_home_and_only_travel_at_safe_z() {
         let j = job();
         let mut items = vec![];
-        let a = profile_around(1, [50.0, 50.0], &mut items, &j);
-        let b = profile_around(2, [150.0, 100.0], &mut items, &j);
+        let a = profile_around(Guid::from(1), [50.0, 50.0], &mut items, &j);
+        let b = profile_around(Guid::from(2), [150.0, 100.0], &mut items, &j);
         for tp in [&a, &b] {
             assert!(!tp.moves.is_empty());
             assert!(tp.moves[0].rapid && (tp.moves[0].to[2] - j.safe_z).abs() < 1e-9, "starts by going to safe_z over the first cut: {:?}", tp.moves[0]);
@@ -501,8 +502,8 @@ mod tests {
         use crate::transform::from_gcode::{trace_job, Kind};
         let mut j = job();
         let mut items = vec![];
-        let a = profile_around(1, [50.0, 50.0], &mut items, &j);
-        let b = profile_around(2, [150.0, 100.0], &mut items, &j);
+        let a = profile_around(Guid::from(1), [50.0, 50.0], &mut items, &j);
+        let b = profile_around(Guid::from(2), [150.0, 100.0], &mut items, &j);
         let (code, sections) = write_with_sections(&j, &[&a, &b], &builtins()[1]);
         assert_eq!(sections.len(), 2);
         assert!(code.lines().nth(sections[1]).is_some_and(|l| l.starts_with("; Profil")), "the section starts at the toolpath's own comment");

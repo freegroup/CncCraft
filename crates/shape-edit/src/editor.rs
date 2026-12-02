@@ -1,6 +1,7 @@
 //! The gesture state machine: press, drag, release (plus click-free actions such as nudging
 //! and node insertion). All positions are world coordinates.
 
+use crate::Guid;
 use crate::geometry::dist;
 use crate::handles::{anchor_for, handle_at, handle_point, selection_bounds, Handle};
 use crate::snap::{MoveSnap, SnapKind, Snapping};
@@ -91,12 +92,12 @@ impl Outcome {
 /// Selection plus the gesture in progress.
 #[derive(Clone, Debug)]
 pub struct Editor<S> {
-    pub selection: Vec<u64>,
+    pub selection: Vec<Guid>,
     /// In node mode, or on a selected open vector: the shape id and node index last picked.
-    pub active_node: Option<(u64, usize)>,
+    pub active_node: Option<(Guid, usize)>,
     /// On a selected open vector: the shape id and segment (its place in [`Editable::segments`])
     /// last picked. A node and a segment are never picked at once.
-    pub active_segment: Option<(u64, usize)>,
+    pub active_segment: Option<(Guid, usize)>,
     /// Shapes on this layer are picked first, even if another shape is on top.
     pub priority_layer: u32,
     /// Snapping used while moving, resizing and dragging nodes.
@@ -120,13 +121,13 @@ pub struct Editor<S> {
     /// Bounding boxes of the shapes and groups the gesture doesn't change (for the gap policy).
     target_boxes: Vec<(Pt, Pt)>,
     moved: bool,
-    toggle_on_release: Option<u64>,
+    toggle_on_release: Option<Guid>,
     /// The press landed on one of several selected shapes: if it ends without moving, the click
     /// narrows the selection to that shape (and its group).
-    narrow_on_release: Option<u64>,
+    narrow_on_release: Option<Guid>,
     /// The press landed on a segment of a wholly selected open vector: the drag moves the whole
     /// selection, but if it ends without moving the click picks just that segment (shape, segment).
-    pick_segment_on_release: Option<(u64, usize)>,
+    pick_segment_on_release: Option<(Guid, usize)>,
 }
 
 impl<S> Default for Editor<S> {
@@ -153,7 +154,7 @@ impl<S> Default for Editor<S> {
     }
 }
 
-fn find<S: Editable>(shapes: &[S], id: u64) -> Option<&S> {
+fn find<S: Editable>(shapes: &[S], id: Guid) -> Option<&S> {
     shapes.iter().find(|s| s.id() == id)
 }
 
@@ -225,7 +226,7 @@ impl<S: Editable> Editor<S> {
     /// Snap targets of every shape except those in `skip`: each shape's own geometry, plus — for a
     /// group — the corners, edge middles and centre of the whole group's bounding box, so a shape
     /// snaps to a group as one block, not only to its members.
-    pub fn targets(shapes: &[S], skip: &[u64]) -> Vec<(Pt, SnapKind)> {
+    pub fn targets(shapes: &[S], skip: &[Guid]) -> Vec<(Pt, SnapKind)> {
         let mut out: Vec<(Pt, SnapKind)> = shapes.iter().filter(|s| !skip.contains(&s.id())).flat_map(Editable::snap_points).collect();
         for (_, lo, hi) in Self::group_boxes(shapes, skip) {
             out.extend(bbox_snap_points(lo, hi));
@@ -234,8 +235,8 @@ impl<S: Editable> Editor<S> {
     }
 
     /// Combined bounding box of each group among the non-skipped, visible shapes: `(group id, lo, hi)`.
-    fn group_boxes(shapes: &[S], skip: &[u64]) -> Vec<(u64, Pt, Pt)> {
-        let mut groups: Vec<(u64, Pt, Pt)> = vec![];
+    fn group_boxes(shapes: &[S], skip: &[Guid]) -> Vec<(Guid, Pt, Pt)> {
+        let mut groups: Vec<(Guid, Pt, Pt)> = vec![];
         for s in shapes.iter().filter(|s| !skip.contains(&s.id()) && !s.hidden()) {
             let (Some(g), Some((lo, hi))) = (s.group(), s.bounds()) else { continue };
             match groups.iter_mut().find(|(id, _, _)| *id == g) {
@@ -251,7 +252,7 @@ impl<S: Editable> Editor<S> {
 
     /// The bounding box of every "block" except those in `skip`, for the gap (equal-spacing) policy:
     /// a whole group counts as one box, and every loose shape as its own box.
-    pub fn target_boxes(shapes: &[S], skip: &[u64]) -> Vec<(Pt, Pt)> {
+    pub fn target_boxes(shapes: &[S], skip: &[Guid]) -> Vec<(Pt, Pt)> {
         let mut out: Vec<(Pt, Pt)> = Self::group_boxes(shapes, skip).into_iter().map(|(_, lo, hi)| (lo, hi)).collect();
         for s in shapes.iter().filter(|s| !skip.contains(&s.id()) && !s.hidden() && s.group().is_none()) {
             if let Some((lo, hi)) = s.bounds() {
@@ -268,7 +269,7 @@ impl<S: Editable> Editor<S> {
     ///
     /// Plus each shape's own centre where that is not the middle of its box (an arc's circle
     /// centre, which can sit outside the box): a real, zoom-stable anchor a move should catch.
-    pub fn move_targets(shapes: &[S], skip: &[u64]) -> Vec<(Pt, SnapKind)> {
+    pub fn move_targets(shapes: &[S], skip: &[Guid]) -> Vec<(Pt, SnapKind)> {
         let mut out: Vec<(Pt, SnapKind)> = Self::target_boxes(shapes, skip).into_iter().flat_map(|(lo, hi)| bbox_snap_points(lo, hi)).collect();
         out.extend(Self::offbox_centres(shapes, skip).into_iter().map(|c| (c, SnapKind::Centre)));
         out
@@ -276,7 +277,7 @@ impl<S: Editable> Editor<S> {
 
     /// The real centres of the non-skipped, visible shapes that do not sit at the middle of their
     /// bounding box (an arc's circle centre). These are extra move anchors on top of the box points.
-    fn offbox_centres(shapes: &[S], skip: &[u64]) -> Vec<Pt> {
+    fn offbox_centres(shapes: &[S], skip: &[Guid]) -> Vec<Pt> {
         shapes
             .iter()
             .filter(|s| !skip.contains(&s.id()) && !s.hidden())
@@ -344,19 +345,19 @@ impl<S: Editable> Editor<S> {
     }
 
     /// The node handles of a selected open vector — one on every node: (shape, node index, place).
-    pub fn node_handles(&self, shapes: &[S]) -> Vec<(u64, usize, Pt)> {
+    pub fn node_handles(&self, shapes: &[S]) -> Vec<(Guid, usize, Pt)> {
         let Some(s) = self.polyline(shapes) else { return vec![] };
         s.nodes().unwrap_or_default().into_iter().enumerate().map(|(i, at)| (s.id(), i, at)).collect()
     }
 
     /// The node handle of a selected open vector under `p`, if any.
-    pub fn node_handle_under(&self, shapes: &[S], p: Pt, view: View) -> Option<(u64, usize)> {
+    pub fn node_handle_under(&self, shapes: &[S], p: Pt, view: View) -> Option<(Guid, usize)> {
         self.node_handles(shapes).into_iter().filter(|(_, _, at)| dist(*at, p) <= view.tolerance).min_by(|a, b| dist(a.2, p).total_cmp(&dist(b.2, p))).map(|(id, i, _)| (id, i))
     }
 
     /// The segment of a selected open vector under `p` (its place in [`Editable::segments`]), if
     /// any. Nodes come first: a press near a node is for the node, not for its segments.
-    pub fn segment_under(&self, shapes: &[S], p: Pt, view: View) -> Option<(u64, usize)> {
+    pub fn segment_under(&self, shapes: &[S], p: Pt, view: View) -> Option<(Guid, usize)> {
         let s = self.polyline(shapes)?;
         segment_of(s, p, view).map(|k| (s.id(), k))
     }
@@ -453,7 +454,7 @@ impl<S: Editable> Editor<S> {
     }
 
     /// The topmost shape under `p`. Shapes on the priority layer are preferred.
-    pub fn shape_under(&self, shapes: &[S], p: Pt, view: View) -> Option<u64> {
+    pub fn shape_under(&self, shapes: &[S], p: Pt, view: View) -> Option<Guid> {
         let pl = self.priority_layer;
         if pl != 0 {
             if let Some(id) = shapes.iter().rev().filter(|s| s.layer() == pl).find(|s| s.hit(p, view.tolerance)).map(Editable::id) {
@@ -464,7 +465,7 @@ impl<S: Editable> Editor<S> {
     }
 
     /// The node under `p` on a selected shape that has nodes.
-    pub fn node_under(&self, shapes: &[S], p: Pt, view: View) -> Option<(u64, usize)> {
+    pub fn node_under(&self, shapes: &[S], p: Pt, view: View) -> Option<(Guid, usize)> {
         self.selection.iter().filter_map(|id| find(shapes, *id)).find_map(|s| {
             let nodes = s.nodes()?;
             nodes
@@ -664,7 +665,7 @@ impl<S: Editable> Editor<S> {
 
     /// A shape in a group brings the rest of its (outermost) group into the selection.
     fn select_whole_groups(&mut self, shapes: &[S]) {
-        let groups: Vec<u64> = shapes.iter().filter(|s| self.selection.contains(&s.id())).filter_map(|s| s.group()).collect();
+        let groups: Vec<Guid> = shapes.iter().filter(|s| self.selection.contains(&s.id())).filter_map(|s| s.group()).collect();
         if groups.is_empty() {
             return;
         }
@@ -948,7 +949,7 @@ impl<S: Editable> Editor<S> {
 
     /// Insert a node where `p` lies on a selected shape's outline (node mode double-click).
     pub fn insert_node(&mut self, shapes: &mut [S], p: Pt, view: View) -> bool {
-        let mut best: Option<(f64, u64, usize)> = None;
+        let mut best: Option<(f64, Guid, usize)> = None;
         for s in self.selection.iter().filter_map(|id| find(shapes, *id)) {
             for (a, b) in s.segments() {
                 let d = s.segment_distance(p, a, b);
@@ -1003,13 +1004,13 @@ mod tests {
     /// A polyline test shape: enough to exercise every gesture.
     #[derive(Clone, Debug, PartialEq)]
     struct Poly {
-        id: u64,
+        id: Guid,
         pts: Vec<Pt>,
         closed: bool,
     }
 
     impl Editable for Poly {
-        fn id(&self) -> u64 {
+        fn id(&self) -> Guid {
             self.id
         }
         fn bounds(&self) -> Option<(Pt, Pt)> {
@@ -1068,7 +1069,7 @@ mod tests {
         }
     }
 
-    fn square(id: u64, x: f64, y: f64, size: f64) -> Poly {
+    fn square(id: Guid, x: f64, y: f64, size: f64) -> Poly {
         Poly { id, pts: vec![[x, y], [x + size, y], [x + size, y + size], [x, y + size]], closed: true }
     }
 
@@ -1080,10 +1081,10 @@ mod tests {
 
     #[test]
     fn click_selects_and_drag_moves_from_press_point() {
-        let mut shapes = vec![square(1, 0.0, 0.0, 10.0)];
+        let mut shapes = vec![square(Guid::from(1), 0.0, 0.0, 10.0)];
         let mut ed = Editor::default();
         assert_eq!(ed.press(&shapes, [5.0, 5.0], VIEW, Tool::Select, false), Started::Move);
-        assert_eq!(ed.selection, vec![1]);
+        assert_eq!(ed.selection, vec![Guid::from(1)]);
         ed.drag(&mut shapes, [7.0, 8.0], false);
         ed.drag(&mut shapes, [15.0, 25.0], false);
         assert_eq!(ed.release(&shapes), Outcome::Moved);
@@ -1092,11 +1093,11 @@ mod tests {
 
     #[test]
     fn click_without_moving_only_selects() {
-        let shapes = vec![square(1, 0.0, 0.0, 10.0)];
+        let shapes = vec![square(Guid::from(1), 0.0, 0.0, 10.0)];
         let mut ed = Editor::default();
         ed.press(&shapes, [5.0, 5.0], VIEW, Tool::Select, false);
         assert_eq!(ed.release(&shapes), Outcome::Selected);
-        assert_eq!(ed.selection, vec![1]);
+        assert_eq!(ed.selection, vec![Guid::from(1)]);
     }
 
     #[test]
@@ -1114,9 +1115,9 @@ mod tests {
             (Handle::BottomRight, [20.0, -10.0], ([0.0, -10.0], [20.0, 10.0])),
         ];
         for (handle, to, expect) in cases {
-            let mut shapes = vec![square(1, 0.0, 0.0, 10.0)];
+            let mut shapes = vec![square(Guid::from(1), 0.0, 0.0, 10.0)];
             let mut ed = Editor::default();
-            ed.selection = vec![1];
+            ed.selection = vec![Guid::from(1)];
             let grip = handle_point([0.0, 0.0], [10.0, 10.0], 0.0, handle);
             assert_eq!(ed.press(&shapes, grip, VIEW, Tool::Select, false), Started::Resize(handle), "{handle:?}");
             ed.drag(&mut shapes, to, false);
@@ -1130,9 +1131,9 @@ mod tests {
         // handles drawn 2 units outside the box; grabbing one and not moving changes nothing,
         // moving it by 5 grows the box by exactly 5
         let view = View { tolerance: 1.0, handle_pad: 2.0 };
-        let mut shapes = vec![square(1, 0.0, 0.0, 10.0)];
+        let mut shapes = vec![square(Guid::from(1), 0.0, 0.0, 10.0)];
         let mut ed = Editor::default();
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         assert_eq!(ed.press(&shapes, [-2.0, 5.0], view, Tool::Select, false), Started::Resize(Handle::Left));
         ed.drag(&mut shapes, [-2.0, 5.0], false);
         assert_eq!(bounds(&shapes[0]), ([0.0, 0.0], [10.0, 10.0]));
@@ -1143,9 +1144,9 @@ mod tests {
 
     #[test]
     fn resize_never_turns_inside_out() {
-        let mut shapes = vec![square(1, 0.0, 0.0, 10.0)];
+        let mut shapes = vec![square(Guid::from(1), 0.0, 0.0, 10.0)];
         let mut ed = Editor::default();
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         ed.press(&shapes, [0.0, 5.0], VIEW, Tool::Select, false); // left handle
         ed.drag(&mut shapes, [50.0, 5.0], false); // far past the right edge
         let (lo, hi) = bounds(&shapes[0]);
@@ -1154,9 +1155,9 @@ mod tests {
 
     #[test]
     fn uniform_corner_resize_keeps_aspect() {
-        let mut shapes = vec![Poly { id: 1, pts: vec![[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]], closed: true }];
+        let mut shapes = vec![Poly { id: Guid::from(1), pts: vec![[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]], closed: true }];
         let mut ed = Editor::default();
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         ed.press(&shapes, [20.0, 10.0], VIEW, Tool::Select, false);
         ed.drag(&mut shapes, [40.0, 12.0], true);
         assert_eq!(bounds(&shapes[0]), ([0.0, 0.0], [40.0, 20.0]));
@@ -1164,7 +1165,7 @@ mod tests {
 
     #[test]
     fn cancel_restores_shapes() {
-        let mut shapes = vec![square(1, 0.0, 0.0, 10.0)];
+        let mut shapes = vec![square(Guid::from(1), 0.0, 0.0, 10.0)];
         let before = shapes.clone();
         let mut ed = Editor::default();
         ed.press(&shapes, [5.0, 5.0], VIEW, Tool::Select, false);
@@ -1176,16 +1177,16 @@ mod tests {
 
     #[test]
     fn additive_click_toggles_and_band_selects() {
-        let shapes = vec![square(1, 0.0, 0.0, 10.0), square(2, 20.0, 0.0, 10.0), square(3, 100.0, 100.0, 5.0)];
+        let shapes = vec![square(Guid::from(1), 0.0, 0.0, 10.0), square(Guid::from(2), 20.0, 0.0, 10.0), square(Guid::from(3), 100.0, 100.0, 5.0)];
         let mut ed = Editor::default();
         ed.press(&shapes, [5.0, 5.0], VIEW, Tool::Select, false);
         ed.release(&shapes);
         ed.press(&shapes, [25.0, 5.0], VIEW, Tool::Select, true);
         ed.release(&shapes);
-        assert_eq!(ed.selection, vec![1, 2]);
+        assert_eq!(ed.selection, vec![Guid::from(1), Guid::from(2)]);
         ed.press(&shapes, [25.0, 5.0], VIEW, Tool::Select, true);
         ed.release(&shapes);
-        assert_eq!(ed.selection, vec![1]);
+        assert_eq!(ed.selection, vec![Guid::from(1)]);
 
         // rubber band from empty space around the first two squares
         let mut shapes = shapes;
@@ -1193,16 +1194,16 @@ mod tests {
         assert!(ed.selection.is_empty());
         ed.drag(&mut shapes, [40.0, -5.0], false);
         assert_eq!(ed.release(&shapes), Outcome::Selected);
-        assert_eq!(ed.selection, vec![1, 2]);
+        assert_eq!(ed.selection, vec![Guid::from(1), Guid::from(2)]);
     }
 
     #[test]
     fn nodes_drag_insert_delete_and_nudge() {
-        let mut shapes = vec![Poly { id: 7, pts: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], closed: false }];
+        let mut shapes = vec![Poly { id: Guid::from(7), pts: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], closed: false }];
         let mut ed = Editor::default();
         // first click picks the shape, the next press grabs a node
         assert_eq!(ed.press(&shapes, [10.0, 5.0], VIEW, Tool::Nodes, false), Started::Nothing);
-        assert_eq!(ed.selection, vec![7]);
+        assert_eq!(ed.selection, vec![Guid::from(7)]);
         assert_eq!(ed.press(&shapes, [10.2, 0.1], VIEW, Tool::Nodes, false), Started::Node);
         ed.drag(&mut shapes, [12.0, -3.0], false);
         assert_eq!(ed.release(&shapes), Outcome::NodeMoved);
@@ -1214,7 +1215,7 @@ mod tests {
         // insert on the first segment, then delete it again
         assert!(ed.insert_node(&mut shapes, [6.5, -1.5], VIEW));
         assert_eq!(shapes[0].pts.len(), 4);
-        assert_eq!(ed.active_node, Some((7, 1)));
+        assert_eq!(ed.active_node, Some((Guid::from(7), 1)));
         assert!(ed.delete_active_node(&mut shapes));
         assert_eq!(shapes[0].pts.len(), 3);
     }
@@ -1224,7 +1225,7 @@ mod tests {
         // drag the first square so one of its corners comes near the second square's corner: the
         // whole shape snaps by that corner (draw2d's SnapToGeometry snaps the figure, not the
         // pointer), landing the corners exactly on each other
-        let mut shapes = vec![square(1, 0.0, 0.0, 10.0), square(2, 30.0, 0.0, 10.0)];
+        let mut shapes = vec![square(Guid::from(1), 0.0, 0.0, 10.0), square(Guid::from(2), 30.0, 0.0, 10.0)];
         let mut ed = Editor::default();
         ed.snapping = Snapping { radius: 1.5, ..Snapping::default() };
         ed.press(&shapes, [5.0, 5.0], VIEW, Tool::Select, false);
@@ -1243,12 +1244,12 @@ mod tests {
         // the bounding box, so the shape's right edge lands exactly on the target's left edge — no
         // gap (the zoom-out bug: a facet node, not the extent, used to catch and leave a gap).
         let blob = Poly {
-            id: 1,
+            id: Guid::from(1),
             // extremes at x=0 and x=10, y=0 and y=10, but the side nodes are pulled inward
             pts: vec![[5.0, 0.0], [10.0, 5.0], [5.0, 10.0], [0.0, 5.0]],
             closed: true,
         };
-        let target = square(2, 30.0, 0.0, 10.0); // its left edge is at x=30
+        let target = square(Guid::from(2), 30.0, 0.0, 10.0); // its left edge is at x=30
         let mut shapes = vec![blob, target];
         let mut ed = Editor::default();
         ed.snapping = Snapping { radius: 1.5, ..Snapping::default() };
@@ -1263,7 +1264,7 @@ mod tests {
 
     #[test]
     fn a_moving_shape_never_snaps_to_itself() {
-        let mut shapes = vec![square(1, 0.0, 0.0, 10.0)];
+        let mut shapes = vec![square(Guid::from(1), 0.0, 0.0, 10.0)];
         let mut ed = Editor::default();
         ed.snapping = Snapping { radius: 5.0, ..Snapping::default() };
         ed.press(&shapes, [10.0, 5.0], VIEW, Tool::Select, false);
@@ -1274,10 +1275,10 @@ mod tests {
 
     #[test]
     fn node_drag_snaps_to_grid() {
-        let mut shapes = vec![Poly { id: 7, pts: vec![[0.0, 0.0], [10.0, 0.0]], closed: false }];
+        let mut shapes = vec![Poly { id: Guid::from(7), pts: vec![[0.0, 0.0], [10.0, 0.0]], closed: false }];
         let mut ed = Editor::default();
         ed.snapping = Snapping { policies: crate::snap::SnapPolicies { geometry: false, center: false, gap: false }, grid: Some(5.0), radius: 1.0 };
-        ed.selection = vec![7];
+        ed.selection = vec![Guid::from(7)];
         assert_eq!(ed.press(&shapes, [10.0, 0.0], VIEW, Tool::Nodes, false), Started::Node);
         ed.drag(&mut shapes, [14.7, 5.4], false);
         ed.release(&shapes);
@@ -1286,7 +1287,7 @@ mod tests {
 
     #[test]
     fn clicking_a_selected_shape_again_switches_to_rotating() {
-        let mut shapes = vec![square(1, 0.0, 0.0, 10.0)];
+        let mut shapes = vec![square(Guid::from(1), 0.0, 0.0, 10.0)];
         let mut ed = Editor::default();
         // click the left edge away from its handle
         ed.press(&shapes, [0.0, 2.0], VIEW, Tool::Select, false);
@@ -1312,9 +1313,9 @@ mod tests {
 
     #[test]
     fn rotation_steps_cancel_and_typed_angle() {
-        let mut shapes = vec![square(1, 0.0, 0.0, 10.0)];
+        let mut shapes = vec![square(Guid::from(1), 0.0, 0.0, 10.0)];
         let mut ed = Editor::default();
-        ed.selection = vec![1];
+        ed.selection = vec![Guid::from(1)];
         ed.rotate_mode = true;
         ed.press(&shapes, [10.0, 10.0], VIEW, Tool::Select, false);
         // from 45° to about 59°: with the step key held that is one whole 15° step
@@ -1322,7 +1323,7 @@ mod tests {
         ed.drag(&mut shapes, [5.0 + 7.0 * a.cos(), 5.0 + 7.0 * a.sin()], true);
         assert_eq!(ed.rotation_angle(), Some(15.0));
         ed.cancel(&mut shapes);
-        assert_eq!(shapes[0], square(1, 0.0, 0.0, 10.0), "cancel turns it back");
+        assert_eq!(shapes[0], square(Guid::from(1), 0.0, 0.0, 10.0), "cancel turns it back");
 
         assert!(ed.rotate_selection(&mut shapes, 90.0));
         let (lo, hi) = bounds(&shapes[0]);
@@ -1332,9 +1333,9 @@ mod tests {
 
     #[test]
     fn nudge_moves_selection() {
-        let mut shapes = vec![square(1, 0.0, 0.0, 10.0), square(2, 50.0, 0.0, 10.0)];
+        let mut shapes = vec![square(Guid::from(1), 0.0, 0.0, 10.0), square(Guid::from(2), 50.0, 0.0, 10.0)];
         let mut ed = Editor::default();
-        ed.selection = vec![2];
+        ed.selection = vec![Guid::from(2)];
         assert!(ed.nudge(&mut shapes, Tool::Select, 0.0, 5.0));
         assert_eq!(bounds(&shapes[1]).0, [50.0, 5.0]);
         assert_eq!(bounds(&shapes[0]).0, [0.0, 0.0]);

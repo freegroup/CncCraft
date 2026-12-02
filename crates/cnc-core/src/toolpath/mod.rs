@@ -7,6 +7,7 @@
 
 mod strategies;
 
+use shape_edit::Guid;
 use crate::geom::{bounds_of, dist, perimeter, signed_area, Contour, Item, Pt, Ring};
 use crate::tools::{Tool, ToolKind, ToolLibrary};
 use serde::{Deserialize, Serialize};
@@ -182,7 +183,7 @@ pub trait ToolpathKind {
 /// One outline of a shape that has several with names (a plugin's shape).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Part {
-    pub shape: u64,
+    pub shape: Guid,
     pub outline: String,
 }
 
@@ -199,7 +200,7 @@ pub struct Toolpath {
     pub start_expr: Option<String>,
     #[serde(default)]
     pub cut_expr: Option<String>,
-    pub shape_ids: Vec<u64>,
+    pub shape_ids: Vec<Guid>,
     /// Of these shapes only the outlines listed are cut; of a shape with none listed, all of them.
     /// Old files have none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -811,7 +812,7 @@ pub fn raster_segments(rings: &[Ring], step: f64) -> Vec<(Pt, Pt)> {
 }
 
 /// Build a toolpath with the original's defaults for the given tool kind.
-pub fn default_toolpath(kind: &str, lib: &ToolLibrary, job: &Job, ids: Vec<u64>) -> Toolpath {
+pub fn default_toolpath(kind: &str, lib: &ToolLibrary, job: &Job, ids: Vec<Guid>) -> Toolpath {
     let (strategy, tool, depth) = match kind {
         "pocket" => (Strategy::Pocket { raster: false, climb: true, raster_angle: 0.0, spiral: false },lib.pick(&job.material, ToolKind::EndMill, 6.0, None), 3.0),
         "drill" => (Strategy::Drill, lib.pick(&job.material, ToolKind::Drill, 6.0, None), 10.0),
@@ -897,12 +898,12 @@ mod ramp_tests {
     fn cut(ramp_angle: f64, tabs: bool) -> (Toolpath, Job) {
         let lib = ToolLibrary::load();
         let job = Job::default();
-        let mut tp = default_toolpath("profile", &lib, &job, vec![1]);
+        let mut tp = default_toolpath("profile", &lib, &job, vec![Guid::from(1)]);
         tp.strategy = Strategy::Profile { side: Side::Outside, climb: true, tabs, tab_count: 2 };
         tp.cut_depth = 6.0;
         tp.tool.stepdown = 2.0;
         tp.ramp_angle = ramp_angle;
-        tp.compute(&job, &[Item::new(1, Shape::Rect(Rect::new([100.0, 100.0], 60.0, 40.0)))]);
+        tp.compute(&job, &[Item::new(Guid::from(1), Shape::Rect(Rect::new([100.0, 100.0], 60.0, 40.0)))]);
         (tp, job)
     }
 
@@ -957,14 +958,14 @@ mod linking_tests {
     fn pocket(clearing: Clearing) -> (Toolpath, Job) {
         let lib = ToolLibrary::load();
         let job = Job::default();
-        let mut tp = default_toolpath("pocket", &lib, &job, vec![1]);
+        let mut tp = default_toolpath("pocket", &lib, &job, vec![Guid::from(1)]);
         let (raster, spiral) = clearing.switches();
         tp.strategy = Strategy::Pocket { raster, climb: true, raster_angle: 0.0, spiral };
         tp.tool.diameter = 6.0;
         tp.tool.stepover = 2.4;
         tp.tool.stepdown = 2.0;
         tp.cut_depth = 4.0;
-        tp.compute(&job, &[Item::new(1, Shape::Rect(Rect::new([100.0, 100.0], 60.0, 40.0)))]);
+        tp.compute(&job, &[Item::new(Guid::from(1), Shape::Rect(Rect::new([100.0, 100.0], 60.0, 40.0)))]);
         (tp, job)
     }
 
@@ -994,11 +995,11 @@ mod linking_tests {
     fn an_open_vector_goes_down_pass_by_pass_without_lifting() {
         let lib = ToolLibrary::load();
         let job = Job::default();
-        let mut tp = default_toolpath("profile", &lib, &job, vec![1]);
+        let mut tp = default_toolpath("profile", &lib, &job, vec![Guid::from(1)]);
         tp.strategy = Strategy::Profile { side: Side::On, climb: true, tabs: false, tab_count: 0 };
         tp.tool.stepdown = 1.0;
         tp.cut_depth = 3.0;
-        tp.compute(&job, &[Item::new(1, Shape::Path(shape_edit::Path::new(vec![[10.0, 10.0], [80.0, 10.0]], false)))]);
+        tp.compute(&job, &[Item::new(Guid::from(1), Shape::Path(shape_edit::Path::new(vec![[10.0, 10.0], [80.0, 10.0]], false)))]);
         assert_eq!(lifts(&tp), 1, "only at the very end");
         // it ramps in: no feed straight down into the material
         let straight = tp.moves.windows(2).filter(|w| !w[1].rapid && w[1].to[2] < w[0].to[2] - 1e-6 && w[1].to[2] < -1e-6 && dist([w[0].to[0], w[0].to[1]], [w[1].to[0], w[1].to[1]]) < 1e-6).count();
@@ -1010,14 +1011,14 @@ mod linking_tests {
     fn pocket_of(pts: Vec<Pt>, clearing: Clearing) -> (Toolpath, Job) {
         let lib = ToolLibrary::load();
         let job = Job::default();
-        let mut tp = default_toolpath("pocket", &lib, &job, vec![1]);
+        let mut tp = default_toolpath("pocket", &lib, &job, vec![Guid::from(1)]);
         let (raster, spiral) = clearing.switches();
         tp.strategy = Strategy::Pocket { raster, climb: true, raster_angle: 0.0, spiral };
         tp.tool.diameter = 2.0;
         tp.tool.stepover = 1.0;
         tp.tool.stepdown = 1.0;
         tp.cut_depth = 2.0;
-        tp.compute(&job, &[Item::new(1, Shape::Path(shape_edit::Path::new(pts, true)))]);
+        tp.compute(&job, &[Item::new(Guid::from(1), Shape::Path(shape_edit::Path::new(pts, true)))]);
         (tp, job)
     }
 
@@ -1033,14 +1034,14 @@ mod linking_tests {
         let lib = ToolLibrary::load();
         let job = Job::default();
         for clearing in [Clearing::Offset, Clearing::Raster, Clearing::Spiral] {
-            let mut tp = default_toolpath("pocket", &lib, &job, vec![1, 2]);
+            let mut tp = default_toolpath("pocket", &lib, &job, vec![Guid::from(1), Guid::from(2)]);
             let (raster, spiral) = clearing.switches();
             tp.strategy = Strategy::Pocket { raster, climb: true, raster_angle: 0.0, spiral };
             tp.tool.diameter = 2.0;
             tp.tool.stepover = 1.0;
             tp.tool.stepdown = 1.0;
             tp.cut_depth = 3.0;
-            let items = [Item::new(1, Shape::Rect(Rect::new([40.0, 50.0], 30.0, 30.0))), Item::new(2, Shape::Rect(Rect::new([160.0, 50.0], 30.0, 30.0)))];
+            let items = [Item::new(Guid::from(1), Shape::Rect(Rect::new([40.0, 50.0], 30.0, 30.0))), Item::new(Guid::from(2), Shape::Rect(Rect::new([160.0, 50.0], 30.0, 30.0)))];
             tp.compute(&job, &items);
             assert!(tp.moves.iter().any(|m| m.to[0] > 100.0 && m.to[2] <= -3.0 + 1e-9), "{clearing:?}: the second square is cleared");
             assert_eq!(rapid_crossings(&tp, 100.0), 1, "{clearing:?}: over to the other square once only");
@@ -1106,12 +1107,12 @@ mod linking_tests {
     fn a_ring_ramp_is_at_most_one_round_and_steeper_on_short_rings() {
         let lib = ToolLibrary::load();
         let job = Job::default();
-        let mut tp = default_toolpath("profile", &lib, &job, vec![1]);
+        let mut tp = default_toolpath("profile", &lib, &job, vec![Guid::from(1)]);
         tp.strategy = Strategy::Profile { side: Side::On, climb: true, tabs: false, tab_count: 0 };
         tp.tool.stepdown = 3.0;
         tp.cut_depth = 3.0;
         tp.ramp_angle = 5.0;
-        tp.compute(&job, &[Item::new(1, Shape::Rect(Rect::new([50.0, 50.0], 4.0, 4.0)))]);
+        tp.compute(&job, &[Item::new(Guid::from(1), Shape::Rect(Rect::new([50.0, 50.0], 4.0, 4.0)))]);
         // 3.5 mm down at 5° would need 40 mm; the square is 16 mm round: one round, steeper (Spark 0x101297450)
         let walked = ramp_length_until(&tp, -3.0);
         assert!((walked - 16.0).abs() < 1e-6, "{walked}");
@@ -1121,12 +1122,12 @@ mod linking_tests {
     fn a_zigzag_ramp_goes_out_and_back_by_half_the_depth_per_leg() {
         let lib = ToolLibrary::load();
         let job = Job::default();
-        let mut tp = default_toolpath("profile", &lib, &job, vec![1]);
+        let mut tp = default_toolpath("profile", &lib, &job, vec![Guid::from(1)]);
         tp.strategy = Strategy::Profile { side: Side::On, climb: true, tabs: false, tab_count: 0 };
         tp.tool.stepdown = 1.0;
         tp.cut_depth = 1.0;
         tp.ramp_angle = 5.0;
-        tp.compute(&job, &[Item::new(1, Shape::Path(shape_edit::Path::new(vec![[10.0, 10.0], [90.0, 10.0]], false)))]);
+        tp.compute(&job, &[Item::new(Guid::from(1), Shape::Path(shape_edit::Path::new(vec![[10.0, 10.0], [90.0, 10.0]], false)))]);
         // from 0.5 mm over the surface to -1 mm: 1.5 mm, leg = 0.75 / tan 5° (Spark 0x101297380)
         let leg = 0.75 / 5f64.to_radians().tan();
         let walked = ramp_length_until(&tp, -1.0);
@@ -1150,10 +1151,10 @@ mod linking_tests {
     fn the_drill_comes_right_out_of_the_hole_after_every_step() {
         let lib = ToolLibrary::load();
         let job = Job::default();
-        let mut tp = default_toolpath("drill", &lib, &job, vec![1]);
+        let mut tp = default_toolpath("drill", &lib, &job, vec![Guid::from(1)]);
         tp.tool.stepdown = 2.0;
         tp.cut_depth = 7.0;
-        tp.compute(&job, &[Item::new(1, Shape::Circle(shape_edit::Circle::new([50.0, 50.0], 3.0)))]);
+        tp.compute(&job, &[Item::new(Guid::from(1), Shape::Circle(shape_edit::Circle::new([50.0, 50.0], 3.0)))]);
         let bottoms: Vec<f64> = tp.moves.iter().filter(|m| !m.rapid && m.to[2] < -1e-9).map(|m| m.to[2]).collect();
         assert_eq!(bottoms, vec![-1.75, -3.5, -5.25, -7.0], "Spark 0x10124baec: 7 mm in round(7/2) = 4 equal steps");
         let outs = tp.moves.iter().filter(|m| m.rapid && (m.to[2] - RETRACT_GAP).abs() < 1e-9).count();
@@ -1171,14 +1172,14 @@ mod depth_limit_tests {
         let lib = ToolLibrary::load();
         let job = Job::default();
         let shapes = [
-            Item::new(1, Rect::new([60.0, 60.0], 60.0, 40.0)),
-            Item::new(2, Circle::new([160.0, 60.0], 15.0)),
-            Item::new(3, Path::new(vec![[20.0, 150.0], [120.0, 150.0]], false)),
-            Item::new(4, Text::new([200.0, 150.0], "Te", 60.0)),
+            Item::new(Guid::from(1), Rect::new([60.0, 60.0], 60.0, 40.0)),
+            Item::new(Guid::from(2), Circle::new([160.0, 60.0], 15.0)),
+            Item::new(Guid::from(3), Path::new(vec![[20.0, 150.0], [120.0, 150.0]], false)),
+            Item::new(Guid::from(4), Text::new([200.0, 150.0], "Te", 60.0)),
         ];
         for kind in ["profile", "pocket", "drill", "vcarve", "slot", "cutout"] {
             for depth in [1.5, 4.0] {
-                let mut tp = default_toolpath(kind, &lib, &job, vec![1, 2, 3, 4]);
+                let mut tp = default_toolpath(kind, &lib, &job, vec![Guid::from(1), Guid::from(2), Guid::from(3), Guid::from(4)]);
                 tp.cut_depth = depth;
                 tp.ramp_angle = 5.0;
                 tp.compute(&job, &shapes);

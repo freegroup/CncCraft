@@ -10,16 +10,16 @@ use std::collections::BTreeMap;
 pub type Plugins = BTreeMap<String, Plugin>;
 
 /// What went wrong, and (when it got that far) with which values: those are not tried again.
-pub type Problems = BTreeMap<u64, (Option<Values>, Problem)>;
+pub type Problems = BTreeMap<Guid, (Option<Values>, Problem)>;
 
 impl Document {
     /// Let the plugin `key` draw with `values`, its zero point at `at`. Returns the new shape's id.
-    pub fn add_generated(&mut self, key: &str, values: Values, at: Pt) -> Result<u64, Problem> {
+    pub fn add_generated(&mut self, key: &str, values: Values, at: Pt) -> Result<Guid, Problem> {
         // the defaults are taken over now: those of a later version of the plugin don't change the shape
         let defaults = self.derived.plugins.get(key).into_iter().flat_map(|p| &p.params).map(|p| (p.id.clone(), p.default.clone()));
         let values: Values = defaults.chain(values).collect();
         let (drawn, outlines) = self.plugin_draws(key, &values)?;
-        let id = self.new_id();
+        let id = Guid::new();
         let mut item = Item::new(id, Generated { plugin: key.into(), values, drawn, outlines, origin: at, rotation: 0.0, mirrored: false });
         item.layer = self.layers.active;
         self.shapes.push(item);
@@ -27,7 +27,7 @@ impl Document {
     }
 
     /// Draw the shape `id` with other values. When that fails it stays as it is, values and all.
-    pub fn set_generated_values(&mut self, id: u64, values: Values) -> Result<(), Problem> {
+    pub fn set_generated_values(&mut self, id: Guid, values: Values) -> Result<(), Problem> {
         let Some(key) = self.generated(id).map(|g| g.plugin.clone()) else { return Ok(()) };
         let (drawn, outlines) = self.plugin_draws(&key, &values)?;
         if let Some(g) = self.generated_mut(id) {
@@ -93,7 +93,7 @@ impl Document {
     /// spline where it has rounded corners), the first keeping the id, the others in a group with it.
     /// Toolpaths go on cutting the same outlines. Returns the shapes now there, or why it can't be
     /// done: what is tied to a shape of several outlines would not know which of them it means.
-    pub fn unlink_generated(&mut self, id: u64) -> Result<Vec<u64>, String> {
+    pub fn unlink_generated(&mut self, id: Guid) -> Result<Vec<Guid>, String> {
         let Some(g) = self.generated(id).cloned() else { return Ok(vec![id]) };
         let mut shapes = g.shapes().into_iter();
         let Some(first) = shapes.next() else { return Ok(vec![id]) };
@@ -105,20 +105,20 @@ impl Document {
         self.shapes[at].shape = first;
         let mut ids = vec![id];
         for (k, shape) in rest.into_iter().enumerate() {
-            let new = self.new_id();
+            let new = Guid::new();
             // right after it: then the toolpaths take the outlines in the same order as before
             self.shapes.insert(at + 1 + k, Item { id: new, shape, ..self.shapes[at].clone() });
             ids.push(new);
         }
         if ids.len() > 1 {
-            let group = self.new_id();
+            let group = Guid::new();
             for s in self.shapes.iter_mut().filter(|s| ids.contains(&s.id)) {
                 s.groups.insert(0, group);
             }
         }
         for tp in self.toolpaths.iter_mut().filter(|tp| tp.shape_ids.contains(&id)) {
             let chosen: Vec<&str> = tp.parts.iter().filter(|p| p.shape == id).map(|p| p.outline.as_str()).collect();
-            let now: Vec<u64> = ids.iter().zip(&g.outlines).filter(|(_, o)| chosen.is_empty() || chosen.contains(&o.name.as_str())).map(|(i, _)| *i).collect();
+            let now: Vec<Guid> = ids.iter().zip(&g.outlines).filter(|(_, o)| chosen.is_empty() || chosen.contains(&o.name.as_str())).map(|(i, _)| *i).collect();
             let i = tp.shape_ids.iter().position(|s| *s == id).expect("it is there");
             tp.shape_ids.splice(i..=i, now);
             tp.parts.retain(|p| p.shape != id);
@@ -131,10 +131,10 @@ impl Document {
     }
 
     /// Whether something else holds on to shape `id`: a pattern, an offset or a relation.
-    fn tied(&self, id: u64) -> bool {
+    fn tied(&self, id: Guid) -> bool {
         use shape_edit::Constrains;
         let c = &self.cons;
-        let lists: [Vec<Vec<u64>>; 6] = [
+        let lists: [Vec<Vec<Guid>>; 6] = [
             c.distances.iter().map(Constrains::shapes).collect(),
             c.aligns.iter().map(Constrains::shapes).collect(),
             c.on_lines.iter().map(Constrains::shapes).collect(),
@@ -146,21 +146,21 @@ impl Document {
     }
 
     /// The shape `id`, when a plugin draws it.
-    pub fn generated(&self, id: u64) -> Option<&Generated> {
+    pub fn generated(&self, id: Guid) -> Option<&Generated> {
         self.shapes.iter().find(|s| s.id == id).and_then(|s| match &s.shape {
             Shape::Generated(g) => Some(g),
             _ => None,
         })
     }
 
-    fn generated_mut(&mut self, id: u64) -> Option<&mut Generated> {
+    fn generated_mut(&mut self, id: Guid) -> Option<&mut Generated> {
         self.shapes.iter_mut().find(|s| s.id == id).and_then(|s| match &mut s.shape {
             Shape::Generated(g) => Some(g),
             _ => None,
         })
     }
 
-    fn all_generated(&self) -> Vec<(u64, Generated)> {
+    fn all_generated(&self) -> Vec<(Guid, Generated)> {
         self.shapes.iter().filter_map(|s| Some((s.id, self.generated(s.id)?.clone()))).collect()
     }
 
@@ -325,7 +325,7 @@ mod tests {
     fn pattern_copies_and_offsets_follow_it() {
         let mut doc = doc();
         let id = doc.add_generated("plate", Values::new(), [50.0, 50.0]).unwrap();
-        let (group, ghost) = (doc.new_id(), doc.new_id());
+        let (group, ghost) = (Guid::new(), Guid::new());
         doc.shapes[0].groups.push(group);
         doc.patterns.push(Pattern { source: id, group, cols: "2".into(), rows: "1".into(), dist_x: "100".into(), dist_y: "0".into() });
         doc.cons.offsets.push(Offset { source: id, ghost, dist: 5.0, expr: String::new() });
@@ -395,11 +395,11 @@ mod tests {
         use crate::toolpath::{default_toolpath, Part};
         let mut doc = with(sign());
         doc.settle();
-        let other = doc.new_id();
+        let other = Guid::new();
         doc.shapes.push(Item::new(other, shape_edit::Circle::new([10.0, 10.0], 3.0)));
         let id = doc.add_generated("sign", Values::new(), [100.0, 100.0]).unwrap();
         doc.shapes.rotate_right(1); // it lies before the other shape: the copies go between them
-        let outer = doc.new_id();
+        let outer = Guid::new();
         doc.shapes[0].groups = vec![outer];
         let lib = crate::tools::ToolLibrary::load();
         let mut holes = default_toolpath("drill", &lib, &doc.job, vec![id, other]);
@@ -431,7 +431,7 @@ mod tests {
     fn a_shape_of_one_outline_keeps_everything_one_of_several_tied_is_left() {
         let mut doc = doc();
         let id = doc.add_generated("plate", Values::from([("hole".to_string(), Value::Bool(false))]), [0.0, 0.0]).unwrap();
-        let group = doc.new_id();
+        let group = Guid::new();
         doc.shapes[0].groups.push(group);
         doc.patterns.push(Pattern { source: id, group, cols: "2".into(), rows: "1".into(), dist_x: "50".into(), dist_y: "0".into() });
         doc.settle();
@@ -440,7 +440,7 @@ mod tests {
         assert!(doc.shapes.iter().all(|s| matches!(s.shape, Shape::Path(_))), "the copy follows");
         let mut doc = self::doc();
         let id = doc.add_generated("plate", Values::new(), [0.0, 0.0]).unwrap();
-        doc.cons.offsets.push(shape_edit::Offset { source: id, ghost: 99, dist: 2.0, expr: String::new() });
+        doc.cons.offsets.push(shape_edit::Offset { source: id, ghost: Guid::from(99), dist: 2.0, expr: String::new() });
         let before = doc.shapes.clone();
         assert!(doc.unlink_generated(id).is_err());
         assert!(doc.shapes == before);
@@ -491,7 +491,7 @@ mod tests {
         lost.compute(&doc.job, &curves);
         assert!(places(&lost).is_empty() && lost.warning.is_some(), "never the whole shape instead");
         // a pattern's copies are cut at the same outlines
-        let group = doc.new_id();
+        let group = Guid::new();
         doc.shapes[0].groups.push(group);
         doc.patterns.push(Pattern { source: id, group, cols: "2".into(), rows: "1".into(), dist_x: "130".into(), dist_y: "0".into() });
         doc.settle();

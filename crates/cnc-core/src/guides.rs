@@ -13,30 +13,15 @@
 //! `vcGuideLineManager`, `uvs::RulerManager`, `uvs::GuideLinesDrawer` and
 //! `GuideLineEditBehaviour` (MECHANICS.md Nachtrag 84).
 
-use serde::{Deserialize, Deserializer, Serialize};
+use shape_edit::Guid;
+use serde::{Deserialize, Serialize};
 
-/// A construction line's id: a GUID, so no two lines anywhere ever get the same one, and no count
-/// has to be kept.
-pub type GuideId = uuid::Uuid;
+/// A construction line's id, of the same kind as every other id in the document.
+pub type GuideId = shape_edit::Guid;
 
 /// A new construction line's id.
 pub fn new_guide_id() -> GuideId {
-    uuid::Uuid::new_v4()
-}
-
-/// An id as files keep it: a GUID, or the number older files gave (it stays the same GUID each time,
-/// so what hangs on the line still does).
-fn guide_id<'de, D: Deserializer<'de>>(d: D) -> Result<GuideId, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Id {
-        Guid(GuideId),
-        Number(u64),
-    }
-    Ok(match Id::deserialize(d)? {
-        Id::Guid(id) => id,
-        Id::Number(n) => GuideId::from_u128(n as u128),
-    })
+    GuideId::new()
 }
 
 /// Which way a guide runs.
@@ -62,14 +47,13 @@ pub enum Side {
 /// One shape resting on a guide, and by which part.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Attachment {
-    pub shape: u64,
+    pub shape: Guid,
     pub side: Side,
 }
 
 /// A construction line.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Guide {
-    #[serde(deserialize_with = "guide_id")]
     pub id: GuideId,
     pub axis: GuideAxis,
     /// Distance from the left edge (vertical) or the bottom edge (horizontal), in mm.
@@ -110,7 +94,7 @@ impl Guide {
     }
 
     /// Attach `shape` by `side` (or move it to this side if already attached).
-    pub fn attach(&mut self, shape: u64, side: Side) {
+    pub fn attach(&mut self, shape: Guid, side: Side) {
         match self.attached.iter_mut().find(|a| a.shape == shape) {
             Some(a) => a.side = side,
             None => self.attached.push(Attachment { shape, side }),
@@ -118,7 +102,7 @@ impl Guide {
     }
 
     /// Release `shape` from this guide; returns whether it was attached.
-    pub fn detach(&mut self, shape: u64) -> bool {
+    pub fn detach(&mut self, shape: Guid) -> bool {
         let before = self.attached.len();
         self.attached.retain(|a| a.shape != shape);
         self.attached.len() != before
@@ -132,11 +116,11 @@ mod tests {
     #[test]
     fn a_guide_owns_its_attachments_and_a_shape_attaches_once() {
         let mut g = Guide::new(new_guide_id(), GuideAxis::Vertical, 100.0);
-        g.attach(7, Side::Low);
-        g.attach(7, Side::High); // same shape, new side: still one entry
-        assert_eq!(g.attached, vec![Attachment { shape: 7, side: Side::High }]);
-        assert!(g.detach(7));
-        assert!(!g.detach(7));
+        g.attach(Guid::from(7), Side::Low);
+        g.attach(Guid::from(7), Side::High); // same shape, new side: still one entry
+        assert_eq!(g.attached, vec![Attachment { shape: Guid::from(7), side: Side::High }]);
+        assert!(g.detach(Guid::from(7)));
+        assert!(!g.detach(Guid::from(7)));
         assert!(g.attached.is_empty());
     }
 

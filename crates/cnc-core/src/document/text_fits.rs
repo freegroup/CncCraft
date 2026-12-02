@@ -20,7 +20,7 @@ impl Document {
     pub fn apply_text_fits(&mut self) {
         {
             let shapes = &self.shapes;
-            let there = |id: u64| shapes.iter().any(|s| s.id == id);
+            let there = |id: Guid| shapes.iter().any(|s| s.id == id);
             self.cons.text_fits.retain(|f| there(f.text) && there(f.outline));
         }
         let mut cache = std::mem::take(&mut self.derived.text_fit_cache);

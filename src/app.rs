@@ -79,7 +79,7 @@ use crate::toolpath::{default_toolpath, Clearing, Datum, Job, Move, Side, Strate
 use crate::theme::{ink, muted, canvas, separator, ACCENT, ACCENT_DEEP, CONSTRAINT, INK, MUTED, PRIMARY, SELECT};
 use egui::{Align2, Color32, FontId, Pos2, Rect, Response, Sense, Stroke, Vec2};
 use shape_edit::{
-    handle_point, ops, selection_bounds, Circle, Draw, Editable, Editor as ShapeEditor, Ellipse, Flip, Gesture, Handle, Outcome, Path, Polygon,
+    handle_point, ops, selection_bounds, Circle, Draw, Editable, Editor as ShapeEditor, Ellipse, Flip, Gesture, Guid, Handle, Outcome, Path, Polygon,
     Rect as RectShape, Shape, SnapKind, Snapping, Text, Tool as EditTool, View,
 };
 use std::collections::HashMap;
@@ -158,7 +158,7 @@ enum ViewMode {
 /// What the right-click menu of the canvas works on: the shape under the pointer when it opened.
 #[derive(Clone)]
 struct ShapeMenu {
-    id: u64,
+    id: Guid,
     /// The file the shape was imported from, if it was.
     source: Option<shape_edit::Source>,
     grouped: bool,
@@ -316,8 +316,8 @@ pub(crate) use cnc_core::pattern::Pattern;
 /// `Some` when an existing pattern is being changed (double-click on its marker), `None` for a new
 /// one being created from the current selection.
 pub(super) struct PatternDialog {
-    pub source: u64,
-    pub group: Option<u64>,
+    pub source: Guid,
+    pub group: Option<Guid>,
     pub cols: String,
     pub rows: String,
     pub dist_x: String,
@@ -327,7 +327,7 @@ pub(super) struct PatternDialog {
 
 /// Inline editing of a fillet radius in the drawing.
 pub(super) struct CornerEdit {
-    pub id: u64,
+    pub id: Guid,
     pub path: usize,
     pub node: usize,
     pub text: String,
@@ -402,7 +402,7 @@ pub struct App {
     /// The moves of the G-code shown over the 3D view (see `gcode_overlay`).
     gcode_overlay: Option<gcode_overlay::GcodeOverlay>,
     /// The selection the toolpath list last scrolled for (it scrolls to the toolpaths of a new selection).
-    tp_scrolled_for: Vec<u64>,
+    tp_scrolled_for: Vec<Guid>,
     /// The file of an import that could not be found when it was to be read again (shows a notice).
     import_missing: Option<String>,
     /// The shape the canvas' right-click menu was opened on (only shapes with something to offer).
@@ -471,9 +471,9 @@ pub struct App {
     /// Set by `--selftest`: synthetic mouse gestures and checks.
     selftest: Option<selftest::SelfTest>,
     /// The rectangle the self-test's variable stages work on.
-    selftest_pair: Option<(u64, u64)>,
-    selftest_offset_source: Option<u64>,
-    selftest_rect: Option<u64>,
+    selftest_pair: Option<(Guid, Guid)>,
+    selftest_offset_source: Option<Guid>,
+    selftest_rect: Option<Guid>,
     /// GPU renderer for the 3D preview.
     gl3d: crate::view3d::Renderer,
     /// Draw the toolpath lines over the 3D preview.
@@ -532,7 +532,7 @@ pub struct App {
     /// The text whose outline is being picked right now ("Envelope", see `constraints/text_fit.rs`),
     /// and the last poured letters per relation (so a fit is only worked out again when the text or
     /// its outline changed).
-    text_fit_pick: Option<u64>,
+    text_fit_pick: Option<Guid>,
     /// While the O tool is placing an offset: the source picked, and the value being typed (+/−
     /// millimetres, like a dimension). No property panel — just this field.
     offset_edit: Option<offset::OffsetEdit>,
@@ -593,13 +593,13 @@ pub struct App {
     label_press: Option<distance::LabelPress>,
     /// Where the shown dimension values were drawn last frame (shape, which size, place): a
     /// click on one opens it for editing.
-    dim_labels: Vec<(u64, shape_edit::Dim, Rect)>,
+    dim_labels: Vec<(Guid, shape_edit::Dim, Rect)>,
     /// The dimension lines of sizes shown without their value (the faint view), to grab them.
-    dim_lines: Vec<(u64, shape_edit::Dim, [Pos2; 2])>,
+    dim_lines: Vec<(Guid, shape_edit::Dim, [Pos2; 2])>,
     /// Fillet radius labels drawn in the canvas: (shape_id, path_index, node_index, screen rect).
-    corner_labels: Vec<(u64, usize, usize, Rect)>,
+    corner_labels: Vec<(Guid, usize, usize, Rect)>,
     /// Pattern source markers drawn in the canvas: (source_id, screen rect) for hover and double-click.
-    pattern_markers: Vec<(u64, Rect)>,
+    pattern_markers: Vec<(Guid, Rect)>,
     /// The fillet radius being edited inline: (shape_id, path_index, node_index, text, rect, error).
     corner_edit: Option<CornerEdit>,
     /// The job's size (X, Y, Z) the variables were last worked out for.
@@ -1071,8 +1071,8 @@ impl App {
 
     // ---------------- document ----------------
 
-    fn new_id(&mut self) -> u64 {
-        self.doc.new_id()
+    fn new_id(&self) -> Guid {
+        Guid::new()
     }
 
     /// A snapshot of everything the undo system restores: the shapes, the layers and the patterns.
@@ -1106,7 +1106,7 @@ impl App {
         self.doc.cons = cons;
     }
 
-    fn add_shape(&mut self, shape: impl Into<Shape>) -> u64 {
+    fn add_shape(&mut self, shape: impl Into<Shape>) -> Guid {
         let id = self.new_id();
         let mut item = Item::new(id, shape);
         item.layer = self.doc.layers.active;
@@ -1469,7 +1469,7 @@ impl App {
     fn open_editor(&mut self, kind: &'static str) {
         // a toolpath binds to pattern sources, never to children: a child in the selection is
         // replaced by its source, and duplicates are dropped, so one toolpath covers the grid
-        let mut ids: Vec<u64> = Vec::new();
+        let mut ids: Vec<Guid> = Vec::new();
         for id in self.edit.selection.clone() {
             let bind = self.pattern_source_of(id).unwrap_or(id);
             if !ids.contains(&bind) {

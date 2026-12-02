@@ -1,5 +1,6 @@
 //! The eight resize handles around a selection and the point each one scales about.
 
+use crate::Guid;
 use crate::geometry::dist;
 use crate::{Editable, Pt};
 
@@ -54,7 +55,7 @@ impl Handle {
 }
 
 /// Bounds of the shapes whose ids are in `selection`.
-pub fn selection_bounds<S: Editable>(shapes: &[S], selection: &[u64]) -> Option<(Pt, Pt)> {
+pub fn selection_bounds<S: Editable>(shapes: &[S], selection: &[Guid]) -> Option<(Pt, Pt)> {
     let mut acc: Option<(Pt, Pt)> = None;
     for (lo, hi) in shapes.iter().filter(|s| selection.contains(&s.id())).filter_map(Editable::bounds) {
         acc = Some(match acc {

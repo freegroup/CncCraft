@@ -19,6 +19,7 @@ mod join;
 mod subtract;
 mod trim;
 
+use shape_edit::Guid;
 use super::{App, DrawTool};
 use crate::theme::{ink, muted, ACCENT, SELECT};
 use egui::{Color32, Pos2, Response, Stroke};
@@ -37,7 +38,7 @@ pub(super) struct VectorOps {
     /// The radius the corner tools use, as typed (a number, a formula or variables).
     pub(super) radius_text: String,
     /// The corner whose radius the form shows: the shape, its path, its node.
-    pub(super) picked: Option<(u64, usize, usize)>,
+    pub(super) picked: Option<(Guid, usize, usize)>,
     /// Whether the change of the picked corner's radius is already one undo step.
     picked_undo: bool,
 }
@@ -401,7 +402,7 @@ impl App {
     }
 
     /// Open the inline edit field for a fillet radius.
-    pub(super) fn open_corner_edit(&mut self, id: u64, pi: usize, ni: usize) {
+    pub(super) fn open_corner_edit(&mut self, id: Guid, pi: usize, ni: usize) {
         let Some(index) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
         let Some(paths) = corner_paths(&self.doc.shapes[index].shape) else { return };
         let Some(c) = paths.get(pi).and_then(|p| p.corner(ni)) else { return };
@@ -478,7 +479,7 @@ impl App {
     }
 
     /// Move a corner's label offset by a world-space delta.
-    pub(super) fn nudge_corner_label(&mut self, id: u64, pi: usize, ni: usize, delta: [f64; 2]) {
+    pub(super) fn nudge_corner_label(&mut self, id: Guid, pi: usize, ni: usize, delta: [f64; 2]) {
         let Some(index) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
         let Some(mut paths) = corner_paths(&self.doc.shapes[index].shape) else { return };
         let Some(path) = paths.get_mut(pi) else { return };
@@ -495,7 +496,7 @@ impl App {
     }
 
     /// Set or remove a corner by shape id (used by the constraint system).
-    pub(super) fn set_corner_by_id(&mut self, id: u64, pi: usize, ni: usize, corner: Option<(shape_edit::CornerKind, f64, Option<String>)>) {
+    pub(super) fn set_corner_by_id(&mut self, id: Guid, pi: usize, ni: usize, corner: Option<(shape_edit::CornerKind, f64, Option<String>)>) {
         let Some(index) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
         self.set_corner(index, pi, ni, corner);
     }

@@ -23,7 +23,7 @@ impl Tool for GuideDelete {
         )
     }
     fn call(&self, app: &mut App, _ctx: &egui::Context, args: &Value) -> ToolResult {
-        match Args(args).str("id").and_then(|s| s.parse().ok()) {
+        match Args(args).id("id") {
             Some(id) => ToolResult::from(app.agent_guide_delete(id)),
             None => ToolResult::err("need id"),
         }

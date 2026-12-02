@@ -14,6 +14,7 @@
 //! same shape can only be opposite corners, which is the shape's own width or height. This is
 //! step 1 of app/docs/PARAMETRIK.md "Stufe 2"; a real solver would come with later kinds.
 
+use crate::Guid;
 use crate::{Editable, Item, Pt};
 use serde::{Deserialize, Serialize};
 
@@ -28,7 +29,7 @@ pub use tangent::Tangent;
 
 /// The id the job's material plate has among the items a constraint looks at. The plate takes
 /// part like a rectangle (its corners, centre and four sides can be picked) but never moves.
-pub const PLATE: u64 = u64::MAX;
+pub const PLATE: Guid = Guid::fixed(u64::MAX as u128);
 
 /// The material plate (0/0 to `width`/`height`) as an item, to be added to the shapes when
 /// constraints are picked, measured or solved.
@@ -52,9 +53,9 @@ pub enum ConstraintView {
 /// drawn: on a selected shape always everything; on the others nothing with the switch off and
 /// the faint line with it on.
 pub trait Constrains {
-    fn shapes(&self) -> Vec<u64>;
+    fn shapes(&self) -> Vec<Guid>;
 
-    fn view(&self, show_all: bool, selection: &[u64]) -> ConstraintView {
+    fn view(&self, show_all: bool, selection: &[Guid]) -> ConstraintView {
         if self.shapes().iter().any(|s| selection.contains(s)) {
             ConstraintView::Full
         } else if show_all {
@@ -66,36 +67,36 @@ pub trait Constrains {
 }
 
 impl Constrains for Distance {
-    fn shapes(&self) -> Vec<u64> {
+    fn shapes(&self) -> Vec<Guid> {
         vec![self.from.shape(), self.to.shape()]
     }
 }
 
 impl Constrains for Align {
-    fn shapes(&self) -> Vec<u64> {
+    fn shapes(&self) -> Vec<Guid> {
         vec![self.a.shape(), self.b.shape()]
     }
 }
 
 impl Constrains for OnLine {
-    fn shapes(&self) -> Vec<u64> {
+    fn shapes(&self) -> Vec<Guid> {
         vec![self.point.shape(), self.line.shape()]
     }
 }
 
 impl Constrains for Tangent {
-    fn shapes(&self) -> Vec<u64> {
+    fn shapes(&self) -> Vec<Guid> {
         vec![self.line.shape(), self.round]
     }
 }
 
 /// A size of one shape that was set to a number or a formula (a dimension tied to a variable).
 pub struct SizeConstraint {
-    pub shape: u64,
+    pub shape: Guid,
 }
 
 impl Constrains for SizeConstraint {
-    fn shapes(&self) -> Vec<u64> {
+    fn shapes(&self) -> Vec<Guid> {
         vec![self.shape]
     }
 }
@@ -112,12 +113,12 @@ pub enum Axis {
 /// One end of a distance: a point or a line on a shape.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Anchor {
-    Point(u64, usize),
-    Edge(u64, usize),
+    Point(Guid, usize),
+    Edge(Guid, usize),
 }
 
 impl Anchor {
-    pub fn shape(&self) -> u64 {
+    pub fn shape(&self) -> Guid {
         match *self {
             Anchor::Point(id, _) | Anchor::Edge(id, _) => id,
         }
@@ -127,7 +128,7 @@ impl Anchor {
     /// `top`, `bottom` (lines), the `center`, the box corners `bottom_left`, `bottom_right`,
     /// `top_right`, `top_left` (points), and on a vector its nodes `node1`, `node2` … and segments
     /// `segment1`, `segment2` … (counted from 1). `None` for an unknown name.
-    pub fn named(id: u64, name: &str) -> Option<Anchor> {
+    pub fn named(id: Guid, name: &str) -> Option<Anchor> {
         let name = name.trim().to_ascii_lowercase();
         let numbered = |prefix: &str| name.strip_prefix(prefix).and_then(|n| n.parse::<usize>().ok()).filter(|&n| n >= 1);
         Some(match name.as_str() {
@@ -334,7 +335,7 @@ pub fn placement_for(m: &Measured, axis: Axis, points: bool, off: f64, flip: boo
     }
 }
 
-fn find(items: &[Item], id: u64) -> Option<&Item> {
+fn find(items: &[Item], id: Guid) -> Option<&Item> {
     items.iter().find(|i| i.id == id)
 }
 
@@ -664,7 +665,7 @@ pub fn solve_all_complete(list: &[Distance], aligns: &[Align], on_lines: &[OnLin
         target: f64,
         straight: bool,
     }
-    let mut movers: Vec<u64> = Vec::new();
+    let mut movers: Vec<Guid> = Vec::new();
     let mut usable: Vec<(&Distance, f64)> = Vec::new();
     for c in list.iter().filter(|c| c.from.shape() != c.to.shape()) {
         let Some(v) = value(&c.expr) else { continue };
@@ -898,7 +899,7 @@ pub fn solve_all_complete(list: &[Distance], aligns: &[Align], on_lines: &[OnLin
         }
     }
     // how many of a mover's own cross-constraints hold, with that mover virtually shifted by `s`
-    let held_for = |id: u64, s: Pt, items: &[Item]| -> usize {
+    let held_for = |id: Guid, s: Pt, items: &[Item]| -> usize {
         let mut trial: Vec<Item> = items.to_vec();
         if let Some(it) = trial.iter_mut().find(|it| it.id == id) {
             *it = it.translated(s[0], s[1]);
@@ -974,55 +975,55 @@ mod tests {
     use super::*;
     use crate::{Path, Rect};
 
-    fn item(id: u64, cx: f64, cy: f64, w: f64, h: f64) -> Item {
+    fn item(id: Guid, cx: f64, cy: f64, w: f64, h: f64) -> Item {
         Item::new(id, Rect::new([cx, cy], w, h))
     }
 
     #[test]
     fn a_script_names_the_sides_corners_centre_nodes_and_segments() {
-        assert_eq!(Anchor::named(7, "left"), Some(Anchor::Edge(7, 3)));
-        assert_eq!(Anchor::named(7, "Bottom"), Some(Anchor::Edge(7, 0)));
-        assert_eq!(Anchor::named(7, "center"), Some(Anchor::Point(7, 4)));
-        assert_eq!(Anchor::named(7, "top_right"), Some(Anchor::Point(7, 2)));
-        assert_eq!(Anchor::named(7, "node1"), Some(Anchor::Point(7, 5)), "the first node is point 5");
-        assert_eq!(Anchor::named(7, "segment2"), Some(Anchor::Edge(7, 5)), "the second segment is line 5");
-        assert_eq!(Anchor::named(7, "node0"), None, "counted from 1");
-        assert_eq!(Anchor::named(7, "middle"), None);
+        assert_eq!(Anchor::named(Guid::from(7), "left"), Some(Anchor::Edge(Guid::from(7), 3)));
+        assert_eq!(Anchor::named(Guid::from(7), "Bottom"), Some(Anchor::Edge(Guid::from(7), 0)));
+        assert_eq!(Anchor::named(Guid::from(7), "center"), Some(Anchor::Point(Guid::from(7), 4)));
+        assert_eq!(Anchor::named(Guid::from(7), "top_right"), Some(Anchor::Point(Guid::from(7), 2)));
+        assert_eq!(Anchor::named(Guid::from(7), "node1"), Some(Anchor::Point(Guid::from(7), 5)), "the first node is point 5");
+        assert_eq!(Anchor::named(Guid::from(7), "segment2"), Some(Anchor::Edge(Guid::from(7), 5)), "the second segment is line 5");
+        assert_eq!(Anchor::named(Guid::from(7), "node0"), None, "counted from 1");
+        assert_eq!(Anchor::named(Guid::from(7), "middle"), None);
         for name in ANCHOR_NAMES {
-            assert!(Anchor::named(1, name).is_some(), "{name} is known");
+            assert!(Anchor::named(Guid::from(1), name).is_some(), "{name} is known");
         }
         // the named sides are what they say: the left side of a box is its left line
-        let it = item(1, 50.0, 50.0, 20.0, 10.0);
-        let Some(Anchor::Edge(_, k)) = Anchor::named(1, "left") else { panic!() };
+        let it = item(Guid::from(1), 50.0, 50.0, 20.0, 10.0);
+        let Some(Anchor::Edge(_, k)) = Anchor::named(Guid::from(1), "left") else { panic!() };
         let (a, b) = edge_of(&it, k).unwrap();
         assert!((a[0] - 40.0).abs() < 1e-9 && (b[0] - 40.0).abs() < 1e-9, "x = 40 on both ends");
     }
 
     #[test]
     fn a_scripted_end_is_clicked_where_a_person_would_pick_it() {
-        let items = vec![item(1, 50.0, 50.0, 20.0, 10.0), Item::new(2, crate::Path::new(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], false))];
+        let items = vec![item(Guid::from(1), 50.0, 50.0, 20.0, 10.0), Item::new(Guid::from(2), crate::Path::new(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], false))];
         // a corner on itself, a side at its middle
-        assert_eq!(anchor_spot(&items, Anchor::Point(1, 2)), Some([60.0, 55.0]));
-        assert_eq!(anchor_spot(&items, Anchor::Edge(1, 3)), Some([40.0, 50.0]));
-        assert_eq!(anchor_spot(&items, Anchor::Edge(2, 5)), Some([10.0, 5.0]), "the second segment");
+        assert_eq!(anchor_spot(&items, Anchor::Point(Guid::from(1), 2)), Some([60.0, 55.0]));
+        assert_eq!(anchor_spot(&items, Anchor::Edge(Guid::from(1), 3)), Some([40.0, 50.0]));
+        assert_eq!(anchor_spot(&items, Anchor::Edge(Guid::from(2), 5)), Some([10.0, 5.0]), "the second segment");
         // and the click there picks exactly that end
-        for a in [Anchor::Point(1, 2), Anchor::Edge(1, 3), Anchor::Point(1, 4), Anchor::Edge(2, 4)] {
+        for a in [Anchor::Point(Guid::from(1), 2), Anchor::Edge(Guid::from(1), 3), Anchor::Point(Guid::from(1), 4), Anchor::Edge(Guid::from(2), 4)] {
             assert_eq!(pick(&items, anchor_spot(&items, a).unwrap(), 0.5), Some(a), "{a:?}");
         }
         // … but a node on a corner of its own box is the same spot as that corner: the click alone
         // can't tell them apart (so a scripted dimension sets its picks after each click)
-        assert_eq!(pick(&items, anchor_spot(&items, Anchor::Point(2, 6)).unwrap(), 0.5), Some(Anchor::Point(2, 1)));
-        assert!(pickable(&items, Anchor::Edge(1, 0)).is_ok());
-        assert!(pickable(&items, Anchor::Edge(2, 3)).is_err(), "an open line has no box sides");
-        assert!(pickable(&items, Anchor::Edge(2, 6)).is_err(), "two segments only");
-        assert!(pickable(&items, Anchor::Point(2, 8)).is_err(), "three nodes only");
-        assert!(pickable(&items, Anchor::Point(9, 0)).is_err(), "no such shape");
+        assert_eq!(pick(&items, anchor_spot(&items, Anchor::Point(Guid::from(2), 6)).unwrap(), 0.5), Some(Anchor::Point(Guid::from(2), 1)));
+        assert!(pickable(&items, Anchor::Edge(Guid::from(1), 0)).is_ok());
+        assert!(pickable(&items, Anchor::Edge(Guid::from(2), 3)).is_err(), "an open line has no box sides");
+        assert!(pickable(&items, Anchor::Edge(Guid::from(2), 6)).is_err(), "two segments only");
+        assert!(pickable(&items, Anchor::Point(Guid::from(2), 8)).is_err(), "three nodes only");
+        assert!(pickable(&items, Anchor::Point(Guid::from(9), 0)).is_err(), "no such shape");
     }
 
     #[test]
     fn a_scripted_dimension_is_placed_so_it_measures_the_way_asked() {
-        let items = vec![item(1, 10.0, 10.0, 10.0, 10.0), item(2, 50.0, 30.0, 10.0, 10.0)];
-        let c = d(Anchor::Point(1, 4), Anchor::Point(2, 4), Axis::Aligned);
+        let items = vec![item(Guid::from(1), 10.0, 10.0, 10.0, 10.0), item(Guid::from(2), 50.0, 30.0, 10.0, 10.0)];
+        let c = d(Anchor::Point(Guid::from(1), 4), Anchor::Point(Guid::from(2), 4), Axis::Aligned);
         let m = c.measure(&items).unwrap();
         for axis in [Axis::Horizontal, Axis::Vertical, Axis::Aligned] {
             for flip in [false, true] {
@@ -1031,7 +1032,7 @@ mod tests {
             }
         }
         // a line: beside the middle, across the measuring direction
-        let c = d(Anchor::Edge(1, 1), Anchor::Edge(2, 3), Axis::Aligned);
+        let c = d(Anchor::Edge(Guid::from(1), 1), Anchor::Edge(Guid::from(2), 3), Axis::Aligned);
         let m = c.measure(&items).unwrap();
         let at = placement_for(&m, Axis::Aligned, false, 5.0, false);
         let mid = [(m.a[0] + m.b[0]) / 2.0, (m.a[1] + m.b[1]) / 2.0];
@@ -1041,13 +1042,13 @@ mod tests {
 
     #[test]
     fn a_constraint_decides_how_much_of_it_shows() {
-        let c = d(Anchor::Point(1, 0), Anchor::Point(2, 0), Axis::Horizontal);
+        let c = d(Anchor::Point(Guid::from(1), 0), Anchor::Point(Guid::from(2), 0), Axis::Horizontal);
         assert_eq!(c.view(false, &[]), ConstraintView::Hidden);
         assert_eq!(c.view(true, &[]), ConstraintView::Slim);
-        assert_eq!(c.view(true, &[3]), ConstraintView::Slim);
-        assert_eq!(c.view(false, &[2]), ConstraintView::Full);
-        assert_eq!(c.view(true, &[1]), ConstraintView::Full);
-        assert_eq!(SizeConstraint { shape: 5 }.view(false, &[5]), ConstraintView::Full);
+        assert_eq!(c.view(true, &[Guid::from(3)]), ConstraintView::Slim);
+        assert_eq!(c.view(false, &[Guid::from(2)]), ConstraintView::Full);
+        assert_eq!(c.view(true, &[Guid::from(1)]), ConstraintView::Full);
+        assert_eq!(SizeConstraint { shape: Guid::from(5) }.view(false, &[Guid::from(5)]), ConstraintView::Full);
     }
 
     fn d(from: Anchor, to: Anchor, axis: Axis) -> Distance {
@@ -1057,8 +1058,8 @@ mod tests {
     #[test]
     fn horizontal_distance_moves_the_second_shape_only() {
         // A: x 0..10; B: x 14..24 (lower-left 14,0)
-        let mut items = vec![item(1, 5.0, 5.0, 10.0, 10.0), item(2, 19.0, 5.0, 10.0, 10.0)];
-        let c = d(Anchor::Point(1, 1), Anchor::Point(2, 0), Axis::Horizontal); // A lower-right → B lower-left
+        let mut items = vec![item(Guid::from(1), 5.0, 5.0, 10.0, 10.0), item(Guid::from(2), 19.0, 5.0, 10.0, 10.0)];
+        let c = d(Anchor::Point(Guid::from(1), 1), Anchor::Point(Guid::from(2), 0), Axis::Horizontal); // A lower-right → B lower-left
         assert!((c.measure(&items).unwrap().d - 4.0).abs() < 1e-9);
         assert!(c.apply(&mut items, 25.0));
         assert_eq!(point_of(&items[1], 0), Some([35.0, 0.0]), "B moved right, y kept");
@@ -1069,12 +1070,12 @@ mod tests {
     #[test]
     fn the_side_is_kept_and_vertical_leaves_x_alone() {
         // B left of A: signed distance negative stays negative
-        let mut items = vec![item(1, 50.0, 5.0, 10.0, 10.0), item(2, 20.0, 9.0, 10.0, 10.0)];
-        let c = d(Anchor::Point(1, 0), Anchor::Point(2, 1), Axis::Horizontal);
+        let mut items = vec![item(Guid::from(1), 50.0, 5.0, 10.0, 10.0), item(Guid::from(2), 20.0, 9.0, 10.0, 10.0)];
+        let c = d(Anchor::Point(Guid::from(1), 0), Anchor::Point(Guid::from(2), 1), Axis::Horizontal);
         c.apply(&mut items, 8.0);
         let m = c.measure(&items).unwrap();
         assert!((m.d + 8.0).abs() < 1e-9, "still to the left, now 8 away");
-        let v = d(Anchor::Point(1, 0), Anchor::Point(2, 0), Axis::Vertical);
+        let v = d(Anchor::Point(Guid::from(1), 0), Anchor::Point(Guid::from(2), 0), Axis::Vertical);
         let x_before = point_of(&items[1], 0).unwrap()[0];
         v.apply(&mut items, 30.0);
         assert_eq!(point_of(&items[1], 0).unwrap()[0], x_before);
@@ -1083,8 +1084,8 @@ mod tests {
 
     #[test]
     fn straight_distance_keeps_the_direction() {
-        let mut items = vec![item(1, 0.0, 0.0, 2.0, 2.0), item(2, 13.0, 4.0, 2.0, 2.0)];
-        let c = d(Anchor::Point(1, 4), Anchor::Point(2, 4), Axis::Aligned);
+        let mut items = vec![item(Guid::from(1), 0.0, 0.0, 2.0, 2.0), item(Guid::from(2), 13.0, 4.0, 2.0, 2.0)];
+        let c = d(Anchor::Point(Guid::from(1), 4), Anchor::Point(Guid::from(2), 4), Axis::Aligned);
         assert!((c.measure(&items).unwrap().d - (13f64 * 13.0 + 16.0).sqrt()).abs() < 1e-9);
         c.apply(&mut items, 50.0);
         let m = c.measure(&items).unwrap();
@@ -1097,8 +1098,8 @@ mod tests {
     #[test]
     fn point_to_line_is_the_perpendicular_distance() {
         // the line: A's top side (y = 10); the point: B's lower-left corner
-        let mut items = vec![item(1, 5.0, 5.0, 10.0, 10.0), item(2, 30.0, 25.0, 10.0, 10.0)];
-        let c = d(Anchor::Edge(1, 2), Anchor::Point(2, 0), Axis::Aligned);
+        let mut items = vec![item(Guid::from(1), 5.0, 5.0, 10.0, 10.0), item(Guid::from(2), 30.0, 25.0, 10.0, 10.0)];
+        let c = d(Anchor::Edge(Guid::from(1), 2), Anchor::Point(Guid::from(2), 0), Axis::Aligned);
         // top side runs right→left (corner 2 → 3), its normal points down; B is above: the sign says so
         let m = c.measure(&items).unwrap();
         assert!((m.d.abs() - 10.0).abs() < 1e-9, "B's lower edge is at y 20, the line at y 10");
@@ -1110,9 +1111,9 @@ mod tests {
     #[test]
     fn parallel_lines_measure_their_gap_and_break_when_turned() {
         // two open polylines, each one horizontal segment, 20 apart; edge index 4 is that segment
-        let line = |id: u64, y: f64| Item::new(id, crate::Path::new(vec![[0.0, y], [10.0, y]], false));
-        let mut items = vec![line(1, 0.0), line(2, 20.0)];
-        let c = d(Anchor::Edge(1, 4), Anchor::Edge(2, 4), Axis::Aligned);
+        let line = |id: Guid, y: f64| Item::new(id, crate::Path::new(vec![[0.0, y], [10.0, y]], false));
+        let mut items = vec![line(Guid::from(1), 0.0), line(Guid::from(2), 20.0)];
+        let c = d(Anchor::Edge(Guid::from(1), 4), Anchor::Edge(Guid::from(2), 4), Axis::Aligned);
         assert!(c.check(&items).is_ok(), "parallel lines may be dimensioned");
         let m = c.measure(&items).expect("parallel: has a gap");
         assert!((m.d.abs() - 20.0).abs() < 1e-9, "the lines are 20 apart, got {}", m.d);
@@ -1128,26 +1129,26 @@ mod tests {
 
     #[test]
     fn on_one_shape_the_shape_is_scaled_about_the_first_point() {
-        let mut items = vec![item(1, 5.0, 5.0, 10.0, 6.0)]; // x 0..10, y 2..8
+        let mut items = vec![item(Guid::from(1), 5.0, 5.0, 10.0, 6.0)]; // x 0..10, y 2..8
         // width: lower-left to lower-right
-        let w = d(Anchor::Point(1, 0), Anchor::Point(1, 1), Axis::Horizontal);
+        let w = d(Anchor::Point(Guid::from(1), 0), Anchor::Point(Guid::from(1), 1), Axis::Horizontal);
         assert!(w.check(&items).is_ok());
         assert!(w.apply(&mut items, 40.0));
         let (lo, hi) = items[0].bounds().unwrap();
         assert!((hi[0] - lo[0] - 40.0).abs() < 1e-9 && lo[0].abs() < 1e-9, "grows from the first point");
         assert!((hi[1] - lo[1] - 6.0).abs() < 1e-9, "height untouched");
         // from the right corner the right side stays and the left one moves
-        let back = d(Anchor::Point(1, 1), Anchor::Point(1, 0), Axis::Horizontal);
+        let back = d(Anchor::Point(Guid::from(1), 1), Anchor::Point(Guid::from(1), 0), Axis::Horizontal);
         assert!(back.apply(&mut items, 20.0));
         let (lo, hi) = items[0].bounds().unwrap();
         assert!((hi[0] - 40.0).abs() < 1e-9 && (hi[0] - lo[0] - 20.0).abs() < 1e-9);
         // centre to corner, vertical: half the height
-        let half = d(Anchor::Point(1, 4), Anchor::Point(1, 2), Axis::Vertical);
+        let half = d(Anchor::Point(Guid::from(1), 4), Anchor::Point(Guid::from(1), 2), Axis::Vertical);
         assert!(half.apply(&mut items, 6.0));
         let (lo, hi) = items[0].bounds().unwrap();
         assert!((hi[1] - lo[1] - 12.0).abs() < 1e-9, "the half is 6, so the whole is 12");
         // straight between opposite corners keeps the proportions
-        let diag = d(Anchor::Point(1, 0), Anchor::Point(1, 2), Axis::Aligned);
+        let diag = d(Anchor::Point(Guid::from(1), 0), Anchor::Point(Guid::from(1), 2), Axis::Aligned);
         let before = items[0].bounds().unwrap();
         let ratio = (before.1[0] - before.0[0]) / (before.1[1] - before.0[1]);
         assert!(diag.apply(&mut items, 100.0));
@@ -1155,37 +1156,37 @@ mod tests {
         assert!(((hi[0] - lo[0]) / (hi[1] - lo[1]) - ratio).abs() < 1e-9);
         assert!((dist([lo[0], lo[1]], [hi[0], hi[1]]) - 100.0).abs() < 1e-9);
         // a point and a side of the same shape: the centre to the bottom side
-        let side = d(Anchor::Point(1, 4), Anchor::Edge(1, 0), Axis::Aligned);
+        let side = d(Anchor::Point(Guid::from(1), 4), Anchor::Edge(Guid::from(1), 0), Axis::Aligned);
         assert!(side.check(&items).is_ok());
         // no distance in that direction (two corners on one vertical side, measured horizontally) is refused
-        let flat = d(Anchor::Point(1, 0), Anchor::Point(1, 3), Axis::Horizontal);
+        let flat = d(Anchor::Point(Guid::from(1), 0), Anchor::Point(Guid::from(1), 3), Axis::Horizontal);
         assert!(flat.check(&items).is_err());
-        let same = d(Anchor::Point(1, 0), Anchor::Point(1, 0), Axis::Aligned);
+        let same = d(Anchor::Point(Guid::from(1), 0), Anchor::Point(Guid::from(1), 0), Axis::Aligned);
         assert!(same.check(&items).is_err());
     }
 
     #[test]
     fn solve_all_follows_a_chain_and_a_missing_shape_is_refused() {
-        let mut items = vec![item(1, 5.0, 5.0, 10.0, 10.0), item(2, 40.0, 5.0, 10.0, 10.0), item(3, 90.0, 5.0, 10.0, 10.0)];
+        let mut items = vec![item(Guid::from(1), 5.0, 5.0, 10.0, 10.0), item(Guid::from(2), 40.0, 5.0, 10.0, 10.0), item(Guid::from(3), 90.0, 5.0, 10.0, 10.0)];
         // list order is reversed on purpose: the second pass settles it
-        let c2 = Distance { expr: "10".into(), ..d(Anchor::Point(2, 1), Anchor::Point(3, 0), Axis::Horizontal) };
-        let c1 = Distance { expr: "10".into(), ..d(Anchor::Point(1, 1), Anchor::Point(2, 0), Axis::Horizontal) };
+        let c2 = Distance { expr: "10".into(), ..d(Anchor::Point(Guid::from(2), 1), Anchor::Point(Guid::from(3), 0), Axis::Horizontal) };
+        let c1 = Distance { expr: "10".into(), ..d(Anchor::Point(Guid::from(1), 1), Anchor::Point(Guid::from(2), 0), Axis::Horizontal) };
         assert!(solve_all(&[c2.clone(), c1.clone()], &mut items, &|e| e.parse().ok()));
         assert!((point_of(&items[1], 0).unwrap()[0] - 20.0).abs() < 1e-9);
         assert!((point_of(&items[2], 0).unwrap()[0] - 40.0).abs() < 1e-9);
-        let gone = d(Anchor::Point(1, 0), Anchor::Point(9, 0), Axis::Aligned);
+        let gone = d(Anchor::Point(Guid::from(1), 0), Anchor::Point(Guid::from(9), 0), Axis::Aligned);
         assert!(gone.check(&items).is_err());
     }
 
     #[test]
     fn picking_prefers_points_over_lines() {
-        let items = vec![item(1, 5.0, 5.0, 10.0, 10.0)];
-        assert_eq!(pick(&items, [10.2, 0.3], 1.0), Some(Anchor::Point(1, 1)));
-        assert_eq!(pick(&items, [5.0, 0.4], 1.0), Some(Anchor::Edge(1, 0)));
-        assert_eq!(pick(&items, [5.0, 5.0], 1.0), Some(Anchor::Point(1, 4)), "the centre");
+        let items = vec![item(Guid::from(1), 5.0, 5.0, 10.0, 10.0)];
+        assert_eq!(pick(&items, [10.2, 0.3], 1.0), Some(Anchor::Point(Guid::from(1), 1)));
+        assert_eq!(pick(&items, [5.0, 0.4], 1.0), Some(Anchor::Edge(Guid::from(1), 0)));
+        assert_eq!(pick(&items, [5.0, 5.0], 1.0), Some(Anchor::Point(Guid::from(1), 4)), "the centre");
         assert_eq!(pick(&items, [50.0, 50.0], 1.0), None);
         // a vector offers its nodes and segments
-        let path = Item::new(2, Path::new(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], false));
+        let path = Item::new(Guid::from(2), Path::new(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], false));
         assert!(point_count(&path) >= 8 && edge_count(&path) == 6);
         // but a line / polyline must NOT offer the sides of its bounding box as constraint candidates
         // — only its real segments. The left bbox side (x = 0, y from 0 to 10) is not a segment of
@@ -1193,26 +1194,26 @@ mod tests {
         let pitems = vec![path];
         assert_eq!(pick(&pitems, [0.3, 5.0], 1.0), None, "the bbox left side is not offered for a polyline");
         // its real segments are still pickable
-        assert_eq!(pick(&pitems, [5.0, 0.2], 1.0), Some(Anchor::Edge(2, 4)), "segment 0 (bottom run) is offered");
-        assert_eq!(pick(&pitems, [9.8, 5.0], 1.0), Some(Anchor::Edge(2, 5)), "segment 1 (right run) is offered");
+        assert_eq!(pick(&pitems, [5.0, 0.2], 1.0), Some(Anchor::Edge(Guid::from(2), 4)), "segment 0 (bottom run) is offered");
+        assert_eq!(pick(&pitems, [9.8, 5.0], 1.0), Some(Anchor::Edge(Guid::from(2), 5)), "segment 1 (right run) is offered");
     }
 
     #[test]
     fn the_plate_is_a_fixed_reference() {
         // plate 300 x 200; a rectangle 20 x 10 with its lower-left corner at 12/7
-        let mut items = vec![item(1, 22.0, 12.0, 20.0, 10.0), plate_item(300.0, 200.0)];
+        let mut items = vec![item(Guid::from(1), 22.0, 12.0, 20.0, 10.0), plate_item(300.0, 200.0)];
         // distance from the plate's left side to the rectangle's lower-left corner, measured straight
-        let c = d(Anchor::Edge(PLATE, 3), Anchor::Point(1, 0), Axis::Aligned);
+        let c = d(Anchor::Edge(PLATE, 3), Anchor::Point(Guid::from(1), 0), Axis::Aligned);
         assert!(c.check(&items).is_ok());
         assert!((c.measure(&items).unwrap().d.abs() - 12.0).abs() < 1e-9);
         assert!(c.apply(&mut items, 30.0));
         assert!((point_of(&items[0], 0).unwrap()[0] - 30.0).abs() < 1e-9);
         assert_eq!(point_of(&items[1], 0), Some([0.0, 0.0]), "the plate stays");
         // the plate can't be the moving end
-        let back = d(Anchor::Point(1, 0), Anchor::Edge(PLATE, 3), Axis::Aligned);
+        let back = d(Anchor::Point(Guid::from(1), 0), Anchor::Edge(PLATE, 3), Axis::Aligned);
         assert!(back.check(&items).is_err());
         // a corner of the plate as the reference of a vertical distance
-        let v = d(Anchor::Point(PLATE, 0), Anchor::Point(1, 0), Axis::Vertical);
+        let v = d(Anchor::Point(PLATE, 0), Anchor::Point(Guid::from(1), 0), Axis::Vertical);
         v.apply(&mut items, 25.0);
         assert!((point_of(&items[0], 0).unwrap()[1] - 25.0).abs() < 1e-9);
         assert!(pick(&items, [0.2, 100.0], 1.0) == Some(Anchor::Edge(PLATE, 3)), "the plate's side can be picked");
@@ -1220,33 +1221,33 @@ mod tests {
 
     #[test]
     fn a_lines_length_is_the_distance_between_its_ends() {
-        let mut items = vec![item(1, 5.0, 5.0, 10.0, 6.0)];
+        let mut items = vec![item(Guid::from(1), 5.0, 5.0, 10.0, 6.0)];
         // the bottom side is the width, the right side the height
-        let bottom = length_of(&items, Anchor::Edge(1, 0), [0.0, 0.0]).unwrap();
+        let bottom = length_of(&items, Anchor::Edge(Guid::from(1), 0), [0.0, 0.0]).unwrap();
         assert!((bottom.measure(&items).unwrap().d.abs() - 10.0).abs() < 1e-9);
         assert!(bottom.apply(&mut items, 25.0));
-        let right = length_of(&items, Anchor::Edge(1, 1), [0.0, 0.0]).unwrap();
+        let right = length_of(&items, Anchor::Edge(Guid::from(1), 1), [0.0, 0.0]).unwrap();
         assert!((right.measure(&items).unwrap().d.abs() - 6.0).abs() < 1e-9);
         // the top side runs right to left: the sign doesn't matter
-        let top = length_of(&items, Anchor::Edge(1, 2), [0.0, 0.0]).unwrap();
+        let top = length_of(&items, Anchor::Edge(Guid::from(1), 2), [0.0, 0.0]).unwrap();
         assert!(top.check(&items).is_ok() && top.apply(&mut items, 30.0));
         let (lo, hi) = items[0].bounds().unwrap();
         assert!((hi[0] - lo[0] - 30.0).abs() < 1e-9);
         // a vector's segment
-        let mut path = vec![Item::new(2, Path::new(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], false))];
-        let seg = length_of(&path, Anchor::Edge(2, 5), [0.0, 0.0]).unwrap();
+        let mut path = vec![Item::new(Guid::from(2), Path::new(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], false))];
+        let seg = length_of(&path, Anchor::Edge(Guid::from(2), 5), [0.0, 0.0]).unwrap();
         assert!((seg.measure(&path).unwrap().d.abs() - 10.0).abs() < 1e-9);
         assert!(seg.check(&path).is_ok() && seg.apply(&mut path, 20.0));
-        assert!(length_of(&items, Anchor::Point(1, 0), [0.0, 0.0]).is_none());
+        assert!(length_of(&items, Anchor::Point(Guid::from(1), 0), [0.0, 0.0]).is_none());
     }
 
     #[test]
     fn several_distances_on_one_shape_hold_together() {
         // B is held from A horizontally and from the plate vertically, and from another shape straight
-        let mut items = vec![item(1, 5.0, 5.0, 10.0, 10.0), item(2, 60.0, 40.0, 10.0, 10.0), item(3, 120.0, 20.0, 10.0, 10.0), plate_item(300.0, 200.0)];
-        let h = Distance { expr: "25".into(), ..d(Anchor::Point(1, 1), Anchor::Point(2, 0), Axis::Horizontal) };
-        let v = Distance { expr: "30".into(), ..d(Anchor::Edge(PLATE, 0), Anchor::Point(2, 0), Axis::Aligned) };
-        let diag = Distance { expr: "50".into(), ..d(Anchor::Point(3, 4), Anchor::Point(2, 4), Axis::Aligned) };
+        let mut items = vec![item(Guid::from(1), 5.0, 5.0, 10.0, 10.0), item(Guid::from(2), 60.0, 40.0, 10.0, 10.0), item(Guid::from(3), 120.0, 20.0, 10.0, 10.0), plate_item(300.0, 200.0)];
+        let h = Distance { expr: "25".into(), ..d(Anchor::Point(Guid::from(1), 1), Anchor::Point(Guid::from(2), 0), Axis::Horizontal) };
+        let v = Distance { expr: "30".into(), ..d(Anchor::Edge(PLATE, 0), Anchor::Point(Guid::from(2), 0), Axis::Aligned) };
+        let diag = Distance { expr: "50".into(), ..d(Anchor::Point(Guid::from(3), 4), Anchor::Point(Guid::from(2), 4), Axis::Aligned) };
         let value = |e: &str| e.parse::<f64>().ok();
         solve_all(&[h.clone(), v.clone()], &mut items, &value);
         assert!(shortfall(&h, &items, 25.0).unwrap() < 1e-9 && shortfall(&v, &items, 30.0).unwrap() < 1e-9, "two axes at once");
@@ -1261,9 +1262,9 @@ mod tests {
     #[test]
     fn a_chain_moves_the_far_end_and_keeps_the_middle_still() {
         // A -> B -> C, each 20 apart horizontally; only C should move when B--C changes
-        let mut items = vec![item(1, 5.0, 5.0, 10.0, 10.0), item(2, 35.0, 5.0, 10.0, 10.0), item(3, 70.0, 5.0, 10.0, 10.0)];
-        let ab = Distance { expr: "20".into(), ..d(Anchor::Point(1, 1), Anchor::Point(2, 0), Axis::Horizontal) };
-        let bc = Distance { expr: "20".into(), ..d(Anchor::Point(2, 1), Anchor::Point(3, 0), Axis::Horizontal) };
+        let mut items = vec![item(Guid::from(1), 5.0, 5.0, 10.0, 10.0), item(Guid::from(2), 35.0, 5.0, 10.0, 10.0), item(Guid::from(3), 70.0, 5.0, 10.0, 10.0)];
+        let ab = Distance { expr: "20".into(), ..d(Anchor::Point(Guid::from(1), 1), Anchor::Point(Guid::from(2), 0), Axis::Horizontal) };
+        let bc = Distance { expr: "20".into(), ..d(Anchor::Point(Guid::from(2), 1), Anchor::Point(Guid::from(3), 0), Axis::Horizontal) };
         let value = |e: &str| e.parse::<f64>().ok();
         solve_all(&[ab.clone(), bc.clone()], &mut items, &value);
         let b_x = point_of(&items[1], 0).unwrap()[0];
@@ -1277,7 +1278,7 @@ mod tests {
 
     #[test]
     fn fixed_edges_are_the_sides_and_segments_with_a_set_length() {
-        let mut r = item(1, 5.0, 5.0, 10.0, 6.0);
+        let mut r = item(Guid::from(1), 5.0, 5.0, 10.0, 6.0);
         assert!(fixed_edges(&r, &[]).is_empty(), "nothing set, nothing fixed");
         // a width tied to a variable: bottom and top
         r.bound.push((crate::Dim::Width, "breite".into()));
@@ -1285,14 +1286,14 @@ mod tests {
         assert_eq!(e.len(), 2);
         assert!(e.iter().all(|(a, b)| (a[1] - b[1]).abs() < 1e-9), "horizontal sides");
         // plus a height set by a distance on the shape (left to upper-left, vertical)
-        let h = Distance { expr: "6".into(), ..d(Anchor::Point(1, 0), Anchor::Point(1, 3), Axis::Vertical) };
+        let h = Distance { expr: "6".into(), ..d(Anchor::Point(Guid::from(1), 0), Anchor::Point(Guid::from(1), 3), Axis::Vertical) };
         assert_eq!(fixed_edges(&r, &[h]).len(), 4);
         // a constraint between two shapes fixes no side
-        let cross = Distance { expr: "5".into(), ..d(Anchor::Point(9, 0), Anchor::Point(1, 3), Axis::Vertical) };
-        assert_eq!(fixed_edges(&item(1, 5.0, 5.0, 10.0, 6.0), &[cross]).len(), 0);
+        let cross = Distance { expr: "5".into(), ..d(Anchor::Point(Guid::from(9), 0), Anchor::Point(Guid::from(1), 3), Axis::Vertical) };
+        assert_eq!(fixed_edges(&item(Guid::from(1), 5.0, 5.0, 10.0, 6.0), &[cross]).len(), 0);
         // a vector's segment with a length constraint
-        let path = Item::new(2, Path::new(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], false));
-        let seg = length_of(&[path.clone()], Anchor::Edge(2, 5), [0.0, 0.0]).unwrap();
+        let path = Item::new(Guid::from(2), Path::new(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], false));
+        let seg = length_of(&[path.clone()], Anchor::Edge(Guid::from(2), 5), [0.0, 0.0]).unwrap();
         let fixed = fixed_edges(&path, &[seg]);
         assert_eq!(fixed, vec![([10.0, 0.0], [10.0, 10.0])]);
     }
@@ -1300,30 +1301,30 @@ mod tests {
     #[test]
     fn a_typed_size_is_a_distance_on_the_shape() {
         use crate::Dim;
-        let r = item(1, 5.0, 5.0, 10.0, 6.0);
+        let r = item(Guid::from(1), 5.0, 5.0, 10.0, 6.0);
         assert_eq!(length_pair(&r, Dim::Width), Some((0, 1, Axis::Horizontal)));
         assert_eq!(length_pair(&r, Dim::Height), Some((0, 3, Axis::Vertical)));
-        let w = Distance { expr: "40".into(), ..d(Anchor::Point(1, 0), Anchor::Point(1, 1), Axis::Horizontal) };
+        let w = Distance { expr: "40".into(), ..d(Anchor::Point(Guid::from(1), 0), Anchor::Point(Guid::from(1), 1), Axis::Horizontal) };
         assert_eq!(size_dim(&r, &w), Some(Dim::Width));
         // the same constraint from the other end, and one made with the dimension mode, count alike
-        let back = d(Anchor::Point(1, 2), Anchor::Point(1, 3), Axis::Horizontal);
+        let back = d(Anchor::Point(Guid::from(1), 2), Anchor::Point(Guid::from(1), 3), Axis::Horizontal);
         assert_eq!(size_dim(&r, &back), Some(Dim::Width));
-        assert_eq!(size_dim(&r, &d(Anchor::Point(1, 0), Anchor::Point(1, 4), Axis::Horizontal)), None, "the centre is not a side");
+        assert_eq!(size_dim(&r, &d(Anchor::Point(Guid::from(1), 0), Anchor::Point(Guid::from(1), 4), Axis::Horizontal)), None, "the centre is not a side");
         // turned a quarter, the shape's width runs up the sheet
-        let mut t = item(2, 5.0, 5.0, 10.0, 6.0);
+        let mut t = item(Guid::from(2), 5.0, 5.0, 10.0, 6.0);
         if let crate::Shape::Rect(rr) = &mut t.shape {
             rr.rotation = 90.0;
         }
         assert_eq!(length_pair(&t, Dim::Width), Some((0, 3, Axis::Vertical)));
         // other shapes keep the older binding
-        let path = Item::new(3, Path::new(vec![[0.0, 0.0], [10.0, 0.0]], false));
+        let path = Item::new(Guid::from(3), Path::new(vec![[0.0, 0.0], [10.0, 0.0]], false));
         assert_eq!(length_pair(&path, Dim::Width), None);
     }
 
     #[test]
     fn the_dimension_line_follows_the_shapes() {
-        let mut items = vec![item(1, 5.0, 5.0, 10.0, 10.0), item(2, 40.0, 5.0, 10.0, 10.0)];
-        let mut c = d(Anchor::Point(1, 1), Anchor::Point(2, 0), Axis::Horizontal);
+        let mut items = vec![item(Guid::from(1), 5.0, 5.0, 10.0, 10.0), item(Guid::from(2), 40.0, 5.0, 10.0, 10.0)];
+        let mut c = d(Anchor::Point(Guid::from(1), 1), Anchor::Point(Guid::from(2), 0), Axis::Horizontal);
         // put 12 above the line between the two ends, as a click there would
         let m = c.measure(&items).unwrap();
         assert!(c.place_world(&m) == [0.0, 0.0], "before it is kept relative, the place put at creation counts");
@@ -1342,10 +1343,10 @@ mod tests {
 
     #[test]
     fn a_line_picks_level_or_upright_by_its_angle() {
-        let items = vec![item(1, 5.0, 5.0, 10.0, 6.0)];
+        let items = vec![item(Guid::from(1), 5.0, 5.0, 10.0, 6.0)];
         // the box sides: bottom and top are level, left and right upright
         for (edge, want) in [(0, Orient::Horizontal), (1, Orient::Vertical), (2, Orient::Horizontal), (3, Orient::Vertical)] {
-            let al = Align::along(&items, Anchor::Edge(1, edge)).unwrap();
+            let al = Align::along(&items, Anchor::Edge(Guid::from(1), edge)).unwrap();
             assert_eq!(al.orient, want, "side {edge}");
             assert!(al.check(&items).is_ok() && al.error(&items).unwrap() < 1e-9, "a rectangle's sides always fit");
         }
@@ -1357,41 +1358,41 @@ mod tests {
 
     #[test]
     fn a_vector_segment_is_made_level_by_moving_its_second_node() {
-        let mut items = vec![Item::new(1, Path::new(vec![[0.0, 0.0], [10.0, 2.0], [10.0, 10.0]], false))];
+        let mut items = vec![Item::new(Guid::from(1), Path::new(vec![[0.0, 0.0], [10.0, 2.0], [10.0, 10.0]], false))];
         // the first segment (nodes 0 and 1) leans a little: level
-        let al = Align::along(&items, Anchor::Edge(1, 4)).unwrap();
+        let al = Align::along(&items, Anchor::Edge(Guid::from(1), 4)).unwrap();
         assert_eq!(al.orient, Orient::Horizontal);
         assert!((al.error(&items).unwrap() - 2.0).abs() < 1e-9);
         assert!(al.apply_nodes(&mut items));
         assert_eq!(items[0].nodes().unwrap(), vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], "the second node gave way, the first stayed");
         assert!(!al.apply_nodes(&mut items), "holds now");
         // the next segment (nodes 1 and 2) is upright already; kept so when the first node moves
-        let up = Align::along(&items, Anchor::Edge(1, 5)).unwrap();
+        let up = Align::along(&items, Anchor::Edge(Guid::from(1), 5)).unwrap();
         assert_eq!(up.orient, Orient::Vertical);
         assert!(up.error(&items).unwrap() < 1e-9);
         // two points of one shape that aren't nodes can't be forced
-        let rect = vec![item(2, 5.0, 5.0, 10.0, 6.0)];
-        let diag = Align { a: Anchor::Point(2, 0), b: Anchor::Point(2, 2), orient: Orient::Horizontal };
+        let rect = vec![item(Guid::from(2), 5.0, 5.0, 10.0, 6.0)];
+        let diag = Align { a: Anchor::Point(Guid::from(2), 0), b: Anchor::Point(Guid::from(2), 2), orient: Orient::Horizontal };
         assert!(diag.check(&rect).is_err());
     }
 
     #[test]
     fn level_between_two_shapes_moves_the_second_one_and_works_with_distances() {
-        let mut items = vec![item(1, 5.0, 5.0, 10.0, 10.0), item(2, 40.0, 17.0, 10.0, 10.0), plate_item(300.0, 200.0)];
+        let mut items = vec![item(Guid::from(1), 5.0, 5.0, 10.0, 10.0), item(Guid::from(2), 40.0, 17.0, 10.0, 10.0), plate_item(300.0, 200.0)];
         // B's lower-left corner level with A's lower-left corner (y of both equal)
-        let al = Align { a: Anchor::Point(1, 0), b: Anchor::Point(2, 0), orient: Orient::Horizontal };
+        let al = Align { a: Anchor::Point(Guid::from(1), 0), b: Anchor::Point(Guid::from(2), 0), orient: Orient::Horizontal };
         let value = |e: &str| e.parse::<f64>().ok();
         assert!(solve_all_with(&[], &[al.clone()], &mut items, &value));
         assert!(al.error(&items).unwrap() < 1e-9);
         assert_eq!(point_of(&items[0], 0), Some([0.0, 0.0]), "A is the reference");
         assert!((point_of(&items[1], 0).unwrap()[0] - 35.0).abs() < 1e-9, "only the sideways place was left alone");
         // together with a horizontal distance: both hold at once
-        let dist = Distance { expr: "20".into(), ..d(Anchor::Point(1, 1), Anchor::Point(2, 0), Axis::Horizontal) };
+        let dist = Distance { expr: "20".into(), ..d(Anchor::Point(Guid::from(1), 1), Anchor::Point(Guid::from(2), 0), Axis::Horizontal) };
         items[1] = items[1].translated(0.0, 9.0);
         solve_all_with(&[dist.clone()], &[al.clone()], &mut items, &value);
         assert!(al.error(&items).unwrap() < 1e-9 && shortfall(&dist, &items, 20.0).unwrap() < 1e-9);
         // the plate can't be the one that moves
-        let bad = Align { a: Anchor::Point(1, 0), b: Anchor::Point(PLATE, 0), orient: Orient::Horizontal };
+        let bad = Align { a: Anchor::Point(Guid::from(1), 0), b: Anchor::Point(PLATE, 0), orient: Orient::Horizontal };
         assert!(bad.check(&items).is_err());
     }
 
@@ -1399,10 +1400,10 @@ mod tests {
     fn point_on_line_between_two_shapes_moves_the_point_shape_onto_the_line() {
         // B's lower-left corner must lie on A's right side (a vertical line at A's right edge).
         // A: box [0..10]×[0..10] → right side is x = 10. B starts to the right of it and above.
-        let mut items = vec![item(1, 5.0, 5.0, 10.0, 10.0), item(2, 40.0, 20.0, 8.0, 8.0), plate_item(300.0, 200.0)];
+        let mut items = vec![item(Guid::from(1), 5.0, 5.0, 10.0, 10.0), item(Guid::from(2), 40.0, 20.0, 8.0, 8.0), plate_item(300.0, 200.0)];
         let value = |e: &str| e.parse::<f64>().ok();
         // A's right side is edge 1 (bottom 0, right 1, top 2, left 3); B's lower-left is point 0
-        let ol = OnLine { point: Anchor::Point(2, 0), line: Anchor::Edge(1, 1), moves_line: false };
+        let ol = OnLine { point: Anchor::Point(Guid::from(2), 0), line: Anchor::Edge(Guid::from(1), 1), moves_line: false };
         assert!(ol.error(&items).unwrap().abs() > 1.0, "B is off the line to start with");
         assert!(solve_all_full(&[], &[], &[ol.clone()], &mut items, &value));
         assert!(ol.error(&items).unwrap().abs() < 1e-9, "B's corner now lies on A's right side");
@@ -1412,21 +1413,21 @@ mod tests {
         // the line's shape (A) is the reference and does not move
         assert_eq!(point_of(&items[0], 0), Some([0.0, 0.0]), "A stayed put");
         // the plate can't be the mover; Coincident needs a point and a line, not two points
-        assert!(OnLine { point: Anchor::Point(PLATE, 0), line: Anchor::Edge(1, 1), moves_line: false }.check(&items).is_err());
-        assert!(OnLine::between(Anchor::Point(1, 0), Anchor::Point(2, 0)).is_none());
-        assert!(OnLine::between(Anchor::Edge(1, 1), Anchor::Point(2, 0)).is_some());
+        assert!(OnLine { point: Anchor::Point(PLATE, 0), line: Anchor::Edge(Guid::from(1), 1), moves_line: false }.check(&items).is_err());
+        assert!(OnLine::between(Anchor::Point(Guid::from(1), 0), Anchor::Point(Guid::from(2), 0)).is_none());
+        assert!(OnLine::between(Anchor::Edge(Guid::from(1), 1), Anchor::Point(Guid::from(2), 0)).is_some());
     }
 
     #[test]
     fn a_tangent_moves_the_circle_until_the_line_grazes_it() {
         use crate::Circle;
         // a fixed horizontal line y = 0 (A's bottom edge), and a circle above it, too high up
-        let line = item(1, 50.0, 0.0, 100.0, 0.0); // a zero-height box: its bottom edge is y = -0 ≈ 0, from (0,0) to (100,0)
-        let circle = Item::new(2, Circle::new([40.0, 25.0], 10.0));
+        let line = item(Guid::from(1), 50.0, 0.0, 100.0, 0.0); // a zero-height box: its bottom edge is y = -0 ≈ 0, from (0,0) to (100,0)
+        let circle = Item::new(Guid::from(2), Circle::new([40.0, 25.0], 10.0));
         let mut items = vec![line, circle, plate_item(300.0, 200.0)];
         let value = |e: &str| e.parse::<f64>().ok();
         // the box's bottom edge is edge 0; it runs along y = 0
-        let tg = Tangent { line: Anchor::Edge(1, 0), round: 2, moves_line: false };
+        let tg = Tangent { line: Anchor::Edge(Guid::from(1), 0), round: Guid::from(2), moves_line: false };
         assert!(tg.error(&items).unwrap().abs() > 1.0, "the circle floats above the line to start");
         assert!(solve_all_complete(&[], &[], &[], &[tg.clone()], &mut items, &value));
         assert!(tg.error(&items).unwrap().abs() < 1e-9, "the line now grazes the circle");
@@ -1437,14 +1438,14 @@ mod tests {
         // the line's shape is the reference and does not move
         assert!(items[0].bounds().unwrap().0[1].abs() < 1e-9, "the line stays on y = 0");
         // an arc works the same way; a plate or a line-to-line pair is refused
-        assert!(Tangent::between(&items, Anchor::Edge(1, 0), Anchor::Point(2, 4)).is_some());
-        assert!(Tangent::between(&items, Anchor::Edge(1, 0), Anchor::Edge(1, 2)).is_none());
+        assert!(Tangent::between(&items, Anchor::Edge(Guid::from(1), 0), Anchor::Point(Guid::from(2), 4)).is_some());
+        assert!(Tangent::between(&items, Anchor::Edge(Guid::from(1), 0), Anchor::Edge(Guid::from(1), 2)).is_none());
         // both orders work, and clicking the circle gives an EDGE of its bbox (not just its centre):
         // the round end is told apart by its shape, so circle-first and line-first both resolve
-        let as_round_edge = Tangent::between(&items, Anchor::Edge(2, 0), Anchor::Edge(1, 0));
-        assert!(matches!(as_round_edge, Some(t) if t.line == Anchor::Edge(1, 0) && t.round == 2), "circle-first (as a bbox edge) still finds the line");
-        let line_first = Tangent::between(&items, Anchor::Edge(1, 0), Anchor::Edge(2, 2));
-        assert!(matches!(line_first, Some(t) if t.line == Anchor::Edge(1, 0) && t.round == 2), "line-first works too");
+        let as_round_edge = Tangent::between(&items, Anchor::Edge(Guid::from(2), 0), Anchor::Edge(Guid::from(1), 0));
+        assert!(matches!(as_round_edge, Some(t) if t.line == Anchor::Edge(Guid::from(1), 0) && t.round == Guid::from(2)), "circle-first (as a bbox edge) still finds the line");
+        let line_first = Tangent::between(&items, Anchor::Edge(Guid::from(1), 0), Anchor::Edge(Guid::from(2), 2));
+        assert!(matches!(line_first, Some(t) if t.line == Anchor::Edge(Guid::from(1), 0) && t.round == Guid::from(2)), "line-first works too");
     }
 
     #[test]
@@ -1453,13 +1454,13 @@ mod tests {
         // two fixed horizontal lines (bottom edges of two flat boxes): y = 0 and y = 30. A circle of
         // radius 10 is asked to be tangent to both. The lines are 30 apart but 2r = 20, so no exact
         // fit exists — the circle must settle to a stable compromise (centred, y = 15), NOT fly away.
-        let bottom = item(1, 50.0, 0.0, 100.0, 0.0);
-        let top = item(2, 50.0, 30.0, 100.0, 0.0);
-        let circle = Item::new(3, Circle::new([40.0, 25.0], 10.0));
+        let bottom = item(Guid::from(1), 50.0, 0.0, 100.0, 0.0);
+        let top = item(Guid::from(2), 50.0, 30.0, 100.0, 0.0);
+        let circle = Item::new(Guid::from(3), Circle::new([40.0, 25.0], 10.0));
         let mut items = vec![bottom, top, circle, plate_item(300.0, 200.0)];
         let value = |e: &str| e.parse::<f64>().ok();
-        let t_bottom = Tangent { line: Anchor::Edge(1, 0), round: 3, moves_line: false };
-        let t_top = Tangent { line: Anchor::Edge(2, 0), round: 3, moves_line: false };
+        let t_bottom = Tangent { line: Anchor::Edge(Guid::from(1), 0), round: Guid::from(3), moves_line: false };
+        let t_top = Tangent { line: Anchor::Edge(Guid::from(2), 0), round: Guid::from(3), moves_line: false };
         // solving repeatedly (as the app does every frame) must converge, not diverge
         for _ in 0..50 {
             solve_all_complete(&[], &[], &[], &[t_bottom.clone(), t_top.clone()], &mut items, &value);
@@ -1472,7 +1473,7 @@ mod tests {
         assert_eq!(c.radius, 10.0, "the radius is unchanged");
         // a solvable pair (lines exactly 2r apart) is met exactly — the circle starts between the
         // lines so each tangent keeps the right side (bottom below it, top above it)
-        let mut ok = vec![item(1, 50.0, 0.0, 100.0, 0.0), item(2, 50.0, 20.0, 100.0, 0.0), Item::new(3, Circle::new([40.0, 9.0], 10.0)), plate_item(300.0, 200.0)];
+        let mut ok = vec![item(Guid::from(1), 50.0, 0.0, 100.0, 0.0), item(Guid::from(2), 50.0, 20.0, 100.0, 0.0), Item::new(Guid::from(3), Circle::new([40.0, 9.0], 10.0)), plate_item(300.0, 200.0)];
         for _ in 0..20 {
             solve_all_complete(&[], &[], &[], &[t_bottom.clone(), t_top.clone()], &mut ok, &value);
         }
@@ -1484,21 +1485,21 @@ mod tests {
         use crate::Circle;
         let value = |e: &str| e.parse::<f64>().ok();
         // a line and a circle, neither pinned: the round shape moves by default (cost ties keep it)
-        let line = item(1, 50.0, 0.0, 100.0, 0.0);
-        let circle = Item::new(2, Circle::new([40.0, 25.0], 10.0));
+        let line = item(Guid::from(1), 50.0, 0.0, 100.0, 0.0);
+        let circle = Item::new(Guid::from(2), Circle::new([40.0, 25.0], 10.0));
         let items = vec![line, circle, plate_item(300.0, 200.0)];
-        let tg = Tangent { line: Anchor::Edge(1, 0), round: 2, moves_line: false };
+        let tg = Tangent { line: Anchor::Edge(Guid::from(1), 0), round: Guid::from(2), moves_line: false };
         let chosen = tg.choose_mover(&items, &[], &[], &[], &[], &value).expect("a free pair is feasible");
         assert!(!chosen.moves_line, "with nothing pinned the circle moves");
         // now pin the circle's centre onto the plate's bottom-left corner (point 0): the circle can
         // no longer move freely to the line, so the line must be the one that moves
-        let pin = OnLine { point: Anchor::Point(2, 4), line: Anchor::Edge(PLATE, 0), moves_line: false };
+        let pin = OnLine { point: Anchor::Point(Guid::from(2), 4), line: Anchor::Edge(PLATE, 0), moves_line: false };
         // (pin the centre to the plate's bottom edge — the circle is stuck on y = 0)
         let chosen = tg.choose_mover(&items, &[], &[], &[pin.clone()], &[], &value);
         assert!(chosen.is_some(), "the line can still move to the circle");
         // deep in a corner: pin the circle to the bottom edge AND the line is the fixed plate edge
         // itself (PLATE never moves) → neither end can move → refuse
-        let on_plate = Tangent { line: Anchor::Edge(PLATE, 0), round: 2, moves_line: false };
+        let on_plate = Tangent { line: Anchor::Edge(PLATE, 0), round: Guid::from(2), moves_line: false };
         assert!(on_plate.choose_mover(&items, &[], &[], &[pin], &[], &value).is_none(), "both ends pinned → no tangent");
     }
 
@@ -1510,20 +1511,20 @@ mod tests {
         // adds each (choose_mover picks the mover, then apply_constraints re-solves every frame).
         // The circle must stay finite and near the lines, never fly off, whichever movers are chosen.
         let value = |e: &str| e.parse::<f64>().ok();
-        let line_a = Item::new(1, crate::Path::new(vec![[20.0, 40.0], [120.0, 40.0]], false));
-        let line_b = Item::new(2, crate::Path::new(vec![[20.0, 90.0], [120.0, 90.0]], false));
-        let circle = Item::new(3, Circle::new([70.0, 65.0], 12.0));
+        let line_a = Item::new(Guid::from(1), crate::Path::new(vec![[20.0, 40.0], [120.0, 40.0]], false));
+        let line_b = Item::new(Guid::from(2), crate::Path::new(vec![[20.0, 90.0], [120.0, 90.0]], false));
+        let circle = Item::new(Guid::from(3), Circle::new([70.0, 65.0], 12.0));
         let mut items = vec![line_a, line_b, circle, plate_item(300.0, 200.0)];
 
         // first tangent: line A (edge 4 = its only segment) ↔ circle; choose mover, add, settle
-        let t_a = Tangent { line: Anchor::Edge(1, 4), round: 3, moves_line: false };
+        let t_a = Tangent { line: Anchor::Edge(Guid::from(1), 4), round: Guid::from(3), moves_line: false };
         let mut tangents = vec![t_a.choose_mover(&items, &[], &[], &[], &[], &value).expect("first tangent is feasible")];
         for _ in 0..50 {
             solve_all_complete(&[], &[], &[], &tangents, &mut items, &value);
         }
 
         // second tangent: line B ↔ the same circle; choose mover against the first already in place
-        let t_b = Tangent { line: Anchor::Edge(2, 4), round: 3, moves_line: false };
+        let t_b = Tangent { line: Anchor::Edge(Guid::from(2), 4), round: Guid::from(3), moves_line: false };
         tangents.push(t_b.choose_mover(&items, &[], &[], &[], &tangents, &value).expect("second tangent is feasible"));
         for _ in 0..50 {
             solve_all_complete(&[], &[], &[], &tangents, &mut items, &value);
@@ -1545,16 +1546,16 @@ mod tests {
         // down onto line A; the second tangent to line B then contradicts. One solve per frame (as the
         // app does — apply_constraints solves exactly once), repeated, must converge, not walk away.
         let value = |e: &str| e.parse::<f64>().ok();
-        let line_a = Item::new(1, crate::Path::new(vec![[20.0, 40.0], [120.0, 40.0]], false));
-        let line_b = Item::new(2, crate::Path::new(vec![[20.0, 90.0], [120.0, 90.0]], false));
-        let circle = Item::new(3, Circle::new([70.0, 160.0], 12.0));
+        let line_a = Item::new(Guid::from(1), crate::Path::new(vec![[20.0, 40.0], [120.0, 40.0]], false));
+        let line_b = Item::new(Guid::from(2), crate::Path::new(vec![[20.0, 90.0], [120.0, 90.0]], false));
+        let circle = Item::new(Guid::from(3), Circle::new([70.0, 160.0], 12.0));
         let mut items = vec![line_a, line_b, circle, plate_item(300.0, 200.0)];
-        let t_a = Tangent { line: Anchor::Edge(1, 4), round: 3, moves_line: false };
+        let t_a = Tangent { line: Anchor::Edge(Guid::from(1), 4), round: Guid::from(3), moves_line: false };
         let mut tangents = vec![t_a.choose_mover(&items, &[], &[], &[], &[], &value).expect("first tangent feasible")];
         for _ in 0..50 {
             solve_all_complete(&[], &[], &[], &tangents, &mut items, &value);
         }
-        let t_b = Tangent { line: Anchor::Edge(2, 4), round: 3, moves_line: false };
+        let t_b = Tangent { line: Anchor::Edge(Guid::from(2), 4), round: Guid::from(3), moves_line: false };
         match t_b.choose_mover(&items, &[], &[], &[], &tangents, &value) {
             Some(chosen) => tangents.push(chosen),
             None => return, // the app refuses it — nothing moves, nothing vanishes
@@ -1582,12 +1583,12 @@ mod tests {
         // constraint (on the sheet, at least one tangent still holding).
         let value = |e: &str| e.parse::<f64>().ok();
         // two near-parallel lines 2r apart so BOTH tangents hold to start: r=15, gap=30
-        let line_a = Item::new(1, crate::Path::new(vec![[40.0, 60.0], [200.0, 60.0]], false));
-        let line_b = Item::new(2, crate::Path::new(vec![[40.0, 90.0], [200.0, 90.0]], false));
-        let circle = Item::new(3, Circle::new([120.0, 75.0], 15.0));
+        let line_a = Item::new(Guid::from(1), crate::Path::new(vec![[40.0, 60.0], [200.0, 60.0]], false));
+        let line_b = Item::new(Guid::from(2), crate::Path::new(vec![[40.0, 90.0], [200.0, 90.0]], false));
+        let circle = Item::new(Guid::from(3), Circle::new([120.0, 75.0], 15.0));
         let mut items = vec![line_a, line_b, circle, plate_item(300.0, 200.0)];
-        let t_a = Tangent { line: Anchor::Edge(1, 4), round: 3, moves_line: false };
-        let t_b = Tangent { line: Anchor::Edge(2, 4), round: 3, moves_line: false };
+        let t_a = Tangent { line: Anchor::Edge(Guid::from(1), 4), round: Guid::from(3), moves_line: false };
+        let t_b = Tangent { line: Anchor::Edge(Guid::from(2), 4), round: Guid::from(3), moves_line: false };
         let tgs = [t_a.clone(), t_b.clone()];
         for _ in 0..60 {
             solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
@@ -1596,7 +1597,7 @@ mod tests {
         let _valid = { let crate::Shape::Circle(c) = &items[2].shape else { panic!() }; c.center };
 
         // now DRAG line B way up off the top of the plate (an impossible place for the circle)
-        items[1] = Item::new(2, crate::Path::new(vec![[40.0, 600.0], [200.0, 600.0]], false));
+        items[1] = Item::new(Guid::from(2), crate::Path::new(vec![[40.0, 600.0], [200.0, 600.0]], false));
         for _ in 0..300 {
             solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
         }
@@ -1619,11 +1620,11 @@ mod tests {
         let value = |e: &str| e.parse::<f64>().ok();
         // satisfiable case: 80 mm gap on a 300-wide plate — met exactly, no clamp
         let mut ok = vec![
-            Item::new(1, Circle::new([40.0, 100.0], 10.0)),
-            Item::new(2, Circle::new([60.0, 100.0], 10.0)),
+            Item::new(Guid::from(1), Circle::new([40.0, 100.0], 10.0)),
+            Item::new(Guid::from(2), Circle::new([60.0, 100.0], 10.0)),
             plate_item(300.0, 200.0),
         ];
-        let d = Distance { from: Anchor::Point(1, 4), to: Anchor::Point(2, 4), axis: Axis::Horizontal, expr: "80".into(), place: [0.0, 0.0], offset: None };
+        let d = Distance { from: Anchor::Point(Guid::from(1), 4), to: Anchor::Point(Guid::from(2), 4), axis: Axis::Horizontal, expr: "80".into(), place: [0.0, 0.0], offset: None };
         for _ in 0..50 {
             solve_all(&[d.clone()], &mut ok, &value);
         }
@@ -1631,11 +1632,11 @@ mod tests {
 
         // impossible case: a 10000 mm gap — the second circle can't go that far; it stops at the edge
         let mut far = vec![
-            Item::new(1, Circle::new([40.0, 100.0], 10.0)),
-            Item::new(2, Circle::new([60.0, 100.0], 10.0)),
+            Item::new(Guid::from(1), Circle::new([40.0, 100.0], 10.0)),
+            Item::new(Guid::from(2), Circle::new([60.0, 100.0], 10.0)),
             plate_item(300.0, 200.0),
         ];
-        let big = Distance { from: Anchor::Point(1, 4), to: Anchor::Point(2, 4), axis: Axis::Horizontal, expr: "10000".into(), place: [0.0, 0.0], offset: None };
+        let big = Distance { from: Anchor::Point(Guid::from(1), 4), to: Anchor::Point(Guid::from(2), 4), axis: Axis::Horizontal, expr: "10000".into(), place: [0.0, 0.0], offset: None };
         for _ in 0..200 {
             solve_all(&[big.clone()], &mut far, &value);
         }
@@ -1655,10 +1656,10 @@ mod tests {
         let value = |e: &str| e.parse::<f64>().ok();
         let plate = plate_item(300.0, 200.0);
         // the line sits well below the plate (y = -400); circle radius 10 near the bottom
-        let line = Item::new(1, crate::Path::new(vec![[20.0, -400.0], [120.0, -400.0]], false));
-        let circle = Item::new(2, Circle::new([70.0, 30.0], 10.0));
+        let line = Item::new(Guid::from(1), crate::Path::new(vec![[20.0, -400.0], [120.0, -400.0]], false));
+        let circle = Item::new(Guid::from(2), Circle::new([70.0, 30.0], 10.0));
         let mut items = vec![line, circle, plate];
-        let tg = Tangent { line: Anchor::Edge(1, 4), round: 2, moves_line: false };
+        let tg = Tangent { line: Anchor::Edge(Guid::from(1), 4), round: Guid::from(2), moves_line: false };
         // many frames, one solve each (as the app runs)
         let mut last_y = f64::INFINITY;
         for _ in 0..200 {
@@ -1687,16 +1688,16 @@ mod tests {
         // tangent must still hold afterwards — the circle is not quietly pulled off line A. Two lines
         // 50 apart, 2r = 24, so the second can only hold by moving a line; the choice must respect A.
         let value = |e: &str| e.parse::<f64>().ok();
-        let line_a = Item::new(1, crate::Path::new(vec![[20.0, 40.0], [120.0, 40.0]], false));
-        let line_b = Item::new(2, crate::Path::new(vec![[20.0, 90.0], [120.0, 90.0]], false));
-        let circle = Item::new(3, Circle::new([70.0, 52.0], 12.0));
+        let line_a = Item::new(Guid::from(1), crate::Path::new(vec![[20.0, 40.0], [120.0, 40.0]], false));
+        let line_b = Item::new(Guid::from(2), crate::Path::new(vec![[20.0, 90.0], [120.0, 90.0]], false));
+        let circle = Item::new(Guid::from(3), Circle::new([70.0, 52.0], 12.0));
         let mut items = vec![line_a, line_b, circle, plate_item(300.0, 200.0)];
-        let t_a = Tangent { line: Anchor::Edge(1, 4), round: 3, moves_line: false };
+        let t_a = Tangent { line: Anchor::Edge(Guid::from(1), 4), round: Guid::from(3), moves_line: false };
         let mut tgs = vec![t_a.choose_mover(&items, &[], &[], &[], &[], &value).unwrap()];
         for _ in 0..60 {
             solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
         }
-        let t_b = Tangent { line: Anchor::Edge(2, 4), round: 3, moves_line: false };
+        let t_b = Tangent { line: Anchor::Edge(Guid::from(2), 4), round: Guid::from(3), moves_line: false };
         let c2 = t_b.choose_mover(&items, &[], &[], &[], &tgs, &value).expect("feasible by moving a line");
         assert!(c2.moves_line, "the second tangent must move the LINE, not drag the circle off line A");
         tgs.push(c2);
@@ -1716,16 +1717,16 @@ mod tests {
         // cannot hold with the circle alone; a good CAD app moves a line to make it fit.
         let value = |e: &str| e.parse::<f64>().ok();
         let run = |circle_y: f64| -> ([f64; 2], f64, f64) {
-            let line_a = Item::new(1, crate::Path::new(vec![[20.0, 40.0], [120.0, 40.0]], false));
-            let line_b = Item::new(2, crate::Path::new(vec![[20.0, 90.0], [120.0, 90.0]], false));
-            let circle = Item::new(3, Circle::new([70.0, circle_y], 12.0));
+            let line_a = Item::new(Guid::from(1), crate::Path::new(vec![[20.0, 40.0], [120.0, 40.0]], false));
+            let line_b = Item::new(Guid::from(2), crate::Path::new(vec![[20.0, 90.0], [120.0, 90.0]], false));
+            let circle = Item::new(Guid::from(3), Circle::new([70.0, circle_y], 12.0));
             let mut items = vec![line_a, line_b, circle, plate_item(300.0, 200.0)];
-            let t_a = Tangent { line: Anchor::Edge(1, 4), round: 3, moves_line: false };
+            let t_a = Tangent { line: Anchor::Edge(Guid::from(1), 4), round: Guid::from(3), moves_line: false };
             let mut tgs = vec![t_a.choose_mover(&items, &[], &[], &[], &[], &value).expect("first feasible")];
             for _ in 0..60 {
                 solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
             }
-            let t_b = Tangent { line: Anchor::Edge(2, 4), round: 3, moves_line: false };
+            let t_b = Tangent { line: Anchor::Edge(Guid::from(2), 4), round: Guid::from(3), moves_line: false };
             if let Some(c2) = t_b.choose_mover(&items, &[], &[], &[], &tgs, &value) {
                 tgs.push(c2);
                 for _ in 0..60 {
@@ -1757,16 +1758,16 @@ mod tests {
         // starts and both line↔line angles. This is the case a real slot design hits.
         let value = |e: &str| e.parse::<f64>().ok();
         let run = |a1: [Pt; 2], b1: [Pt; 2], cx: f64, cy: f64| -> ([f64; 2], bool) {
-            let line_a = Item::new(1, crate::Path::new(vec![a1[0], a1[1]], false));
-            let line_b = Item::new(2, crate::Path::new(vec![b1[0], b1[1]], false));
-            let circle = Item::new(3, Circle::new([cx, cy], 10.0));
+            let line_a = Item::new(Guid::from(1), crate::Path::new(vec![a1[0], a1[1]], false));
+            let line_b = Item::new(Guid::from(2), crate::Path::new(vec![b1[0], b1[1]], false));
+            let circle = Item::new(Guid::from(3), Circle::new([cx, cy], 10.0));
             let mut items = vec![line_a, line_b, circle, plate_item(300.0, 200.0)];
-            let t_a = Tangent { line: Anchor::Edge(1, 4), round: 3, moves_line: false };
+            let t_a = Tangent { line: Anchor::Edge(Guid::from(1), 4), round: Guid::from(3), moves_line: false };
             let mut tgs = vec![t_a.choose_mover(&items, &[], &[], &[], &[], &value).expect("first feasible")];
             for _ in 0..60 {
                 solve_all_complete(&[], &[], &[], &tgs, &mut items, &value);
             }
-            let t_b = Tangent { line: Anchor::Edge(2, 4), round: 3, moves_line: false };
+            let t_b = Tangent { line: Anchor::Edge(Guid::from(2), 4), round: Guid::from(3), moves_line: false };
             let added = if let Some(c2) = t_b.choose_mover(&items, &[], &[], &[], &tgs, &value) {
                 tgs.push(c2);
                 for _ in 0..60 {
@@ -1793,12 +1794,12 @@ mod tests {
     fn a_polygon_node_stays_on_a_line_when_the_polygon_is_reshaped() {
         // an open path P whose first node must lie on A's right side (x = 10); A is fixed.
         // Reshaping P (moving its other nodes) must not take the first node off the line.
-        let a = item(1, 5.0, 5.0, 10.0, 10.0); // box 0..10 × 0..10, right side x = 10
-        let p = Item::new(2, crate::Path::new(vec![[25.0, 20.0], [40.0, 30.0], [50.0, 5.0]], false));
+        let a = item(Guid::from(1), 5.0, 5.0, 10.0, 10.0); // box 0..10 × 0..10, right side x = 10
+        let p = Item::new(Guid::from(2), crate::Path::new(vec![[25.0, 20.0], [40.0, 30.0], [50.0, 5.0]], false));
         let mut items = vec![a, p, plate_item(300.0, 200.0)];
         let value = |e: &str| e.parse::<f64>().ok();
         // P's first node is point index 5; A's right side is edge 1
-        let ol = OnLine { point: Anchor::Point(2, 5), line: Anchor::Edge(1, 1), moves_line: false };
+        let ol = OnLine { point: Anchor::Point(Guid::from(2), 5), line: Anchor::Edge(Guid::from(1), 1), moves_line: false };
         assert!(ol.point_is_node(&items), "the path's first node is a node point");
         assert!(solve_all_full(&[], &[], &[ol.clone()], &mut items, &value));
         assert!((items[1].nodes().unwrap()[0][0] - 10.0).abs() < 1e-9, "node 0 snapped to x = 10");
@@ -1815,11 +1816,11 @@ mod tests {
     #[test]
     fn two_segment_lengths_on_one_polyline_settle_and_stay_put() {
         // the user's Z: top (0,40)→(60,42), diagonal down to (5,1), bottom to (70,0)
-        let z = Item::new(1, crate::Path::new(vec![[0.0, 40.0], [60.0, 42.0], [5.0, 1.0], [70.0, 0.0]], false));
+        let z = Item::new(Guid::from(1), crate::Path::new(vec![[0.0, 40.0], [60.0, 42.0], [5.0, 1.0], [70.0, 0.0]], false));
         let mut items = vec![z, plate_item(300.0, 200.0)];
         let value = |e: &str| e.parse::<f64>().ok();
-        let top = Distance { expr: "60".into(), ..length_of(&items, Anchor::Edge(1, 4), [0.0, 0.0]).unwrap() };
-        let diagonal = Distance { expr: "80".into(), ..length_of(&items, Anchor::Edge(1, 5), [0.0, 0.0]).unwrap() };
+        let top = Distance { expr: "60".into(), ..length_of(&items, Anchor::Edge(Guid::from(1), 4), [0.0, 0.0]).unwrap() };
+        let diagonal = Distance { expr: "80".into(), ..length_of(&items, Anchor::Edge(Guid::from(1), 5), [0.0, 0.0]).unwrap() };
         let list = [top.clone(), diagonal.clone()];
         assert!(solve_all(&list, &mut items, &value));
         assert!(shortfall(&top, &items, 60.0).unwrap() < 1e-9, "the top is 60");
@@ -1839,11 +1840,11 @@ mod tests {
     #[test]
     fn contradicting_lengths_leave_the_shape_alone_instead_of_drifting() {
         // one segment asked to be both 30 and 40 long: no answer exists
-        let p = Item::new(1, crate::Path::new(vec![[0.0, 0.0], [35.0, 0.0], [35.0, 20.0]], false));
+        let p = Item::new(Guid::from(1), crate::Path::new(vec![[0.0, 0.0], [35.0, 0.0], [35.0, 20.0]], false));
         let mut items = vec![p, plate_item(300.0, 200.0)];
         let value = |e: &str| e.parse::<f64>().ok();
-        let a = Distance { expr: "30".into(), ..length_of(&items, Anchor::Edge(1, 4), [0.0, 0.0]).unwrap() };
-        let b = Distance { expr: "40".into(), ..length_of(&items, Anchor::Edge(1, 4), [0.0, 0.0]).unwrap() };
+        let a = Distance { expr: "30".into(), ..length_of(&items, Anchor::Edge(Guid::from(1), 4), [0.0, 0.0]).unwrap() };
+        let b = Distance { expr: "40".into(), ..length_of(&items, Anchor::Edge(Guid::from(1), 4), [0.0, 0.0]).unwrap() };
         let before = items.clone();
         for _ in 0..100 {
             assert!(!solve_all(&[a.clone(), b.clone()], &mut items, &value), "the bounded solve gives up and changes nothing");

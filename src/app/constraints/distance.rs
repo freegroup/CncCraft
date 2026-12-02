@@ -10,6 +10,7 @@
 //! whenever "Maße anzeigen" is on or the mode is active; click a value to change it, right-click
 //! it to delete the constraint.
 
+use shape_edit::Guid;
 use super::fields::{fmt, value_label};
 use super::input::ConstraintInput;
 use super::{App, DrawTool};
@@ -61,7 +62,7 @@ const MOVE_PX: f32 = 8.0;
 #[derive(Clone, Copy)]
 pub(super) enum LabelTarget {
     Distance(usize),
-    ShapeDim(u64, shape_edit::Dim),
+    ShapeDim(Guid, shape_edit::Dim),
     /// The symbol of a level/upright constraint.
     Align(usize),
     /// The symbol of a point-on-line (Coincident) constraint.
@@ -73,7 +74,7 @@ pub(super) enum LabelTarget {
     /// The value of an offset relation, by index into `offsets`.
     Offset(usize),
     /// A fillet radius label: shape id, path index, node index.
-    Corner(u64, usize, usize),
+    Corner(Guid, usize, usize),
 }
 
 /// A press on a drawn dimension value that is going on.
@@ -169,7 +170,7 @@ impl App {
     /// jump to whatever segment now sits at that index. Called inside the segment-delete undo step,
     /// so an undo brings both the segment and its constraints back. (Point constraints on a node
     /// are left to the usual prune, which drops them only if the node itself is gone.)
-    pub(super) fn drop_line_constraints_on(&mut self, shape: u64) {
+    pub(super) fn drop_line_constraints_on(&mut self, shape: Guid) {
         use shape_edit::Anchor::Edge;
         let n0 = self.doc.cons.aligns.len() + self.doc.cons.on_lines.len() + self.doc.cons.tangents.len() + self.doc.cons.distances.len();
         // a line constraint anchored on an edge of this shape
@@ -451,7 +452,7 @@ impl App {
         // a decoration drawn out of the shape's own centre (a radius line, `outward == [0,0]`) ends
         // on the move handle, so grabbing along it would fight dragging the shape — those grab only
         // on their number. A diameter/width line sits beside the shape and stays line-grabbable.
-        let centre_line = |id: u64, dim: shape_edit::Dim| {
+        let centre_line = |id: Guid, dim: shape_edit::Dim| {
             shapes
                 .iter()
                 .find(|s| s.id == id)
@@ -573,7 +574,7 @@ impl App {
 
     /// A size typed in is the constraint "these two corners are this far apart": set it, or change
     /// the value of the one already there (the dimension line stays where it was put).
-    pub(super) fn upsert_length_constraint(&mut self, id: u64, pair: (usize, usize, Axis), expr: String) {
+    pub(super) fn upsert_length_constraint(&mut self, id: Guid, pair: (usize, usize, Axis), expr: String) {
         let same = |c: &Distance| {
             c.from.shape() == id && c.to.shape() == id && c.axis == pair.2 && matches!((c.from, c.to), (Anchor::Point(_, a), Anchor::Point(_, b)) if (a == pair.0 && b == pair.1) || (a == pair.1 && b == pair.0))
         };

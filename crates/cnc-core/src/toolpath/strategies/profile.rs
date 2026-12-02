@@ -63,6 +63,7 @@ impl ToolpathKind for ProfileTool {
 
 #[cfg(test)]
 mod tests {
+    use shape_edit::Guid;
     use crate::toolpath::{default_toolpath, Job, Side, Strategy};
     use crate::tools::ToolLibrary;
     use shape_edit::{Item, Rect};
@@ -71,10 +72,10 @@ mod tests {
     fn tabs_that_do_not_fit_are_warned_about() {
         let job = Job::default();
         let warning = |size: f64| {
-            let mut tp = default_toolpath("profile", &ToolLibrary::load(), &job, vec![1]);
+            let mut tp = default_toolpath("profile", &ToolLibrary::load(), &job, vec![Guid::from(1)]);
             tp.strategy = Strategy::Profile { side: Side::Outside, climb: true, tabs: true, tab_count: 4 };
             tp.tool.diameter = 6.0;
-            tp.compute(&job, &[Item::new(1, Rect::new([100.0, 100.0], size, size))]);
+            tp.compute(&job, &[Item::new(Guid::from(1), Rect::new([100.0, 100.0], size, size))]);
             tp.warning
         };
         assert!(warning(10.0).is_some(), "four tabs do not fit round 10 x 10");

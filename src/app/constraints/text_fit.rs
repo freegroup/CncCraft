@@ -10,6 +10,7 @@
 //! either shape) brings plain text and outline back as if nothing had happened. Undo/redo, the
 //! project file and the clipboard carry the relations with the other constraints.
 
+use shape_edit::Guid;
 use super::App;
 use crate::theme::{muted, CONSTRAINT, SELECT};
 use egui::{Stroke, Vec2};
@@ -28,13 +29,13 @@ impl App {
     }
 
     /// The relation the text `text` is poured in by, if any.
-    fn text_fit_of(&self, text: u64) -> Option<&TextFit> {
+    fn text_fit_of(&self, text: Guid) -> Option<&TextFit> {
         self.doc.cons.text_fits.iter().find(|f| f.text == text)
     }
 
     /// Start picking the outline for the text `text`: the next click in the drawing chooses it.
     /// Like every picking mode it ends the others (they are exclusive).
-    pub(super) fn start_text_fit_pick(&mut self, text: u64) {
+    pub(super) fn start_text_fit_pick(&mut self, text: Guid) {
         self.dims = None;
         self.dim_mode = None;
         self.align_mode = None;
@@ -65,7 +66,7 @@ impl App {
     /// an ordinary shape and an offset ghost are allowed — a ghost is a real closed outline, so a
     /// text may be poured into it too; whichever is under the pointer wins, its stroke first (so a
     /// click on the source takes the source, a click on the ghost takes the ghost).
-    fn text_fit_candidate(&self, m: Pt, text: u64) -> Option<usize> {
+    fn text_fit_candidate(&self, m: Pt, text: Guid) -> Option<usize> {
         let tol = PICK_PX / self.zoom as f64;
         let pickable = |s: &shape_edit::Item| s.id != text && !s.hidden && !s.frozen;
         // prefer the shape whose stroke is under the pointer (topmost first); only if none is on a
@@ -99,7 +100,7 @@ impl App {
     }
 
     /// Take the text `text` out of its outline again: plain text and outline, as before.
-    pub(super) fn release_text_fit(&mut self, text: u64) {
+    pub(super) fn release_text_fit(&mut self, text: Guid) {
         if self.text_fit_of(text).is_none() {
             return;
         }
@@ -170,7 +171,7 @@ impl App {
 
     /// The "Envelope" section of a text's properties: pour it into a shape, or take it out again.
     /// A compact block — a title, one line of state, one button row — not a tall framed box.
-    pub(super) fn text_fit_section(&mut self, ui: &mut egui::Ui, text: u64) {
+    pub(super) fn text_fit_section(&mut self, ui: &mut egui::Ui, text: Guid) {
         ui.add_space(10.0);
         ui.separator();
         ui.add_space(4.0);

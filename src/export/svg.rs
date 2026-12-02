@@ -2,6 +2,7 @@
 //! `<g>` elements that Inkscape shows as layers, groups become nested `<g>` elements inside them,
 //! circles stay circles.
 
+use shape_edit::Guid;
 use super::{Drawing, Outline, Piece, Unit};
 use std::collections::HashSet;
 use std::fmt::Write;
@@ -84,7 +85,7 @@ struct Writer<'a> {
     k: f64,
     used: HashSet<String>,
     /// Groups numbered in the order they appear in the file.
-    group_numbers: Vec<u64>,
+    group_numbers: Vec<Guid>,
 }
 
 impl Writer<'_> {
@@ -136,7 +137,7 @@ impl Writer<'_> {
     /// The pieces in their order; those sharing a group at `depth` (counted from the outermost)
     /// go together into one `<g>`, where the first of them stands.
     fn pieces(&mut self, pieces: &[&Piece], depth: usize, indent: usize) {
-        let mut done: HashSet<u64> = HashSet::new();
+        let mut done: HashSet<Guid> = HashSet::new();
         for piece in pieces {
             let group = if self.o.groups { piece.groups.get(depth).copied() } else { None };
             let Some(group) = group else {
@@ -216,17 +217,17 @@ mod tests {
     use super::*;
     use shape_edit::{Circle, Rect, Shape};
 
-    fn piece(shape: Shape, layer: &str, groups: Vec<u64>) -> Piece {
+    fn piece(shape: Shape, layer: &str, groups: Vec<Guid>) -> Piece {
         Piece::new(shape, layer, groups)
     }
 
     fn drawing() -> Drawing {
         Drawing {
             pieces: vec![
-                piece(Shape::Rect(Rect::new([50.0, 40.0], 60.0, 30.0)), "Ebene 1", vec![900, 7]),
+                piece(Shape::Rect(Rect::new([50.0, 40.0], 60.0, 30.0)), "Ebene 1", vec![Guid::from(900), Guid::from(7)]),
                 piece(Shape::Circle(Circle::new([120.0, 80.0], 10.0)), "Ebene 1", vec![]),
-                piece(Shape::Circle(Circle::new([20.0, 20.0], 5.0)), "Ebene 1", vec![900, 7]),
-                piece(Shape::Circle(Circle::new([30.0, 20.0], 5.0)), "Ebene 1", vec![900]),
+                piece(Shape::Circle(Circle::new([20.0, 20.0], 5.0)), "Ebene 1", vec![Guid::from(900), Guid::from(7)]),
+                piece(Shape::Circle(Circle::new([30.0, 20.0], 5.0)), "Ebene 1", vec![Guid::from(900)]),
                 piece(Shape::Circle(Circle::new([10.0, 90.0], 2.0)), "Löcher & Co", vec![]),
             ],
             layers: vec!["Ebene 1".into(), "Löcher & Co".into()],

@@ -1,6 +1,7 @@
 //! The toolpath panel on the right: the list of toolpaths with their operations on top, the
 //! simulation and export below, and the editor window of one toolpath.
 
+use shape_edit::Guid;
 use crate::app::{fmt_time, icon_button_tip, App, Editor, Icon, Tip};
 use crate::sim;
 use crate::theme::{ACCENT, hairline, ink, muted};
@@ -298,7 +299,7 @@ impl App {
             return;
         }
         let (mut remove, mut edit) = (None, None);
-        let mut select_shapes: Option<(Vec<u64>, Vec<cnc_core::toolpath::Part>)> = None;
+        let mut select_shapes: Option<(Vec<Guid>, Vec<cnc_core::toolpath::Part>)> = None;
         let mut pick_row: Option<usize> = None;
         let mut rows: Vec<Rect> = Vec::new();
         let mut grips: Vec<Rect> = Vec::new();
