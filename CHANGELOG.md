@@ -1,3 +1,12 @@
+# [2.4.0](https://github.com/freegroup/CncCraft/compare/v2.3.0...v2.4.0) (2026-12-02)
+
+
+### Features
+
+* a full-window plugin playground with a console, and the gallery on the start pages ([d4f1632](https://github.com/freegroup/CncCraft/commit/d4f16323bfb7772c11bec3c81111e7d68c499cb0))
+* a Plugins entry in the website's top menu ([5aab975](https://github.com/freegroup/CncCraft/commit/5aab975320e2c32c3929f913bc09b3900699e1ed))
+* a slim plugin banner on the help home instead of the live previews ([0aa93b1](https://github.com/freegroup/CncCraft/commit/0aa93b1e7ebaa4c726ba0eb10ecaae2bb62a8562))
+
 # [2.3.0](https://github.com/freegroup/CncCraft/compare/v2.2.0...v2.3.0) (2026-12-02)
 
 
