@@ -228,6 +228,10 @@ impl App {
         if let Some(text) = note(format.name, &imp) {
             self.status = text;
         }
+        if let Some(ctx) = &self.egui_ctx {
+            let name = path.file_name().map_or_else(|| path.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned());
+            crate::widgets::toast::post(ctx, t!("„%{name}“ neu geladen", name = name));
+        }
     }
 
 }
