@@ -1,3 +1,30 @@
+# [2.2.0](https://github.com/freegroup/CncCraft/compare/v2.1.0...v2.2.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* keep a poured text from being mirrored, and turn it into curves as it is poured ([51febe7](https://github.com/freegroup/CncCraft/commit/51febe75787abb6be4d8613b9362eb801d1a6061))
+* keep a resized text a text ([25b976f](https://github.com/freegroup/CncCraft/commit/25b976f0a2c6b3bfc1bbb3fc959d9023c8fcb0a0))
+* keep any text from being mirrored ([d2192a4](https://github.com/freegroup/CncCraft/commit/d2192a423ed07e68de66637af527d235be1a62db))
+* open the file windows outside the frame, so macOS does not stop the program ([a45691c](https://github.com/freegroup/CncCraft/commit/a45691cb9deea2d2406544e14c01fcb919679850))
+* reload an import where it was moved, as big as it was made, with what holds it ([78398c8](https://github.com/freegroup/CncCraft/commit/78398c804c4a1730f0c9ced33931a3db60ea936f))
+
+
+### Features
+
+* bring an import into the middle of the view, an SVG made to fit it ([2365a5d](https://github.com/freegroup/CncCraft/commit/2365a5d725cea062ad68a5ef8e2a019311cd5152))
+* give a text resize handles at its corners only ([b5dcc16](https://github.com/freegroup/CncCraft/commit/b5dcc169822ede35614d6044e025907ce72aecfd))
+* give DXF and SVG import a button each ([bfbfeda](https://github.com/freegroup/CncCraft/commit/bfbfedace71da4e14520a4199d1425e946d3e283))
+* give the click tools cursors of their own ([0e04442](https://github.com/freegroup/CncCraft/commit/0e04442d3535d1071a950d7ee60aa96ef773da79))
+* give the offset tool a cursor of its own ([a2a61a5](https://github.com/freegroup/CncCraft/commit/a2a61a5dab956f5c2099356ecd68885390a37f03))
+* import SVG drawings ([2540c75](https://github.com/freegroup/CncCraft/commit/2540c75088143140cdb9d5750bdc5e16ec615a0a))
+* make the operations on one object tools you click with ([e6b6297](https://github.com/freegroup/CncCraft/commit/e6b62971043d3e35a4d75cab8b6ac2797276b019))
+* order the tool column by what the tools are for, with lines between ([bf25eb7](https://github.com/freegroup/CncCraft/commit/bf25eb7ff6d8c5f85866cc6a0a21c1ba9a75c466))
+* reload an import from its properties instead of a right-click menu ([1d00d8f](https://github.com/freegroup/CncCraft/commit/1d00d8fc64d1508dd205c7fac832295d1fbed593))
+* show a group's position and size in the properties ([d153282](https://github.com/freegroup/CncCraft/commit/d153282e8f21061685fd62d728682c3600f23aea))
+* tell with a toast that an import was reloaded ([4b7acb9](https://github.com/freegroup/CncCraft/commit/4b7acb9fe633bab695ca0fda44266eac74605492))
+* undo and redo the whole document, and tell listeners of each change ([ecbc820](https://github.com/freegroup/CncCraft/commit/ecbc820a53028e3b28a19afce1993ac3f565db87))
+
 # [2.1.0](https://github.com/freegroup/CncCraft/compare/v2.0.0...v2.1.0) (2026-12-02)
 
 
