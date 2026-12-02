@@ -134,7 +134,7 @@ impl App {
     fn script_body(&mut self, ui: &mut egui::Ui) {
         let mut play: Option<String> = None;
         let mut stop = false;
-        ui.label(egui::RichText::new(t!("Ein Kommando pro Zeile (dieselben wie über MCP). „name = kommando …“ merkt sich das Ergebnis; „$name.id“ nutzt es später. # oder // ist ein Kommentar. Strg+Leertaste zeigt Vorschläge.")).small().color(crate::theme::muted()));
+        ui.label(egui::RichText::new(t!("Ein Kommando pro Zeile. „name = kommando …“ merkt sich das Ergebnis; „$name.id“ nutzt es später. # oder // ist ein Kommentar. Strg+Leertaste zeigt Vorschläge.")).small().color(crate::theme::muted()));
         ui.add_space(6.0);
 
         // buttons pinned to the bottom, the log just above them, the editor fills the rest

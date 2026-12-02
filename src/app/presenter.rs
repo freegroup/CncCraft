@@ -209,7 +209,6 @@ pub(super) struct Presenter {
     /// reach the drawing either.
     swallow_release: Option<Continue>,
     /// A script started from the script window is playing: when it ends, its text and wait go.
-    /// (An agent's own `teleprompt`/`wait key` over MCP, without a script, is left alone.)
     in_run: bool,
     /// The presenter's own hand drives the main window (the script waits for them); see
     /// [`App::route_input`].
@@ -381,8 +380,7 @@ impl App {
     }
 
     /// Whether the script window shows the teleprompter instead of the editor: whenever there is a
-    /// text to speak or something is awaited — also for an agent driving the app over MCP without a
-    /// script, so a "Weiter" it waits for can always be clicked.
+    /// text to speak or something is awaited, so a "Weiter" it waits for can always be clicked.
     pub(super) fn teleprompter_shown(&self) -> bool {
         self.presenter.active()
     }

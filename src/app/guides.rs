@@ -580,7 +580,7 @@ impl App {
         }
     }
 
-    // ---------------- the agent API (MCP) ----------------
+    // ---------------- the agent API (script commands) ----------------
     //
     // Each guide command works on the real construction lines and shows the virtual mouse doing it:
     // the rulers are turned on, the cursor glides to the line's handle on the ruler (or to the lock

@@ -1,4 +1,4 @@
-//! Driving the real menus with the visible cursor for the MCP menu commands: when an agent runs a
+//! Driving the real menus with the visible cursor for the menu commands of a script: when a script runs a
 //! menu command, CncCraft opens the actual menu the way a person would — the cursor glides to the
 //! menu button, clicks it open, glides to the item and clicks it — so a screen recording shows the
 //! menu in action rather than the effect appearing out of nowhere.

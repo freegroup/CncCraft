@@ -1,5 +1,5 @@
 //! The demo engine: a virtual cursor and an action queue that drive the app the way a person
-//! would, for screen recordings. Everything an [`crate::app::mcp`] tool asks for becomes a queue of
+//! would, for screen recordings. Everything an [`crate::control`] tool asks for becomes a queue of
 //! primitive [`Step`]s (move, press, release, type, key, wait). Each frame [`Demo::feed`] advances
 //! the queue and pushes the matching synthetic `egui` events into the raw input — the same path the
 //! self-test uses — while [`Demo::draw`] paints a cursor on top so every move, button press and
@@ -439,85 +439,6 @@ fn cursor_arrow(p: &egui::Painter, at: Pos2) {
     p.add(egui::Shape::convex_polygon(pts.to_vec(), Color32::WHITE, outline));
 }
 
-impl crate::app::App {
-    /// The Demo & remote-control window: where the MCP server listens (so a client like Claude can
-    /// drive the app), plus a couple of built-in demos that play through the visible cursor right
-    /// now, so the feature is easy to find and try.
-    pub(in crate::app) fn demo_ui(&mut self, ctx: &egui::Context) {
-        use crate::app::dialogs;
-        if !self.demo_open {
-            return;
-        }
-        let port = self.mcp.as_ref().map(|m| m.port);
-        let mut play: Option<Vec<Step>> = None;
-        let was_open = self.demo_open;
-        dialogs::window("demo_window", ctx).anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
-            ui.set_width(380.0);
-            if dialogs::header(ui, &t!("Agentensteuerung (MCP)")) {
-                self.demo_open = false;
-            }
-            ui.label(egui::RichText::new(t!("CncCraft lässt sich vollständig von Agenten bedienen. Jeder Menüeintrag, jeder Knopf und jede Geste ist ein Befehl – eine sichtbare Maus zeigt dabei jede Aktion, damit sich Funktions-Demos aufnehmen lassen.")).small().color(crate::theme::muted()));
-            ui.add_space(6.0);
-            match port {
-                Some(p) => {
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(t!("MCP-Server:")).color(crate::theme::ink()));
-                        ui.monospace(format!("http://127.0.0.1:{p}/"));
-                    });
-                    ui.label(egui::RichText::new(t!("Nur über localhost erreichbar, ohne Anmeldung.")).small().color(crate::theme::muted()));
-                    ui.add_space(4.0);
-                    ui.label(egui::RichText::new(t!("%{n} Befehle – jeder Menüeintrag, Knopf und Zeichen- oder Fräsbefehl ist ein eigener Befehl.", n = crate::mcp::tools::catalog().len())).small().color(crate::theme::muted()));
-                }
-                None => {
-                    ui.label(egui::RichText::new(t!("Der MCP-Server konnte nicht gestartet werden.")).color(crate::theme::warning()));
-                }
-            }
-            ui.add_space(8.0);
-            ui.label(egui::RichText::new(t!("Zum Ausprobieren – jetzt abspielen:")).color(crate::theme::ink()));
-            ui.add_space(4.0);
-            let r = ctx.screen_rect();
-            let c = r.center();
-            if ui.button(t!("▶  Mauszeiger vorführen")).clicked() {
-                // glide the cursor in a little tour and do one click in the middle of the window
-                play = Some(vec![
-                    Step::MoveTo(Pos2::new(r.left() + 60.0, r.top() + 120.0)),
-                    Step::Wait(10),
-                    Step::MoveTo(Pos2::new(c.x, c.y)),
-                    Step::Wait(6),
-                    Step::Press(PointerButton::Primary),
-                    Step::Wait(8),
-                    Step::Release(PointerButton::Primary),
-                    Step::Wait(10),
-                    Step::MoveTo(Pos2::new(r.right() - 120.0, r.bottom() - 120.0)),
-                ]);
-            }
-            if ui.button(t!("▶  Langen Druck zeigen")).clicked() {
-                play = Some(vec![Step::MoveTo(Pos2::new(c.x, c.y)), Step::Wait(6), Step::Hold(40), Step::Wait(8)]);
-            }
-            if self.demo.busy() && ui.button(t!("⏹  Stopp")).clicked() {
-                self.demo.clear();
-            }
-            dialog_buttons_row(ui, &mut self.demo_open);
-        });
-        if let Some(steps) = play {
-            self.demo.push(steps);
-        }
-        // closing the window hides the cursor it showed and stops its little demo
-        if was_open && !self.demo_open {
-            self.demo.clear();
-            self.demo.on = false;
-        }
-    }
-}
-
-/// A right-aligned "Close" button row (kept local so demo_ui needs no extra imports).
-fn dialog_buttons_row(ui: &mut egui::Ui, open: &mut bool) {
-    crate::app::dialogs::dialog_buttons(ui, |ui| {
-        if ui.button(t!("Schließen")).clicked() {
-            *open = false;
-        }
-    });
-}
 
 
 #[cfg(test)]

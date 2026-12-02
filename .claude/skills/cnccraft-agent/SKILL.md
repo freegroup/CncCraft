@@ -1,15 +1,13 @@
 # CncCraft agent guide (skill)
 
 CncCraft is a CNC/CAD editor: you draw shapes on a material board (in millimetres), attach milling
-operations (toolpaths) to them, preview the cut in 3D and export G-code. It can be **remote-controlled
-for demo recordings**: a script — or an AI agent over MCP — drives the program the way a person would,
+operations (toolpaths) to them, preview the cut in 3D and export G-code. It can be **driven by a script
+for demo recordings**: the script drives the program the way a person would,
 with a visible virtual mouse. Every move, click and key press is shown on screen (a large mouse in the
 bottom-right corner shows the pressed button, keys appear as keycaps), so the result can be recorded
 as a tutorial or TikTok-style video. Captions can be faded in: a standing `text_title` and a changing `text_subtitle`.
 
-Use this guide to write scripts. Play them in CncCraft's script window (Help → Automation…, then Play), or
-send each line as a `tools/call` to the MCP server at `http://127.0.0.1:8787/` (JSON-RPC over HTTP,
-localhost only, no sign-in; it always runs while the app is open).
+Use this guide to write scripts. Play them in CncCraft's script window (Help → Automation…, then Play).
 
 ## Script syntax
 
@@ -99,14 +97,14 @@ list_tools
 
 ### `window`
 
-Report the window size, whether the cursor is still playing (busy), the MCP port, which side panels are open, the view (2d or 3d), the replay speed and the recording. With width and/or height (logical points), it resizes the window first — set a steady size before recording_start.
+Report the window size, whether the cursor is still playing (busy), which side panels are open, the view (2d or 3d), the replay speed and the recording. With width and/or height (logical points), it resizes the window first — set a steady size before recording_start.
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
 | `height` | number | no |  | New window height in points (optional; keeps the current height if left out). |
 | `width` | number | no |  | New window width in points (optional; keeps the current width if left out). |
 
-*Returns:* JSON {"width", "height", "busy", "port", "panels": {"tools", "milling"}, "view", "replay_speed", "recording": path or null}.
+*Returns:* JSON {"width", "height", "busy", "panels": {"tools", "milling"}, "view", "replay_speed", "recording": path or null}.
 
 ```
 window
@@ -484,20 +482,6 @@ No parameters.
 
 ```
 panel_milling_close
-```
-
-### `demo_window`
-
-Open or close the in-app Demo & remote-control window.
-
-| Parameter | Type | Required | Values | Meaning |
-|---|---|---|---|---|
-| `open` | boolean | no |  | true opens the window, false closes it (default true). |
-
-*Returns:* Text "demo window open" or "demo window closed".
-
-```
-demo_window
 ```
 
 ### `script_window`

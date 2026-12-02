@@ -2527,7 +2527,7 @@ fn dimension_mode_moves_nothing(app: &mut App) -> (Vec<Event>, Check) {
 /// text, a short pause.
 const TELEPROMPTER_SCRIPT: &str = "teleprompt text=\"Hallo, das ist der Teleprompter\"\nwait key=space\nteleprompt text=\"Weiter geht's\"\nwait time=0.5\n";
 
-/// Frames to let pass while the script engine (on its own thread, over the MCP port) works through
+/// Frames to let pass while the script engine (on its own thread, over the app's channel) works through
 /// the lines: one harmless pointer move each, over the status bar.
 fn let_frames_pass(app: &App, frames: usize) -> Vec<Event> {
     let at = Pos2::new(app.canvas_rect.center().x, app.canvas_rect.bottom() - 4.0);

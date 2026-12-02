@@ -69,7 +69,7 @@ use layout::ToolForm;
 
 use shortcuts::Action;
 
-use crate::mcp;
+use crate::control;
 
 use crate::gcode;
 use crate::geom::{dist, Item, Pt};
@@ -419,12 +419,12 @@ pub struct App {
     pattern_dialog: Option<PatternDialog>,
     /// The virtual cursor and action queue for screen demos (see `demo`).
     demo: demo::Demo,
-    /// The in-process MCP server (localhost), present only when started with `--mcp`.
-    mcp: Option<mcp::Mcp>,
+    /// Where the script engine hands its commands to the app (see [`control`]).
+    control: control::Bus,
     /// Checks GitHub for a newer release (shown in the About window).
     update: update::Update,
     /// A pending screenshot: (path, frame counter, close the window afterwards). The command-line
-    /// `--screenshot` mode closes when done; an MCP screenshot of a running app must not.
+    /// `--screenshot` mode closes when done; a script's screenshot of a running app must not.
     shot: Option<(PathBuf, u32, bool)>,
     /// A video recording of the window in progress (the `recording_start` command).
     recorder: Option<crate::recording::Recorder>,
@@ -564,9 +564,9 @@ pub struct App {
     guide_press: Option<(crate::guides::GuideId, f64)>,
     /// Where each guide's number label was drawn last frame (for the long press).
     guide_labels: Vec<(crate::guides::GuideId, Rect)>,
-    /// The visible-menu driver for MCP menu commands: the screen rect of each top-level menu button
+    /// The visible-menu driver for the menu commands of a script: the screen rect of each top-level menu button
     /// (by menu name) and each menu item (by command id), recorded while they are drawn, plus the
-    /// command being driven through the menu right now. Lets an MCP menu command open the real
+    /// command being driven through the menu right now. Lets a script's menu command open the real
     /// menu with the cursor and click the item, so a recording shows what a person would do.
     menu_button_rects: std::collections::HashMap<String, Rect>,
     menu_item_rects: std::collections::HashMap<&'static str, Rect>,
@@ -624,8 +624,6 @@ pub struct App {
     sheet: sheet::Decorations,
     /// The "Tastenkürzel" window.
     shortcuts_open: bool,
-    /// Whether the Demo window (MCP address + built-in demos) is open.
-    demo_open: bool,
     /// The script window (a second window): its open flag, the script text, and the player.
     script_open: bool,
     /// Whether the script window was open last frame, so the sample is offered only on a fresh open.
@@ -737,7 +735,7 @@ impl App {
             join_dist: 0.5,
             pattern_dialog: None,
             demo: demo::Demo::default(),
-            mcp: mcp::start(),
+            control: control::Bus::new(),
             update: update::Update::default(),
             shot: shot.map(|p| (p, 0, true)),
             recorder: None,
@@ -848,7 +846,6 @@ impl App {
             swallow_press: false,
             sheet: sheet::Decorations::default(),
             shortcuts_open: false,
-            demo_open: false,
             script_open: false,
             script_was_open: false,
             // the saved script survives a restart; empty when there is none yet (the sample is
@@ -2652,7 +2649,7 @@ impl App {
                 Err(e) => eprintln!("Bild konnte nicht gespeichert werden: {e}"),
             }
             self.shot = None;
-            // the command-line screenshot mode quits when done; an MCP screenshot leaves the app open
+            // the command-line screenshot mode quits when done; a script's screenshot leaves the app open
             if close_after {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
@@ -2724,9 +2721,9 @@ impl eframe::App for App {
         self.egui_ctx = Some(ctx.clone());
         self.answer_file_ask(ctx);
         self.sync_theme(ctx);
-        // carry out any MCP tool calls that arrived since the last frame, and keep the frames
-        // coming while the virtual cursor is still playing a demo
-        self.pump_mcp(ctx);
+        // carry out the commands a script sent since the last frame, and keep the frames coming
+        // while the virtual cursor is still playing a demo
+        self.pump_commands(ctx);
         self.drive_menu(ctx);
         self.drive_agent_script(ctx);
         self.drive_script(ctx);
@@ -2735,7 +2732,7 @@ impl eframe::App for App {
             ctx.request_repaint();
         }
         // after a short rest with nothing playing, the virtual cursor hides itself (about 1.5 s at
-        // 60 fps); any new MCP command or script step turns it back on
+        // 60 fps); any new script step turns it back on
         if self.demo.on {
             let active = self.demo.busy() || self.menu_drive_busy() || self.script_busy() || self.script_playing() || self.presenter.hand;
             if active {
@@ -2856,7 +2853,6 @@ impl eframe::App for App {
         self.unsaved_ui(ctx);
         self.about_ui(ctx);
         self.update_ui(ctx);
-        self.demo_ui(ctx);
         self.script_ui(ctx);
         self.plugin_window_ui(ctx);
         self.command_help_ui(ctx);
@@ -2899,7 +2895,7 @@ pub(crate) fn top_overlay_layer() -> egui::LayerId {
     egui::LayerId::new(egui::Order::Debug, egui::Id::new("cnccraft_top_overlay"))
 }
 
-/// Map an MCP key name to an `egui::Key` (named keys, or a single letter/digit).
+/// Map a script's key name to an `egui::Key` (named keys, or a single letter/digit).
 pub(crate) fn parse_key(name: &str) -> Option<egui::Key> {
     use egui::Key;
     Some(match name.to_ascii_lowercase().as_str() {
@@ -3012,25 +3008,19 @@ fn fmt_time(min: f64) -> String {
 }
 
 impl App {
-    /// Carry out the MCP tool calls that arrived since the last frame. Each call is looked up in the
-    /// tool registry and run on the app here (the UI thread), so pointer and keyboard tools play
-    /// through the visible cursor and act on the real widgets and dialogs — the point of the server
-    /// is to drive CncCraft exactly as a person would, for recordings. The client paces itself with
-    /// `window`/`wait`.
-    fn pump_mcp(&mut self, ctx: &egui::Context) {
-        // take the calls out first so we do not borrow self.mcp across the handling
-        let calls: Vec<mcp::Call> = match &self.mcp {
-            Some(m) => m.rx.try_iter().collect(),
-            None => return,
-        };
+    /// Carry out the commands a script sent since the last frame. Each is looked up in the tool
+    /// registry and run on the app here (the UI thread), so pointer and keyboard commands play
+    /// through the visible cursor and act on the real widgets and dialogs, exactly as a person would,
+    /// for recordings. The script paces itself with `window`/`wait`.
+    fn pump_commands(&mut self, ctx: &egui::Context) {
+        let calls: Vec<control::Call> = self.control.rx.try_iter().collect();
         for call in calls {
-            let result = mcp::tools::dispatch(self, ctx, &call.tool, &call.args)
-                .unwrap_or_else(|| mcp::ToolResult::err(format!("unknown tool {}", call.tool)));
+            let result = control::tools::dispatch(self, ctx, &call.tool, &call.args)
+                .unwrap_or_else(|| control::ToolResult::err(format!("unknown tool {}", call.tool)));
             let _ = call.reply.send(result);
         }
-        if self.mcp.is_some() {
-            ctx.request_repaint();
-        }
+        // the script engine waits on these frames: keep them coming
+        ctx.request_repaint();
     }
 
     /// Pick the theme: follow the system, light or dark.

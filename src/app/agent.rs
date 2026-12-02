@@ -1,7 +1,7 @@
-//! The agent API: the operations the [`crate::mcp`] tools carry out, as named `pub(crate)` methods
-//! on [`App`]. The MCP tool files (one per command) call these instead of touching the app's
+//! The agent API: the operations the [`crate::control`] tools carry out, as named `pub(crate)` methods
+//! on [`App`]. The command files (one per command) call these instead of touching the app's
 //! private state, so the tool set stays generic and the behaviour lives here with the app — the
-//! same split GridCraft draws between its `mcp` crate and its engine commands.
+//! same split GridCraft draws between its command crate and its engine commands.
 //!
 //! Pointer and keyboard actions are played through the visible [`super::demo`] cursor so a recording
 //! shows them; the data operations act straight on the model and recompute.
@@ -65,10 +65,10 @@ impl App {
         Ok("typed".into())
     }
 
-    /// Press a key with modifiers. Refuses the quit shortcut: the MCP must never close the program.
+    /// Press a key with modifiers. Refuses the quit shortcut: a script must never close the program.
     pub(crate) fn agent_press_key(&mut self, key: Key, m: Modifiers) -> Result<String, String> {
         if m.command && key == Key::Q {
-            return Err("quitting the program is not allowed over the MCP".into());
+            return Err("a script may not quit the program".into());
         }
         self.demo.push([Step::Key(key, m), Step::Wait(2)]);
         Ok("key".into())
@@ -208,18 +208,18 @@ impl App {
 
     // ---------------- commands (run a catalog command by id) ----------------
 
-    /// Run a command from [`crate::mcp::commands`] by its stable id. When the command lives in a
+    /// Run a command from [`crate::control::commands`] by its stable id. When the command lives in a
     /// real menu and that menu is on screen, it is carried out **through the visible menu** — the
     /// cursor opens the menu and clicks the item (see [`super::menu_drive`]) — so a recording shows
     /// a person using the menu. Otherwise (or as a fallback) the action runs directly. Commands that
     /// take arguments are tools of their own.
     pub(crate) fn run_command(&mut self, id: &str) -> Result<String, String> {
-        let Some(cmd) = crate::mcp::commands::find(id) else {
+        let Some(cmd) = crate::control::commands::find(id) else {
             return Err(format!("unknown command {id}"));
         };
         // the buttons of the toolpaths panel on the right are clicked there, where a person finds
         // them: the mouse opens the panel if needed and clicks the button
-        if cmd.path.key() == crate::mcp::commands::TOOLPATHS_PANEL {
+        if cmd.path.key() == crate::control::commands::TOOLPATHS_PANEL {
             return match id {
                 "toolpath.simulate" => self.agent_milling_button("milling.simulate", &cmd.label.get()),
                 "toolpath.gcodeMotionOn" => self.agent_gcode_motion(true),
@@ -231,7 +231,7 @@ impl App {
             };
         }
         // menu commands are driven through the visible menu when it is available
-        if let Some(menu) = crate::mcp::commands::menu_name(cmd) {
+        if let Some(menu) = crate::control::commands::menu_name(cmd) {
             if self.start_menu_drive(cmd.id, menu) {
                 return Ok(format!("opening {} › {} in the menu", t!(menu), cmd.label.get()));
             }
@@ -243,7 +243,7 @@ impl App {
     /// for commands that have no menu).
     pub(crate) fn run_command_direct(&mut self, id: &str) -> Result<String, String> {
         use super::shortcuts::Action::*;
-        if crate::mcp::commands::find(id).is_none() {
+        if crate::control::commands::find(id).is_none() {
             return Err(format!("unknown command {id}"));
         }
         match id {
@@ -760,7 +760,6 @@ impl App {
         }
         // the window takes its new size on the next frame: report the size asked for
         let [w, h] = asked.unwrap_or([ctx.screen_rect().width(), ctx.screen_rect().height()]);
-        let port = self.mcp.as_ref().map(|m| m.port).unwrap_or(0);
         let video = self.video_format.map(|f| {
             let (vw, vh) = f.video_size([w, h], ppp);
             serde_json::json!({"format": f.name, "width": vw, "height": vh})
@@ -772,7 +771,6 @@ impl App {
             "busy": self.demo.busy() || self.menu_drive_busy() || self.script_busy() || self.presenter.waiting.is_some() || self.recompute_pending(),
             "waiting_for": self.presenter.waiting.map(|w| w.name()),
             "avatar": self.presenter.avatar.as_ref().map(|a| serde_json::json!({"position": a.corner.name(), "camera": a.camera, "status": a.status()})),
-            "port": port,
             "panels": {"tools": self.tools_open, "milling": self.paths_open},
             "view": if self.mode == ViewMode::ThreeD { "3d" } else { "2d" },
             "replay_speed": self.demo.speed(),
@@ -813,12 +811,6 @@ impl App {
             crate::recording::SoundResult::Failed(why) => serde_json::json!({"recorded": false, "why": why}),
         };
         Ok(serde_json::json!({"file": s.path.display().to_string(), "frames": s.frames, "pictures": s.pictures, "seconds": s.seconds, "width": s.width, "height": s.height, "sound": sound}).to_string())
-    }
-
-    /// Open or close the in-app Demo & remote-control window.
-    pub(crate) fn agent_demo_window(&mut self, open: bool) -> Result<String, String> {
-        self.demo_open = open;
-        Ok(format!("demo window {}", if open { "open" } else { "closed" }))
     }
 
     /// Open or close the script window (its own OS window).

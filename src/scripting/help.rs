@@ -1,10 +1,10 @@
-//! The command help: every script/MCP command with what it does and each of its parameters — type,
+//! The command help: every script command with what it does and each of its parameters — type,
 //! whether it must be given, the values it takes and what it means. A search field narrows the list,
 //! and "In Skript einfügen" hands back a ready line (the command with its required parameters) for
 //! the script. Only the contents live here; the window around it is hosted by the app
 //! (`src/app/script_ui.rs`).
 
-use crate::mcp::tools::{catalog, ToolInfo};
+use crate::control::tools::{catalog, ToolInfo};
 
 /// The help's contents, searching with `filter`; returns the line to put into the script when
 /// "In Skript einfügen" was pressed.

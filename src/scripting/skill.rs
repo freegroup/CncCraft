@@ -1,11 +1,11 @@
 //! The agent guide (`agent.md`, a "skill" file): everything an AI agent needs to write CncCraft
 //! scripts on its own — what the app and the script language are for, the syntax, the coordinate
 //! system, the pacing rules, every command with its parameters and return value, every
-//! menu item and button, and a few example scripts. It is generated from the same catalogs the MCP
-//! server and the editor use, so it always matches the program it came from.
+//! menu item and button, and a few example scripts. It is generated from the same catalogs the commands
+//! and the editor use, so it always matches the program it came from.
 
 
-use crate::mcp::tools::catalog;
+use crate::control::tools::catalog;
 
 /// Short example scripts, each a (title, script). They are checked by the tests: every line parses
 /// and uses a command that exists.
@@ -119,7 +119,7 @@ pub fn command_reference_html() -> String {
 }
 
 /// A plausible value for a parameter in a generated example line.
-fn sample_value(p: &crate::mcp::tools::ParamInfo) -> String {
+fn sample_value(p: &crate::control::tools::ParamInfo) -> String {
     if let Some(first) = p.values.first() {
         return first.clone();
     }
@@ -136,15 +136,13 @@ fn sample_value(p: &crate::mcp::tools::ParamInfo) -> String {
 const INTRO: &str = "# CncCraft agent guide (skill)
 
 CncCraft is a CNC/CAD editor: you draw shapes on a material board (in millimetres), attach milling
-operations (toolpaths) to them, preview the cut in 3D and export G-code. It can be **remote-controlled
-for demo recordings**: a script — or an AI agent over MCP — drives the program the way a person would,
+operations (toolpaths) to them, preview the cut in 3D and export G-code. It can be **driven by a script
+for demo recordings**: the script drives the program the way a person would,
 with a visible virtual mouse. Every move, click and key press is shown on screen (a large mouse in the
 bottom-right corner shows the pressed button, keys appear as keycaps), so the result can be recorded
 as a tutorial or TikTok-style video. Captions can be faded in: a standing `text_title` and a changing `text_subtitle`.
 
-Use this guide to write scripts. Play them in CncCraft's script window (Help → Automation…, then Play), or
-send each line as a `tools/call` to the MCP server at `http://127.0.0.1:8787/` (JSON-RPC over HTTP,
-localhost only, no sign-in; it always runs while the app is open).
+Use this guide to write scripts. Play them in CncCraft's script window (Help → Automation…, then Play).
 
 ## Script syntax
 
@@ -211,7 +209,7 @@ localhost only, no sign-in; it always runs while the app is open).
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mcp::commands::COMMANDS;
+    use crate::control::commands::COMMANDS;
 
     #[test]
     fn every_command_and_every_menu_item_is_in_the_guide() {
@@ -222,7 +220,7 @@ mod tests {
         }
         // every menu item and button is a command of its own, under its script name
         for c in COMMANDS {
-            let name = crate::mcp::commands::tool_name(c.id);
+            let name = crate::control::commands::tool_name(c.id);
             assert!(md.contains(&format!("### `{name}`")), "{} ({}) is missing", name, c.id);
         }
     }

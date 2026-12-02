@@ -8,7 +8,7 @@ use crate::app::tooltip::{Tip, WithTip};
 
 impl App {
     /// The menus, one button each in the menu bar. Every button's and item's screen rect is
-    /// recorded as it is drawn (by menu name / command id), so an MCP menu command can open the
+    /// recorded as it is drawn (by menu name / command id), so a script's menu command can open the
     /// real menu with the cursor and click the item (see `menu_drive.rs`).
     pub(super) fn menus(&mut self, ui: &mut egui::Ui) {
         let b = ui.menu_button(t!("Datei"), |ui| self.file_menu(ui));
@@ -21,10 +21,6 @@ impl App {
             if ui.button(t!("Nach Updates suchen…")).clicked() {
                 self.update_dialog = true;
                 self.update.check();
-                ui.close_menu();
-            }
-            if ui.button(t!("Agentensteuerung (MCP)…")).clicked() {
-                self.demo_open = true;
                 ui.close_menu();
             }
             if ui.button(t!("Plugins…")).clicked() {

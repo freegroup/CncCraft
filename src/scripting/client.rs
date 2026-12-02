@@ -1,15 +1,14 @@
-//! The script engine as an MCP client: it runs a script by talking to the main window over the
-//! loopback MCP port, exactly as an outside agent would — it does not reach into the app's state. A
-//! background thread connects to `127.0.0.1:PORT`, sends each line as a `tools/call`, keeps each
-//! result under its variable so later lines can use it, and waits (polling the `window` tool's
-//! `busy` flag) until the visible cursor has finished a line before the next. Log lines come back
-//! over a channel so the script window can show progress while the engine runs on its own.
+//! The script engine: it runs a script by handing each line to the main window as a command (see
+//! [`crate::control`]) — it does not reach into the app's state. A background thread sends each
+//! line over the app's channel, keeps each result under its variable so later lines can use it, and
+//! waits (polling the `window` command's `busy` flag) until the visible cursor has finished a line
+//! before the next. Log lines come back over a channel so the script window can show progress while
+//! the engine runs on its own.
 
 use crate::scripting::{self, Statement};
 use serde_json::{json, Value};
+use crate::control::Call;
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpStream;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::Duration;
 
@@ -43,9 +42,9 @@ impl Run {
     }
 }
 
-/// Start running a script over the MCP port on a background thread. Parse errors are reported as the
-/// first (and only) log line. `port` is [`crate::mcp::PORT`].
-pub fn start(text: &str, port: u16) -> Run {
+/// Start running a script on a background thread; `app` is where its commands go (the app's
+/// [`crate::control::Bus`]). Parse errors are reported as the first (and only) log line.
+pub fn start(text: &str, app: Sender<Call>) -> Run {
     let (tx, rx) = std::sync::mpsc::channel();
     let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -55,7 +54,7 @@ pub fn start(text: &str, port: u16) -> Run {
         .name("cnccraft-script".into())
         .spawn(move || {
             match statements {
-                Ok(stmts) => run(stmts, port, &tx, &stop_t),
+                Ok(stmts) => run(stmts, Conn { app }, &tx, &stop_t),
                 Err((line_no, msg)) => {
                     let _ = tx.send(LogLine { line_no, text: format!("Zeile {line_no}: {msg}"), error: true });
                 }
@@ -67,18 +66,7 @@ pub fn start(text: &str, port: u16) -> Run {
 }
 
 /// Run every statement in order, pausing between lines until the app is idle.
-fn run(stmts: Vec<Statement>, port: u16, tx: &Sender<LogLine>, stop: &std::sync::atomic::AtomicBool) {
-    let mut conn = match Conn::connect(port) {
-        Ok(c) => c,
-        Err(e) => {
-            let _ = tx.send(LogLine { line_no: 0, text: format!("MCP nicht erreichbar: {e}"), error: true });
-            return;
-        }
-    };
-    if let Err(e) = conn.initialize() {
-        let _ = tx.send(LogLine { line_no: 0, text: format!("MCP-Start fehlgeschlagen: {e}"), error: true });
-        return;
-    }
+fn run(stmts: Vec<Statement>, conn: Conn, tx: &Sender<LogLine>, stop: &std::sync::atomic::AtomicBool) {
     let mut vars: HashMap<String, Value> = HashMap::new();
     let mut ok = true;
     for stmt in stmts {
@@ -129,37 +117,25 @@ fn run(stmts: Vec<Statement>, port: u16, tx: &Sender<LogLine>, stop: &std::sync:
     let _ = conn.call_tool("clear_overlays", &json!({}));
 }
 
-/// A keep-alive MCP connection over loopback: one TCP stream, HTTP/JSON-RPC like the server speaks.
+/// The way to the app: each command goes over its channel, and the answer comes back on one of its own.
 struct Conn {
-    stream: TcpStream,
-    reader: BufReader<TcpStream>,
-    id: u64,
+    app: Sender<Call>,
 }
 
 impl Conn {
-    fn connect(port: u16) -> std::io::Result<Conn> {
-        let stream = TcpStream::connect(("127.0.0.1", port))?;
-        stream.set_read_timeout(Some(Duration::from_secs(130)))?;
-        let reader = BufReader::new(stream.try_clone()?);
-        Ok(Conn { stream, reader, id: 0 })
-    }
-
-    fn initialize(&mut self) -> Result<(), String> {
-        self.rpc("initialize", json!({})).map(|_| ())
-    }
-
-    /// Call a tool and return (text, is_error) from its content.
-    fn call_tool(&mut self, name: &str, args: &Value) -> Result<(String, bool), String> {
-        let result = self.rpc("tools/call", json!({"name": name, "arguments": args}))?;
-        let text = result.pointer("/content/0/text").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        let is_error = result.get("isError").and_then(|v| v.as_bool()).unwrap_or(false);
-        Ok((text, is_error))
+    /// Hand a command to the app and return (text, is_error) of its result.
+    fn call_tool(&self, name: &str, args: &Value) -> Result<(String, bool), String> {
+        let (reply, answer) = std::sync::mpsc::channel();
+        self.app.send(Call { tool: name.to_string(), args: args.clone(), reply }).map_err(|_| "the program is closing".to_string())?;
+        // the app answers on its next frame; a long demo step can take a few seconds
+        let result = answer.recv_timeout(Duration::from_secs(120)).map_err(|_| "no answer from the program".to_string())?;
+        Ok((result.text, result.is_error))
     }
 
     /// Poll the `window` tool until its `busy` flag is false (the cursor has settled), or stop. A
     /// cursor that never settles is given up on after [`IDLE_PATIENCE`] polls; a wait for the
     /// presenter's key or click (`waiting_for`) has no limit — they may talk as long as they like.
-    fn wait_until_idle(&mut self, stop: &std::sync::atomic::AtomicBool) {
+    fn wait_until_idle(&self, stop: &std::sync::atomic::AtomicBool) {
         let mut patience = IDLE_PATIENCE;
         loop {
             if stop.load(std::sync::atomic::Ordering::Relaxed) {
@@ -184,34 +160,38 @@ impl Conn {
             std::thread::sleep(Duration::from_millis(50));
         }
     }
+}
 
-    /// One JSON-RPC round trip, returning the `result` object.
-    fn rpc(&mut self, method: &str, params: Value) -> Result<Value, String> {
-        self.id += 1;
-        let body = json!({"jsonrpc": "2.0", "id": self.id, "method": method, "params": params}).to_string();
-        write!(self.stream, "POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).map_err(|e| e.to_string())?;
-        self.stream.flush().map_err(|e| e.to_string())?;
-        // read headers for the content length, then the body
-        let mut len = 0usize;
-        loop {
-            let mut line = String::new();
-            if self.reader.read_line(&mut line).map_err(|e| e.to_string())? == 0 {
-                return Err("connection closed".into());
-            }
-            let line = line.trim_end();
-            if line.is_empty() {
-                break;
-            }
-            if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                len = v.trim().parse().unwrap_or(0);
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::control::{Bus, ToolResult};
+
+    /// A script runs over the app's channel alone: each line arrives as a command, a result kept
+    /// under a name fills a later line's `$name.field`, and the engine waits for `window` to say the
+    /// cursor is done. Here a stand-in for the app answers.
+    #[test]
+    fn a_script_runs_over_the_channel_and_passes_results_on() {
+        let bus = Bus::new();
+        let run = start("c = draw_circle cx=10 cy=10 radius=5\nselect ids=[$c.id]\n", bus.tx.clone());
+        let mut seen = vec![];
+        while !run.is_done() {
+            if let Ok(call) = bus.rx.recv_timeout(Duration::from_millis(20)) {
+                let answer = match call.tool.as_str() {
+                    "draw_circle" => ToolResult::ok(r#"{"id": "abc"}"#),
+                    "window" => ToolResult::ok(r#"{"busy": false}"#),
+                    _ => ToolResult::ok("done"),
+                };
+                if call.tool != "window" {
+                    seen.push(format!("{} {}", call.tool, call.args));
+                }
+                let _ = call.reply.send(answer);
             }
         }
-        let mut buf = vec![0u8; len];
-        self.reader.read_exact(&mut buf).map_err(|e| e.to_string())?;
-        let msg: Value = serde_json::from_slice(&buf).map_err(|e| e.to_string())?;
-        if let Some(err) = msg.get("error") {
-            return Err(err.get("message").and_then(|m| m.as_str()).unwrap_or("error").to_string());
-        }
-        Ok(msg.get("result").cloned().unwrap_or(Value::Null))
+        assert!(seen[0].starts_with("draw_circle ") && seen[0].contains("\"radius\""), "{seen:?}");
+        assert_eq!(seen[1], r#"select {"ids":["abc"]}"#);
+        assert_eq!(seen[2], "clear_overlays {}", "the captions go when the run is over");
+        let log: Vec<LogLine> = run.rx.try_iter().collect();
+        assert!(log.iter().all(|l| !l.error), "{log:?}");
     }
 }

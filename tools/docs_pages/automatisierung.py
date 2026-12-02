@@ -1,4 +1,4 @@
-"""Kategorie „Automatisierung“ – Skripte und der eingebaute Server (Pilotfunktion)."""
+"""Kategorie „Automatisierung“ – Skripte (Pilotfunktion)."""
 
 C = "automatisierung"
 
@@ -9,8 +9,7 @@ PAGES = [
         "lead": "Mit einem kleinen Skript steuern Sie CncCraft Schritt für Schritt – die sichtbare Maus führt jeden Klick vor. Ideal für kurze Videos für TikTok, Instagram & Co.",
         "lead_en": "A small script drives CncCraft step by step – the visible mouse shows every click. Great for short videos for TikTok, Instagram and the like.",
         "body_en": """
-<div class="pilot-box"><p><strong>This is a pilot feature (beta).</strong> Scripting and the built-in
-automation server are new, still being refined and may change. They are meant mainly for recording
+<div class="pilot-box"><p><strong>This is a pilot feature (beta).</strong> Scripting is new, still being refined and may change. It is meant mainly for recording
 demos; everyday work needs none of it.</p></div>
 <p>CncCraft can run a <strong>script</strong>: a plain list of commands, one per line, that it carries
 out by moving the <strong>visible mouse</strong> and clicking the real buttons – so it looks exactly
@@ -40,19 +39,20 @@ play through the visible cursor; <code>screenshot</code>, <code>recording_start<
 ([[einrasten|Snapping]]) on and off like any other: <code>snap_to_geometry</code> (bounding box),
 <code>snap_to_center</code> and <code>snap_to_gap</code>. That way a demo can show, step by step,
 how a shape lines up on an edge, a centre or an equal gap.</p>
-<h2>Automation server</h2>
-<p>Behind the scenes the same commands are an <strong>automation server</strong> running inside
-CncCraft on your own computer only (localhost). An AI assistant can connect to it and build a drawing
-for you while the visible mouse shows every move. Nothing leaves your machine.</p>
+<h2>Let an AI assistant write the script</h2>
+<p>The <strong>agent.md</strong> button copies a complete guide – the script language, every command
+and examples. Give it to an AI assistant together with what you want to show, paste the script it
+writes into the script window and press <strong>Run</strong>. CncCraft itself takes no commands from
+outside: only the script window drives it.</p>
 <h2>All commands</h2>
-<p>These are every command a script (and the automation server) understands – the same set the AI
-assistant sees in <code>agent.md</code>.</p>
+<p>These are every command a script understands – the same set the AI assistant sees in
+<code>agent.md</code>.</p>
 <!--COMMANDS-->
 """,
         "body": """
-<div class="pilot-box"><p><strong>Dies ist eine Pilotfunktion (Beta).</strong> Skripte und der
-eingebaute Automatisierungs-Server sind neu, werden noch verfeinert und können sich ändern. Sie sind
-vor allem zum Aufnehmen von Demos gedacht; für die tägliche Arbeit braucht man sie nicht.</p></div>
+<div class="pilot-box"><p><strong>Dies ist eine Pilotfunktion (Beta).</strong> Skripte sind
+neu, werden noch verfeinert und können sich ändern. Sie sind vor allem zum Aufnehmen von Demos
+gedacht; für die tägliche Arbeit braucht man sie nicht.</p></div>
 <p>CncCraft kann ein <strong>Skript</strong> ausführen: eine einfache Liste von Befehlen, einer pro
 Zeile, die es ausführt, indem es die <strong>sichtbare Maus</strong> bewegt und die echten Knöpfe
 anklickt – es sieht also genau so aus, als würde jemand das Programm bedienen.</p>
@@ -85,14 +85,14 @@ laufen über den sichtbaren Zeiger; <code>screenshot</code>, <code>recording_sta
 (Bounding-Box), <code>snap_to_center</code> und <code>snap_to_gap</code>. So lässt sich in einer
 Demo Schritt für Schritt zeigen, wie eine Form an einer Kante, einer Mitte oder einem gleichen
 Abstand einrastet.</p>
-<h2>Automatisierungs-Server</h2>
-<p>Im Hintergrund sind dieselben Befehle ein <strong>Automatisierungs-Server</strong>, der in
-CncCraft nur auf Ihrem eigenen Rechner läuft (localhost). Ein KI-Assistent kann sich damit verbinden
-und eine Zeichnung für Sie bauen, während die sichtbare Maus jeden Schritt vorführt. Nichts verlässt
-Ihren Rechner.</p>
+<h2>Ein KI-Assistent schreibt das Skript</h2>
+<p>Der Knopf <strong>agent.md</strong> kopiert eine vollständige Anleitung – die Skriptsprache, alle
+Befehle und Beispiele. Geben Sie sie einem KI-Assistenten zusammen mit dem, was Sie zeigen möchten,
+fügen Sie das Skript, das er schreibt, ins Skriptfenster ein und drücken Sie
+<strong>Ausführen</strong>. CncCraft selbst nimmt keine Befehle von außen an: Nur das Skriptfenster
+steuert es.</p>
 <h2>Alle Befehle</h2>
-<p>Dies sind alle Befehle, die ein Skript (und der Automatisierungs-Server) versteht – genau die
-Menge, die auch der KI-Assistent in <code>agent.md</code> sieht. Die Befehlsnamen sind englisch.</p>
+<p>Dies sind alle Befehle, die ein Skript versteht – genau die Menge, die auch der KI-Assistent in <code>agent.md</code> sieht. Die Befehlsnamen sind englisch.</p>
 <!--COMMANDS-->
 """,
     },

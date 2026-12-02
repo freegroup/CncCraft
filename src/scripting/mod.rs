@@ -1,13 +1,13 @@
-//! A tiny script language on top of the MCP tools, so a whole TikTok-style demo can be written out
+//! A tiny script language on top of the commands, so a whole TikTok-style demo can be written out
 //! and played back hands-free. It is deliberately small — like AutoHotkey or Robot Framework, one
-//! command per line — because every line is just one of the MCP tools (see [`crate::mcp`]); the
+//! command per line — because every line is just one of the commands (see [`crate::control`]); the
 //! player that runs them lives with the app (`src/app/script.rs`), this module turns text into
 //! statements, resolves the variables between them, and describes the tools for the editor's
 //! autocomplete, so it stays generic and easy to test.
 //!
 //! Grammar (one statement per line):
 //! - `# …` or `// …` or a blank line — a comment, skipped.
-//! - `tool key=value …` — run the MCP tool `tool` with those arguments. A bare word is a switch that is
+//! - `tool key=value …` — run the command `tool` with those arguments. A bare word is a switch that is
 //!   on: `avatar hide` is `avatar hide=true`.
 //! - `name = tool key=value …` — the same, and keep the tool's result (JSON) under `name`.
 //!

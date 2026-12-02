@@ -1,6 +1,6 @@
-//! The script player glue: it runs a script through the MCP **client** (see
-//! [`crate::scripting::client`]) — the engine talks to the main window over the loopback MCP port,
-//! like any outside agent, rather than reaching into the app's state. The app only holds the running
+//! The script player glue: it runs a script through the script engine (see
+//! [`crate::scripting::client`]), which hands each line to the main window as a command rather than
+//! reaching into the app's state. The app only holds the running
 //! handle and drains its log lines each frame for the window to show.
 
 use super::App;
@@ -26,20 +26,12 @@ pub(super) struct Script {
 }
 
 impl App {
-    /// Parse and start playing a script over the MCP port. A stale run is dropped first.
+    /// Parse and start playing a script. A stale run is dropped first.
     pub(super) fn script_play(&mut self, text: &str) {
         self.script.log.clear();
-        let port = self.mcp.as_ref().map(|m| m.port);
-        match port {
-            Some(port) => {
-                self.demo.on = true;
-                self.presenter_start(upcoming_prompts(text));
-                self.script.run = Some(crate::scripting::client::start(text, port));
-            }
-            None => {
-                self.script.log = vec![LogLine { line_no: 0, text: t!("Der MCP-Server läuft nicht – das Skript kann nicht abgespielt werden.").to_string(), error: true }];
-            }
-        }
+        self.demo.on = true;
+        self.presenter_start(upcoming_prompts(text));
+        self.script.run = Some(crate::scripting::client::start(text, self.control.tx.clone()));
     }
 
     /// Stop playback (the running engine finishes its current line, then ends).

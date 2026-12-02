@@ -1,5 +1,5 @@
 //! The agent script: a queue that interleaves visible-cursor gestures with the app changes they
-//! stand for, so an MCP command only *happens* once the mouse has arrived. This is the rule for
+//! stand for, so a command only *happens* once the mouse has arrived. This is the rule for
 //! every agent command that acts somewhere on screen: move the cursor there first, and only when it
 //! has reached the spot carry the change out — never change the model while the cursor is still
 //! gliding (that looked wrong: guides vanished before the mouse got to them).

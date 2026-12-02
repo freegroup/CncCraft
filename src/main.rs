@@ -26,7 +26,7 @@ mod camera;
 mod export;
 mod import;
 mod lang;
-mod mcp;
+mod control;
 mod scripting;
 mod recording;
 mod plugin_editor;
@@ -81,7 +81,7 @@ fn main() -> eframe::Result<()> {
         }
         return Ok(());
     }
-    // `--export-commands file.html` writes the full script/MCP command reference as an HTML fragment,
+    // `--export-commands file.html` writes the full script command reference as an HTML fragment,
     // from the same catalogue the automation server advertises (so the help can never drift from it)
     if let Some(path) = args.iter().position(|a| a == "--export-commands").and_then(|i| args.get(i + 1)) {
         let html = scripting::command_reference_html();

@@ -1,4 +1,4 @@
-//! Video formats the platforms prefer: `window format=youtube` (a script line or the MCP `window`
+//! Video formats the platforms prefer: `window format=youtube` (a script line, the `window`
 //! tool) sets the window to that format's shape, and a recording started afterwards comes out at
 //! that format's size. One table, so the script completion, the help and the sizing all read the
 //! same names.

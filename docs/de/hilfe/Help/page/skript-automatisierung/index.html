@@ -113,9 +113,9 @@
 <li><a href="../../../../hilfe/Help/page/version-0-1-0/index.html">Version 0.1.0 – Funktionsumfang</a></li>
 </ul>
 </nav><main><article><div class="brotkrumen"><a href="../../../../hilfe/Help/page/home/index.html">Hilfe</a><span>›</span>Automatisierung<span>›</span>Skripte und Automatisierung</div><h1>Skripte und Automatisierung <span class="pille">Neu in CncCraft</span></h1><p class="einleitung">Mit einem kleinen Skript steuern Sie CncCraft Schritt für Schritt – die sichtbare Maus führt jeden Klick vor. Ideal für kurze Videos für TikTok, Instagram &amp; Co.</p>
-<div class="pilot-box"><p><strong>Dies ist eine Pilotfunktion (Beta).</strong> Skripte und der
-eingebaute Automatisierungs-Server sind neu, werden noch verfeinert und können sich ändern. Sie sind
-vor allem zum Aufnehmen von Demos gedacht; für die tägliche Arbeit braucht man sie nicht.</p></div>
+<div class="pilot-box"><p><strong>Dies ist eine Pilotfunktion (Beta).</strong> Skripte sind
+neu, werden noch verfeinert und können sich ändern. Sie sind vor allem zum Aufnehmen von Demos
+gedacht; für die tägliche Arbeit braucht man sie nicht.</p></div>
 <p>CncCraft kann ein <strong>Skript</strong> ausführen: eine einfache Liste von Befehlen, einer pro
 Zeile, die es ausführt, indem es die <strong>sichtbare Maus</strong> bewegt und die echten Knöpfe
 anklickt – es sieht also genau so aus, als würde jemand das Programm bedienen.</p>
@@ -148,14 +148,14 @@ laufen über den sichtbaren Zeiger; <code>screenshot</code>, <code>recording_sta
 (Bounding-Box), <code>snap_to_center</code> und <code>snap_to_gap</code>. So lässt sich in einer
 Demo Schritt für Schritt zeigen, wie eine Form an einer Kante, einer Mitte oder einem gleichen
 Abstand einrastet.</p>
-<h2>Automatisierungs-Server</h2>
-<p>Im Hintergrund sind dieselben Befehle ein <strong>Automatisierungs-Server</strong>, der in
-CncCraft nur auf Ihrem eigenen Rechner läuft (localhost). Ein KI-Assistent kann sich damit verbinden
-und eine Zeichnung für Sie bauen, während die sichtbare Maus jeden Schritt vorführt. Nichts verlässt
-Ihren Rechner.</p>
+<h2>Ein KI-Assistent schreibt das Skript</h2>
+<p>Der Knopf <strong>agent.md</strong> kopiert eine vollständige Anleitung – die Skriptsprache, alle
+Befehle und Beispiele. Geben Sie sie einem KI-Assistenten zusammen mit dem, was Sie zeigen möchten,
+fügen Sie das Skript, das er schreibt, ins Skriptfenster ein und drücken Sie
+<strong>Ausführen</strong>. CncCraft selbst nimmt keine Befehle von außen an: Nur das Skriptfenster
+steuert es.</p>
 <h2>Alle Befehle</h2>
-<p>Dies sind alle Befehle, die ein Skript (und der Automatisierungs-Server) versteht – genau die
-Menge, die auch der KI-Assistent in <code>agent.md</code> sieht. Die Befehlsnamen sind englisch.</p>
+<p>Dies sind alle Befehle, die ein Skript versteht – genau die Menge, die auch der KI-Assistent in <code>agent.md</code> sieht. Die Befehlsnamen sind englisch.</p>
 <p>Every line of a script is one of these commands. Parameters are written <code>name=value</code>; required ones are marked. <em>Returns</em> is what a later line can use through a variable (for example <code>$name.id</code>). This list is generated from the program itself, so it always matches your version.</p>
 <h3 id="cmd-agent_md"><code>agent_md</code></h3>
 <p>Get the agent guide (Markdown): what CncCraft and its script language are for, the syntax, coordinates and pacing rules, every command with its parameters and return value, and example scripts. Read it first to write scripts.</p>
@@ -181,14 +181,14 @@ Menge, die auch der KI-Assistent in <code>agent.md</code> sieht. Die Befehlsname
 </table>
 <p><em>Returns:</em> JSON {"built_in", "families": [{"family", "styles": [{"font", "style", "weight", "italic"}]}]}.</p>
 <h3 id="cmd-window"><code>window</code></h3>
-<p>Report the window size, whether the cursor is still playing (busy), the MCP port, which side panels are open, the view (2d or 3d), the replay speed and the recording. With width and/or height (logical points), it resizes the window first — set a steady size before recording_start. With format it sets the window to the shape a platform prefers and a following recording_start records at that platform's size (a screen too small for it gives a smaller video of the same shape).</p>
+<p>Report the window size, whether the cursor is still playing (busy), which side panels are open, the view (2d or 3d), the replay speed and the recording. With width and/or height (logical points), it resizes the window first — set a steady size before recording_start. With format it sets the window to the shape a platform prefers and a following recording_start records at that platform's size (a screen too small for it gives a smaller video of the same shape).</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
 <tr><td><code>format</code></td><td>string</td><td>no</td><td>youtube, 4k, tiktok, insta, pinterest</td><td>Set the window to a platform's video format (instead of width/height): youtube = YouTube: 16:9, 1920 × 1080 (Full HD); 4k = 4K: 16:9, 3840 × 2160 (YouTube's top size); tiktok = TikTok, Reels, Shorts: 9:16 upright, 1080 × 1920; insta = Instagram feed: 4:5 upright, 1080 × 1350; pinterest = Pinterest: 2:3 upright, 1000 × 1500.</td></tr>
 <tr><td><code>height</code></td><td>number</td><td>no</td><td></td><td>New window height in points (optional; keeps the current height if left out).</td></tr>
 <tr><td><code>width</code></td><td>number</td><td>no</td><td></td><td>New window width in points (optional; keeps the current width if left out).</td></tr>
 </table>
-<p><em>Returns:</em> JSON {"width", "height" (the size asked for, in points), "video": {"format", "width", "height"} or null (the size a recording will have), "busy", "port", "panels": {"tools", "milling"}, "view", "replay_speed", "recording": path or null}.</p>
+<p><em>Returns:</em> JSON {"width", "height" (the size asked for, in points), "video": {"format", "width", "height"} or null (the size a recording will have), "busy", "panels": {"tools", "milling"}, "view", "replay_speed", "recording": path or null}.</p>
 <h3 id="cmd-new_job"><code>new_job</code></h3>
 <p>Start a new job with a size (mm), thickness (mm) and material key (e.g. Softwood, Hardwood, Plywood, MDF, Acrylic, Aluminium).</p>
 <table>
@@ -404,13 +404,6 @@ Menge, die auch der KI-Assistent in <code>agent.md</code> sieht. Die Befehlsname
 <p>Close the milling (toolpath) panel on the right: the visible mouse moves to the panel's fold button (the chevron) and clicks it. Nothing is clicked if it already is closed. Returns {"panel", "open", "changed"}.</p>
 <p><em>No parameters.</em></p>
 <p><em>Returns:</em> JSON {"panel": "tools"|"milling", "open": true|false, "changed": true|false}.</p>
-<h3 id="cmd-demo_window"><code>demo_window</code></h3>
-<p>Open or close the in-app Demo &amp; remote-control window.</p>
-<table>
-<tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
-<tr><td><code>open</code></td><td>boolean</td><td>no</td><td></td><td>true opens the window, false closes it (default true).</td></tr>
-</table>
-<p><em>Returns:</em> Text "demo window open" or "demo window closed".</p>
 <h3 id="cmd-script_window"><code>script_window</code></h3>
 <p>Open or close the script window (its own OS window for writing and playing a script of commands).</p>
 <table>

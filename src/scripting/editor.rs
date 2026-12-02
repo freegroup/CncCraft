@@ -12,7 +12,7 @@
 //! them (otherwise ↑/↓ would move the caret and Enter would break the line), and the list stays open
 //! while the pointer is on it, because pressing on it takes the focus away from the field.
 
-use crate::mcp::tools::{catalog, ParamInfo};
+use crate::control::tools::{catalog, ParamInfo};
 use egui::text::{CCursor, CCursorRange};
 use egui::{Event, Id, Key, Modifiers, Pos2, Rect};
 use std::ops::Range;

@@ -142,7 +142,7 @@ impl App {
         crate::transform::to_gcode::ExportMeta { scope: Some(self.export_scope_text(count)), material: self.materials.get(&self.doc.job.material).cloned(), ..Default::default() }
     }
 
-    /// Write the visible toolpaths to `path` for the MCP server (no file dialog). When the chosen
+    /// Write the visible toolpaths to `path` for a script (no file dialog). When the chosen
     /// post-processor can't tell the machine to change tools (e.g. GRBL) and the toolpaths use more
     /// than one tool, one file would run the later paths with the wrong cutter — so each tool is
     /// written to its own file inside a ZIP next to `path` (`name.zip`), as the Save dialog does.
