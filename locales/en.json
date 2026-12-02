@@ -321,7 +321,7 @@
  "Nein": "No",
  "Die Form hat mehrere Umrisse und hängt an einem Muster, einem Versatz oder einer Bemaßung – das erst lösen": "The shape has several outlines and is tied to a pattern, an offset or a dimension – undo that first",
  "Vom Plugin gelöst – jetzt normale Formen": "Freed from the plugin – ordinary shapes now",
- "Vom Plugin lösen": "Free from plugin",
+ "Vom Plugin lösen": "Detach from plugin",
  "%{name} (importiert)": "%{name} (imported)",
  "Keine Postprozessor-Datei: %{e}": "Not a post-processor file: %{e}",
  "Nicht gelesen: %{file}": "Not read: %{file}",
