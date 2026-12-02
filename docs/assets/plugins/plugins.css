@@ -125,3 +125,13 @@
   .pg-rechts-seite { overflow: visible; grid-template-rows: auto auto auto; }
   .pg-buehne { min-height: 50vh; }
 }
+
+/* the box on letting an AI write a plugin (agent.md) */
+.agent-kasten { margin: 1.4em 0 2em; padding: 18px 22px; border: 1px solid var(--linie); border-radius: 12px; background: var(--neu); }
+.agent-kasten h2 { margin-top: 0; }
+.agent-kasten ol { margin: .6em 0 1em; padding-left: 1.4em; }
+.agent-knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.agent-knoepfe .knopf { margin: 0; }
+.agent-status { color: var(--gedaempft); }
+.agent-adresse { font-size: .9em; color: var(--gedaempft); overflow-wrap: anywhere; }
+.agent-knoepfe button.knopf { font: inherit; font-weight: 600; cursor: pointer; }

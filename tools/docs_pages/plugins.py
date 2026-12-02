@@ -42,6 +42,48 @@ GALLERY = [
     ("fingerkiste", "kisten", "Box with finger joints", "A box with finger joints on every edge, laid out flat to cut."),
 ]
 
+# Der Kasten „Ein Plugin von der KI schreiben lassen“: der Ablauf, der Knopf, der agent.md kopiert,
+# und die Adresse der Datei (agent-page.js macht den Knopf lebendig).
+AGENT_URL = "https://freegroup.github.io/CncCraft/assets/plugins/agent.md"
+AGENT_BOX = f"""<section class="agent-kasten">
+<h2>Ein Plugin von der KI schreiben lassen</h2>
+<p>Ein KI-Assistent wie Claude oder ChatGPT schreibt Ihnen ein Plugin nach Ihrer Beschreibung.
+<strong>agent.md</strong> gibt ihm alles, was er dafür braucht: das Format, alle Befehle, die Regeln,
+worauf er achten muss, und geprüfte Beispiele.</p>
+<ol>
+<li>agent.md in die Zwischenablage kopieren.</li>
+<li>In den Chat des Assistenten einfügen und beschreiben, was das Plugin zeichnen soll – zum Beispiel:
+„Eine runde Kabeldurchführung, 60 mm, mit drei Schraublöchern.“</li>
+<li>Den Code im [[plugin-playground|Playground]] ausprobieren, oder gleich in CncCraft im Plugin-Fenster
+unter „Neues Plugin“ einfügen und speichern.</li>
+<li>Meldet das Plugin einen Fehler, die Meldung mit der Zeile an den Assistenten zurückgeben.</li>
+</ol>
+<p class="agent-knoepfe"><button type="button" class="knopf primaer" data-agent-md>agent.md kopieren</button>
+<a class="knopf" href="ASSETS/plugins/agent.md">agent.md ansehen</a>
+<span class="agent-status" aria-live="polite"></span></p>
+<p class="agent-adresse">Kann der Assistent selbst Webseiten lesen, genügt die Adresse: <code>{AGENT_URL}</code></p>
+</section>
+<script src="ASSETS/plugins/agent.js"></script><script src="ASSETS/plugins/agent-page.js"></script>"""
+AGENT_BOX_EN = f"""<section class="agent-kasten">
+<h2>Let an AI write a plugin</h2>
+<p>An AI assistant such as Claude or ChatGPT writes a plugin for you from your description.
+<strong>agent.md</strong> gives it everything it needs: the format, every command, the rules, what to
+watch out for, and tested examples.</p>
+<ol>
+<li>Copy agent.md to the clipboard.</li>
+<li>Paste it into the assistant's chat and describe what the plugin should draw – for example:
+“A round cable grommet, 60 mm, with three screw holes.”</li>
+<li>Try the code in the [[plugin-playground|playground]], or paste it straight into CncCraft's plugin
+window under “New plugin” and save it.</li>
+<li>If the plugin reports a mistake, give the message with its line back to the assistant.</li>
+</ol>
+<p class="agent-knoepfe"><button type="button" class="knopf primaer" data-agent-md>Copy agent.md</button>
+<a class="knopf" href="ASSETS/plugins/agent.md">View agent.md</a>
+<span class="agent-status" aria-live="polite"></span></p>
+<p class="agent-adresse">If the assistant can read web pages itself, the address is enough: <code>{AGENT_URL}</code></p>
+</section>
+<script src="ASSETS/plugins/agent.js"></script><script src="ASSETS/plugins/agent-page.js"></script>"""
+
 # Wo die Skripte und das Stylesheet liegen; build_docs.py ersetzt ASSETS/ durch den relativen Pfad.
 STYLE = '<link rel="stylesheet" href="ASSETS/plugins/plugins.css">'
 SCRIPTS = ('<script src="ASSETS/plugins/prelude.js"></script>'
@@ -274,6 +316,7 @@ There is no <code>Date</code>, no files and no network; <code>Math.random</code>
 <p>Jede Karte zeigt, was das Plugin mit seinen Standardwerten zeichnet – live im Browser, mit derselben
 Laufzeit wie CncCraft. Im [[plugin-playground|Playground]] ändern Sie die Werte und den Code und laden
 das Plugin für den Plugin-Ordner herunter.</p>
+{AGENT_BOX}
 <div id="plugin-galerie" data-playground="ROOT/playground/index.html"></div>
 {SCRIPTS}<script src="ASSETS/plugins/gallery-page.js"></script>
 """,
@@ -281,6 +324,7 @@ das Plugin für den Plugin-Ordner herunter.</p>
 <p>Every card shows what the plugin draws with its default values – live in the browser, with the same
 runtime as CncCraft. In the [[plugin-playground|playground]] you change the values and the code, and
 download the plugin for your plugin folder.</p>
+{AGENT_BOX_EN}
 <div id="plugin-galerie" data-playground="ROOT/playground/index.html"></div>
 {SCRIPTS}<script src="ASSETS/plugins/gallery-page.js"></script>
 """,

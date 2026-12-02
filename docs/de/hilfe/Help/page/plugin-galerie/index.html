@@ -116,6 +116,25 @@
 <p>Jede Karte zeigt, was das Plugin mit seinen Standardwerten zeichnet – live im Browser, mit derselben
 Laufzeit wie CncCraft. Im <a href="../../../../hilfe/Help/page/plugin-playground/index.html">Playground</a> ändern Sie die Werte und den Code und laden
 das Plugin für den Plugin-Ordner herunter.</p>
+<section class="agent-kasten">
+<h2>Ein Plugin von der KI schreiben lassen</h2>
+<p>Ein KI-Assistent wie Claude oder ChatGPT schreibt Ihnen ein Plugin nach Ihrer Beschreibung.
+<strong>agent.md</strong> gibt ihm alles, was er dafür braucht: das Format, alle Befehle, die Regeln,
+worauf er achten muss, und geprüfte Beispiele.</p>
+<ol>
+<li>agent.md in die Zwischenablage kopieren.</li>
+<li>In den Chat des Assistenten einfügen und beschreiben, was das Plugin zeichnen soll – zum Beispiel:
+„Eine runde Kabeldurchführung, 60 mm, mit drei Schraublöchern.“</li>
+<li>Den Code im <a href="../../../../hilfe/Help/page/plugin-playground/index.html">Playground</a> ausprobieren, oder gleich in CncCraft im Plugin-Fenster
+unter „Neues Plugin“ einfügen und speichern.</li>
+<li>Meldet das Plugin einen Fehler, die Meldung mit der Zeile an den Assistenten zurückgeben.</li>
+</ol>
+<p class="agent-knoepfe"><button type="button" class="knopf primaer" data-agent-md>agent.md kopieren</button>
+<a class="knopf" href="../../../../assets/plugins/agent.md">agent.md ansehen</a>
+<span class="agent-status" aria-live="polite"></span></p>
+<p class="agent-adresse">Kann der Assistent selbst Webseiten lesen, genügt die Adresse: <code>https://freegroup.github.io/CncCraft/assets/plugins/agent.md</code></p>
+</section>
+<script src="../../../../assets/plugins/agent.js"></script><script src="../../../../assets/plugins/agent-page.js"></script>
 <div id="plugin-galerie" data-playground="../../../../playground/index.html"></div>
 <script src="../../../../assets/plugins/prelude.js"></script><script src="../../../../assets/plugins/gallery.js"></script><script src="../../../../assets/plugins/runtime.js"></script><script src="../../../../assets/plugins/gallery-page.js"></script>
 </article><div class="blaettern"><a href="../../../../hilfe/Help/page/plugin-befehle/index.html"><small>Zurück</small>Plugin-Befehle</a><a class="weiter" href="../../../../hilfe/Help/page/plugin-playground/index.html"><small>Weiter</small>Plugin-Playground</a></div></main></div><footer class="fuss"><div class="innen">

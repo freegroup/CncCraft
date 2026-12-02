@@ -67,6 +67,20 @@ async function main() {
   try { runtime.calculate("breite + 1", board); } catch (e) { refused = true; }
   check(refused, "an unknown name is refused");
 
+  // every plugin in the guide for AI agents (agent.md) runs in the browser too, as it does in the program
+  const guide = read("crates/cnc-plugins/agent.md");
+  const examples = guide.split("```js\n").slice(1).map((rest) => rest.split("```")[0]).filter((code) => code.includes("export default"));
+  check(examples.length >= 4, "agent.md has its examples");
+  for (const [i, source] of examples.entries()) {
+    try {
+      const declared = await runtime.declare(source);
+      const outlines = await runtime.draw(source, runtime.workedOut(declared.params, {}, board));
+      check(outlines.length > 0 && runtime.bounds(outlines), "agent.md example " + (i + 1) + " (" + declared.name + ") draws something");
+    } catch (error) {
+      check(false, "agent.md example " + (i + 1) + ": " + (error.message || error));
+    }
+  }
+
   // every plugin of the gallery
   const dir = path.join(root, "crates/cnc-plugins/gallery");
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".js")).sort()) {

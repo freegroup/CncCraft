@@ -210,9 +210,14 @@ def write_plugin_assets(folder):
     copied there."""
     from docs_pages.plugins import GALLERY, GALLERY_CATEGORIES
     folder.mkdir(parents=True, exist_ok=True)
-    for name in ("runtime.js", "gallery-page.js", "playground-page.js", "plugins.css"):
+    for name in ("runtime.js", "gallery-page.js", "playground-page.js", "agent-page.js", "plugins.css"):
         shutil.copy(HERE / "docs_assets" / "plugins" / name, folder / name)
     crate = APP / "crates" / "cnc-plugins"
+    # the guide for AI agents: as a file of its own (an agent can read it from its address) and as
+    # the text the copy button puts on the clipboard
+    guide = (crate / "agent.md").read_text(encoding="utf-8")
+    (folder / "agent.md").write_text(guide, encoding="utf-8")
+    (folder / "agent.js").write_text("window.PLUGIN_AGENT_MD = " + json.dumps(guide, ensure_ascii=False) + ";\n", encoding="utf-8")
     prelude = (crate / "src" / "prelude.js").read_text(encoding="utf-8")
     (folder / "prelude.js").write_text("window.PLUGIN_PRELUDE = " + json.dumps(prelude) + ";\n", encoding="utf-8")
 

@@ -4,8 +4,10 @@ use crate::Problem;
 use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Module, Runtime};
 use std::time::{Duration, Instant};
 
-const TIME: Duration = Duration::from_secs(2);
-const MEMORY: usize = 64 * 1024 * 1024;
+/// How long one run of a plugin may take.
+pub const TIME: Duration = Duration::from_secs(2);
+/// How much memory one run of a plugin may use.
+pub const MEMORY: usize = 64 * 1024 * 1024;
 const STACK: usize = 512 * 1024;
 /// The name the plugin's own lines carry in an error's stack.
 const FILE: &str = "plugin.js";

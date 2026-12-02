@@ -116,6 +116,25 @@
 <p>Every card shows what the plugin draws with its default values – live in the browser, with the same
 runtime as CncCraft. In the <a href="../../../../hilfe/Help/page/plugin-playground/index.html">playground</a> you change the values and the code, and
 download the plugin for your plugin folder.</p>
+<section class="agent-kasten">
+<h2>Let an AI write a plugin</h2>
+<p>An AI assistant such as Claude or ChatGPT writes a plugin for you from your description.
+<strong>agent.md</strong> gives it everything it needs: the format, every command, the rules, what to
+watch out for, and tested examples.</p>
+<ol>
+<li>Copy agent.md to the clipboard.</li>
+<li>Paste it into the assistant's chat and describe what the plugin should draw – for example:
+“A round cable grommet, 60 mm, with three screw holes.”</li>
+<li>Try the code in the <a href="../../../../hilfe/Help/page/plugin-playground/index.html">playground</a>, or paste it straight into CncCraft's plugin
+window under “New plugin” and save it.</li>
+<li>If the plugin reports a mistake, give the message with its line back to the assistant.</li>
+</ol>
+<p class="agent-knoepfe"><button type="button" class="knopf primaer" data-agent-md>Copy agent.md</button>
+<a class="knopf" href="../../../../assets/plugins/agent.md">View agent.md</a>
+<span class="agent-status" aria-live="polite"></span></p>
+<p class="agent-adresse">If the assistant can read web pages itself, the address is enough: <code>https://freegroup.github.io/CncCraft/assets/plugins/agent.md</code></p>
+</section>
+<script src="../../../../assets/plugins/agent.js"></script><script src="../../../../assets/plugins/agent-page.js"></script>
 <div id="plugin-galerie" data-playground="../../../../playground/index.html"></div>
 <script src="../../../../assets/plugins/prelude.js"></script><script src="../../../../assets/plugins/gallery.js"></script><script src="../../../../assets/plugins/runtime.js"></script><script src="../../../../assets/plugins/gallery-page.js"></script>
 </article><div class="blaettern"><a href="../../../../hilfe/Help/page/plugin-befehle/index.html"><small>Back</small>Plugin commands</a><a class="weiter" href="../../../../hilfe/Help/page/plugin-playground/index.html"><small>Next</small>Plugin playground</a></div></main></div><footer class="fuss"><div class="innen">

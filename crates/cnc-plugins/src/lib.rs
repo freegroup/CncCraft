@@ -35,9 +35,15 @@ pub mod outline;
 pub mod params;
 pub mod plugin;
 
+pub use engine::{MEMORY, TIME};
 pub use outline::{Outline, Vertex};
 pub use params::{Kind, Param, Value, Values};
 pub use plugin::Plugin;
+
+/// The guide for AI agents that write plugins (`agent.md`): what a plugin is, its format, every
+/// command, the rules and limits, and examples. The plugin window and the website give it to copy;
+/// a test keeps it true to the code.
+pub const AGENT_GUIDE: &str = include_str!("../agent.md");
 
 /// The plugins that come with the program, put into the folder when it is first used: their key and
 /// their text. Many more are in the gallery on the website.

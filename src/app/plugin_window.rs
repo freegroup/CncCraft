@@ -43,6 +43,9 @@ pub(super) struct PluginWindow {
     message: String,
     /// The question what to do with unsaved changes, while it is open.
     asking: Option<Asking>,
+    /// The little window on writing plugins with an AI assistant, and when its guide was copied.
+    guide_open: bool,
+    guide_copied: Option<f64>,
 }
 
 /// What waits for the answer about unsaved changes.
@@ -59,7 +62,7 @@ impl PluginWindow {
         // a folder that can't be written leaves the first plugins usable all the same
         let dir = dir.filter(|d| library::place_first(d).is_ok());
         let files = dir.as_deref().map_or_else(library::first, library::read);
-        PluginWindow { open: false, dir, files, looked: Instant::now(), key: None, drafts: BTreeMap::new(), text: String::new(), code: Code::default(), values: Values::new(), plugin: None, drawn: vec![], problem: None, stale: None, checking: None, doomed: None, message: String::new(), asking: None }
+        PluginWindow { open: false, dir, files, looked: Instant::now(), key: None, drafts: BTreeMap::new(), text: String::new(), code: Code::default(), values: Values::new(), plugin: None, drawn: vec![], problem: None, stale: None, checking: None, doomed: None, message: String::new(), asking: None, guide_open: false, guide_copied: None }
     }
 
     /// The plugins that load.
@@ -94,6 +97,54 @@ impl PluginWindow {
         } else {
             self.drafts.insert(key, self.text.clone());
         }
+    }
+
+    /// The little window on writing a plugin with an AI assistant: what to do, step by step, and the
+    /// guide (`agent.md`) to copy.
+    fn guide_ui(&mut self, ctx: &egui::Context) {
+        let w = self;
+        if !w.guide_open {
+            return;
+        }
+        let now = ctx.input(|i| i.time);
+        let copied = w.guide_copied.is_some_and(|t| now - t < 3.0);
+        dialogs::window("plugin_guide", ctx).anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO).order(egui::Order::Foreground).show(ctx, |ui| {
+            ui.set_width(440.0);
+            if dialogs::header(ui, &t!("Plugins mit KI schreiben")) {
+                w.guide_open = false;
+            }
+            let text = |ui: &mut egui::Ui, s: String| drop(ui.add(egui::Label::new(egui::RichText::new(s).color(ink())).wrap()));
+            text(ui, t!("Ein KI-Assistent wie Claude oder ChatGPT schreibt Ihnen ein Plugin nach Ihrer Beschreibung. agent.md gibt ihm alles, was er dafür braucht: das Format, alle Befehle, die Regeln und Beispiele."));
+            ui.add_space(8.0);
+            for (n, step) in [
+                t!("agent.md in die Zwischenablage kopieren."),
+                t!("In den Chat des Assistenten einfügen und beschreiben, was das Plugin zeichnen soll – zum Beispiel: „Eine runde Kabeldurchführung, 60 mm, mit drei Schraublöchern.“"),
+                t!("Den Code, den er schreibt, hier unter „Neues Plugin“ einfügen und speichern."),
+                t!("Das Plugin steht in der Palette. Meldet es einen Fehler, die Meldung mit der Zeile an den Assistenten zurückgeben."),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                ui.horizontal_top(|ui| {
+                    ui.label(egui::RichText::new(format!("{}.", n + 1)).strong().color(ink()));
+                    text(ui, step);
+                });
+            }
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                let copy = egui::Button::new(egui::RichText::new(t!("agent.md kopieren")).strong().color(INK)).fill(ACCENT).min_size(Vec2::new(150.0, 28.0)).rounding(4.0);
+                if ui.add(copy).tip(&Tip::new(t!("agent.md kopieren"), t!("Legt die Anleitung für den KI-Assistenten in die Zwischenablage."))).clicked() {
+                    ctx.copy_text(cnc_plugins::AGENT_GUIDE.to_string());
+                    w.guide_copied = Some(now);
+                }
+                if copied {
+                    ui.label(egui::RichText::new(t!("✓ In der Zwischenablage")).color(ink()));
+                    ctx.request_repaint_after(std::time::Duration::from_millis(250));
+                }
+            });
+            ui.add_space(6.0);
+            ui.hyperlink_to(t!("Vorher im Browser ausprobieren: Playground ↗"), PLAYGROUND_URL).tip(&Tip::new(t!("Playground"), PLAYGROUND_URL));
+        });
     }
 
     /// Whether a text was changed and not saved.
@@ -326,6 +377,7 @@ impl App {
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S)) {
             self.save_plugins();
         }
+        self.plugin_window.guide_ui(ui.ctx());
         // first, so it runs under everything else
         egui::TopBottomPanel::bottom("plugins_bar").frame(egui::Frame::none()).show_separator_line(false).show_inside(ui, |ui| self.plugin_bar(ui));
         egui::SidePanel::left("plugins_list").resizable(true).default_width(280.0).width_range(200.0..=420.0).frame(egui::Frame::none().inner_margin(egui::Margin { right: 8.0, ..Default::default() })).show_inside(ui, |ui| self.plugin_list(ui));
@@ -507,8 +559,13 @@ impl App {
                     self.plugin_window.discard();
                     self.plugin_window.open = false;
                 }
-                // on the left: where to see what plugins can do, and every command
+                // on the left: writing a plugin with an AI assistant, and where to see what plugins can do
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    let tip = Tip::new(t!("Mit KI schreiben"), t!("Ein KI-Assistent schreibt ein Plugin nach Ihrer Beschreibung: agent.md gibt ihm alles, was er dafür braucht."));
+                    if ui.add(plain(t!("Mit KI schreiben…"))).tip(&tip).clicked() {
+                        self.plugin_window.guide_open = true;
+                    }
+                    ui.add_space(8.0);
                     ui.hyperlink_to(t!("Galerie, Beispiele und Hilfe zu Plugins ↗"), GALLERY_URL).tip(&Tip::new(t!("Plugin-Galerie"), GALLERY_URL));
                 });
             }
@@ -582,6 +639,8 @@ const TEXT_X: f32 = 44.0;
 
 /// The plugin gallery on the website: many examples, live, with the help on writing plugins.
 const GALLERY_URL: &str = "https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-galerie/index.html";
+/// The playground on the website: a plugin's code, its fields and a live picture, in the browser.
+const PLAYGROUND_URL: &str = "https://freegroup.github.io/CncCraft/playground/index.html";
 
 fn paint_row(ui: &egui::Ui, rect: Rect, chosen: bool, over: bool) {
     let fill = match (chosen, over) {
@@ -706,6 +765,34 @@ mod tests {
         changed.sort();
         assert_eq!(changed, ["b", "c"]);
         assert_eq!(w.plugins().keys().collect::<Vec<_>>(), ["a", "c", "gear"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_guide_window_copies_agent_md_with_one_click() {
+        let (mut w, dir) = window("guide");
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx, false);
+        w.guide_open = true;
+        let frame = |w: &mut PluginWindow, events: Vec<egui::Event>| {
+            let input = egui::RawInput { events, screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1000.0, 800.0))), ..Default::default() };
+            ctx.run(input, |ctx| w.guide_ui(ctx))
+        };
+        // where the button is, from the text drawn on it
+        let mut button = None;
+        for _ in 0..3 {
+            let out = frame(&mut w, vec![]);
+            button = out.shapes.iter().find_map(|c| match &c.shape {
+                egui::Shape::Text(t) if t.galley.text() == t!("agent.md kopieren") => Some(t.pos + t.galley.size() / 2.0),
+                _ => None,
+            });
+        }
+        let at = button.expect("the copy button is there");
+        let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        frame(&mut w, vec![egui::Event::PointerMoved(at), press(true)]);
+        let out = frame(&mut w, vec![press(false)]);
+        assert_eq!(out.platform_output.copied_text, cnc_plugins::AGENT_GUIDE);
+        assert!(w.guide_copied.is_some() && w.guide_open);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

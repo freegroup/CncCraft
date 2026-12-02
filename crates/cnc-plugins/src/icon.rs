@@ -24,7 +24,8 @@ pub enum Kind {
     Node,
 }
 
-const MAX_POINTS: usize = 5000;
+/// The most points an icon may have in all.
+pub const MAX_POINTS: usize = 5000;
 
 pub(crate) fn checked(icon: Vec<Stroke>) -> Result<Vec<Stroke>, Problem> {
     if icon.iter().map(|s| s.points.len()).sum::<usize>() > MAX_POINTS {
