@@ -325,11 +325,13 @@ impl<S: Editable> Editor<S> {
         }
     }
 
-    /// The resize handles the selection shows (and answers to): all eight round a box, the four
-    /// on the sides of a ring, none on a line (which has its ends instead).
+    /// The resize handles the selection shows (and answers to): all eight round a box, its four
+    /// corners round a shape that keeps its proportions, the four on the sides of a ring, none on a
+    /// line (which has its ends instead).
     pub fn visible_handles(&self, shapes: &[S]) -> Vec<Handle> {
         match self.style(shapes) {
             SelectionStyle::Box => Handle::ALL.to_vec(),
+            SelectionStyle::Corners => vec![Handle::TopLeft, Handle::TopRight, Handle::BottomRight, Handle::BottomLeft],
             SelectionStyle::Ring => vec![Handle::Top, Handle::Right, Handle::Bottom, Handle::Left],
             // a driven shape (a poured text) and an open vector show no resize handles
             SelectionStyle::Polyline | SelectionStyle::Driven => vec![],

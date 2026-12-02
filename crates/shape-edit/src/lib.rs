@@ -60,9 +60,12 @@ pub use vector::{Corner, CornerKind};
 /// "selection feedback").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SelectionStyle {
-    /// A box round the shape with eight handles, the outline in marching dashes (rectangles, text,
+    /// A box round the shape with eight handles, the outline in marching dashes (rectangles,
     /// vectors, several shapes together).
     Box,
+    /// The box with handles at its four corners only: a shape that keeps its proportions when it
+    /// is resized (a text), so there is no side to pull on its own.
+    Corners,
     /// A ring-like shape: a solid outline, its centre, and four handles on the sides (circles and
     /// ellipses); no box.
     Ring,
@@ -76,6 +79,13 @@ pub enum SelectionStyle {
     /// changing what drives it, or by letting the relation go. Editing it directly would turn it
     /// into plain curves and lose what it is.
     Driven,
+}
+
+impl SelectionStyle {
+    /// Whether the selection shows as a box (with all its handles, or the corners only).
+    pub fn boxed(self) -> bool {
+        matches!(self, SelectionStyle::Box | SelectionStyle::Corners)
+    }
 }
 
 /// A point in world coordinates (millimetres, X right, Y up).

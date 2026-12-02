@@ -500,6 +500,8 @@ impl Editable for Item {
             Shape::Path(p) if !p.closed && p.points.len() >= 2 => crate::SelectionStyle::Polyline,
             // a slot is edited by its centre-line, exactly like an open polyline
             Shape::Slot(_) => crate::SelectionStyle::Polyline,
+            // a text keeps its proportions: it is pulled at its corners only
+            Shape::Text(_) => crate::SelectionStyle::Corners,
             _ => crate::SelectionStyle::Box,
         }
     }
@@ -983,6 +985,7 @@ mod tests {
             Item::new(Guid::from(4), Path::new(vec![[0.0, 40.0], [30.0, 50.0]], false)),
             Item::new(Guid::from(5), Path::new(vec![[0.0, 80.0], [30.0, 80.0], [30.0, 100.0]], false)),
             Item::new(Guid::from(6), Polygon::new([100.0, 80.0], 8.0, 6)),
+            Item::new(Guid::from(7), crate::Text::new([0.0, 150.0], "Ab", 10.0)),
         ];
         let style = |ids: &[Guid]| {
             let mut ed = Editor::default();
@@ -996,6 +999,12 @@ mod tests {
         assert_eq!(style(&[Guid::from(5)]), SelectionStyle::Polyline, "an open vector of three nodes");
         assert_eq!(style(&[Guid::from(6)]), SelectionStyle::Box);
         assert_eq!(style(&[Guid::from(2), Guid::from(4)]), SelectionStyle::Box, "several shapes: the box");
+        assert_eq!(style(&[Guid::from(7)]), SelectionStyle::Corners);
+
+        // a text answers only at its corners
+        let mut ed = Editor::default();
+        ed.selection = vec![Guid::from(7)];
+        assert_eq!(ed.visible_handles(&items), [Handle::TopLeft, Handle::TopRight, Handle::BottomRight, Handle::BottomLeft]);
 
         // a ring answers only on its four sides, a line has no box handles but a handle per node
         let mut ed = Editor::default();

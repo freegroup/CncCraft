@@ -1628,7 +1628,7 @@ impl App {
         let mark_free = true;
         let free_edge = Color32::from_rgb(0x4f, 0x86, 0xd6);
         // a ring or a line shows its selection as a solid line, not in marching dashes
-        let solid_selection = self.edit.style(&self.doc.shapes) != shape_edit::SelectionStyle::Box;
+        let solid_selection = !self.edit.style(&self.doc.shapes).boxed();
         // dragged shapes that would snap onto a construction line if released now show it: they
         // turn the guides' red (and the guide they'd hang on is drawn thicker)
         let snaps = !self.guide_snap_preview().is_empty();
@@ -1684,7 +1684,7 @@ impl App {
         if let Some((lo, hi)) = selection_bounds(&self.doc.shapes, &self.edit.selection) {
             let pad = view.handle_pad;
             let r = Rect::from_two_pos(self.to_screen([lo[0] - pad, lo[1] - pad]), self.to_screen([hi[0] + pad, hi[1] + pad]));
-            if style == shape_edit::SelectionStyle::Box {
+            if style.boxed() {
                 painter.rect_stroke(r, 0.0, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(0xe0, 0x20, 0xa0, 120)));
             } else if style == shape_edit::SelectionStyle::Driven {
                 // a driven shape (resizable=false: a poured text, an offset ghost): a dashed ant-line
@@ -1695,7 +1695,7 @@ impl App {
             // sides whose size is tied to a variable are constraints: solid blue, no handle works there
             let (lock_x, lock_y) = self.edit.locked_axes(&self.doc.shapes);
             let constraint = Stroke::new(2.0_f32, CONSTRAINT);
-            let box_style = style == shape_edit::SelectionStyle::Box;
+            let box_style = style.boxed();
             if lock_x && box_style {
                 painter.line_segment([r.left_top(), r.left_bottom()], constraint);
                 painter.line_segment([r.right_top(), r.right_bottom()], constraint);
