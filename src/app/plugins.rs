@@ -126,13 +126,7 @@ impl App {
         }
         let Some(mut fields) = self.plugin_fields.take() else { return };
         ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(t!(plugin.name.as_str())).strong().color(ink()));
-            if ui.small_button(t!("Plugin bearbeiten")).clicked() {
-                self.open_plugins(Some(&key));
-            }
-            self.unlink_button(ui);
-        });
+        ui.label(egui::RichText::new(t!(plugin.name.as_str())).strong().color(ink()));
         if let Some((f, name)) = fields.input.click(ui.ctx()) {
             if let Some(text) = plugin.params.get(f).and_then(|p| fields.texts.get_mut(&p.id)) {
                 *text = shape_edit::vars::apply_completion(text, &name);
@@ -170,11 +164,17 @@ impl App {
             ui.label(egui::RichText::new(format!("⚠ {message}")).color(crate::theme::error()));
         }
         self.plugin_fields = Some(fields);
+        // what is done with the plugin, under its values, one under the other
+        ui.add_space(8.0);
+        if ui.add_sized([ui.available_width(), 24.0], egui::Button::new(t!("Plugin bearbeiten"))).clicked() {
+            self.open_plugins(Some(&key));
+        }
+        self.unlink_button(ui);
     }
 
     fn unlink_button(&mut self, ui: &mut egui::Ui) {
         let tip = t!("Macht daraus normale Formen, die sich wie jede andere bearbeiten lassen. Das Plugin zeichnet sie danach nicht mehr.");
-        if ui.small_button(t!("Vom Plugin lösen")).on_hover_text(tip).clicked() {
+        if ui.add_sized([ui.available_width(), 24.0], egui::Button::new(t!("Vom Plugin lösen"))).on_hover_text(tip).clicked() {
             self.unlink_plugin_shapes();
         }
     }
