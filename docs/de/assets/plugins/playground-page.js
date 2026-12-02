@@ -112,7 +112,7 @@
       "Zahlenfelder nehmen auch Formeln wie platte_d oder platte_b / 2 – das Plugin bekommt nur die Zahl.",
       "Number fields also take formulas like platte_d or platte_b / 2 – the plugin only gets the number.")));
     ui.tabs = {};
-    for (const [key, label, page] of [["fields", say("Felder", "Fields"), ui.fields], ["board", say("Platte", "Board"), boardPage]]) {
+    for (const [key, label, page] of [["fields", say("Felder", "Fields"), ui.fields], ["board", say("Werkstück", "Workpiece"), boardPage]]) {
       const tab = element("button", "pg-reiter-knopf", label);
       tab.type = "button";
       tab.addEventListener("click", () => showTab(key));

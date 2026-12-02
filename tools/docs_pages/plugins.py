@@ -346,7 +346,7 @@ download the plugin for your plugin folder.</p>
 Fehlern und Vorschläge nach <code>cad.</code> und <code>pen.</code>.</li>
 <li><strong>Die Vorschau</strong> zeichnet bei jeder Änderung neu, mit dem Nullpunkt als rotem Kreuz, den Maßen und dem Icon
 des Plugins. Die Namen der Umrisse erscheinen, wenn Sie mit der Maus darauf zeigen.</li>
-<li><strong>Felder und Platte</strong> stehen unter der Vorschau; Zahlenfelder nehmen auch Formeln wie <code>platte_d</code>.</li>
+<li><strong>Felder und Werkstück</strong> stehen unter der Vorschau. Zahlenfelder nehmen auch Formeln wie <code>platte_d</code>; mit welchen Maßen sie rechnen, stellen Sie unter „Werkstück“ ein (Breite, Länge, Dicke).</li>
 <li><strong>Die Konsole</strong> unten zeigt Fehler und alles, was das Plugin mit <code>console.log</code> schreibt – jeweils
 mit der Zeile; ein Klick springt dorthin. In CncCraft selbst schreibt <code>console.log</code> nichts und stört nicht.</li>
 <li><strong>Link teilen</strong> legt einen Link mit dem ganzen Code in die Zwischenablage, <strong>Herunterladen</strong>
@@ -363,7 +363,7 @@ Browser gespeichert, bis Sie „Zurücksetzen“ wählen.</li>
 suggestions after <code>cad.</code> and <code>pen.</code>.</li>
 <li><strong>The preview</strong> draws again at every change, with the zero point as a red cross, the sizes and the plugin's
 icon. The names of the outlines show when you point at them.</li>
-<li><strong>Fields and board</strong> sit below the preview; number fields take formulas such as <code>platte_d</code> too.</li>
+<li><strong>Fields and workpiece</strong> sit below the preview. Number fields take formulas such as <code>platte_d</code> too; the sizes they work with are set under “Workpiece” (width, length, thickness).</li>
 <li><strong>The console</strong> at the bottom shows errors and everything the plugin writes with <code>console.log</code> –
 each with its line; a click goes there. In CncCraft itself <code>console.log</code> writes nothing and does no harm.</li>
 <li><strong>Share link</strong> copies a link with the whole code to the clipboard, <strong>Download</strong> saves the plugin
