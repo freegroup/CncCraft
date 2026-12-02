@@ -168,15 +168,6 @@ enum ViewMode {
     ThreeD,
 }
 
-/// What the right-click menu of the canvas works on: the shape under the pointer when it opened.
-#[derive(Clone)]
-struct ShapeMenu {
-    id: Guid,
-    /// The file the shape was imported from, if it was.
-    source: Option<shape_edit::Source>,
-    grouped: bool,
-}
-
 /// What a copy carries: the shapes with their own sizes and level/upright constraints (never a
 /// constraint that ties a shape to another shape or to the plate), and the toolpaths that cut
 /// them.
@@ -420,7 +411,6 @@ pub struct App {
     /// The file of an import that could not be found when it was to be read again (shows a notice).
     import_missing: Option<String>,
     /// The shape the canvas' right-click menu was opened on (only shapes with something to offer).
-    shape_menu: Option<ShapeMenu>,
     status: String,
     mouse_mm: Option<Pt>,
     /// How close two loose ends must be (mm) for the Join operation to weld them to one point.
@@ -742,7 +732,6 @@ impl App {
             gcode_overlay: None,
             tp_scrolled_for: Vec::new(),
             import_missing: None,
-            shape_menu: None,
             status: "Bereit".into(),
             mouse_mm: None,
             join_dist: 0.5,
@@ -1456,6 +1445,7 @@ impl App {
             1 => {}
             n => {
                 ui.label(t!("%{n} Formen ausgewählt", n = n));
+                self.import_section(ui);
                 return;
             }
         }
@@ -1474,6 +1464,7 @@ impl App {
             self.text_fit_section(ui, id);
         }
         self.plugin_section(ui, id);
+        self.import_section(ui);
     }
 
     fn open_editor(&mut self, kind: &'static str) {
@@ -1607,44 +1598,6 @@ impl App {
         // shapes
         let view = self.view();
         let hover_id = if self.tool == DrawTool::Select && !self.edit.is_busy() { mouse.and_then(|m| self.edit.shape_under(&self.doc.shapes, m, view)) } else { None };
-        // a shape that came from a file offers, on a right click, to be read from disk again, and one
-        // in a group to be ungrouped; the shape under the pointer is looked at once, when the menu opens
-        if resp.secondary_clicked() {
-            self.shape_menu = mouse
-                .and_then(|m| self.edit.shape_under(&self.doc.shapes, m, view))
-                .and_then(|id| self.doc.shapes.iter().find(|s| s.id == id))
-                .map(|s| ShapeMenu { id: s.id, source: s.source.clone(), grouped: !s.groups.is_empty() })
-                .filter(|m| m.source.is_some() || m.grouped);
-        }
-        if let Some(menu) = self.shape_menu.clone() {
-            let (mut reload, mut ungroup) = (false, false);
-            resp.context_menu(|ui| {
-                if let Some(source) = &menu.source {
-                    let name = std::path::Path::new(&source.file).file_name().map_or_else(|| source.file.clone(), |n| n.to_string_lossy().into_owned());
-                    ui.label(egui::RichText::new(t!("%{format}-Import: %{name}", format = source.format, name = name)).small().color(muted()));
-                    if ui.button(t!("Neu von Platte laden")).on_hover_text(t!("Liest die Datei noch einmal ein und ersetzt die importierten Formen")).clicked() {
-                        reload = true;
-                        ui.close_menu();
-                    }
-                }
-                if menu.source.is_some() && menu.grouped {
-                    ui.separator();
-                }
-                if menu.grouped && ui.button(t!("Gruppe auflösen")).on_hover_text(t!("Löst die äußerste Gruppe auf; eine Gruppe darin bleibt")).clicked() {
-                    ungroup = true;
-                    ui.close_menu();
-                }
-            });
-            if reload || ungroup {
-                self.shape_menu = None;
-            }
-            if let Some(source) = menu.source.as_ref().filter(|_| reload) {
-                self.reload_import(&source.file, None);
-            }
-            if ungroup {
-                self.ungroup(&[menu.id]);
-            }
-        }
         // always, as in Fusion 360: edges that are still free are blue, edges whose length was set
         // (a size typed in or from a variable, a distance on the shape) black
         let mark_free = true;

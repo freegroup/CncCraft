@@ -74,6 +74,24 @@ impl App {
         self.ask_file(dialog, super::file_ask::Ask::One, |app, path| app.import_file(&path));
     }
 
+    /// In the properties: where the selection came from, when it all came from one file, and the
+    /// button to read that file again.
+    pub(super) fn import_section(&mut self, ui: &mut egui::Ui) {
+        let chosen: Vec<&Source> = self.doc.shapes.iter().filter(|s| self.edit.selection.contains(&s.id)).filter_map(|s| s.source.as_ref()).collect();
+        let Some(first) = chosen.first().copied().cloned() else { return };
+        if chosen.len() != self.edit.selection.len() || chosen.iter().any(|s| s.file != first.file) {
+            return;
+        }
+        let name = Path::new(&first.file).file_name().map_or_else(|| first.file.clone(), |n| n.to_string_lossy().into_owned());
+        ui.add_space(8.0);
+        ui.separator();
+        ui.label(egui::RichText::new(t!("%{format}-Import", format = first.format)).strong());
+        ui.label(egui::RichText::new(&name).color(crate::theme::muted())).on_hover_text(&first.file);
+        if ui.button(t!("Neu von Platte laden")).on_hover_text(t!("Liest die Datei noch einmal ein und ersetzt die importierten Formen")).clicked() {
+            self.reload_import(&first.file, None);
+        }
+    }
+
     /// Put the shapes of a file into the drawing, selected, each remembering the file.
     pub(super) fn import_file(&mut self, path: &Path) {
         let (format, imp) = match import::read_file(path) {

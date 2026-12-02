@@ -573,12 +573,12 @@ solange sie einrasten würde.</p></div>
         "body_en": """
 <p>The <strong>Import DXF</strong> tool reads a DXF file (R12, R14 and newer) and places its contents as <strong>one group</strong> in the drawing ([[gruppieren]]). Lines, arcs, circles and polylines become vectors you edit and give toolpaths like ones you drew yourself.</p>
 <p>The <strong>Import SVG</strong> tool next to it brings in an SVG file (from Inkscape, Illustrator, Affinity and the like) the same way: every path, rectangle, circle and polygon becomes a vector, curves stay exact curves. The size is taken from the page: a page in millimetres (as Inkscape writes it) keeps its sizes; a file without a unit is taken at 96 pixels to the inch, and the status line says so. Text and pictures are left out and counted; turn text into paths in the drawing program first.</p>
-<p>If the file changes later in the other program, a <strong>right-click on the shape</strong> reloads it from disk.</p>
+<p>If the file changes later in the other program, <strong>Reload from disk</strong> in its properties reads it again.</p>
 """,
         "body": """
 <p>Das Werkzeug <strong>DXF importieren</strong> liest eine DXF-Datei (R12, R14 und neuer) und legt ihren Inhalt als <strong>eine Gruppe</strong> in die Zeichnung ([[gruppieren]]). Linien, Bögen, Kreise und Polylinien werden zu Vektoren, die Sie wie selbst gezeichnete bearbeiten und mit Werkzeugwegen versehen.</p>
 <p>Das Werkzeug <strong>SVG importieren</strong> daneben holt eine SVG-Datei (aus Inkscape, Illustrator, Affinity und Co.) genauso herein: Jeder Pfad, jedes Rechteck, jeder Kreis und jedes Polygon wird ein Vektor, Kurven bleiben exakte Kurven. Die Größe kommt von der Seite: Eine Seite in Millimetern (wie Inkscape sie schreibt) behält ihre Maße; eine Datei ohne Einheit wird mit 96 Pixel je Zoll genommen, und die Statuszeile sagt das. Text und Bilder werden ausgelassen und gezählt; Text vorher im Zeichenprogramm in Pfade umwandeln.</p>
-<p>Ändert sich die Datei später im anderen Programm, lädt ein <strong>Rechtsklick auf die Form</strong> sie neu von der Platte.</p>
+<p>Ändert sich die Datei später im anderen Programm, liest <strong>Neu von Platte laden</strong> unter „Eigenschaften“ sie noch einmal ein.</p>
 """,
     },
     {
