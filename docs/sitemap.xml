@@ -325,18 +325,6 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/spiegeln/index.html"/>
   </url>
   <url>
-    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/zentrieren/index.html</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/zentrieren/index.html"/>
-    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/zentrieren/index.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/zentrieren/index.html"/>
-  </url>
-  <url>
-    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/zentrieren/index.html</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/zentrieren/index.html"/>
-    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/zentrieren/index.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/zentrieren/index.html"/>
-  </url>
-  <url>
     <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/in-kurven-umwandeln/index.html</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/in-kurven-umwandeln/index.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/in-kurven-umwandeln/index.html"/>
@@ -551,6 +539,54 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/hilfslinien/index.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/hilfslinien/index.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/hilfslinien/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/plugins/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugins/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/plugins/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugins/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/plugins/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugins/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/plugins/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugins/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-befehle/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-befehle/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/plugin-befehle/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-befehle/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/plugin-befehle/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-befehle/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/plugin-befehle/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-befehle/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-galerie/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-galerie/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/plugin-galerie/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-galerie/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/plugin-galerie/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-galerie/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/plugin-galerie/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-galerie/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-playground/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-playground/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/plugin-playground/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-playground/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/plugin-playground/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-playground/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/plugin-playground/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-playground/index.html"/>
   </url>
   <url>
     <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/werkzeugwege-uebersicht/index.html</loc>

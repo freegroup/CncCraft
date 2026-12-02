@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Import DXF – CncCraft Help</title>
-<meta name="description" content="Bring in drawings from other programs as a DXF file.">
+<title>Import DXF and SVG – CncCraft Help</title>
+<meta name="description" content="Bring in drawings from other programs as a DXF or SVG file.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/dxf-importieren/index.html">
 <link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/dxf-importieren/index.html">
@@ -13,13 +13,13 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CncCraft">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Import DXF – CncCraft Help">
-<meta property="og:description" content="Bring in drawings from other programs as a DXF file.">
+<meta property="og:title" content="Import DXF and SVG – CncCraft Help">
+<meta property="og:description" content="Bring in drawings from other programs as a DXF or SVG file.">
 <meta property="og:url" content="https://freegroup.github.io/CncCraft/hilfe/Help/page/dxf-importieren/index.html">
 <meta property="og:image" content="https://freegroup.github.io/CncCraft/assets/favicon.png">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Import DXF – CncCraft Help">
-<meta name="twitter:description" content="Bring in drawings from other programs as a DXF file.">
+<meta name="twitter:title" content="Import DXF and SVG – CncCraft Help">
+<meta name="twitter:description" content="Bring in drawings from other programs as a DXF or SVG file.">
 <meta name="twitter:image" content="https://freegroup.github.io/CncCraft/assets/favicon.png">
 <link rel="icon" type="image/png" href="../../../../assets/favicon.png">
 <link rel="stylesheet" href="../../../../assets/site.css">
@@ -64,7 +64,6 @@
 <li><a href="../../../../hilfe/Help/page/knotenbearbeitung/index.html">Node editing</a></li>
 <li><a href="../../../../hilfe/Help/page/versatz/index.html">Offset</a></li>
 <li><a href="../../../../hilfe/Help/page/spiegeln/index.html">Mirror</a></li>
-<li><a href="../../../../hilfe/Help/page/zentrieren/index.html">Centre on the material</a></li>
 <li><a href="../../../../hilfe/Help/page/in-kurven-umwandeln/index.html">Convert to curves</a></li>
 <li><a href="../../../../hilfe/Help/page/boolesche-operationen/index.html">Boolean operations</a></li>
 <li><a href="../../../../hilfe/Help/page/kopieren-einfuegen/index.html">Copy, paste and duplicate<span class="pille">New</span></a></li>
@@ -75,7 +74,7 @@
 <li><a href="../../../../hilfe/Help/page/ecken-abrunden/index.html">Round corners and ears</a></li>
 <li><a href="../../../../hilfe/Help/page/vervielfaeltigen/index.html">Pattern (array)<span class="pille">New</span></a></li>
 <li><a href="../../../../hilfe/Help/page/gruppieren/index.html">Grouping</a></li>
-<li><a href="../../../../hilfe/Help/page/dxf-importieren/index.html" aria-current="page">Import DXF</a></li>
+<li><a href="../../../../hilfe/Help/page/dxf-importieren/index.html" aria-current="page">Import DXF and SVG</a></li>
 <li><a href="../../../../hilfe/Help/page/bild-als-vorlage/index.html">Image as a template<span class="pille">New</span></a></li>
 </ul>
 <h2>Parametric design</h2><ul>
@@ -85,6 +84,12 @@
 <li><a href="../../../../hilfe/Help/page/abstand-bemassen/index.html">Dimension distances<span class="pille">New</span></a></li>
 <li><a href="../../../../hilfe/Help/page/waagrecht-senkrecht/index.html">Set level and upright<span class="pille">New</span></a></li>
 <li><a href="../../../../hilfe/Help/page/hilfslinien/index.html">Construction lines on the ruler<span class="pille">New</span></a></li>
+</ul>
+<h2>Plugins</h2><ul>
+<li><a href="../../../../hilfe/Help/page/plugins/index.html">Plugins: shapes from JavaScript<span class="pille">New</span></a></li>
+<li><a href="../../../../hilfe/Help/page/plugin-befehle/index.html">Plugin commands<span class="pille">New</span></a></li>
+<li><a href="../../../../hilfe/Help/page/plugin-galerie/index.html">Plugin gallery<span class="pille">New</span></a></li>
+<li><a href="../../../../hilfe/Help/page/plugin-playground/index.html">Plugin playground<span class="pille">New</span></a></li>
 </ul>
 <h2>Toolpaths</h2><ul>
 <li><a href="../../../../hilfe/Help/page/werkzeugwege-uebersicht/index.html">Toolpaths – overview</a></li>
@@ -106,9 +111,10 @@
 <h2>Versions</h2><ul>
 <li><a href="../../../../hilfe/Help/page/version-0-1-0/index.html">Version 0.1.0 – feature set</a></li>
 </ul>
-</nav><main><article><div class="brotkrumen"><a href="../../../../hilfe/Help/page/home/index.html">Help</a><span>›</span>Design tools<span>›</span>Import DXF</div><h1>Import DXF </h1><p class="einleitung">Bring in drawings from other programs as a DXF file.</p>
-<p>The <strong>Import DXF</strong> tool reads a DXF file (R12, R14 and newer) and places its contents as <strong>one group</strong> in the drawing (<a href="../../../../hilfe/Help/page/gruppieren/index.html">Grouping</a>). Lines, arcs, circles and polylines become vectors you edit and give toolpaths like ones you drew yourself.</p>
-<p>If the file changes later in the other program, a <strong>right-click on the shape</strong> reloads it from disk.</p>
+</nav><main><article><div class="brotkrumen"><a href="../../../../hilfe/Help/page/home/index.html">Help</a><span>›</span>Design tools<span>›</span>Import DXF and SVG</div><h1>Import DXF and SVG </h1><p class="einleitung">Bring in drawings from other programs as a DXF or SVG file.</p>
+<p>The <strong>Import DXF</strong> tool reads a DXF file (R12, R14 and newer) and places its contents as <strong>one group</strong> in the drawing (<a href="../../../../hilfe/Help/page/gruppieren/index.html">Grouping</a>). It keeps its true size and comes into the middle of what you are looking at. Lines, arcs, circles and polylines become vectors you edit and give toolpaths like ones you drew yourself.</p>
+<p>The <strong>Import SVG</strong> tool next to it brings in an SVG file (from Inkscape, Illustrator, Affinity and the like) the same way: every path, rectangle, circle and polygon becomes a vector, curves stay exact curves. It comes into the middle of what you are looking at, made as big as fits the view well; after that its size can be typed under Properties. Text and pictures are left out and counted; turn text into paths in the drawing program first.</p>
+<p>If the file changes later in the other program, <strong>Reload from disk</strong> in its properties reads it again.</p>
 </article><div class="blaettern"><a href="../../../../hilfe/Help/page/gruppieren/index.html"><small>Back</small>Grouping</a><a class="weiter" href="../../../../hilfe/Help/page/bild-als-vorlage/index.html"><small>Next</small>Image as a template</a></div></main></div><footer class="fuss"><div class="innen">
 <div><strong>CncCraft</strong> · Design, generate toolpaths, mill.</div>
 <div>CncCraft is a standalone, independent re-creation whose layout and handling follow the Spark program by Vectric. “Spark” and “Vectric” are trademarks of their owners; CncCraft has no connection to them. Every text and image on this site was made specifically for CncCraft.</div>

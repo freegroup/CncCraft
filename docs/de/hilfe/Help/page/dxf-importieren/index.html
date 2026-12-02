@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DXF importieren – CncCraft Hilfe</title>
-<meta name="description" content="Zeichnungen aus anderen Programmen als DXF-Datei übernehmen.">
+<title>DXF und SVG importieren – CncCraft Hilfe</title>
+<meta name="description" content="Zeichnungen aus anderen Programmen als DXF- oder SVG-Datei übernehmen.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/dxf-importieren/index.html">
 <link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/dxf-importieren/index.html">
@@ -13,13 +13,13 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CncCraft">
 <meta property="og:locale" content="de_DE">
-<meta property="og:title" content="DXF importieren – CncCraft Hilfe">
-<meta property="og:description" content="Zeichnungen aus anderen Programmen als DXF-Datei übernehmen.">
+<meta property="og:title" content="DXF und SVG importieren – CncCraft Hilfe">
+<meta property="og:description" content="Zeichnungen aus anderen Programmen als DXF- oder SVG-Datei übernehmen.">
 <meta property="og:url" content="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/dxf-importieren/index.html">
 <meta property="og:image" content="https://freegroup.github.io/CncCraft/assets/favicon.png">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="DXF importieren – CncCraft Hilfe">
-<meta name="twitter:description" content="Zeichnungen aus anderen Programmen als DXF-Datei übernehmen.">
+<meta name="twitter:title" content="DXF und SVG importieren – CncCraft Hilfe">
+<meta name="twitter:description" content="Zeichnungen aus anderen Programmen als DXF- oder SVG-Datei übernehmen.">
 <meta name="twitter:image" content="https://freegroup.github.io/CncCraft/assets/favicon.png">
 <link rel="icon" type="image/png" href="../../../../assets/favicon.png">
 <link rel="stylesheet" href="../../../../assets/site.css">
@@ -64,7 +64,6 @@
 <li><a href="../../../../hilfe/Help/page/knotenbearbeitung/index.html">Knoten bearbeiten</a></li>
 <li><a href="../../../../hilfe/Help/page/versatz/index.html">Versatz</a></li>
 <li><a href="../../../../hilfe/Help/page/spiegeln/index.html">Spiegeln</a></li>
-<li><a href="../../../../hilfe/Help/page/zentrieren/index.html">Auf dem Material zentrieren</a></li>
 <li><a href="../../../../hilfe/Help/page/in-kurven-umwandeln/index.html">In Kurven umwandeln</a></li>
 <li><a href="../../../../hilfe/Help/page/boolesche-operationen/index.html">Boolesche Operationen</a></li>
 <li><a href="../../../../hilfe/Help/page/kopieren-einfuegen/index.html">Kopieren, Einfügen und Duplizieren<span class="pille">Neu</span></a></li>
@@ -75,7 +74,7 @@
 <li><a href="../../../../hilfe/Help/page/ecken-abrunden/index.html">Ecken abrunden und Ohren</a></li>
 <li><a href="../../../../hilfe/Help/page/vervielfaeltigen/index.html">Vervielfältigen (Muster)<span class="pille">Neu</span></a></li>
 <li><a href="../../../../hilfe/Help/page/gruppieren/index.html">Gruppieren</a></li>
-<li><a href="../../../../hilfe/Help/page/dxf-importieren/index.html" aria-current="page">DXF importieren</a></li>
+<li><a href="../../../../hilfe/Help/page/dxf-importieren/index.html" aria-current="page">DXF und SVG importieren</a></li>
 <li><a href="../../../../hilfe/Help/page/bild-als-vorlage/index.html">Bild als Vorlage<span class="pille">Neu</span></a></li>
 </ul>
 <h2>Parametrisch entwerfen</h2><ul>
@@ -85,6 +84,12 @@
 <li><a href="../../../../hilfe/Help/page/abstand-bemassen/index.html">Abstände bemaßen<span class="pille">Neu</span></a></li>
 <li><a href="../../../../hilfe/Help/page/waagrecht-senkrecht/index.html">Waagrecht und senkrecht festlegen<span class="pille">Neu</span></a></li>
 <li><a href="../../../../hilfe/Help/page/hilfslinien/index.html">Hilfslinien am Lineal<span class="pille">Neu</span></a></li>
+</ul>
+<h2>Plugins</h2><ul>
+<li><a href="../../../../hilfe/Help/page/plugins/index.html">Plugins: Formen aus JavaScript<span class="pille">Neu</span></a></li>
+<li><a href="../../../../hilfe/Help/page/plugin-befehle/index.html">Plugin-Befehle<span class="pille">Neu</span></a></li>
+<li><a href="../../../../hilfe/Help/page/plugin-galerie/index.html">Plugin-Galerie<span class="pille">Neu</span></a></li>
+<li><a href="../../../../hilfe/Help/page/plugin-playground/index.html">Plugin-Playground<span class="pille">Neu</span></a></li>
 </ul>
 <h2>Werkzeugwege</h2><ul>
 <li><a href="../../../../hilfe/Help/page/werkzeugwege-uebersicht/index.html">Werkzeugwege – Überblick</a></li>
@@ -106,9 +111,10 @@
 <h2>Versionen</h2><ul>
 <li><a href="../../../../hilfe/Help/page/version-0-1-0/index.html">Version 0.1.0 – Funktionsumfang</a></li>
 </ul>
-</nav><main><article><div class="brotkrumen"><a href="../../../../hilfe/Help/page/home/index.html">Hilfe</a><span>›</span>Entwurfswerkzeuge<span>›</span>DXF importieren</div><h1>DXF importieren </h1><p class="einleitung">Zeichnungen aus anderen Programmen als DXF-Datei übernehmen.</p>
-<p>Das Werkzeug <strong>DXF importieren</strong> liest eine DXF-Datei (R12, R14 und neuer) und legt ihren Inhalt als <strong>eine Gruppe</strong> in die Zeichnung (<a href="../../../../hilfe/Help/page/gruppieren/index.html">Gruppieren</a>). Linien, Bögen, Kreise und Polylinien werden zu Vektoren, die Sie wie selbst gezeichnete bearbeiten und mit Werkzeugwegen versehen.</p>
-<p>Ändert sich die Datei später im anderen Programm, lädt ein <strong>Rechtsklick auf die Form</strong> sie neu von der Platte.</p>
+</nav><main><article><div class="brotkrumen"><a href="../../../../hilfe/Help/page/home/index.html">Hilfe</a><span>›</span>Entwurfswerkzeuge<span>›</span>DXF und SVG importieren</div><h1>DXF und SVG importieren </h1><p class="einleitung">Zeichnungen aus anderen Programmen als DXF- oder SVG-Datei übernehmen.</p>
+<p>Das Werkzeug <strong>DXF importieren</strong> liest eine DXF-Datei (R12, R14 und neuer) und legt ihren Inhalt als <strong>eine Gruppe</strong> in die Zeichnung (<a href="../../../../hilfe/Help/page/gruppieren/index.html">Gruppieren</a>). Sie behält ihre echte Größe und kommt in die Mitte des Ausschnitts, den Sie gerade sehen. Linien, Bögen, Kreise und Polylinien werden zu Vektoren, die Sie wie selbst gezeichnete bearbeiten und mit Werkzeugwegen versehen.</p>
+<p>Das Werkzeug <strong>SVG importieren</strong> daneben holt eine SVG-Datei (aus Inkscape, Illustrator, Affinity und Co.) genauso herein: Jeder Pfad, jedes Rechteck, jeder Kreis und jedes Polygon wird ein Vektor, Kurven bleiben exakte Kurven. Sie kommt in die Mitte des Ausschnitts, den Sie gerade sehen, und wird so groß, dass sie gut hineinpasst; danach lässt sich ihre Größe unter „Eigenschaften“ eintippen. Text und Bilder werden ausgelassen und gezählt; Text vorher im Zeichenprogramm in Pfade umwandeln.</p>
+<p>Ändert sich die Datei später im anderen Programm, liest <strong>Neu von Platte laden</strong> unter „Eigenschaften“ sie noch einmal ein.</p>
 </article><div class="blaettern"><a href="../../../../hilfe/Help/page/gruppieren/index.html"><small>Zurück</small>Gruppieren</a><a class="weiter" href="../../../../hilfe/Help/page/bild-als-vorlage/index.html"><small>Weiter</small>Bild als Vorlage</a></div></main></div><footer class="fuss"><div class="innen">
 <div><strong>CncCraft</strong> · Entwerfen, Werkzeugwege berechnen, fräsen.</div>
 <div>CncCraft ist ein eigenständiger, unabhängiger Nachbau, der sich in Aufbau und Bedienung am Programm Spark von Vectric orientiert. „Spark“ und „Vectric“ sind Marken ihrer Inhaber; CncCraft hat keine Verbindung zu ihnen. Alle Texte und Abbildungen dieser Seite sind eigens für CncCraft entstanden.</div>
