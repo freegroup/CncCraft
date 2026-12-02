@@ -236,18 +236,6 @@ PAGES = [
 """,
     },
     {
-        "slug": "zentrieren", "cat": C, "title": "Auf dem Material zentrieren",
-        "title_en": "Centre on the material",
-        "lead": "Zentrieren schiebt eine Form in die Mitte des Werkstücks.",
-        "lead_en": "Centring moves a shape to the middle of the workpiece.",
-        "body_en": """
-<p>Choose <strong>Centre on the material</strong> (“Align and mirror” group) and click a shape or group: its centre is placed on the centre of the board; its size does not change.</p>
-""",
-        "body": """
-<p>Wählen Sie <strong>Auf dem Material zentrieren</strong> (Gruppe „Ausrichten und Spiegeln“) und klicken Sie eine Form oder Gruppe an: Ihre Mitte wird auf die Mitte der Platte gelegt; ihre Größe ändert sich nicht.</p>
-""",
-    },
-    {
         "slug": "in-kurven-umwandeln", "cat": C, "title": "In Kurven umwandeln",
         "title_en": "Convert to curves",
         "lead": "Das Umwandeln macht aus Grundformen und Text freie Kurven, deren Knoten Sie bearbeiten können.",

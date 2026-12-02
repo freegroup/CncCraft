@@ -29,7 +29,6 @@ pub(super) enum Badge {
     Fillet,
     MirrorH,
     MirrorV,
-    Center,
     Curves,
     Array,
     Ungroup,
@@ -72,7 +71,6 @@ impl App {
             DrawTool::FilletOuter | DrawTool::FilletInner => Some(Badge::Fillet),
             DrawTool::MirrorH => Some(Badge::MirrorH),
             DrawTool::MirrorV => Some(Badge::MirrorV),
-            DrawTool::Center => Some(Badge::Center),
             DrawTool::Curves => Some(Badge::Curves),
             DrawTool::Array => Some(Badge::Array),
             DrawTool::Ungroup => Some(Badge::Ungroup),
@@ -190,8 +188,6 @@ fn badge_shapes(badge: Badge, c: Pos2) -> Vec<Part> {
         // the axis, and an arrowhead either side of it
         Badge::MirrorH => vec![Part::Line(p(0.0, -6.5), p(0.0, 6.5)), Part::Poly(vec![p(-2.5, -4.0), p(-6.5, 0.0), p(-2.5, 4.0)], true), Part::Poly(vec![p(2.5, -4.0), p(6.5, 0.0), p(2.5, 4.0)], true)],
         Badge::MirrorV => vec![Part::Line(p(-6.5, 0.0), p(6.5, 0.0)), Part::Poly(vec![p(-4.0, -2.5), p(0.0, -6.5), p(4.0, -2.5)], true), Part::Poly(vec![p(-4.0, 2.5), p(0.0, 6.5), p(4.0, 2.5)], true)],
-        // the board with its middle marked
-        Badge::Center => vec![Part::Poly(vec![p(-6.0, -4.5), p(6.0, -4.5), p(6.0, 4.5), p(-6.0, 4.5)], true), Part::Line(p(-2.0, 0.0), p(2.0, 0.0)), Part::Line(p(0.0, -2.0), p(0.0, 2.0))],
         // a curve with a node at each end
         Badge::Curves => {
             let curve = (0..=10).map(|i| {

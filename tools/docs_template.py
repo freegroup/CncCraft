@@ -372,7 +372,7 @@ def product_html(categories, order, pages, page_url):
     lists = {
         tr("Parametric", "Parametrisch"): ["parametrisch-uebersicht", "variablen", "formeln-in-feldern", "abstand-bemassen", "waagrecht-senkrecht", "hilfslinien"],
         tr("Drawing", "Zeichnung"): ["auswahlwerkzeug", "linie-polylinie", "spline", "rechteck", "kreis", "ellipse", "polygon", "text-erstellen", "knotenbearbeitung", "dxf-importieren", "bild-als-vorlage"],
-        tr("Edit and combine vectors", "Vektoren bearbeiten und kombinieren"): ["boolesche-operationen", "versatz", "spiegeln", "zentrieren", "in-kurven-umwandeln", "vervielfaeltigen", "vektoren-trennen-verbinden", "ecken-abrunden", "gruppieren", "kopieren-einfuegen"],
+        tr("Edit and combine vectors", "Vektoren bearbeiten und kombinieren"): ["boolesche-operationen", "versatz", "spiegeln", "in-kurven-umwandeln", "vervielfaeltigen", "vektoren-trennen-verbinden", "ecken-abrunden", "gruppieren", "kopieren-einfuegen"],
         tr("CNC toolpaths", "CNC-Werkzeugwege"): ["profil-werkzeugweg", "ausschnitt-werkzeugweg", "taschen-werkzeugweg", "nut-werkzeugweg", "bohr-werkzeugweg", "vcarving-werkzeugweg"],
         tr("Output", "Ausgabe"): ["materialien", "werkzeugauswahl", "vorschau-werkzeugwege", "werkzeugwege-speichern"],
     }

@@ -1,4 +1,5 @@
-//! The tool column on the left, grouped like the original's, with the form a tool can open beside it.
+//! The tool column on the left, grouped by what the tools are for, with the form a tool can open
+//! beside it.
 
 use crate::app::{icon_button_tip, App, DrawTool, Icon, Tip, ViewMode};
 use crate::theme::{ink, muted};
@@ -15,21 +16,17 @@ pub(in crate::app) enum ToolForm {
     Corner,
 }
 
-/// The tool column's groups, top to bottom, as the original registers them (0x10011d034):
-/// `mode` (select, transform, node edit), `draw_line`, `draw_shape` (rectangle, circle,
-/// ellipse, polygon), `draw_text`, `edit_object`, `align` (align, mirror), `offset` and
-/// `binary_operation` and `group_ungroup`; the job setup sits apart at the end. The original's
-/// `bitmap`, `join` and `create_fillets` groups have no tools here yet, so they are left out;
-/// duplicating is no tool there either (menu and ⌘D).
+/// The tool column's groups, top to bottom, by what they are for: the mode, making shapes, changing
+/// one shape, operations on paths, combining shapes, grouping, and the picture tools. A thin line
+/// stands between those (see [`LINE_AFTER`]); folded, each group is one button.
 const GROUPS: [&[Icon]; GROUP_COUNT] = [
     &[Icon::Draw(DrawTool::Select), Icon::Transform, Icon::Draw(DrawTool::NodeEdit)],
     &[Icon::Draw(DrawTool::Polyline), Icon::Draw(DrawTool::Spline), Icon::Draw(DrawTool::Slot)],
     &[Icon::Draw(DrawTool::Rect), Icon::Draw(DrawTool::Circle), Icon::Draw(DrawTool::Arc), Icon::Draw(DrawTool::Ellipse), Icon::Draw(DrawTool::Polygon), Icon::ImportDxf],
     &[Icon::Draw(DrawTool::Text)],
+    &[Icon::MirrorH, Icon::MirrorV],
     &[Icon::Curves],
-    &[Icon::Center, Icon::MirrorH, Icon::MirrorV],
-    &[Icon::Offset],
-    &[Icon::Array],
+    &[Icon::Offset, Icon::Array],
     &[Icon::Draw(DrawTool::Trim), Icon::Draw(DrawTool::Erase), Icon::Draw(DrawTool::Connect), Icon::Join, Icon::Draw(DrawTool::FilletOuter), Icon::Draw(DrawTool::FilletInner)],
     &[Icon::Union, Icon::Subtract, Icon::Intersect],
     &[Icon::Group, Icon::Ungroup],
@@ -37,10 +34,14 @@ const GROUPS: [&[Icon]; GROUP_COUNT] = [
 ];
 
 /// How many groups the tool column has (one remembered choice each when folded).
-pub(in crate::app) const GROUP_COUNT: usize = 12;
+pub(in crate::app) const GROUP_COUNT: usize = 11;
+
+/// The groups after which a section ends: the mode | making shapes | changing one shape | paths |
+/// combining | grouping | pictures.
+const LINE_AFTER: [usize; 6] = [0, 3, 6, 7, 8, 9];
 
 /// What each group is, for the folded column's tooltips.
-const GROUP_NAMES: [crate::lang::Tr; GROUP_COUNT] = [tr!("Modus"), tr!("Linien zeichnen"), tr!("Formen zeichnen"), tr!("Text"), tr!("Objekte bearbeiten"), tr!("Ausrichten und Spiegeln"), tr!("Versatz"), tr!("Vervielfältigen"), tr!("Vektoroperationen"), tr!("Boolesche Operationen"), tr!("Gruppieren"), tr!("Bildwerkzeuge")];
+const GROUP_NAMES: [crate::lang::Tr; GROUP_COUNT] = [tr!("Modus"), tr!("Linien zeichnen"), tr!("Formen zeichnen"), tr!("Text"), tr!("Spiegeln"), tr!("Umwandeln"), tr!("Versatz und Vervielfältigen"), tr!("Vektoroperationen"), tr!("Boolesche Operationen"), tr!("Gruppieren"), tr!("Bildwerkzeuge")];
 
 /// Icons per row in the expanded column, and the size of one icon cell.
 const ROW: usize = 5;
@@ -48,6 +49,29 @@ const ROW: usize = 5;
 const CELL: f32 = 38.0;
 
 pub(super) const GAP: f32 = 4.0;
+
+/// The thin lines between the sections: one goes before a group when a section ended since the last
+/// group shown, and never before the first.
+#[derive(Default)]
+struct Line {
+    shown: bool,
+    ended: bool,
+}
+
+impl Line {
+    /// Before group `g`: draw the line it needs; returns whether the group is `visible` at all.
+    fn before(&mut self, ui: &mut egui::Ui, g: usize, visible: bool) -> bool {
+        if visible {
+            if self.shown && self.ended {
+                ui.add_space(2.0);
+                ui.separator();
+            }
+            (self.shown, self.ended) = (true, false);
+        }
+        self.ended |= LINE_AFTER.contains(&g);
+        visible
+    }
+}
 
 /// The command key as the person's keyboard writes it.
 fn cmd(key: &str) -> String {
@@ -81,7 +105,6 @@ pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
         Icon::Array => Tip::new(t!("Vervielfältigen"), t!("Eine Form anklicken: Sie wird ein rechteckiges Muster aus verbundenen Kopien. Doppelklick auf das Muster-Zeichen ändert es wieder.")),
         Icon::MirrorH => Tip::new(t!("Waagrecht spiegeln"), t!("Eine Form anklicken: Sie wird an ihrer senkrechten Mitte gespiegelt (links wird rechts).")),
         Icon::MirrorV => Tip::new(t!("Senkrecht spiegeln"), t!("Eine Form anklicken: Sie wird an ihrer waagrechten Mitte gespiegelt (oben wird unten).")),
-        Icon::Center => Tip::new(t!("Auf dem Material zentrieren"), t!("Eine Form anklicken: Sie kommt in die Mitte der Platte.")),
         Icon::Curves => Tip::new(t!("In Kurven umwandeln"), t!("Eine Form anklicken: Rechteck, Kreis, Text und Co. werden frei bearbeitbare Vektoren. Ihre Maße lassen sich danach nicht mehr eintippen.")),
         Icon::Union => Tip::new(t!("Vereinen"), t!("Macht aus sich überlappenden Formen eine gemeinsame Umrissform.")).when_disabled(pick_two),
         Icon::Subtract => Tip::new(t!("Abziehen"), t!("Die zuerst gewählte Form minus alle anderen.")).when_disabled(pick_two),
@@ -134,9 +157,10 @@ impl App {
                 }
                 if self.tools_open {
                     egui::ScrollArea::vertical().show(ui, |ui| {
-                        for group in GROUPS {
+                        let mut line = Line::default();
+                        for (g, group) in GROUPS.iter().enumerate() {
                             let visible: Vec<Icon> = group.iter().copied().filter(|&i| self.icon_available_on_layer(i)).collect();
-                            if visible.is_empty() { continue; }
+                            if !line.before(ui, g, !visible.is_empty()) { continue; }
                             ui.add_space(4.0);
                             for row in visible.chunks(per_row) {
                                 ui.horizontal(|ui| {
@@ -163,9 +187,10 @@ impl App {
                         plugin = self.plugin_buttons(ui, per_row);
                     });
                 } else {
+                    let mut line = Line::default();
                     for (g, group) in GROUPS.iter().enumerate() {
                         let visible: Vec<Icon> = group.iter().copied().filter(|&i| self.icon_available_on_layer(i)).collect();
-                        if visible.is_empty() { continue; }
+                        if !line.before(ui, g, !visible.is_empty()) { continue; }
                         ui.add_space(2.0);
                         let shown = self.group_icon(g);
                         let resp = self.column_icon(ui, shown);
@@ -273,7 +298,6 @@ impl App {
             Icon::Array => (self.tool == DrawTool::Array, true),
             Icon::MirrorH => (self.tool == DrawTool::MirrorH, true),
             Icon::MirrorV => (self.tool == DrawTool::MirrorV, true),
-            Icon::Center => (self.tool == DrawTool::Center, true),
             Icon::Curves => (self.tool == DrawTool::Curves, true),
             Icon::Union | Icon::Subtract | Icon::Intersect => (false, self.edit.selection.len() >= 2),
             Icon::Join => (self.tool_form == Some(ToolForm::Join), self.edit.selection.len() >= 2),
@@ -322,12 +346,11 @@ impl App {
                 self.toggle_offset_mode();
             }
             // one object at a time: the tool is chosen, then each object clicked takes it
-            Icon::Array | Icon::MirrorH | Icon::MirrorV | Icon::Center | Icon::Curves | Icon::Ungroup => {
+            Icon::Array | Icon::MirrorH | Icon::MirrorV | Icon::Curves | Icon::Ungroup => {
                 self.tool = match icon {
                     Icon::Array => DrawTool::Array,
                     Icon::MirrorH => DrawTool::MirrorH,
                     Icon::MirrorV => DrawTool::MirrorV,
-                    Icon::Center => DrawTool::Center,
                     Icon::Curves => DrawTool::Curves,
                     _ => DrawTool::Ungroup,
                 };

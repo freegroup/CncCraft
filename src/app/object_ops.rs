@@ -1,5 +1,5 @@
 //! The tools that work on one object at a time: the tool is chosen, then each object clicked
-//! takes it (mirror, centre on the material, turn into curves, make a pattern, take a group apart).
+//! takes it (mirror, turn into curves, make a pattern, take a group apart).
 //! An object is a shape, or the whole group a shape is in, as picking it selects it. One that the
 //! tool can't take (a text can't be mirrored) can't be clicked. Operations on several objects
 //! work on the selection instead.
@@ -12,7 +12,7 @@ use shape_edit::{Editable, Flip, Guid, Pt, Shape};
 impl DrawTool {
     /// A tool that works on the one object clicked.
     pub(super) fn is_object_op(self) -> bool {
-        matches!(self, DrawTool::MirrorH | DrawTool::MirrorV | DrawTool::Center | DrawTool::Curves | DrawTool::Array | DrawTool::Ungroup)
+        matches!(self, DrawTool::MirrorH | DrawTool::MirrorV | DrawTool::Curves | DrawTool::Array | DrawTool::Ungroup)
     }
 }
 
@@ -51,7 +51,6 @@ impl App {
         match self.tool {
             DrawTool::MirrorH => self.mirror(Flip::Horizontal),
             DrawTool::MirrorV => self.mirror(Flip::Vertical),
-            DrawTool::Center => self.center_on_job(),
             DrawTool::Curves => self.to_curves(),
             DrawTool::Array => self.open_pattern_dialog(ids[0]),
             DrawTool::Ungroup => self.ungroup_selection(),

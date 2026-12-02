@@ -67,7 +67,6 @@ icons! {
         Intersect: boolean_intersect,
         // arrange_: placing, copying and grouping shapes
         Transform: arrange_transform,
-        Center: arrange_center,
         MirrorH: arrange_mirror_h,
         MirrorV: arrange_mirror_v,
         /// The pattern tool: turn a shape into a rectangular grid of linked copies.

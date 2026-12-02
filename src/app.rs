@@ -122,7 +122,6 @@ pub enum DrawTool {
     /// Tools that work on the object clicked (see `object_ops`).
     MirrorH,
     MirrorV,
-    Center,
     Curves,
     Array,
     Ungroup,
@@ -155,7 +154,6 @@ impl DrawTool {
             DrawTool::FilletInner => t!("Abrunden: eine Ecke anklicken, sie wird abgerundet (Radius links, jederzeit änderbar)"),
             DrawTool::MirrorH => t!("Waagrecht spiegeln: eine Form anklicken"),
             DrawTool::MirrorV => t!("Senkrecht spiegeln: eine Form anklicken"),
-            DrawTool::Center => t!("Zentrieren: eine Form anklicken, sie kommt in die Mitte der Platte"),
             DrawTool::Curves => t!("In Kurven umwandeln: eine Form anklicken"),
             DrawTool::Array => t!("Vervielfältigen: eine Form anklicken"),
             DrawTool::Ungroup => t!("Gruppe auflösen: eine Gruppe anklicken"),
@@ -1336,12 +1334,6 @@ impl App {
     fn mirror(&mut self, flip: Flip) {
         let Some(axis) = ops::group_center(&self.selected_shapes()) else { return };
         self.map_selected(|s| s.mirrored(axis, flip));
-    }
-
-    fn center_on_job(&mut self) {
-        let Some(c) = ops::group_center(&self.selected_shapes()) else { return };
-        let (dx, dy) = (self.doc.job.width / 2.0 - c[0], self.doc.job.height / 2.0 - c[1]);
-        self.map_selected(|s| s.translated(dx, dy));
     }
 
     fn to_curves(&mut self) {
