@@ -1436,6 +1436,28 @@ impl App {
         self.recompute_all();
     }
 
+    /// The fields of several selected shapes (a group): typed, they move it, or scale it about its
+    /// middle.
+    fn selection_fields(&mut self, ui: &mut egui::Ui) {
+        let Some((lo, hi)) = selection_bounds(&self.doc.shapes, &self.edit.selection) else { return };
+        let Some((c, size)) = crate::props::bounds(ui, lo, hi) else { return };
+        let before = self.snapshot();
+        let was = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
+        let factor = |now: f64, then: f64| if then > 1e-9 { now / then } else { 1.0 };
+        let (sx, sy) = (factor(size[0], hi[0] - lo[0]), factor(size[1], hi[1] - lo[1]));
+        let ids = self.edit.selection.clone();
+        for it in self.doc.shapes.iter_mut().filter(|s| ids.contains(&s.id)) {
+            it.shape = it.shape.scaled(was, sx, sy).translated(c[0] - was[0], c[1] - was[1]);
+        }
+        // a pattern source in it rebuilds its copies to match
+        self.sync_patterns();
+        // a value dragged is one step once it is let go
+        if !ui.ctx().input(|i| i.pointer.any_down()) {
+            self.push_undo_from(before);
+        }
+        self.recompute_all();
+    }
+
     fn properties(&mut self, ui: &mut egui::Ui) {
         match self.edit.selection.len() {
             0 => {
@@ -1444,7 +1466,12 @@ impl App {
             }
             1 => {}
             n => {
-                ui.label(t!("%{n} Formen ausgewählt", n = n));
+                // one group, as a click on it selects it: it is named so
+                let tops: Vec<Option<Guid>> = self.doc.shapes.iter().filter(|s| self.edit.selection.contains(&s.id)).map(|s| s.groups.last().copied()).collect();
+                let one_group = tops.first().is_some_and(|g| g.is_some() && tops.iter().all(|t| t == g));
+                let heading = if one_group { t!("Gruppe (%{n} Formen)", n = n) } else { t!("%{n} Formen ausgewählt", n = n) };
+                ui.label(egui::RichText::new(heading).strong().color(ink()));
+                self.selection_fields(ui);
                 self.import_section(ui);
                 return;
             }

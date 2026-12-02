@@ -138,6 +138,24 @@ fn curves_center(ui: &mut egui::Ui, shape: &mut Shape) {
     }
 }
 
+/// Fields for several shapes together (a group): the middle of their bounds and their size. Returns
+/// the middle and size typed, when one of them changed.
+pub fn bounds(ui: &mut egui::Ui, lo: Pt, hi: Pt) -> Option<(Pt, [f64; 2])> {
+    let (was_c, was_size) = ([(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0], [hi[0] - lo[0], hi[1] - lo[1]]);
+    let (mut c, mut size) = (was_c, was_size);
+    egui::Grid::new("props_bounds").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+        center(ui, &mut c);
+        // a side without extent (a straight line) has no size to type
+        let [w, h] = &mut size;
+        for (label, v) in [(t!("Breite"), w), (t!("Höhe"), h)] {
+            row(ui, &label, |ui| {
+                ui.add_enabled(*v > 1e-9, mm(v).range(0.1..=10000.0));
+            });
+        }
+    });
+    (c != was_c || size != was_size).then_some((c, size))
+}
+
 /// Fields for `shape`; a text's font is chosen with `fonts`. Returns whether anything changed.
 pub fn edit(ui: &mut egui::Ui, shape: &mut Shape, fonts: &mut FontPicker) -> bool {
     let before = shape.clone();

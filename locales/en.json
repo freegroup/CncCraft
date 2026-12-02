@@ -354,6 +354,7 @@
  "%{format}-Import": "%{format} import",
  "Holt eine Zeichnung aus einer DXF-Datei (R12, R14 und neuer) als eine Gruppe. Unter „Eigenschaften“ lässt sie sich neu von der Platte laden.": "Brings in a drawing from a DXF file (R12, R14 and newer) as one group. It can be reloaded from disk under “Properties”.",
  "Holt eine Zeichnung aus einer SVG-Datei (Inkscape, Illustrator …) als eine Gruppe; Text darin vorher in Pfade umwandeln. Unter „Eigenschaften“ lässt sie sich neu von der Platte laden.": "Brings in a drawing from an SVG file (Inkscape, Illustrator …) as one group; turn text in it into paths first. It can be reloaded from disk under “Properties”.",
+ "Gruppe (%{n} Formen)": "Group (%{n} shapes)",
  "Keine Vektoren gewählt": "No vectors selected",
  "Ausschnitt": "Cutout",
  "Bohren": "Drilling",
