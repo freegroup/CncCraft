@@ -5,6 +5,7 @@ use super::input::{ConstraintInput, Keys};
 use super::*;
 use crate::theme::{ink, muted};
 use cnc_plugins::{Kind, Param, Value, Values};
+use crate::app::tooltip::{Tip, WithTip};
 
 /// The fields of the plugin shape in the properties panel, as they are typed.
 pub(super) struct PluginFields {
@@ -91,7 +92,7 @@ impl App {
         if per_row > 1 {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(t!("Plugins")).small().color(muted()));
-                if ui.small_button("+").on_hover_text(t!("Plugins ansehen, ändern und anlegen")).clicked() {
+                if ui.small_button("+").tip(&Tip::new(t!("Plugins"), t!("Plugins ansehen, ändern und anlegen"))).clicked() {
                     self.open_plugins(None);
                 }
             });
@@ -137,7 +138,7 @@ impl App {
             for (i, p) in plugin.params.iter().enumerate() {
                 let label = ui.label(t!(p.label.as_str()));
                 if !p.help.is_empty() {
-                    label.on_hover_text(t!(p.help.as_str()));
+                    label.tip(&Tip::new(t!(p.label.as_str()), t!(p.help.as_str())));
                 }
                 let value = values.get(&p.id).unwrap_or(&p.default);
                 if let Some(new) = self.plugin_field(ui, (id, i), p, value, &mut fields) {
@@ -164,11 +165,8 @@ impl App {
             ui.label(egui::RichText::new(format!("⚠ {message}")).color(crate::theme::error()));
         }
         self.plugin_fields = Some(fields);
-        // what is done with the plugin, under its values, one under the other
+        // under the values: make ordinary shapes of it
         ui.add_space(8.0);
-        if ui.add_sized([ui.available_width(), 24.0], egui::Button::new(t!("Plugin bearbeiten"))).clicked() {
-            self.open_plugins(Some(&key));
-        }
         self.unlink_button(ui);
     }
 
