@@ -40,7 +40,6 @@ pub struct Document {
     pub layers: Layers,
     /// Construction lines and the shapes soft-attached to each (see [`crate::guides`]).
     pub guides: Vec<Guide>,
-    pub next_guide_id: u64,
     /// The lock in the rulers' corner: locked guides can't be added, moved, edited or deleted
     /// (they still catch shapes). Open by default; saved with the project.
     pub guides_locked: bool,
@@ -66,7 +65,6 @@ impl Default for Document {
             cons: ConstraintSet::default(),
             layers: Layers::default(),
             guides: vec![],
-            next_guide_id: 1,
             guides_locked: false,
             patterns: vec![],
             text_fit_cache: vec![],

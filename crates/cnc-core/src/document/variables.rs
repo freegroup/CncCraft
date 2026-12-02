@@ -98,7 +98,7 @@ impl Document {
     /// Lines given as formulas follow their variables (and the job's size): each is worked out
     /// again and moved there, its attached shapes with it. Returns whether any line moved.
     pub fn resolve_guides(&mut self) -> bool {
-        let wanted: Vec<(u64, f64)> = self
+        let wanted: Vec<(crate::guides::GuideId, f64)> = self
             .guides
             .iter()
             .filter_map(|g| g.expr.as_ref().and_then(|e| shape_edit::calc::eval(e, &self.vars_resolved).ok()).map(|v| (g.id, v)))
@@ -112,7 +112,7 @@ impl Document {
 
     /// Move a guide without an undo step: used when variables or the job size change, so the whole
     /// recompute is one action. Its attached shapes move with it.
-    pub fn apply_guide_move(&mut self, id: u64, offset: f64) {
+    pub fn apply_guide_move(&mut self, id: crate::guides::GuideId, offset: f64) {
         let Some(g) = self.guides.iter().find(|g| g.id == id) else { return };
         let (axis, old, attached) = (g.axis, g.offset, g.attached.clone());
         let delta = offset - old;

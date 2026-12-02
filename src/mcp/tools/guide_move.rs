@@ -2,7 +2,7 @@
 //! the ruler. Returns the guide id.
 
 use crate::app::App;
-use crate::mcp::tool::{num, spec, Args, Tool, ToolResult};
+use crate::mcp::tool::{num, spec, string, Args, Tool, ToolResult};
 use serde_json::{json, Value};
 
 pub struct GuideMove;
@@ -12,14 +12,14 @@ impl Tool for GuideMove {
         "guide_move"
     }
     fn returns(&self) -> &'static str {
-        "JSON {\"id\": N}."
+        "JSON {\"id\": GUID}."
     }
     fn spec(&self) -> Value {
         spec(
             self.name(),
             "Move a construction line (from guides_list) to a new distance (mm). The visible mouse drags it on the ruler; any attached shapes follow. Returns {\"id\": ...}.",
             json!({
-                "id": num("The construction line's id (from guide_add or guides_list)."),
+                "id": string("The construction line's id (from guide_add or guides_list): a GUID."),
                 "offset": num("The new distance in mm from the left edge (vertical) or the bottom edge (horizontal)."),
             }),
             &["id", "offset"],
@@ -27,8 +27,8 @@ impl Tool for GuideMove {
     }
     fn call(&self, app: &mut App, _ctx: &egui::Context, args: &Value) -> ToolResult {
         let a = Args(args);
-        match (a.num("id"), a.num("offset")) {
-            (Some(id), Some(offset)) => ToolResult::from(app.agent_guide_move(id as u64, offset)),
+        match (a.str("id").and_then(|s| s.parse().ok()), a.num("offset")) {
+            (Some(id), Some(offset)) => ToolResult::from(app.agent_guide_move(id, offset)),
             _ => ToolResult::err("need id and offset (mm)"),
         }
     }

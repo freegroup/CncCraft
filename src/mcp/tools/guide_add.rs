@@ -12,7 +12,7 @@ impl Tool for GuideAdd {
         "guide_add"
     }
     fn returns(&self) -> &'static str {
-        "JSON {\"id\": N} — the new construction line's id."
+        "JSON {\"id\": GUID} — the new construction line's id."
     }
     fn spec(&self) -> Value {
         spec(

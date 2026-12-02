@@ -702,7 +702,7 @@ mod tests {
         let ctx = egui::Context::default();
         crate::theme::apply(&ctx, false); // the rows take their colours from the theme
         // where the rows below land, and the id the next one would have
-        let mut lay = |w: &PluginWindow, pointer: Pos2| {
+        let lay = |w: &PluginWindow, pointer: Pos2| {
             let mut found = None;
             for _ in 0..3 {
                 let input = egui::RawInput { events: vec![egui::Event::PointerMoved(pointer)], ..Default::default() };

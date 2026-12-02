@@ -8,13 +8,13 @@ use shape_edit::Item;
 /// back where it was in the list, with its attachments.
 #[derive(Debug)]
 pub struct GuideRemoveCommand {
-    id: u64,
+    id: crate::guides::GuideId,
     /// The line and where it sat, captured on removal, so undo restores both.
     removed: Option<(usize, Guide)>,
 }
 
 impl GuideRemoveCommand {
-    pub fn new(id: u64) -> Self {
+    pub fn new(id: crate::guides::GuideId) -> Self {
         Self { id, removed: None }
     }
 }

@@ -2481,14 +2481,13 @@ fn unsaved_warning(app: &mut App) -> (Vec<Event>, Check) {
 /// is set up; none may be left over from the old job.
 fn new_job_clears_guides(app: &mut App) -> (Vec<Event>, Check) {
     use crate::guides::{Guide, GuideAxis};
-    app.doc.guides.push(Guide::new(app.doc.next_guide_id, GuideAxis::Vertical, 40.0));
-    app.doc.guides.push(Guide::new(app.doc.next_guide_id + 1, GuideAxis::Horizontal, 25.0));
-    app.doc.next_guide_id += 2;
+    app.doc.guides.push(Guide::new(crate::guides::new_guide_id(), GuideAxis::Vertical, 40.0));
+    app.doc.guides.push(Guide::new(crate::guides::new_guide_id(), GuideAxis::Horizontal, 25.0));
     let before = app.doc.guides.len();
     app.new_job(app.doc.job.clone());
     let check: Check = Box::new(move |app| {
-        let msg = format!("Hilfslinien vorher {before}, nach „Neuer Job“ {}, nächste Nummer {}", app.doc.guides.len(), app.doc.next_guide_id);
-        if before == 2 && app.doc.guides.is_empty() && app.doc.next_guide_id == 1 {
+        let msg = format!("Hilfslinien vorher {before}, nach „Neuer Job“ {}", app.doc.guides.len());
+        if before == 2 && app.doc.guides.is_empty() {
             Ok(msg)
         } else {
             Err(msg)

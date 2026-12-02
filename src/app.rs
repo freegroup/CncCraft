@@ -571,9 +571,9 @@ pub struct App {
     /// Where each Envelope symbol was drawn last frame (index into `text_fits`, its rect).
     text_fit_labels: Vec<(usize, Rect)>,
     /// The guide grabbed on the ruler right now (its id), and the offset where the drag began.
-    guide_drag: Option<(u64, f64)>,
+    guide_drag: Option<(crate::guides::GuideId, f64)>,
     /// The guide selected on the ruler (deletable with Delete), if any.
-    guide_selected: Option<u64>,
+    guide_selected: Option<crate::guides::GuideId>,
     /// Editing a guide's distance (its id, the text, the label rect). Opened by a long press on
     /// the number, like the distance constraints.
     guide_edit: Option<guides::GuideEdit>,
@@ -583,9 +583,9 @@ pub struct App {
     /// A Tab press taken for the open fillet-radius field.
     corner_tab: bool,
     /// A long press on a guide number in progress: the guide id and when it began.
-    guide_press: Option<(u64, f64)>,
+    guide_press: Option<(crate::guides::GuideId, f64)>,
     /// Where each guide's number label was drawn last frame (for the long press).
-    guide_labels: Vec<(u64, Rect)>,
+    guide_labels: Vec<(crate::guides::GuideId, Rect)>,
     /// The visible-menu driver for MCP menu commands: the screen rect of each top-level menu button
     /// (by menu name) and each menu item (by command id), recorded while they are drawn, plus the
     /// command being driven through the menu right now. Lets an MCP menu command open the real
@@ -1061,19 +1061,18 @@ impl App {
             }
             // a couple of construction lines, to review them on the ruler
             if std::env::var("CNCCRAFT_SHOW_GUIDES").is_ok() {
-                app.doc.guides.push(crate::guides::Guide::new(1, crate::guides::GuideAxis::Vertical, 120.0));
+                app.doc.guides.push(crate::guides::Guide::new(crate::guides::new_guide_id(), crate::guides::GuideAxis::Vertical, 120.0));
                 // the horizontal one follows a formula: it must end up at half the board's length
-                let mut by_formula = crate::guides::Guide::new(2, crate::guides::GuideAxis::Horizontal, 80.0);
+                let mut by_formula = crate::guides::Guide::new(crate::guides::new_guide_id(), crate::guides::GuideAxis::Horizontal, 80.0);
                 by_formula.expr = Some("platte_l/2".into());
                 app.doc.guides.push(by_formula);
                 app.vars_dirty = true;
-                app.doc.next_guide_id = 3;
                 // and locked, to review how locked lines step back
                 if std::env::var("CNCCRAFT_GUIDES_LOCKED").is_ok() {
                     app.doc.guides_locked = true;
                     app.guide_selected = None;
                 }
-                app.guide_selected = Some(1);
+                app.guide_selected = app.doc.guides.first().map(|g| g.id);
             }
         }
         app.mark_clean();
@@ -1203,7 +1202,6 @@ impl App {
         self.pattern_dialog = None;
         // the construction lines on the rulers belong to the old job: a new job starts without any
         self.doc.guides.clear();
-        self.doc.next_guide_id = 1;
         self.guide_drag = None;
         self.guide_selected = None;
         self.doc.guides_locked = false;
@@ -2667,7 +2665,9 @@ impl App {
         }
         // the value field of a construction line open, as after a long press on its number
         if frame == 90 {
-            if let Some(id) = std::env::var("CNCCRAFT_GUIDE_EDIT").ok().and_then(|v| v.parse::<u64>().ok()) {
+            // the number of the line, counted from 1
+            let nth = std::env::var("CNCCRAFT_GUIDE_EDIT").ok().and_then(|v| v.parse::<usize>().ok());
+            if let Some(id) = nth.and_then(|n| self.doc.guides.get(n.checked_sub(1)?)).map(|g| g.id) {
                 self.open_guide_edit(id);
             }
         }

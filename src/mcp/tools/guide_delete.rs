@@ -2,7 +2,7 @@
 //! handle on the ruler first.
 
 use crate::app::App;
-use crate::mcp::tool::{num, spec, Args, Tool, ToolResult};
+use crate::mcp::tool::{spec, string, Args, Tool, ToolResult};
 use serde_json::{json, Value};
 
 pub struct GuideDelete;
@@ -18,13 +18,13 @@ impl Tool for GuideDelete {
         spec(
             self.name(),
             "Delete a construction line by its id (from guides_list); its shapes stay put. Returns {\"deleted\": id}.",
-            json!({"id": num("The construction line's id (from guide_add or guides_list).")}),
+            json!({"id": string("The construction line's id (from guide_add or guides_list): a GUID.")}),
             &["id"],
         )
     }
     fn call(&self, app: &mut App, _ctx: &egui::Context, args: &Value) -> ToolResult {
-        match Args(args).num("id") {
-            Some(id) => ToolResult::from(app.agent_guide_delete(id as u64)),
+        match Args(args).str("id").and_then(|s| s.parse().ok()) {
+            Some(id) => ToolResult::from(app.agent_guide_delete(id)),
             None => ToolResult::err("need id"),
         }
     }

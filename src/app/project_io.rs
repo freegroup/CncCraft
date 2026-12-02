@@ -61,7 +61,6 @@ impl App {
                 self.doc.guides = p.guides;
                 self.doc.guides_locked = p.guides_locked;
                 self.doc.patterns = p.patterns;
-                self.doc.next_guide_id = self.doc.guides.iter().map(|g| g.id).max().unwrap_or(0) + 1;
                 self.guide_selected = None;
                 self.guide_drag = None;
                 self.doc.layers = p.layers.repaired();
