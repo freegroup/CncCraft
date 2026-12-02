@@ -700,6 +700,7 @@ mod tests {
     fn the_rows_stay_where_they_are_under_the_pointer() {
         let (mut w, dir) = window("rows");
         let ctx = egui::Context::default();
+        crate::theme::apply(&ctx, false); // the rows take their colours from the theme
         // where the rows below land, and the id the next one would have
         let mut lay = |w: &PluginWindow, pointer: Pos2| {
             let mut found = None;
