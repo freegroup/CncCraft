@@ -17,8 +17,13 @@ pub struct Source {
     /// Which of the file's shapes this is (in the order the importer made them), so a reload
     /// knows what to read back into it. A copy keeps the number of its original.
     pub index: usize,
-    /// How far the import moved the drawing (mm), so a reload puts it in the same place.
+    /// How far the import moved the drawing (mm). Only for files saved before `was`.
     pub offset: Pt,
+    /// The shape's bounds as it is in the file (lower left, upper right): with its bounds in the
+    /// drawing they say how it was moved and scaled since, and a reload does the same to what the
+    /// file has now. Older project files have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<[Pt; 2]>,
 }
 
 /// A shape in a drawing, with the id the selection refers to.

@@ -37,29 +37,72 @@ fn note(format: &str, imp: &import::Import) -> Option<String> {
 fn reload_items(items: &mut Vec<shape_edit::Item>, file: &str, new_file: &str, format: &str, fresh: &[Shape], mut new_id: impl FnMut() -> Guid) {
     let group: Vec<usize> = (0..items.len()).filter(|&i| items[i].source.as_ref().is_some_and(|s| s.file == file)).collect();
     let Some(&first) = group.first() else { return };
-    let (first_offset, layer, groups) = (items[first].source.as_ref().map_or([0.0, 0.0], |s| s.offset), items[first].layer, items[first].groups.clone());
+    let (layer, groups) = (items[first].layer, items[first].groups.clone());
+    let placing_of = |item: &shape_edit::Item| -> Option<Placing> {
+        let source = item.source.as_ref()?;
+        Some(match (source.was, item.shape.bounds()) {
+            (Some(was), Some(now)) => Placing::between(was, now),
+            _ => Placing::moved(source.offset),
+        })
+    };
+    // a shape the file gained goes where the first one's went
+    let Some(first_placing) = placing_of(&items[first]) else { return };
     let mut present = vec![false; fresh.len()];
     let mut gone = Vec::new();
     for &i in &group {
+        let Some(placing) = placing_of(&items[i]) else { continue };
         let item = &mut items[i];
         let Some(old) = item.source.clone() else { continue };
         if old.index < fresh.len() {
             present[old.index] = true;
-            item.shape = fresh[old.index].translated(old.offset[0], old.offset[1]);
-            item.bound.clear();
-            item.source = Some(Source { file: new_file.to_string(), format: format.to_string(), ..old });
+            // moved and sized as before: what holds it (its sizes, its relations) still does
+            item.shape = placing.apply(&fresh[old.index]);
+            item.source = Some(Source { file: new_file.to_string(), format: format.to_string(), was: bounds(&fresh[old.index]), ..old });
         } else {
             gone.push(item.id);
         }
     }
     for index in (0..fresh.len()).filter(|&k| !present[k]) {
-        let mut item = shape_edit::Item::new(new_id(), fresh[index].translated(first_offset[0], first_offset[1]));
+        let mut item = shape_edit::Item::new(new_id(), first_placing.apply(&fresh[index]));
         item.layer = layer;
         item.groups = groups.clone();
-        item.source = Some(Source { file: new_file.to_string(), format: format.to_string(), index, offset: first_offset });
+        item.source = Some(Source { file: new_file.to_string(), format: format.to_string(), index, offset: [0.0, 0.0], was: bounds(&fresh[index]) });
         items.push(item);
     }
     items.retain(|s| !gone.contains(&s.id));
+}
+
+/// A shape's bounds, as a source keeps them.
+fn bounds(shape: &Shape) -> Option<[shape_edit::Pt; 2]> {
+    shape.bounds().map(|(lo, hi)| [lo, hi])
+}
+
+/// How a shape of the file was put into the drawing since: moved, and scaled about its lower left
+/// corner. Turned or mirrored is not told by its bounds.
+struct Placing {
+    from: shape_edit::Pt,
+    to: shape_edit::Pt,
+    scale: [f64; 2],
+}
+
+impl Placing {
+    /// From the bounds it had in the file to those it has now.
+    fn between(was: [shape_edit::Pt; 2], now: (shape_edit::Pt, shape_edit::Pt)) -> Placing {
+        let scale = |axis: usize| {
+            let (a, b) = (was[1][axis] - was[0][axis], now.1[axis] - now.0[axis]);
+            if a > 1e-9 { b / a } else { 1.0 }
+        };
+        Placing { from: was[0], to: now.0, scale: [scale(0), scale(1)] }
+    }
+
+    /// Only moved, by `offset` (a source from before `was`).
+    fn moved(offset: shape_edit::Pt) -> Placing {
+        Placing { from: [0.0, 0.0], to: offset, scale: [1.0, 1.0] }
+    }
+
+    fn apply(&self, shape: &Shape) -> Shape {
+        shape.translated(-self.from[0], -self.from[1]).scaled([0.0, 0.0], self.scale[0], self.scale[1]).translated(self.to[0], self.to[1])
+    }
 }
 
 impl App {
@@ -106,13 +149,13 @@ impl App {
             return;
         }
         let offset = self.placement(&imp.shapes);
-        let source = Source { file: path.to_string_lossy().into_owned(), format: format.name.into(), index: 0, offset };
+        let source = Source { file: path.to_string_lossy().into_owned(), format: format.name.into(), index: 0, offset, was: None };
         self.push_undo();
         let mut ids = Vec::new();
         for (index, shape) in imp.shapes.iter().enumerate() {
             let id = self.add_shape(shape.translated(offset[0], offset[1]));
             if let Some(item) = self.doc.shapes.iter_mut().find(|s| s.id == id) {
-                item.source = Some(Source { index, ..source.clone() });
+                item.source = Some(Source { index, was: bounds(shape), ..source.clone() });
             }
             ids.push(id);
         }
@@ -196,7 +239,7 @@ mod tests {
 
     fn imported(id: Guid, index: usize, r: f64, file: &str) -> Item {
         let mut item = Item::new(id, Circle::new([0.0, 0.0], r));
-        item.source = Some(Source { file: file.into(), format: "DXF".into(), index, offset: [100.0, 0.0] });
+        item.source = Some(Source { file: file.into(), format: "DXF".into(), index, offset: [100.0, 0.0], was: None });
         item
     }
 
@@ -242,8 +285,29 @@ mod tests {
             Guid::from(next)
         });
         assert_eq!(items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![Guid::from(1), Guid::from(11), Guid::from(12)]);
-        assert_eq!(items[2].source.as_ref().map(|s| (s.index, s.offset)), Some((2, [100.0, 0.0])));
+        assert_eq!(items[2].source.as_ref().map(|s| s.index), Some(2));
+        let Shape::Circle(c) = &items[2].shape else { panic!() };
+        assert_eq!(c.center, [101.0, 2.0], "where the others of the file went");
         assert_eq!(items[2].groups, vec![Guid::from(5)], "a shape the file gained joins the group of the import");
+    }
+
+    #[test]
+    fn a_reload_keeps_where_the_drawing_was_moved_and_how_big_it_was_made_and_what_holds_it() {
+        use shape_edit::{Dim, Path};
+        let square = |s: f64| -> Shape { Path::new(vec![[0.0, 0.0], [s, 0.0], [s, s], [0.0, s]], true).into() };
+        // imported at 0/0, 10 wide; then moved to 50/20 and made twice as big, its width tied to a variable
+        let mut item = Item::new(Guid::from(1), square(20.0).translated(50.0, 20.0));
+        item.source = Some(Source { file: "/a.svg".into(), format: "SVG".into(), index: 0, offset: [0.0, 0.0], was: Some([[0.0, 0.0], [10.0, 10.0]]) });
+        item.bound = vec![(Dim::Width, "breite".into())];
+        let mut items = vec![item];
+        // the same file again: nothing changes
+        reload_items(&mut items, "/a.svg", "/a.svg", "SVG", &[square(10.0)], || unreachable!());
+        assert_eq!(items[0].shape.bounds(), Some(([50.0, 20.0], [70.0, 40.0])));
+        // the square grew to 12 in the file: it grows from where it stands, at the same scale
+        reload_items(&mut items, "/a.svg", "/a.svg", "SVG", &[square(12.0)], || unreachable!());
+        assert_eq!(items[0].shape.bounds(), Some(([50.0, 20.0], [74.0, 44.0])));
+        assert_eq!(items[0].bound, vec![(Dim::Width, "breite".to_string())], "its width stays tied");
+        assert_eq!(items[0].id, Guid::from(1), "so do the relations on it");
     }
 
     #[test]
