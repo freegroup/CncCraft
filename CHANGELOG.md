@@ -1,3 +1,16 @@
+# [2.3.0](https://github.com/freegroup/CncCraft/compare/v2.2.0...v2.3.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* draw a straight piece of a curve as one line ([4e90250](https://github.com/freegroup/CncCraft/commit/4e90250049dabdcd1e69737353bbc5b97ce78335))
+
+
+### Features
+
+* a plugin gallery and a playground on the website ([a77c182](https://github.com/freegroup/CncCraft/commit/a77c182328bd2c466503f94908206791e0552257))
+* add the plugins of the website's gallery ([535524b](https://github.com/freegroup/CncCraft/commit/535524bed5ff75beddc5503ed3d88fa953a6a52f))
+
 # [2.2.0](https://github.com/freegroup/CncCraft/compare/v2.1.0...v2.2.0) (2026-12-02)
 
 
