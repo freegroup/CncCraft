@@ -69,6 +69,13 @@ impl Tip {
         self
     }
 
+    /// No reason for a disabled control after all (`when_disabled` says what is needed first; this
+    /// is for when that isn't what keeps it off).
+    pub fn without_reason(mut self) -> Tip {
+        self.disabled_text = None;
+        self
+    }
+
     /// Draw the tip's contents into `ui` (the tooltip frame comes from egui).
     pub fn show(&self, ui: &mut egui::Ui) {
         self.show_with(ui, None);

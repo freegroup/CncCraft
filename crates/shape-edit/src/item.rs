@@ -208,6 +208,16 @@ impl Item {
 
     /// The outlines the shape shows and is milled along: bent ones while a relation bends it (see
     /// [`Item::fitted`]), else its own. Everything that draws, picks or mills a shape reads these.
+    /// The bent outlines a relation gave it become the shape itself, as curves: what it shows is
+    /// then what it is (a poured text turned into curves keeps its bent letters). Returns whether
+    /// it had any.
+    pub fn bake_fitted(&mut self) -> bool {
+        let Some(bent) = self.fitted.take() else { return false };
+        self.shape = crate::forms::curves_from(bent);
+        self.resizable = true;
+        true
+    }
+
     pub fn outlines(&self) -> Vec<Contour> {
         self.fitted.clone().unwrap_or_else(|| self.shape.contours())
     }
@@ -1035,6 +1045,18 @@ mod tests {
         assert!((c.radius - 10.0).abs() < 1e-6, "radius {}", c.radius);
         // the middle of the line moves the whole line
         assert_eq!(ed.press(&items, [17.0, 48.0], VIEW, Tool::Select, false), Started::Move);
+    }
+
+    #[test]
+    fn a_poured_text_turned_into_curves_keeps_its_bent_letters() {
+        use crate::Text;
+        let mut text = Item::new(Guid::from(1), Text::new([50.0, 50.0], "Hallo", 20.0));
+        let bent: Vec<Contour> = text.shape.contours().into_iter().map(|c| Contour { pts: c.pts.iter().map(|p| [p[0], p[1] + p[0] * 0.1]).collect(), closed: c.closed }).collect();
+        text.fitted = Some(bent.clone());
+        text.resizable = false;
+        assert!(text.bake_fitted());
+        assert_eq!((text.shape.contours(), text.fitted.is_none(), text.resizable), (bent, true, true));
+        assert!(!text.bake_fitted(), "nothing more to bake");
     }
 
     #[test]

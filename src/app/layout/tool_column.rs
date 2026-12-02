@@ -285,13 +285,20 @@ impl App {
                 (false, has_image)
             }
             Icon::Variables => (self.vars_open, true),
+            Icon::MirrorH | Icon::MirrorV => (false, any && !self.selection_has_poured_text()),
             _ => (false, any),
         }
     }
 
     fn column_icon(&self, ui: &mut egui::Ui, icon: Icon) -> egui::Response {
+        let any_selected = |app: &App| !app.edit.selection.is_empty();
         let (selected, enabled) = self.icon_state(icon);
-        let resp = ui.add_enabled_ui(enabled, |ui| icon_button_tip(ui, icon, selected, tool_tip(icon))).inner;
+        let mut tip = tool_tip(icon);
+        if any_selected(self) && !enabled {
+            // something is chosen, it just can't take this (a poured text can't be mirrored)
+            tip = tip.without_reason();
+        }
+        let resp = ui.add_enabled_ui(enabled, |ui| icon_button_tip(ui, icon, selected, tip)).inner;
         if icon == Icon::Union {
             ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("cnccraft_union_button"), resp.rect));
         }

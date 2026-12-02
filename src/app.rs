@@ -1320,8 +1320,17 @@ impl App {
     }
 
     fn mirror(&mut self, flip: Flip) {
+        if self.selection_has_poured_text() {
+            return;
+        }
         let Some(axis) = ops::group_center(&self.selected_shapes()) else { return };
         self.map_selected(|s| s.mirrored(axis, flip));
+    }
+
+    /// Whether a text poured into an outline is selected: mirrored writing is no text, so it can't
+    /// be mirrored.
+    pub(super) fn selection_has_poured_text(&self) -> bool {
+        self.doc.cons.text_fits.iter().any(|f| self.edit.selection.contains(&f.text))
     }
 
     fn center_on_job(&mut self) {
@@ -1335,10 +1344,22 @@ impl App {
         if self.doc.shapes.iter().any(|s| self.edit.selection.contains(&s.id) && matches!(s.shape, Shape::Generated(_))) {
             self.unlink_plugin_shapes();
         }
-        if self.doc.shapes.iter().all(|s| !self.edit.selection.contains(&s.id) || s.shape.to_curves() == s.shape) {
+        let chosen = self.edit.selection.clone();
+        if self.doc.shapes.iter().all(|s| !chosen.contains(&s.id) || (s.fitted.is_none() && s.shape.to_curves() == s.shape)) {
             return;
         }
-        self.map_selected(Shape::to_curves);
+        self.change(|doc| {
+            for it in doc.shapes.iter_mut().filter(|s| chosen.contains(&s.id)) {
+                // a poured text becomes its letters as they are poured, and lets go of its outline
+                if !it.bake_fitted() {
+                    it.shape = it.shape.to_curves();
+                }
+            }
+            doc.cons.text_fits.retain(|f| !chosen.contains(&f.text));
+        });
+        // a transformed pattern source rebuilds its children to match
+        self.sync_patterns();
+        self.edit.retain_existing(&self.doc.shapes);
         self.drop_bindings_of_selection();
     }
 
