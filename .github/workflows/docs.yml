@@ -1,0 +1,56 @@
+# The website (GitHub Pages) is built on every push to main: `make docs` writes docs/ from
+# tools/ (help pages, plugin gallery, playground, command reference) and checks every link, then
+# the result is published. Nobody has to run `make docs` by hand before a commit.
+#
+# The command reference comes from the program itself (`cnccraft --export-commands`, writes a file
+# and exits without a window), so the program is built first.
+#
+# Needs: Settings → Pages → Source "GitHub Actions".
+name: Docs
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one publish at a time; a newer push replaces a waiting one
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Libraries for window, OpenGL, sound and camera (to build the program)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libx11-dev libxkbcommon-dev libwayland-dev libxcursor-dev libxrandr-dev libxi-dev libgtk-3-dev libasound2-dev libclang-dev pkg-config
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: cargo build --locked
+      - name: Build and check the website
+        run: make docs
+      - name: Check the plugin runtime of the gallery and the playground
+        run: node tools/check_plugin_runtime.js
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-22.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
