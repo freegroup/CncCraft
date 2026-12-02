@@ -44,13 +44,14 @@ impl App {
             return;
         }
         let format = &FORMATS[self.export_format.min(FORMATS.len() - 1)];
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(t!(format.description), &[format.extension])
-            .set_file_name(format!("{}.{}", self.export_stem(), format.extension))
-            .save_file()
-        else {
-            return;
-        };
+        let dialog = rfd::FileDialog::new().add_filter(t!(format.description), &[format.extension]).set_file_name(format!("{}.{}", self.export_stem(), format.extension));
+        self.ask_file(dialog, crate::app::file_ask::Ask::Save, move |app, path| app.write_drawing(&path));
+    }
+
+    /// Write the drawing in the chosen format to `path`.
+    fn write_drawing(&mut self, path: &std::path::Path) {
+        let drawing = self.export_drawing();
+        let format = &FORMATS[self.export_format.min(FORMATS.len() - 1)];
         let text = (format.write)(&drawing, &self.export_settings);
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         self.status = match std::fs::write(&path, text) {

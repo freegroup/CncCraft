@@ -54,6 +54,7 @@ mod polyline_selection;
 pub(crate) mod tooltip;
 mod variables;
 mod vector_ops;
+mod file_ask;
 mod object_ops;
 mod clipboard;
 mod preview;
@@ -483,6 +484,8 @@ pub struct App {
     angle_text: String,
     /// Set by `--selftest`: synthetic mouse gestures and checks.
     selftest: Option<selftest::SelfTest>,
+    /// The file window that is open, if one is (see `file_ask`).
+    file_ask: Option<file_ask::FileAsk>,
     /// The rectangle the self-test's variable stages work on.
     selftest_pair: Option<(Guid, Guid)>,
     selftest_offset_source: Option<Guid>,
@@ -776,6 +779,7 @@ impl App {
             dims: None,
             angle_text: "0".into(),
             selftest: selftest.then(selftest::SelfTest::new),
+            file_ask: None,
             selftest_pair: None,
             selftest_offset_source: None,
             selftest_rect: None,
@@ -2416,8 +2420,8 @@ impl App {
             Action::Paste => self.paste(),
             Action::New => self.guarded(None, Pending::NewJob),
             Action::Open => self.guarded(None, Pending::Open),
-            Action::Save => self.save_project(false),
-            Action::SaveAs => self.save_project(true),
+            Action::Save => self.save_project(false, |_| {}),
+            Action::SaveAs => self.save_project(true, |_| {}),
             Action::View2D => self.mode = ViewMode::TwoD,
             Action::View3D => self.mode = ViewMode::ThreeD,
             Action::FitView => {
@@ -2738,6 +2742,7 @@ impl eframe::App for App {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.egui_ctx = Some(ctx.clone());
+        self.answer_file_ask(ctx);
         self.sync_theme(ctx);
         // carry out any MCP tool calls that arrived since the last frame, and keep the frames
         // coming while the virtual cursor is still playing a demo

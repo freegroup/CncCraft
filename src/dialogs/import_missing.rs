@@ -33,9 +33,7 @@ impl App {
             self.import_missing = None;
         }
         if search {
-            if let Some(found) = file_dialog().pick_file() {
-                self.reload_import(&file, Some(found));
-            }
+            self.ask_file(file_dialog(), crate::app::file_ask::Ask::One, move |app, found| app.reload_import(&file, Some(found)));
         }
     }
 }

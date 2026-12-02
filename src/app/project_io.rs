@@ -1,22 +1,30 @@
 use super::*;
+use super::file_ask::Ask;
 
 impl App {
-    pub(super) fn save_project(&mut self, ask: bool) {
+    /// Save the project, asking where when `ask` or when it has no file yet; `then` follows once it
+    /// is saved (not when the save window is cancelled or the writing fails).
+    pub(super) fn save_project(&mut self, ask: bool, then: impl FnOnce(&mut App) + 'static) {
         if self.selftest.is_some() {
             return;
         }
-        let path = if ask || self.path.is_none() {
-            rfd::FileDialog::new().add_filter(t!("CncCraft-Projekt"), &["cnccraft"]).set_file_name("projekt.cnccraft").save_file()
-        } else {
-            self.path.clone()
-        };
-        let Some(path) = path else { return };
+        match self.path.clone().filter(|_| !ask) {
+            Some(path) => self.save_to(path, then),
+            None => {
+                let dialog = rfd::FileDialog::new().add_filter(t!("CncCraft-Projekt"), &["cnccraft"]).set_file_name("projekt.cnccraft");
+                self.ask_file(dialog, Ask::Save, move |app, path| app.save_to(path, then));
+            }
+        }
+    }
+
+    fn save_to(&mut self, path: PathBuf, then: impl FnOnce(&mut App)) {
         match self.write_project(&path) {
             Ok(()) => {
                 self.add_recent(&path);
                 self.path = Some(path);
                 self.thumb_pending = 1;
                 self.mark_clean();
+                then(self);
             }
             Err(e) => self.status = format!("Speichern fehlgeschlagen: {e}"),
         }
@@ -32,8 +40,8 @@ impl App {
         if self.selftest.is_some() {
             return;
         }
-        let Some(path) = rfd::FileDialog::new().add_filter(t!("CncCraft-Projekt"), &["cnccraft", "funke"]).pick_file() else { return };
-        self.open_path(path);
+        let dialog = rfd::FileDialog::new().add_filter(t!("CncCraft-Projekt"), &["cnccraft", "funke"]);
+        self.ask_file(dialog, Ask::One, |app, path| app.open_path(path));
     }
 
     pub(super) fn open_path(&mut self, path: PathBuf) {
@@ -173,12 +181,13 @@ impl App {
             return;
         }
         let (label, ext) = if per_tool { (t!("ZIP-Archiv"), "zip".to_string()) } else { (self.pp().label(), self.pp().ext.clone()) };
-        let Some(file) = rfd::FileDialog::new().add_filter(label, &[&ext]).set_file_name(format!("{}.{ext}", self.export_stem())).save_file() else {
-            return;
-        };
-        if let Err(e) = crate::safefile::write(&file, &self.export_bytes(indices, per_tool, &file)) {
-            self.status = format!("Fehler: {e}");
-        }
+        let dialog = rfd::FileDialog::new().add_filter(label, &[&ext]).set_file_name(format!("{}.{ext}", self.export_stem()));
+        let indices = indices.to_vec();
+        self.ask_file(dialog, Ask::Save, move |app, file| {
+            if let Err(e) = crate::safefile::write(&file, &app.export_bytes(&indices, per_tool, &file)) {
+                app.status = format!("Fehler: {e}");
+            }
+        });
     }
 }
 

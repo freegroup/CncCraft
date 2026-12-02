@@ -26,7 +26,11 @@ impl App {
 
     /// Take post-processor files in from elsewhere.
     fn import_postprocs(&mut self) {
-        let Some(paths) = rfd::FileDialog::new().add_filter(t!("Postprozessor"), &["json"]).pick_files() else { return };
+        let dialog = rfd::FileDialog::new().add_filter(t!("Postprozessor"), &["json"]);
+        self.ask_files(dialog, crate::app::file_ask::Ask::Many, |app, paths| app.take_postprocs(paths));
+    }
+
+    fn take_postprocs(&mut self, paths: Vec<std::path::PathBuf>) {
         let mut found = vec![];
         let mut problems = vec![];
         for path in paths {
@@ -46,12 +50,14 @@ impl App {
 
     /// Give the post-processor `p` away as a file.
     fn export_postproc(&mut self, p: &crate::gcode::PostProcessor) {
-        let Some(path) = rfd::FileDialog::new().add_filter(t!("Postprozessor"), &["json"]).set_file_name(crate::postprocs::file_name(p)).save_file() else { return };
+        let dialog = rfd::FileDialog::new().add_filter(t!("Postprozessor"), &["json"]).set_file_name(crate::postprocs::file_name(p));
         let given = crate::gcode::PostProcessor { builtin: false, ..p.clone() };
-        self.status = match crate::safefile::write(&path, given.to_file().as_bytes()) {
-            Ok(()) => t!("Exportiert: %{file}", file = path.display()),
-            Err(e) => t!("Nicht exportiert: %{e}", e = e),
-        };
+        self.ask_file(dialog, crate::app::file_ask::Ask::Save, move |app, path| {
+            app.status = match crate::safefile::write(&path, given.to_file().as_bytes()) {
+                Ok(()) => t!("Exportiert: %{file}", file = path.display()),
+                Err(e) => t!("Nicht exportiert: %{e}", e = e),
+            };
+        });
     }
 
     pub(in crate::app) fn pp_dialog_ui(&mut self, ctx: &egui::Context) {

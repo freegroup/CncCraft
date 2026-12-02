@@ -69,8 +69,7 @@ impl App {
         if self.selftest.is_some() {
             return;
         }
-        let Some(path) = file_dialog().pick_file() else { return };
-        self.import_file(&path);
+        self.ask_file(file_dialog(), super::file_ask::Ask::One, |app, path| app.import_file(&path));
     }
 
     /// Put the shapes of a file into the drawing, selected, each remembering the file.

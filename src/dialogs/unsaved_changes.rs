@@ -46,18 +46,17 @@ impl App {
             answer = Some(2);
         }
         match answer {
-            Some(0) => {
-                self.save_project(false);
-                // a cancelled save window leaves the question open
-                if !self.is_dirty() {
-                    self.unsaved = None;
-                    if self.thumb_pending != 0 {
-                        self.after_thumb = Some(what);
-                    } else {
-                        self.run_pending(Some(ctx), what);
-                    }
+            // once it is saved, the question goes and what was asked for follows; a cancelled save
+            // window leaves the question open
+            Some(0) => self.save_project(false, move |app| {
+                app.unsaved = None;
+                if app.thumb_pending != 0 {
+                    app.after_thumb = Some(what);
+                } else {
+                    let ctx = app.egui_ctx.clone();
+                    app.run_pending(ctx.as_ref(), what);
                 }
-            }
+            }),
             Some(1) => {
                 self.unsaved = None;
                 self.discard = true;

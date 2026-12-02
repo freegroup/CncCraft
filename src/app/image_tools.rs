@@ -31,56 +31,57 @@ impl App {
         if !self.doc.layers.is_image(layer_id) {
             return;
         }
-        let path = rfd::FileDialog::new()
-            .add_filter("Images", &["png", "jpg", "jpeg", "bmp", "gif", "webp"])
-            .pick_file();
-        if let Some(path) = path {
-            match std::fs::read(&path) {
-                Ok(bytes) => {
-                    let dims = image::load_from_memory(&bytes).ok().map(|i| (i.width(), i.height()));
+        let dialog = rfd::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "bmp", "gif", "webp"]);
+        self.ask_file(dialog, super::file_ask::Ask::One, move |app, path| app.insert_image_from(layer_id, path));
+    }
 
-                    // store the pixel bytes in the layer for rendering
+    /// Put the image in file `path` on the image layer `layer_id`.
+    fn insert_image_from(&mut self, layer_id: u32, path: std::path::PathBuf) {
+        match std::fs::read(&path) {
+            Ok(bytes) => {
+                let dims = image::load_from_memory(&bytes).ok().map(|i| (i.width(), i.height()));
+
+                // store the pixel bytes in the layer for rendering
+                if let Some(img) = self.doc.layers.image_mut(layer_id) {
+                    img.source = path.display().to_string();
+                    img.bytes = bytes;
+                }
+                self.image_textures.remove(&layer_id);
+
+                // remove any existing RefImage shape for this layer
+                self.doc.shapes.retain(|s| !matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == layer_id));
+
+                // compute size to fit the workspace
+                let (w_mm, h_mm) = if let Some((pw, ph)) = dims {
+                    let jw = self.doc.job.width;
+                    let jh = self.doc.job.height;
+                    let margin = 0.9;
+                    let sx = (jw * margin) / pw as f64;
+                    let sy = (jh * margin) / ph as f64;
+                    let scale = sx.min(sy).min(1.0);
+                    (pw as f64 * scale, ph as f64 * scale)
+                } else {
+                    (self.doc.job.width * 0.5, self.doc.job.height * 0.5)
+                };
+
+                // update the layer's scale/offset to match (for texture rendering)
+                if let Some((pw, _)) = dims {
                     if let Some(img) = self.doc.layers.image_mut(layer_id) {
-                        img.source = path.display().to_string();
-                        img.bytes = bytes;
+                        img.scale = w_mm / pw as f64;
+                        img.offset = [0.0, 0.0];
                     }
-                    self.image_textures.remove(&layer_id);
-
-                    // remove any existing RefImage shape for this layer
-                    self.doc.shapes.retain(|s| !matches!(&s.shape, shape_edit::Shape::RefImage(r) if r.layer_id == layer_id));
-
-                    // compute size to fit the workspace
-                    let (w_mm, h_mm) = if let Some((pw, ph)) = dims {
-                        let jw = self.doc.job.width;
-                        let jh = self.doc.job.height;
-                        let margin = 0.9;
-                        let sx = (jw * margin) / pw as f64;
-                        let sy = (jh * margin) / ph as f64;
-                        let scale = sx.min(sy).min(1.0);
-                        (pw as f64 * scale, ph as f64 * scale)
-                    } else {
-                        (self.doc.job.width * 0.5, self.doc.job.height * 0.5)
-                    };
-
-                    // update the layer's scale/offset to match (for texture rendering)
-                    if let Some((pw, _)) = dims {
-                        if let Some(img) = self.doc.layers.image_mut(layer_id) {
-                            img.scale = w_mm / pw as f64;
-                            img.offset = [0.0, 0.0];
-                        }
-                    }
-
-                    // add the RefImage shape
-                    let center = [w_mm / 2.0, h_mm / 2.0];
-                    let shape = RefImage::new(center, w_mm, h_mm, layer_id);
-                    let sid = self.add_shape(shape);
-                    self.edit.selection = vec![sid];
-
-                    self.status = format!("Bild geladen: {}", path.file_name().unwrap_or_default().to_string_lossy());
                 }
-                Err(e) => {
-                    self.status = format!("Fehler beim Laden: {e}");
-                }
+
+                // add the RefImage shape
+                let center = [w_mm / 2.0, h_mm / 2.0];
+                let shape = RefImage::new(center, w_mm, h_mm, layer_id);
+                let sid = self.add_shape(shape);
+                self.edit.selection = vec![sid];
+
+                self.status = format!("Bild geladen: {}", path.file_name().unwrap_or_default().to_string_lossy());
+            }
+            Err(e) => {
+                self.status = format!("Fehler beim Laden: {e}");
             }
         }
     }
