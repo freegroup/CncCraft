@@ -1,3 +1,10 @@
+## [2.5.1](https://github.com/freegroup/CncCraft/compare/v2.5.0...v2.5.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* remove the MCP server; scripts hand their commands to the app directly ([616f4e9](https://github.com/freegroup/CncCraft/commit/616f4e996f0693a4137bcbafe587cca48c9ee506))
+
 # [2.5.0](https://github.com/freegroup/CncCraft/compare/v2.4.0...v2.5.0) (2026-12-02)
 
 
