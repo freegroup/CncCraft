@@ -1,3 +1,22 @@
+# [2.5.0](https://github.com/freegroup/CncCraft/compare/v2.4.0...v2.5.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* call the unlink button Detach from plugin in English ([85ef288](https://github.com/freegroup/CncCraft/commit/85ef288f9dc6daf8550d4f6137e21073bd3f99e9))
+* every tooltip is the program's own, with a header, never egui's plain one ([1d45313](https://github.com/freegroup/CncCraft/commit/1d453137211e812a264edd41a1f8470e914abf80))
+* no Edit plugin button in the properties panel ([6fdb98a](https://github.com/freegroup/CncCraft/commit/6fdb98a6a3042825521a689fe6bcdd8584888697))
+* the delete question in the plugin list fits its words, and the list is wider ([68c75ec](https://github.com/freegroup/CncCraft/commit/68c75ecd45ad7571d7123030629ebed98fb4f074))
+* the palette follows the plugin folder also with the plugin window closed ([17d0e6d](https://github.com/freegroup/CncCraft/commit/17d0e6d45335ad310a2f618378b0584e445a1ff9))
+* the plugin buttons in the properties panel sit below the values, one under the other ([a5785f8](https://github.com/freegroup/CncCraft/commit/a5785f8b745d767b5add2d749baf85f39658ff9e))
+* the unlink button explains itself in a proper tooltip ([7d12c6a](https://github.com/freegroup/CncCraft/commit/7d12c6a55f05abdffcf9d4c08e3c6fd8673051e6))
+
+
+### Features
+
+* a link to the plugin gallery and help in the plugin window ([f4f5365](https://github.com/freegroup/CncCraft/commit/f4f53650018d87ebce1a49c68952cc206ca5c625))
+* ship only the gear plugin with the program ([2116a80](https://github.com/freegroup/CncCraft/commit/2116a8066b56746366bc52c3898ddca5561894f2))
+
 # [2.4.0](https://github.com/freegroup/CncCraft/compare/v2.3.0...v2.4.0) (2026-12-02)
 
 
