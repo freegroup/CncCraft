@@ -23,6 +23,18 @@
     const playground = root.dataset.playground;
     const cards = [];
 
+    // a chosen few (data-keys), in one row without headings
+    if (root.dataset.keys) {
+      const grid = element("div", "galerie-raster");
+      root.appendChild(grid);
+      for (const key of root.dataset.keys.split(",")) {
+        const plugin = data.plugins.find((p) => p.key === key);
+        if (plugin) cards.push(card(plugin, grid, playground));
+      }
+      drawAll(cards);
+      return;
+    }
+
     for (const category of data.categories) {
       const plugins = data.plugins.filter((plugin) => plugin.category === category.id);
       if (plugins.length === 0) continue;
@@ -32,21 +44,26 @@
       root.appendChild(grid);
 
       for (const plugin of plugins) {
-        const card = element("a", "galerie-karte");
-        card.href = playground + "?p=" + encodeURIComponent(plugin.key);
-        const picture = element("div", "galerie-bild");
-        picture.appendChild(element("span", "galerie-warten", "…"));
-        card.appendChild(picture);
-        card.appendChild(element("h3", "", english ? plugin.title_en : plugin.title));
-        card.appendChild(element("p", "", english ? plugin.help_en : plugin.help));
-        card.appendChild(element("span", "galerie-oeffnen", english ? "Open in the playground →" : "Im Playground öffnen →"));
-        grid.appendChild(card);
-        cards.push({ plugin: plugin, picture: picture });
+        cards.push(card(plugin, grid, playground));
       }
     }
 
     // Draw the pictures one after another, so the page stays quick to scroll.
     drawAll(cards);
+  }
+
+  // One card: the picture (drawn later), the name, the help, the way to the playground.
+  function card(plugin, grid, playground) {
+    const box = element("a", "galerie-karte");
+    box.href = playground + "?p=" + encodeURIComponent(plugin.key);
+    const picture = element("div", "galerie-bild");
+    picture.appendChild(element("span", "galerie-warten", "…"));
+    box.appendChild(picture);
+    box.appendChild(element("h3", "", english ? plugin.title_en : plugin.title));
+    box.appendChild(element("p", "", english ? plugin.help_en : plugin.help));
+    box.appendChild(element("span", "galerie-oeffnen", english ? "Open in the playground →" : "Im Playground öffnen →"));
+    grid.appendChild(box);
+    return { plugin: plugin, picture: picture };
   }
 
   async function drawAll(cards) {

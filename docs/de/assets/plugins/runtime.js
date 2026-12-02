@@ -19,8 +19,20 @@
 
   // The worker: it evaluates the prelude, then the plugin, then asks it to declare itself or to draw.
   // "export default" becomes an assignment, so the plugin runs as a plain script; its lines stay
-  // where they are, so an error names the right line.
+  // where they are, so an error names the right line. What the plugin writes to the console is
+  // kept, with its line, and sent back with the answer.
   const WORKER_SOURCE = `
+    const logs = [];
+    const shown = (value) => {
+      if (typeof value === "string") return value;
+      try { return JSON.stringify(value); } catch (error) { return String(value); }
+    };
+    for (const kind of ["log", "info", "warn", "error", "debug"]) {
+      console[kind] = (...args) => {
+        const match = /plugin\\.js:(\\d+)/.exec(String(new Error().stack || ""));
+        if (logs.length < 500) logs.push({ kind: kind, line: match ? Number(match[1]) : null, text: args.map(shown).join(" ") });
+      };
+    }
     self.onmessage = (event) => {
       const { prelude, source, call, values } = event.data;
       try {
@@ -28,19 +40,20 @@
         const script = '"use strict"; ' + source.replace(/\\bexport\\s+default\\b/, "globalThis.__plugin =") + "\\n//# sourceURL=plugin.js";
         (0, eval)(script);
         const result = call === "declare" ? __declare() : __draw(values);
-        self.postMessage({ ok: true, result: result });
+        self.postMessage({ ok: true, result: result, logs: logs });
       } catch (error) {
         const stack = String((error && error.stack) || "");
         const match = /plugin\\.js:(\\d+)/.exec(stack);
-        self.postMessage({ ok: false, message: String((error && error.message) || error), line: match ? Number(match[1]) : null });
+        self.postMessage({ ok: false, message: String((error && error.message) || error), line: match ? Number(match[1]) : null, logs: logs });
       }
     };
   `;
 
   let workerUrl = null;
 
-  // Run `call` ("declare" or "draw") on the plugin `source`. Resolves to its JSON answer, parsed;
-  // rejects with { message, line } when the plugin fails or takes too long.
+  // Run `call` ("declare" or "draw") on the plugin `source`. Resolves to { value, logs }: its JSON
+  // answer, parsed, and what it wrote to the console; rejects with { message, line, logs } when the
+  // plugin fails or takes too long.
   function run(source, call, values) {
     if (!workerUrl) {
       workerUrl = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" }));
@@ -49,15 +62,15 @@
       const worker = new Worker(workerUrl);
       const timer = setTimeout(() => {
         worker.terminate();
-        reject({ message: text("tooLong"), line: null });
+        reject({ message: text("tooLong"), line: null, logs: [] });
       }, TIME_LIMIT_MS);
       worker.onmessage = (event) => {
         clearTimeout(timer);
         worker.terminate();
         if (event.data.ok) {
-          resolve(JSON.parse(event.data.result));
+          resolve({ value: JSON.parse(event.data.result), logs: event.data.logs });
         } else {
-          reject({ message: event.data.message, line: event.data.line });
+          reject({ message: event.data.message, line: event.data.line, logs: event.data.logs });
         }
       };
       worker.postMessage({ prelude: window.PLUGIN_PRELUDE, source: source, call: call, values: values });
@@ -73,14 +86,16 @@
     return kind === "int" || kind === "number" || kind === "length" || kind === "angle";
   }
 
+  // The plugin's name, help, icon and fields, and what it wrote to the console (`logs`).
   async function declare(source) {
-    const declared = await run(source, "declare");
+    const answer = await run(source, "declare");
+    const declared = answer.value;
     const name = typeof declared.name === "string" ? declared.name.trim() : "";
     if (!name) {
       throw { message: text("noName"), line: null };
     }
     const params = declared.params.map(checkParam);
-    return { name: name, help: declared.help || "", icon: declared.icon, params: params };
+    return { name: name, help: declared.help || "", icon: declared.icon, params: params, logs: answer.logs };
   }
 
   function checkParam(param) {
@@ -194,8 +209,11 @@
   // ---------------------------------------------------------------------------------------------
   // Drawing: run the plugin, check what it drew as the program does.
 
+  // What the plugin draws; the list also carries what it wrote to the console (`outlines.logs`).
   async function draw(source, values) {
-    const outlines = await run(source, "draw", values);
+    const answer = await run(source, "draw", values);
+    const outlines = answer.value;
+    outlines.logs = answer.logs;
     let total = 0;
     const names = new Set();
     for (const outline of outlines) {
@@ -313,10 +331,15 @@
     return outline.closed ? d + " Z" : d;
   }
 
-  // An <svg> showing `outlines` on a millimetre grid, fitted into its box.
+  // An <svg> showing `outlines` on a millimetre grid, fitted into its box. With `origin` the zero
+  // point is always in view and marked, so moving the drawing in the code shows.
   function svg(outlines, options) {
-    const settings = Object.assign({ grid: true, names: true }, options || {});
+    const settings = Object.assign({ grid: true, names: true, origin: false }, options || {});
     const box = bounds(outlines) || { lo: [-10, -10], hi: [10, 10] };
+    if (settings.origin) {
+      box.lo = [Math.min(box.lo[0], 0), Math.min(box.lo[1], 0)];
+      box.hi = [Math.max(box.hi[0], 0), Math.max(box.hi[1], 0)];
+    }
     const width = Math.max(box.hi[0] - box.lo[0], 1);
     const height = Math.max(box.hi[1] - box.lo[1], 1);
     const margin = Math.max(width, height) * 0.06;
@@ -342,6 +365,22 @@
       axes.setAttribute("d", "M " + view[0] + " 0 H " + (view[0] + view[2]) + " M 0 " + view[1] + " V " + (view[1] + view[3]));
       axes.setAttribute("class", "plugin-axes");
       root.appendChild(axes);
+    }
+
+    if (settings.origin) {
+      // a small cross with a ring: where the shape is placed in CncCraft
+      const size = Math.max(width, height) * 0.04;
+      const mark = document.createElementNS(ns, "path");
+      mark.setAttribute("d", "M " + -size + " 0 H " + size + " M 0 " + -size + " V " + size);
+      mark.setAttribute("class", "plugin-origin");
+      const ring = document.createElementNS(ns, "circle");
+      ring.setAttribute("r", size * 0.45);
+      ring.setAttribute("class", "plugin-origin");
+      const title = document.createElementNS(ns, "title");
+      title.textContent = "[0, 0]";
+      ring.appendChild(title);
+      root.appendChild(mark);
+      root.appendChild(ring);
     }
 
     for (const outline of outlines) {

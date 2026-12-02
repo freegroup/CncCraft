@@ -256,3 +256,12 @@ html[lang="en"] .pilot-box::before { content: "Pilot feature (beta)"; }
   .sprachleiste, .kopf, .seitenleiste, .blaettern, .fuss { display: none; }
   .rahmen { display: block; }
 }
+
+/* the plugin gallery on the product page and the help home */
+.galerie-abschnitt .pille { display: inline-block; margin: 0 0 6px; }
+.galerie-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 32px; padding: 16px 22px; border: 1px solid var(--linie); border-radius: 12px; background: var(--neu); }
+.galerie-banner h2 { margin: 0 0 2px; font-size: 1.1rem; }
+.galerie-banner .pille { margin: 0 4px 0 0; }
+.galerie-banner p { margin: 0; color: var(--gedaempft); }
+.galerie-banner .knoepfe { margin: 0; }
+.galerie-auswahl .galerie-raster { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin: 1em 0 1.4em; }
