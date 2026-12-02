@@ -160,12 +160,19 @@ impl PluginWindow {
         let right = rect.right() - 6.0;
         if self.doomed.as_deref() == Some(key) {
             ui.painter().text(Pos2::new(rect.left() + 10.0, rect.center().y), egui::Align2::LEFT_CENTER, t!("Löschen?"), FontId::proportional(14.0), crate::theme::warning());
-            let yes = Rect::from_min_max(Pos2::new(right - 44.0, rect.top() + 4.0), Pos2::new(right, rect.bottom() - 4.0));
-            let no = yes.translate(Vec2::new(-50.0, 0.0));
-            if ui.put(yes, egui::Button::new(t!("Ja"))).clicked() {
+            // each button as wide as its word (in every language) needs, so it never breaks
+            let (yes_text, no_text) = (t!("Ja"), t!("Nein"));
+            let wide = |text: &str| {
+                let font = egui::TextStyle::Button.resolve(ui.style());
+                ui.fonts(|f| f.layout_no_wrap(text.to_string(), font, ink()).size().x) + 2.0 * ui.spacing().button_padding.x + 4.0
+            };
+            let (top, bottom) = (rect.top() + 6.0, rect.bottom() - 6.0);
+            let yes = Rect::from_min_max(Pos2::new(right - wide(&yes_text).max(40.0), top), Pos2::new(right, bottom));
+            let no = Rect::from_min_max(Pos2::new(yes.left() - 6.0 - wide(&no_text).max(40.0), top), Pos2::new(yes.left() - 6.0, bottom));
+            if ui.put(yes, egui::Button::new(yes_text)).clicked() {
                 wish = Some(Wish::Delete);
             }
-            if ui.put(no, egui::Button::new(t!("Nein"))).clicked() {
+            if ui.put(no, egui::Button::new(no_text)).clicked() {
                 wish = Some(Wish::Spare);
             }
             return wish;
@@ -320,7 +327,7 @@ impl App {
         }
         // first, so it runs under everything else
         egui::TopBottomPanel::bottom("plugins_bar").frame(egui::Frame::none()).show_separator_line(false).show_inside(ui, |ui| self.plugin_bar(ui));
-        egui::SidePanel::left("plugins_list").resizable(true).default_width(230.0).width_range(170.0..=360.0).frame(egui::Frame::none().inner_margin(egui::Margin { right: 8.0, ..Default::default() })).show_inside(ui, |ui| self.plugin_list(ui));
+        egui::SidePanel::left("plugins_list").resizable(true).default_width(280.0).width_range(200.0..=420.0).frame(egui::Frame::none().inner_margin(egui::Margin { right: 8.0, ..Default::default() })).show_inside(ui, |ui| self.plugin_list(ui));
         egui::SidePanel::right("plugins_preview").resizable(true).default_width(300.0).frame(egui::Frame::none().inner_margin(egui::Margin { left: 8.0, ..Default::default() })).show_inside(ui, |ui| self.plugin_preview(ui));
         let w = &mut self.plugin_window;
         if w.key.is_none() {
@@ -748,6 +755,27 @@ mod tests {
         assert_eq!(lay(&w, over), away, "buttons");
         w.doomed = Some("a".into());
         assert_eq!(lay(&w, over), away, "question");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_question_in_a_row_keeps_every_word_on_one_line() {
+        let (mut w, dir) = window("question");
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx, false);
+        w.doomed = Some("a".into());
+        let mut lines = vec![];
+        for _ in 0..2 {
+            let out = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::SidePanel::left("list").exact_width(230.0).show(ctx, |ui| drop(w.row(ui, &Default::default(), "a", "a")));
+            });
+            lines = out.shapes.iter().filter_map(|c| match &c.shape {
+                egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.galley.rows.len())),
+                _ => None,
+            }).collect();
+        }
+        assert!(lines.iter().any(|(text, _)| *text == t!("Nein")), "{lines:?}");
+        assert!(lines.iter().all(|(_, rows)| *rows == 1), "{lines:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
