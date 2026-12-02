@@ -23,7 +23,7 @@ impl Document {
             let there = |id: u64| shapes.iter().any(|s| s.id == id);
             self.cons.text_fits.retain(|f| there(f.text) && there(f.outline));
         }
-        let mut cache = std::mem::take(&mut self.text_fit_cache);
+        let mut cache = std::mem::take(&mut self.derived.text_fit_cache);
         let mut next = Vec::with_capacity(self.cons.text_fits.len());
         let mut changed = false;
         for fit in &self.cons.text_fits {
@@ -54,7 +54,7 @@ impl Document {
                 s.resizable = s.fitted.is_none();
             }
         }
-        self.text_fit_cache = next;
+        self.derived.text_fit_cache = next;
         let _ = changed; // the letters are updated for display; a command (not this) triggers recompute
     }
 }

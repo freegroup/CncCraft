@@ -16,7 +16,7 @@ impl Document {
     /// Let the plugin `key` draw with `values`, its zero point at `at`. Returns the new shape's id.
     pub fn add_generated(&mut self, key: &str, values: Values, at: Pt) -> Result<u64, Problem> {
         // the defaults are taken over now: those of a later version of the plugin don't change the shape
-        let defaults = self.plugins.get(key).into_iter().flat_map(|p| &p.params).map(|p| (p.id.clone(), p.default.clone()));
+        let defaults = self.derived.plugins.get(key).into_iter().flat_map(|p| &p.params).map(|p| (p.id.clone(), p.default.clone()));
         let values: Values = defaults.chain(values).collect();
         let (drawn, outlines) = self.plugin_draws(key, &values)?;
         let id = self.new_id();
@@ -33,7 +33,7 @@ impl Document {
         if let Some(g) = self.generated_mut(id) {
             (g.values, g.drawn, g.outlines) = (values, drawn, outlines);
         }
-        self.plugin_problems.remove(&id);
+        self.derived.plugin_problems.remove(&id);
         Ok(())
     }
 
@@ -43,7 +43,7 @@ impl Document {
         for (id, g) in self.all_generated() {
             if g.plugin == key {
                 if let Err(problem) = self.set_generated_values(id, g.values) {
-                    self.plugin_problems.insert(id, (None, problem));
+                    self.derived.plugin_problems.insert(id, (None, problem));
                 }
             }
         }
@@ -53,26 +53,26 @@ impl Document {
     /// Returns whether a shape changed.
     pub fn sync_generated(&mut self) -> bool {
         let all = self.all_generated();
-        self.plugin_problems.retain(|id, _| all.iter().any(|(i, _)| i == id));
+        self.derived.plugin_problems.retain(|id, _| all.iter().any(|(i, _)| i == id));
         let mut changed = false;
         for (id, g) in all {
-            let Some(plugin) = self.plugins.get(&g.plugin) else { continue };
+            let Some(plugin) = self.derived.plugins.get(&g.plugin) else { continue };
             // a field the plugin got since is no reason to draw again: only those it was drawn with
-            let values = match plugin.worked_out(&g.values, &self.vars_resolved) {
+            let values = match plugin.worked_out(&g.values, &self.derived.vars_resolved) {
                 Ok(values) => values,
                 Err(problem) => {
-                    self.plugin_problems.insert(id, (None, problem));
+                    self.derived.plugin_problems.insert(id, (None, problem));
                     continue;
                 }
             };
             if g.drawn.iter().all(|(k, v)| values.get(k).is_none_or(|now| now == v)) {
                 // back to what is drawn: a problem with other values is over
-                if self.plugin_problems.get(&id).is_some_and(|(tried, _)| tried.is_some()) {
-                    self.plugin_problems.remove(&id);
+                if self.derived.plugin_problems.get(&id).is_some_and(|(tried, _)| tried.is_some()) {
+                    self.derived.plugin_problems.remove(&id);
                 }
                 continue;
             }
-            if self.plugin_problems.get(&id).is_some_and(|(tried, _)| tried.as_ref() == Some(&values)) {
+            if self.derived.plugin_problems.get(&id).is_some_and(|(tried, _)| tried.as_ref() == Some(&values)) {
                 continue;
             }
             match drawn_by(plugin, &values) {
@@ -80,10 +80,10 @@ impl Document {
                     if let Some(g) = self.generated_mut(id) {
                         (g.drawn, g.outlines) = (values, outlines);
                     }
-                    self.plugin_problems.remove(&id);
+                    self.derived.plugin_problems.remove(&id);
                     changed = true;
                 }
-                Err(problem) => drop(self.plugin_problems.insert(id, (Some(values), problem))),
+                Err(problem) => drop(self.derived.plugin_problems.insert(id, (Some(values), problem))),
             }
         }
         changed
@@ -126,7 +126,7 @@ impl Document {
         for group in self.patterns.iter().filter(|p| p.source == id).map(|p| p.group).collect::<Vec<_>>() {
             self.regenerate_pattern(group);
         }
-        self.plugin_problems.remove(&id);
+        self.derived.plugin_problems.remove(&id);
         Ok(ids)
     }
 
@@ -165,8 +165,8 @@ impl Document {
     }
 
     fn plugin_draws(&self, key: &str, values: &Values) -> Result<(Values, Vec<Outline>), Problem> {
-        let plugin = self.plugins.get(key).ok_or_else(|| Problem { message: t!("Das Plugin „%{name}“ ist nicht da", name = key), line: None })?;
-        let values = plugin.worked_out(values, &self.vars_resolved)?;
+        let plugin = self.derived.plugins.get(key).ok_or_else(|| Problem { message: t!("Das Plugin „%{name}“ ist nicht da", name = key), line: None })?;
+        let values = plugin.worked_out(values, &self.derived.vars_resolved)?;
         let outlines = drawn_by(plugin, &values)?;
         Ok((values, outlines))
     }
@@ -203,9 +203,16 @@ mod tests {
         Plugins::from([("sign".to_string(), Plugin::load(include_str!("../../../cnc-plugins/testdata/sign.js")).unwrap())])
     }
 
+    /// A document with these plugins.
+    fn with(plugins: Plugins) -> Document {
+        let mut doc = Document::default();
+        doc.derived.plugins = std::sync::Arc::new(plugins);
+        doc
+    }
+
     fn doc() -> Document {
         let mut doc = Document::default();
-        doc.plugins.insert("plate".into(), Plugin::load(PLATE).unwrap());
+        std::sync::Arc::make_mut(&mut doc.derived.plugins).insert("plate".into(), Plugin::load(PLATE).unwrap());
         doc
     }
 
@@ -266,7 +273,7 @@ mod tests {
         doc.vars = Default::default();
         doc.resolve_vars(&mut vec![shape_edit::VarEvent::Removed("b".into())]);
         assert_eq!(doc.generated(id).unwrap().values["width"], Value::Number(80.0));
-        assert!(near(ends(&doc), (-40.0, 40.0)) && doc.plugin_problems.is_empty());
+        assert!(near(ends(&doc), (-40.0, 40.0)) && doc.derived.plugin_problems.is_empty());
     }
 
     #[test]
@@ -278,14 +285,14 @@ mod tests {
         for bad in ["13", "900"] {
             doc.vars.set("b", bad);
             doc.settle();
-            assert!(near(ends(&doc), (-15.0, 15.0)) && doc.plugin_problems.contains_key(&id), "{bad}");
+            assert!(near(ends(&doc), (-15.0, 15.0)) && doc.derived.plugin_problems.contains_key(&id), "{bad}");
         }
         for (value, half) in [("50", 25.0), ("13", 25.0), ("50", 25.0)] {
             doc.vars.set("b", value);
             doc.settle();
             assert!(near(ends(&doc), (-half, half)), "{value}");
         }
-        assert!(doc.plugin_problems.is_empty(), "back to what is drawn");
+        assert!(doc.derived.plugin_problems.is_empty(), "back to what is drawn");
     }
 
     #[test]
@@ -296,7 +303,7 @@ mod tests {
         let before = ends(&doc);
         let back: Vec<Item> = serde_json::from_str(&serde_json::to_string(&doc.shapes).unwrap()).unwrap();
         assert!(back == doc.shapes);
-        doc.plugins.clear();
+        doc.derived.plugins = Default::default();
         doc.job.width = 123.0;
         doc.settle();
         assert!(near(ends(&doc), before), "no plugin, no change");
@@ -307,7 +314,7 @@ mod tests {
         let mut doc = doc();
         doc.add_generated("plate", Values::new(), [0.0, 0.0]).unwrap();
         let newer = PLATE.replace("[-width / 2, -10]", "[-width / 4 * extra, -10]").replace("draw({ width,", "draw({ width, extra,").replace("hole: {", "extra: { label: \"E\", type: \"number\", default: 4 },\n hole: {");
-        doc.plugins.insert("plate".into(), Plugin::load(&newer).unwrap());
+        std::sync::Arc::make_mut(&mut doc.derived.plugins).insert("plate".into(), Plugin::load(&newer).unwrap());
         doc.settle();
         assert!(near(ends(&doc), (-20.0, 20.0)), "opening a project never changes what is milled, nor does a new field");
         doc.redraw_plugin("plate");
@@ -350,7 +357,7 @@ mod tests {
         const FLAG: &str = r#"export default { name: "Flag", params: { w: { label: "W", type: "length", default: 10 } },
           draw({ w }, cad) { cad.polygon("flag", [[0, 0], [w, 0], { x: w, y: 5, tension: 0.2 }, [2, 5], [2, 30], [0, 30]]); } };"#;
         let mut doc = Document::default();
-        doc.plugins.insert("flag".into(), Plugin::load(FLAG).unwrap());
+        std::sync::Arc::make_mut(&mut doc.derived.plugins).insert("flag".into(), Plugin::load(FLAG).unwrap());
         doc.vars.set("w", "10");
         doc.settle();
         let place = |s: &Shape| s.mirrored([50.0, 20.0], Flip::Horizontal).rotated([0.0, 0.0], 90.0).translated(3.0, 4.0);
@@ -361,7 +368,7 @@ mod tests {
             doc.settle();
             // what it has to be: drawn anew with this value, as plain curves mirrored and turned the same way
             let mut fresh = Document::default();
-            fresh.plugins.insert("flag".into(), Plugin::load(FLAG).unwrap());
+            std::sync::Arc::make_mut(&mut fresh.derived.plugins).insert("flag".into(), Plugin::load(FLAG).unwrap());
             fresh.add_generated("flag", Values::from([("w".to_string(), Value::Number(w.parse().unwrap()))]), [60.0, 70.0]).unwrap();
             let (is, want) = (doc.shapes[0].outlines(), place(&fresh.shapes[0].shape.to_curves()).contours());
             assert!(is[0].pts.len() == want[0].pts.len() && is[0].pts.iter().zip(&want[0].pts).all(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-9), "w = {w}");
@@ -370,10 +377,10 @@ mod tests {
 
     #[test]
     fn a_shape_with_several_outlines_can_be_placed_and_milled() {
-        let mut doc = Document { plugins: sign(), ..Document::default() };
+        let mut doc = with(sign());
         doc.settle();
         let id = doc.add_generated("sign", Values::from([("width".to_string(), Value::formula("platte_b / 2"))]), [150.0, 100.0]).unwrap();
-        assert_eq!(doc.generated(id).unwrap().values.len(), doc.plugins["sign"].params.len(), "the defaults are kept with it");
+        assert_eq!(doc.generated(id).unwrap().values.len(), doc.derived.plugins["sign"].params.len(), "the defaults are kept with it");
         let (lo, hi) = doc.shapes[0].bounds().unwrap();
         assert!((hi[0] - lo[0] - doc.job.width / 2.0).abs() < 1e-6);
         for kind in ["profile", "cutout", "pocket", "drill"] {
@@ -386,7 +393,7 @@ mod tests {
     #[test]
     fn freed_from_its_plugin_it_is_cut_just_the_same() {
         use crate::toolpath::{default_toolpath, Part};
-        let mut doc = Document { plugins: sign(), ..Document::default() };
+        let mut doc = with(sign());
         doc.settle();
         let other = doc.new_id();
         doc.shapes.push(Item::new(other, shape_edit::Circle::new([10.0, 10.0], 3.0)));
@@ -442,7 +449,7 @@ mod tests {
     #[test]
     fn a_toolpath_cuts_just_the_outlines_chosen() {
         use crate::toolpath::{default_toolpath, Part, Toolpath};
-        let mut doc = Document { plugins: sign(), ..Document::default() };
+        let mut doc = with(sign());
         doc.settle();
         let id = doc.add_generated("sign", Values::new(), [100.0, 100.0]).unwrap();
         let job = doc.job.clone();

@@ -69,7 +69,7 @@ impl App {
             });
             // the live result, or why it can't be worked out
             let probe = Pattern { source: d.source, group: 0, cols: d.cols.clone(), rows: d.rows.clone(), dist_x: d.dist_x.clone(), dist_y: d.dist_y.clone() };
-            match probe.resolved(&self.doc.vars_resolved) {
+            match probe.resolved(&self.doc.derived.vars_resolved) {
                 Some((c, r, _, _)) if c.saturating_mul(r) <= MAX_CELLS => {
                     d.error = None;
                     ui.label(egui::RichText::new(t!("%{n} Kopien (%{c} × %{r})", n = (c * r).to_string(), c = c.to_string(), r = r.to_string())).small().color(muted()));
@@ -211,11 +211,6 @@ impl App {
     /// See [`cnc_core::document::Document::with_pattern_children`].
     pub(super) fn with_pattern_children(&self, tp: Toolpath) -> Toolpath {
         self.doc.with_pattern_children(tp)
-    }
-
-    /// See [`cnc_core::document::Document::shapes_without_pattern_children`].
-    pub(super) fn shapes_without_pattern_children(&self) -> Vec<Item> {
-        self.doc.shapes_without_pattern_children()
     }
 
     /// See [`cnc_core::document::Document::sync_patterns`].

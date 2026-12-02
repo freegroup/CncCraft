@@ -50,7 +50,7 @@ impl App {
                 self.push_undo_from(before);
                 self.edit.selection = vec![id];
                 self.tool_form = Some(ToolForm::Transform);
-                let name = self.doc.plugins.get(&key).map(|p| t!(p.name.as_str())).unwrap_or_default();
+                let name = self.doc.derived.plugins.get(&key).map(|p| t!(p.name.as_str())).unwrap_or_default();
                 self.status = t!("%{name} eingefügt – die Werte stehen unter „Eigenschaften“", name = name);
             }
             Err(problem) => self.status = problem.message,
@@ -96,7 +96,7 @@ impl App {
                 }
             });
         }
-        let all: Vec<_> = self.doc.plugins.iter().collect();
+        let all: Vec<_> = self.doc.derived.plugins.iter().collect();
         for row in all.chunks(per_row) {
             ui.horizontal(|ui| {
                 for (key, plugin) in row {
@@ -114,7 +114,7 @@ impl App {
     /// The fields of plugin shape `id` in the properties panel.
     pub(super) fn plugin_section(&mut self, ui: &mut egui::Ui, id: u64) {
         let Some((key, values)) = self.doc.generated(id).map(|g| (g.plugin.clone(), g.values.clone())) else { return };
-        let Some(plugin) = self.doc.plugins.get(&key).cloned() else {
+        let Some(plugin) = self.doc.derived.plugins.get(&key).cloned() else {
             ui.add_space(4.0);
             ui.label(egui::RichText::new(t!("Das Plugin „%{name}“ ist nicht da. Die Form bleibt, wie sie ist.", name = key)).color(muted()));
             self.unlink_button(ui);
@@ -165,7 +165,7 @@ impl App {
                 Err(problem) => fields.error = Some(problem.message),
             }
         }
-        let problem = fields.error.clone().or_else(|| self.doc.plugin_problems.get(&id).map(|(_, p)| p.message.clone()));
+        let problem = fields.error.clone().or_else(|| self.doc.derived.plugin_problems.get(&id).map(|(_, p)| p.message.clone()));
         if let Some(message) = problem {
             ui.label(egui::RichText::new(format!("⚠ {message}")).color(crate::theme::error()));
         }
@@ -224,7 +224,7 @@ impl App {
             let focused = resp.has_focus() || (resp.lost_focus() && enter);
             // Enter or a click takes a name from the list; Tab goes on to the next field
             let mut keys = Keys::read(ui.ctx(), false);
-            let value_of = |name: &str| shape_edit::calc::eval(name, &self.doc.vars_resolved).ok();
+            let value_of = |name: &str| shape_edit::calc::eval(name, &self.doc.derived.vars_resolved).ok();
             taken = fields.input.suggest(ui.ctx(), i, field, resp.rect, text, &self.var_names(), &value_of, &mut keys, focused, 4.0).taken;
         }
         let picking = fields.input.refocus.is_some();

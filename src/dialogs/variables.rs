@@ -30,7 +30,7 @@ impl App {
                         ui.allocate_ui_with_layout(egui::vec2(110.0, 22.0), egui::Layout::left_to_right(egui::Align::Center), |ui| ui.label(RichText::new(name).monospace().color(ink())));
                         ui.label(RichText::new(what.get()).color(muted()));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let value = self.doc.vars_resolved.value(name).map_or_else(|_| "–".into(), fmt);
+                            let value = self.doc.derived.vars_resolved.value(name).map_or_else(|_| "–".into(), fmt);
                             value_chip(ui, &value, chip, ink());
                         });
                     });
@@ -49,8 +49,8 @@ impl App {
                 for i in 0..self.doc.vars.list.len() {
                     let dup = self.doc.vars.list.iter().filter(|v| v.name == self.doc.vars.list[i].name).count() > 1;
                     let problem = name_problem(&self.doc.vars.list[i].name, dup);
-                    let error = self.doc.vars_resolved.error(&self.doc.vars.list[i].name).map(|e| crate::lang::calc_message(e));
-                    let value = self.doc.vars_resolved.value(&self.doc.vars.list[i].name).map_or_else(|_| "–".into(), fmt);
+                    let error = self.doc.derived.vars_resolved.error(&self.doc.vars.list[i].name).map(|e| crate::lang::calc_message(e));
+                    let value = self.doc.derived.vars_resolved.value(&self.doc.vars.list[i].name).map_or_else(|_| "–".into(), fmt);
                     let mut renamed = false;
                     let comment = self.doc.vars.list[i].comment.clone();
                     let v = &mut self.doc.vars.list[i];

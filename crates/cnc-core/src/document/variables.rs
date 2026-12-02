@@ -55,9 +55,9 @@ impl Document {
             }
         }
         // 2. values: work them out and tell what changed
-        let before = std::mem::take(&mut self.vars_resolved);
-        self.vars_resolved = self.vars.resolve(&self.job_vars());
-        events.extend(self.vars_resolved.changes_since(&before).into_iter().map(VarEvent::ValueChanged));
+        let before = std::mem::take(&mut self.derived.vars_resolved);
+        self.derived.vars_resolved = self.vars.resolve(&self.job_vars());
+        events.extend(self.derived.vars_resolved.changes_since(&before).into_iter().map(VarEvent::ValueChanged));
         // 3. a new value reaches the shapes bound to it and the toolpaths made from them
         let value_changed = events.iter().any(|e| matches!(e, VarEvent::ValueChanged(_)));
         let bound_changed = (value_changed || users_changed) && self.apply_bindings();
@@ -68,7 +68,7 @@ impl Document {
         // depths of toolpaths that are formulas ("platte_d/2") follow the variables and the job
         let mut depth_changed = false;
         for tp in &mut self.toolpaths {
-            depth_changed |= tp.resolve_depths(&self.vars_resolved);
+            depth_changed |= tp.resolve_depths(&self.derived.vars_resolved);
         }
         let needs_initial = self.toolpaths.iter().any(|tp| tp.moves.is_empty() && !tp.shape_ids.is_empty());
         // a changed variable may resize a pattern source or change a pattern's count/distance
@@ -82,9 +82,9 @@ impl Document {
         let mut changed = false;
         for item in &mut self.shapes {
             // corner radii typed as formulas follow the variables too
-            changed |= item.resolve_corners(&self.vars_resolved);
+            changed |= item.resolve_corners(&self.derived.vars_resolved);
             for (dim, expr) in item.bound.clone() {
-                let Ok(value) = calc::eval(&expr, &self.vars_resolved) else { continue };
+                let Ok(value) = calc::eval(&expr, &self.derived.vars_resolved) else { continue };
                 let next = item.shape.with_dimension_anchored(dim, value);
                 if next != item.shape {
                     item.shape = next;
@@ -101,7 +101,7 @@ impl Document {
         let wanted: Vec<(crate::guides::GuideId, f64)> = self
             .guides
             .iter()
-            .filter_map(|g| g.expr.as_ref().and_then(|e| shape_edit::calc::eval(e, &self.vars_resolved).ok()).map(|v| (g.id, v)))
+            .filter_map(|g| g.expr.as_ref().and_then(|e| shape_edit::calc::eval(e, &self.derived.vars_resolved).ok()).map(|v| (g.id, v)))
             .filter(|(id, v)| self.guides.iter().any(|g| g.id == *id && (g.offset - v).abs() > 1e-9))
             .collect();
         for (id, v) in &wanted {

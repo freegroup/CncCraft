@@ -1,0 +1,259 @@
+{
+  "job": {
+    "width": 300.0,
+    "height": 200.0,
+    "thickness": 12.0,
+    "z_zero": "MaterialSurface",
+    "datum": "LowerLeft",
+    "material": "Softwood",
+    "safe_z": 5.0,
+    "home_z": 10.0,
+    "inches": false
+  },
+  "shapes": [
+    {
+      "id": 1,
+      "shape": {
+        "Rect": {
+          "center": [
+            50.0,
+            40.0
+          ],
+          "width": 60.0,
+          "height": 30.0,
+          "corner_radius": 3.0,
+          "rotation": 0.0
+        }
+      },
+      "source": null,
+      "bound": [],
+      "layer": 1
+    },
+    {
+      "id": 2,
+      "shape": {
+        "Circle": {
+          "center": [
+            120.0,
+            40.0
+          ],
+          "radius": 8.0
+        }
+      },
+      "source": null,
+      "bound": [
+        [
+          "Diameter",
+          "loch"
+        ]
+      ],
+      "layer": 1
+    },
+    {
+      "id": 3,
+      "shape": {
+        "Text": {
+          "center": [
+            90.0,
+            90.0
+          ],
+          "text": "Hallo",
+          "height": 12.0,
+          "rotation": 0.0,
+          "font": ""
+        }
+      },
+      "source": null,
+      "bound": [],
+      "layer": 2
+    },
+    {
+      "id": 4,
+      "shape": {
+        "Path": {
+          "points": [
+            [
+              10.0,
+              10.0
+            ],
+            [
+              30.0,
+              15.0
+            ],
+            [
+              20.0,
+              30.0
+            ]
+          ],
+          "closed": true
+        }
+      },
+      "source": null,
+      "bound": [],
+      "layer": 1
+    },
+    {
+      "id": 6,
+      "shape": {
+        "Circle": {
+          "center": [
+            200.0,
+            120.0
+          ],
+          "radius": 4.0
+        }
+      },
+      "source": null,
+      "groups": [
+        100
+      ],
+      "bound": [],
+      "layer": 1
+    }
+  ],
+  "toolpaths": [
+    {
+      "name": "Drilling",
+      "strategy": "Drill",
+      "tool": {
+        "name": "Bohrer (118° - 6 mm)",
+        "kind": "Drill",
+        "diameter": 6.0,
+        "angle": 118.0,
+        "feed": 715.0,
+        "plunge": 715.0,
+        "rpm": 13000,
+        "stepdown": 5.0,
+        "stepover": 0.0
+      },
+      "start_depth": 0.0,
+      "cut_depth": 10.0,
+      "start_expr": null,
+      "cut_expr": "platte_d/2",
+      "shape_ids": [
+        2,
+        6
+      ],
+      "parts": [
+        {
+          "shape": 2,
+          "outline": "loch"
+        }
+      ],
+      "visible": true,
+      "ramp_angle": 5.0
+    }
+  ],
+  "vars": {
+    "list": [
+      {
+        "name": "loch",
+        "expr": "16",
+        "comment": ""
+      }
+    ]
+  },
+  "constraints": [
+    {
+      "from": {
+        "Edge": [
+          1,
+          0
+        ]
+      },
+      "to": {
+        "Edge": [
+          2,
+          1
+        ]
+      },
+      "axis": "Aligned",
+      "expr": "20",
+      "place": [
+        1.0,
+        2.0
+      ],
+      "offset": [
+        0.0,
+        5.0
+      ]
+    }
+  ],
+  "aligns": [
+    {
+      "a": {
+        "Point": [
+          4,
+          0
+        ]
+      },
+      "b": {
+        "Point": [
+          4,
+          1
+        ]
+      },
+      "orient": "Horizontal"
+    }
+  ],
+  "on_lines": [],
+  "tangents": [],
+  "text_fits": [],
+  "offsets": [
+    {
+      "source": 4,
+      "ghost": 5,
+      "dist": 2.0,
+      "expr": "2"
+    }
+  ],
+  "layers": {
+    "list": [
+      {
+        "id": 1,
+        "name": "Ebene 1",
+        "visible": true,
+        "locked": false,
+        "colour": 0,
+        "opacity": 1.0,
+        "kind": "vector"
+      },
+      {
+        "id": 2,
+        "name": "Gravur",
+        "visible": true,
+        "locked": false,
+        "colour": 1,
+        "opacity": 1.0,
+        "kind": "vector"
+      }
+    ],
+    "active": 2,
+    "next_id": 3
+  },
+  "guides": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "axis": "Vertical",
+      "offset": 25.0,
+      "expr": "loch + 9",
+      "attached": [
+        {
+          "shape": 1,
+          "side": "Low"
+        }
+      ]
+    }
+  ],
+  "guides_locked": true,
+  "patterns": [
+    {
+      "source": 6,
+      "group": 100,
+      "cols": "2",
+      "rows": "1",
+      "dist_x": "30",
+      "dist_y": "0"
+    }
+  ]
+}

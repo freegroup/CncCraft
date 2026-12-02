@@ -359,7 +359,7 @@ impl App {
     /// broken formula, or a size that must be above zero.
     fn field_value(&self, _dim: Dim, text: &str) -> Result<f64, String> {
         let text = text.trim().trim_end_matches('=');
-        let v = calc::eval(text, &self.doc.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
+        let v = calc::eval(text, &self.doc.derived.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
         if v <= 0.0 {
             return Err(t!("muss größer als 0 sein"));
         }
@@ -519,7 +519,7 @@ impl App {
                 let finished = text.trim_end().ends_with('=');
                 if !calc::names_in(&expr).is_empty() {
                     // with variables: the formula stays on the shape and follows the variables
-                    if let Ok(v) = calc::eval(&expr, &self.doc.vars_resolved) {
+                    if let Ok(v) = calc::eval(&expr, &self.doc.derived.vars_resolved) {
                         if finished {
                             *text = expr.clone();
                         }
@@ -541,7 +541,7 @@ impl App {
             }
             // variable names that continue what is being typed (the same for every number field)
             let mut keys = Keys { tab: tabs > 0, arrows, enter };
-            let value = |n: &str| self.doc.vars_resolved.value(n).ok();
+            let value = |n: &str| self.doc.derived.vars_resolved.value(n).ok();
             let suggested = d.input.suggest(ctx, i, key.with("list"), resp.rect, text, &names, &value, &mut keys, has_focus || (resp.lost_focus() && enter), 16.0);
             arrows = keys.arrows;
             if !keys.tab {

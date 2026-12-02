@@ -337,6 +337,12 @@ impl Toolpath {
     }
 
     /// A clone without the computed moves (cheap to send to a background thread).
+    /// Everything the moves are worked out from, apart from the shapes: two toolpaths with the same
+    /// key cut the same shapes the same way.
+    pub fn settings_key(&self) -> String {
+        serde_json::to_string(&(&self.strategy, &self.tool, self.start_depth, self.cut_depth, &self.shape_ids, &self.parts, self.ramp_angle)).unwrap_or_default()
+    }
+
     pub fn without_moves(&self) -> Toolpath {
         Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: self.start_expr.clone(), cut_expr: self.cut_expr.clone(), shape_ids: self.shape_ids.clone(), parts: self.parts.clone(), visible: self.visible, ramp_angle: self.ramp_angle, moves: vec![], warning: None }
     }

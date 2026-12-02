@@ -30,7 +30,7 @@ pub(super) type BandArea = (Vec<[shape_edit::Pt; 3]>, Color32);
 /// while the worker ran never gets moves that are not its own. Name and visibility don't change
 /// the moves, so hiding a toolpath or renaming it costs no computation.
 pub(super) fn compute_key(tp: &Toolpath) -> String {
-    serde_json::to_string(&(&tp.strategy, &tp.tool, tp.start_depth, tp.cut_depth, &tp.shape_ids, &tp.parts, tp.ramp_angle)).unwrap_or_default()
+    tp.settings_key()
 }
 
 /// A document-change event: everything the worker needs, owned, as the document stood at the end

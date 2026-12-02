@@ -52,7 +52,7 @@ impl App {
     /// Every name a formula may use, sorted: the variables (also those with an error, so they can
     /// still be completed and fixed) and the job's values.
     pub(super) fn var_names(&self) -> Vec<String> {
-        let mut names = self.doc.vars_resolved.names();
+        let mut names = self.doc.derived.vars_resolved.names();
         names.extend(self.doc.vars.list.iter().map(|v| v.name.clone()));
         names.sort();
         names.dedup();

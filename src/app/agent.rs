@@ -514,7 +514,7 @@ impl App {
         // the value is checked now, so a wrong one fails here rather than in the open field
         let value = value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
         if let Some(v) = &value {
-            let n = shape_edit::calc::eval(v, &self.doc.vars_resolved).map_err(|e| format!("value `{v}`: {}", crate::lang::calc_message(&e)))?;
+            let n = shape_edit::calc::eval(v, &self.doc.derived.vars_resolved).map_err(|e| format!("value `{v}`: {}", crate::lang::calc_message(&e)))?;
             if n <= 0.0 {
                 return Err(format!("value `{v}` must be greater than 0"));
             }

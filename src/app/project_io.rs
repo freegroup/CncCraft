@@ -24,13 +24,8 @@ impl App {
 
     /// Write the project to `path` as JSON (pattern children are left out, as references). Shared by
     /// saving and the round-trip self-test.
-    /// The document as it goes into a project file.
-    pub(super) fn project(&self) -> Project {
-        Project { job: self.doc.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.doc.toolpaths.clone(), vars: self.doc.vars.clone(), constraints: self.doc.cons.clone(), layers: self.doc.layers.clone(), guides: self.doc.guides.clone(), guides_locked: self.doc.guides_locked, patterns: self.doc.patterns.clone() }
-    }
-
     pub(super) fn write_project(&self, path: &std::path::Path) -> Result<(), String> {
-        serde_json::to_string_pretty(&self.project()).map_err(|e| e.to_string()).and_then(|s| crate::safefile::write(path, s.as_bytes()).map_err(|e| e.to_string()))
+        crate::safefile::write(path, self.doc.to_file().as_bytes()).map_err(|e| e.to_string())
     }
 
     pub(super) fn open_project(&mut self) {
@@ -42,33 +37,17 @@ impl App {
     }
 
     pub(super) fn open_path(&mut self, path: PathBuf) {
-        let res = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|s| serde_json::from_str::<Project>(&s).map_err(|e| e.to_string()));
+        let res = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|s| Document::from_file(&s));
         match res {
-            Ok(p) => {
-                self.new_job(p.job);
-                // the next id must clear every id already in use, not only the stored shapes:
-                // offset ghosts and pattern children are rebuilt (not saved) but their ids live on
-                // in the relations and patterns, so a fresh shape could otherwise reuse one and tangle
-                // geometry with its links
-                let ghost_ids = p.constraints.offsets.iter().map(|o| o.ghost);
-                let group_ids = p.patterns.iter().map(|pat| pat.group);
-                self.doc.next_id = p.shapes.iter().map(|s| s.id).chain(ghost_ids).chain(group_ids).max().unwrap_or(0) + 1;
-                self.doc.shapes = p.shapes;
-                self.doc.toolpaths = p.toolpaths;
-                self.doc.vars = p.vars;
-                self.doc.cons = p.constraints;
-                self.doc.text_fit_cache.clear();
-                self.doc.guides = p.guides;
-                self.doc.guides_locked = p.guides_locked;
-                self.doc.patterns = p.patterns;
+            Ok(loaded) => {
+                self.new_job(loaded.job.clone());
+                self.doc.restore(loaded);
                 self.guide_selected = None;
                 self.guide_drag = None;
-                self.doc.layers = p.layers.repaired();
-                self.doc.layers.sync(&mut self.doc.shapes);
                 // pattern children are not saved (they are references to the source): rebuild them
                 // from each source and its pattern record now. Resolve the variables first so
                 // formula-based counts/distances build right away.
-                self.doc.vars_resolved = self.doc.vars.resolve(&self.doc.job_vars());
+                self.doc.derived.vars_resolved = self.doc.vars.resolve(&self.doc.job_vars());
                 let groups: Vec<u64> = self.doc.patterns.iter().map(|p| p.group).collect();
                 for g in groups {
                     self.regenerate_pattern(g);

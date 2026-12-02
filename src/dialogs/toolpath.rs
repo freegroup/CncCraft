@@ -66,7 +66,7 @@ impl App {
         let thickness = self.doc.job.thickness;
         // for the depth fields: the variables they may use, and their values
         let names = self.var_names();
-        let resolved = self.doc.vars_resolved.clone();
+        let resolved = self.doc.derived.vars_resolved.clone();
         // the job's travel heights, shown here too (they hold for every toolpath)
         let (mut safe_z, mut home_z) = (self.doc.job.safe_z, self.doc.job.home_z);
         let Some(ed) = &mut self.editor else { return };

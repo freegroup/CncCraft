@@ -28,7 +28,7 @@ impl Document {
     /// step. Does not recompute toolpaths.
     pub fn regenerate_pattern(&mut self, group: u64) {
         let Some(pattern) = self.patterns.iter().find(|p| p.group == group).cloned() else { return };
-        let Some((cols, rows, dist_x, dist_y)) = pattern.resolved(&self.vars_resolved) else { return };
+        let Some((cols, rows, dist_x, dist_y)) = pattern.resolved(&self.derived.vars_resolved) else { return };
         if cols.saturating_mul(rows) > MAX_CELLS {
             return; // a variable change blew the grid up past the cap: leave the children as they were
         }
@@ -126,7 +126,7 @@ impl Document {
     }
 
     fn pattern_is_stale(&self, pattern: &Pattern) -> bool {
-        let Some((cols, rows, dist_x, dist_y)) = pattern.resolved(&self.vars_resolved) else { return false };
+        let Some((cols, rows, dist_x, dist_y)) = pattern.resolved(&self.derived.vars_resolved) else { return false };
         let Some(src) = self.shapes.iter().find(|s| s.id == pattern.source) else { return false };
         // too large: regenerating leaves the copies as they are
         if cols.saturating_mul(rows) > MAX_CELLS {

@@ -277,7 +277,7 @@ impl App {
     /// Open the plugin window, with plugin `key` when one is asked for.
     pub(super) fn open_plugins(&mut self, key: Option<&str>) {
         self.plugin_window.open = true;
-        let first = self.doc.plugins.keys().next().cloned();
+        let first = self.doc.derived.plugins.keys().next().cloned();
         match key.map(str::to_string).or(if self.plugin_window.key.is_none() { first } else { None }) {
             Some(key) if self.plugin_window.key.as_deref() != Some(&key) => self.plugin_window.show(&key),
             _ => {}
@@ -292,7 +292,7 @@ impl App {
         if !changed.is_empty() {
             self.plugins_changed(&changed);
         }
-        self.plugin_window.check(ctx, &self.doc.vars_resolved);
+        self.plugin_window.check(ctx, &self.doc.derived.vars_resolved);
         ctx.request_repaint_after(LOOK);
         let builder = egui::ViewportBuilder::default().with_title(t!("Plugins")).with_inner_size([1180.0, 720.0]).with_min_inner_size([760.0, 420.0]);
         ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("plugin_window"), builder, |ctx, class| {
@@ -365,7 +365,7 @@ impl App {
         }
         let w = &self.plugin_window;
         // by name; one that does not load is there to be put right
-        let name = |key: &str| self.doc.plugins.get(key).map_or_else(|| key.to_string(), |p| t!(p.name.as_str()));
+        let name = |key: &str| self.doc.derived.plugins.get(key).map_or_else(|| key.to_string(), |p| t!(p.name.as_str()));
         let mut rows: Vec<(String, String)> = w.files.iter().map(|f| (f.key.clone(), name(&f.key))).collect();
         rows.sort_by_key(|(_, name)| name.to_lowercase());
         if w.drafts.contains_key(NEW) {
@@ -375,7 +375,7 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             for (key, name) in &rows {
-                if let Some(w) = self.plugin_window.row(ui, &self.doc.plugins, key, name) {
+                if let Some(w) = self.plugin_window.row(ui, &self.doc.derived.plugins, key, name) {
                     wish = Some((key.clone(), w));
                 }
             }
@@ -425,7 +425,7 @@ impl App {
             egui::Grid::new("plugins_fields").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
                 for p in &plugin.params {
                     ui.label(t!(p.label.as_str())).on_hover_text(&p.help);
-                    changed |= preview_field(ui, p, &mut w.values, &self.doc.vars_resolved);
+                    changed |= preview_field(ui, p, &mut w.values, &self.doc.derived.vars_resolved);
                     ui.end_row();
                 }
             });
@@ -528,23 +528,23 @@ impl App {
         for key in keys {
             // a file with a mistake in it: the last good one stays in use
             if !now.contains_key(key) && self.plugin_window.files.iter().any(|o| o.key == *key) {
-                if let Some(old) = self.doc.plugins.get(key) {
+                if let Some(old) = self.doc.derived.plugins.get(key) {
                     now.insert(key.clone(), old.clone());
                 }
             }
         }
-        self.doc.plugins = now;
+        self.doc.derived.plugins = std::sync::Arc::new(now);
         self.plugin_fields = None;
         let before = self.snapshot();
         for key in keys {
-            if self.doc.plugins.contains_key(key) {
+            if self.doc.derived.plugins.contains_key(key) {
                 self.doc.redraw_plugin(key);
             }
         }
         if before.0 != self.doc.shapes {
             self.push_undo_from(before);
         }
-        if self.tool == DrawTool::Plugin && !self.doc.plugins.contains_key(&self.plugin_tool) {
+        if self.tool == DrawTool::Plugin && !self.doc.derived.plugins.contains_key(&self.plugin_tool) {
             self.tool = DrawTool::Select;
         }
     }

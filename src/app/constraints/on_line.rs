@@ -116,7 +116,7 @@ impl App {
                 // choose which shape moves (and refuse if neither can): the point's shape if it is
                 // free to reach the line, else the line if it can reach the point, else nothing —
                 // when both ends are pinned by existing constraints
-                let vars = self.doc.vars_resolved.clone();
+                let vars = self.doc.derived.vars_resolved.clone();
                 let value = |e: &str| shape_edit::calc::eval(e, &vars).ok().filter(|v| *v > 0.0);
                 match ol.choose_mover(&items, &self.doc.cons.distances, &self.doc.cons.aligns, &self.doc.cons.on_lines, &self.doc.cons.tangents, &value) {
                     Some(chosen) => {

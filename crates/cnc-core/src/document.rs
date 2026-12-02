@@ -24,60 +24,119 @@ pub const MAX_CELLS: usize = 2000;
 /// thickness.
 pub const JOB_VARS: [&str; 3] = ["platte_b", "platte_l", "platte_d"];
 
+/// The document: what a project file holds and an undo step takes back, no more and no less. What
+/// follows from it (worked-out values, caches, the plugins that draw) is in [`Derived`], neither
+/// saved nor undone.
+#[derive(serde::Serialize, serde::Deserialize, Default)]
 pub struct Document {
     pub job: Job,
     pub shapes: Vec<Item>,
-    /// The id the next new shape or group gets.
-    pub next_id: u64,
     pub toolpaths: Vec<Toolpath>,
-    /// Named values the shape inputs can use (parametric sizes), and their resolved values.
+    /// Named values the shape inputs can use (parametric sizes).
+    #[serde(default)]
     pub vars: Variables,
-    pub vars_resolved: Resolved,
     /// Every relation held between the shapes (distances, level/upright lines, points on lines,
-    /// tangents, poured texts, offsets), as one set the undo, the clipboard and the file carry too.
+    /// tangents, poured texts, offsets). Their lists sit at the top level of the file.
+    #[serde(flatten)]
     pub cons: ConstraintSet,
     /// The layers (shown or hidden) every shape is on.
+    #[serde(default)]
     pub layers: Layers,
     /// Construction lines and the shapes soft-attached to each (see [`crate::guides`]).
+    #[serde(default)]
     pub guides: Vec<Guide>,
     /// The lock in the rulers' corner: locked guides can't be added, moved, edited or deleted
-    /// (they still catch shapes). Open by default; saved with the project.
+    /// (they still catch shapes). Open by default.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub guides_locked: bool,
     /// The rectangular patterns in the drawing, one per source shape (see [`Pattern`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub patterns: Vec<Pattern>,
-    /// The letters poured so far, kept while their text and outline stay as they are.
-    pub text_fit_cache: Vec<text_fits::Fitted>,
-    /// The plugins that are there, by their key. Not part of the project.
-    pub plugins: Plugins,
-    /// What went wrong when a plugin was to draw a shape again, by the shape. Not part of the project.
-    pub plugin_problems: Problems,
+    #[serde(skip)]
+    pub derived: Derived,
 }
 
-impl Default for Document {
-    fn default() -> Document {
-        Document {
-            job: Job::default(),
-            shapes: vec![],
-            next_id: 1,
-            toolpaths: vec![],
-            vars: Variables::default(),
-            vars_resolved: Resolved::default(),
-            cons: ConstraintSet::default(),
-            layers: Layers::default(),
-            guides: vec![],
-            guides_locked: false,
-            patterns: vec![],
-            text_fit_cache: vec![],
-            plugins: Plugins::default(),
-            plugin_problems: Problems::default(),
-        }
+/// What follows from the document and is kept beside it: worked out again, never saved or undone.
+pub struct Derived {
+    /// The variables' values.
+    pub vars_resolved: Resolved,
+    /// The letters poured so far, kept while their text and outline stay as they are.
+    pub text_fit_cache: Vec<text_fits::Fitted>,
+    /// The plugins that are there, by their key: the app's, shared with every copy.
+    pub plugins: std::sync::Arc<Plugins>,
+    /// What went wrong when a plugin was to draw a shape again, by the shape.
+    pub plugin_problems: Problems,
+    /// The id the next new shape or group gets. It only ever goes up, so an id is never given twice.
+    pub next_id: u64,
+}
+
+impl Default for Derived {
+    fn default() -> Derived {
+        Derived { vars_resolved: Resolved::default(), text_fit_cache: vec![], plugins: Default::default(), plugin_problems: Problems::default(), next_id: 1 }
     }
 }
 
 impl Document {
+    /// The document as it is now, for an undo step: without what follows from it, and the
+    /// toolpaths without their worked-out moves.
+    pub fn state(&self) -> Document {
+        Document {
+            job: self.job.clone(),
+            shapes: self.shapes.clone(),
+            toolpaths: self.toolpaths.iter().map(Toolpath::without_moves).collect(),
+            vars: self.vars.clone(),
+            cons: self.cons.clone(),
+            layers: self.layers.clone(),
+            guides: self.guides.clone(),
+            guides_locked: self.guides_locked,
+            patterns: self.patterns.clone(),
+            derived: Derived::default(),
+        }
+    }
+
+    /// Take `state` over (an undo, or a file opened): what follows from the document stays and is
+    /// worked out again. A toolpath that is set as before keeps its moves until they are worked out.
+    pub fn restore(&mut self, mut state: Document) {
+        for (i, tp) in state.toolpaths.iter_mut().enumerate() {
+            if let Some(old) = self.toolpaths.get(i).filter(|old| old.settings_key() == tp.settings_key()) {
+                (tp.moves, tp.warning) = (old.moves.clone(), old.warning.clone());
+            }
+        }
+        state.derived = std::mem::take(&mut self.derived);
+        state.derived.text_fit_cache.clear();
+        state.derived.next_id = state.derived.next_id.max(state.first_free_id());
+        *self = state;
+    }
+
+    /// The document as a project file. Pattern copies and offset outlines are left out: they are
+    /// built again from their source.
+    pub fn to_file(&self) -> String {
+        let mut file = self.state();
+        file.shapes = self.shapes_without_pattern_children();
+        serde_json::to_string_pretty(&file).unwrap_or_default()
+    }
+
+    /// A document from a project file; its layers put right. Pattern copies and offset outlines
+    /// come once it is settled.
+    pub fn from_file(text: &str) -> Result<Document, String> {
+        let mut doc: Document = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        doc.layers = std::mem::take(&mut doc.layers).repaired();
+        doc.layers.sync(&mut doc.shapes);
+        Ok(doc)
+    }
+
+    /// The least id no shape, group, offset outline or pattern uses: those that are built again
+    /// (offset outlines, pattern copies) keep theirs in their relation.
+    fn first_free_id(&self) -> u64 {
+        let shapes = self.shapes.iter().flat_map(|s| std::iter::once(s.id).chain(s.groups.iter().copied()));
+        let ghosts = self.cons.offsets.iter().map(|o| o.ghost);
+        let groups = self.patterns.iter().map(|p| p.group);
+        shapes.chain(ghosts).chain(groups).max().unwrap_or(0) + 1
+    }
+
     pub fn new_id(&mut self) -> u64 {
-        self.next_id += 1;
-        self.next_id
+        self.derived.next_id += 1;
+        self.derived.next_id
     }
 
     /// Let the shapes that are driven by others follow them: what plugins draw, offset outlines and
@@ -99,6 +158,35 @@ impl Document {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A project file with a bit of everything, as the app wrote it before the document was saved
+    /// as a whole.
+    const FILE: &str = include_str!("../testdata/project.cnccraft");
+
+    #[test]
+    fn a_project_file_comes_back_as_it_was() {
+        let doc = Document::from_file(FILE).expect("it opens");
+        assert_eq!(doc.shapes.len(), 5);
+        let (was, is): (serde_json::Value, serde_json::Value) = (serde_json::from_str(FILE).unwrap(), serde_json::from_str(&doc.to_file()).unwrap());
+        assert_eq!(is, was);
+    }
+
+    #[test]
+    fn an_undo_step_takes_the_document_back_and_leaves_what_follows_from_it() {
+        let mut doc = Document::from_file(FILE).unwrap();
+        doc.derived.vars_resolved = doc.vars.resolve(&doc.job_vars());
+        doc.toolpaths[0].moves = vec![crate::toolpath::Move { to: [1.0, 2.0, 3.0], rapid: false }];
+        let before = doc.state();
+        assert!(before.toolpaths[0].moves.is_empty(), "no moves in an undo step");
+        let id = doc.new_id();
+        doc.shapes.push(Item::new(id, shape_edit::Circle::new([0.0, 0.0], 1.0)));
+        doc.guides.clear();
+        doc.restore(before);
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&doc.to_file()).unwrap(), serde_json::from_str::<serde_json::Value>(FILE).unwrap());
+        assert_eq!(doc.derived.vars_resolved.value("loch"), Ok(16.0), "what follows from it stays");
+        assert_eq!(doc.toolpaths[0].moves.len(), 1, "a toolpath set as before keeps its moves");
+        assert!(doc.new_id() > id, "an id is never given twice");
+    }
     use crate::tools::ToolLibrary;
     use crate::toolpath::default_toolpath;
     use shape_edit::{constraints, Anchor, Axis, Distance, Editable, Rect};

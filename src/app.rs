@@ -82,7 +82,6 @@ use shape_edit::{
     handle_point, ops, selection_bounds, Circle, Draw, Editable, Editor as ShapeEditor, Ellipse, Flip, Gesture, Handle, Outcome, Path, Polygon,
     Rect as RectShape, Shape, SnapKind, Snapping, Text, Tool as EditTool, View,
 };
-use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -209,33 +208,6 @@ pub(crate) enum Pending {
     /// Open a recently used project by its path.
     OpenRecent(PathBuf),
     Example,
-}
-
-#[derive(Serialize, Deserialize)]
-struct Project {
-    job: Job,
-    shapes: Vec<Item>,
-    toolpaths: Vec<Toolpath>,
-    /// Named values the sizes can use. Old project files have none.
-    #[serde(default)]
-    vars: shape_edit::Variables,
-    /// Every relation between the shapes (distances, level/upright lines, points on lines,
-    /// tangents, poured texts, offsets). Their lists sit at the top level of the file, and old
-    /// project files lack the newer ones.
-    #[serde(flatten)]
-    constraints: shape_edit::ConstraintSet,
-    /// The layers and which one is active. Old project files have one layer with everything on it.
-    #[serde(default)]
-    layers: crate::layers::Layers,
-    /// Construction lines. Old project files have none.
-    #[serde(default)]
-    guides: Vec<crate::guides::Guide>,
-    /// Whether the construction lines are locked. Old project files: open.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    guides_locked: bool,
-    /// Rectangular patterns (source shape + grid). Old project files have none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    patterns: Vec<Pattern>,
 }
 
 struct PpDialog {
@@ -891,7 +863,7 @@ impl App {
             image_textures: HashMap::new(),
             calibrate_mode: None,
         };
-        app.doc.plugins = app.plugin_window.plugins();
+        app.doc.derived.plugins = std::sync::Arc::new(app.plugin_window.plugins());
         // shipped materials the tool library has no tools for start from the hardwood tools, held
         // within their own limits
         for m in app.materials.list.iter().filter(|m| m.builtin) {
@@ -1152,7 +1124,7 @@ impl App {
         // whatever was loaded before (a stale text-fit would leave a shape marked "poured" and so
         // only clickable on its letters)
         self.doc.cons = shape_edit::ConstraintSet::default();
-        self.doc.text_fit_cache.clear();
+        self.doc.derived.text_fit_cache.clear();
         self.doc.patterns.clear();
         self.doc.layers = crate::layers::Layers::default();
         // the example's layer is marker-yellow, so the "Show G-code motion" bands read nicely
@@ -1188,23 +1160,14 @@ impl App {
     }
 
     fn new_job(&mut self, job: Job) {
-        self.doc.job = job;
-        self.doc.shapes.clear();
-        self.doc.toolpaths.clear();
-        self.doc.layers = crate::layers::Layers::default();
+        self.doc.restore(Document { job, ..Document::default() });
         self.layer_dialog = None;
-        self.doc.vars = shape_edit::Variables::default();
         self.vars_committed.clear();
         self.var_events.clear();
         self.vars_dirty = true;
-        self.doc.cons = shape_edit::ConstraintSet::default();
-        self.doc.patterns.clear();
         self.pattern_dialog = None;
-        // the construction lines on the rulers belong to the old job: a new job starts without any
-        self.doc.guides.clear();
         self.guide_drag = None;
         self.guide_selected = None;
-        self.doc.guides_locked = false;
         self.guide_edit = None;
         self.guide_press = None;
         self.guide_labels.clear();
@@ -1212,7 +1175,6 @@ impl App {
         self.on_line_mode = None;
         self.tangent_mode = None;
         self.text_fit_pick = None;
-        self.doc.text_fit_cache.clear();
         self.dim_mode = None;
         self.distance_edit = None;
         self.calibrate_mode = None;
@@ -1229,7 +1191,7 @@ impl App {
 
     /// The document as project text, to tell whether it changed since it was last saved.
     fn project_text(&self) -> String {
-        serde_json::to_string(&self.project()).unwrap_or_default()
+        self.doc.to_file()
     }
 
     /// The document as it is now counts as saved.

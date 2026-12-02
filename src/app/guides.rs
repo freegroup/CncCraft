@@ -321,7 +321,7 @@ impl App {
             return;
         }
         let names = self.var_names();
-        let value = |n: &str| self.doc.vars_resolved.value(n).ok();
+        let value = |n: &str| self.doc.derived.vars_resolved.value(n).ok();
         let tab = std::mem::take(&mut self.guide_tab);
         // over the number; a horizontal line's number stands upright in the narrow strip left of
         // the ruler, so its (wide) field starts there and reaches over the ruler, not off the sheet
@@ -331,7 +331,7 @@ impl App {
         } else {
             e.rect.center()
         };
-        let (outcome, _) = super::input::edit_number_field(&ctx, id, at, &mut e.text, &mut e.input, &names, &value, &self.doc.vars_resolved, super::input::Accepts::Any, tab, false);
+        let (outcome, _) = super::input::edit_number_field(&ctx, id, at, &mut e.text, &mut e.input, &names, &value, &self.doc.derived.vars_resolved, super::input::Accepts::Any, tab, false);
         match outcome {
             super::input::NumberOutcome::Open => self.guide_edit = Some(e),
             super::input::NumberOutcome::Cancel => self.status = t!("Abgebrochen"),
@@ -343,7 +343,7 @@ impl App {
     /// is kept, and the line (with its attached shapes) moves to its value.
     fn take_guide_value(&mut self, e: &GuideEdit) {
         let text = e.text.trim().trim_end_matches('=').trim().to_string();
-        let Ok(v) = shape_edit::calc::eval(&text, &self.doc.vars_resolved) else { return };
+        let Ok(v) = shape_edit::calc::eval(&text, &self.doc.derived.vars_resolved) else { return };
         let expr = shape_edit::calc::is_formula(&text).then_some(text);
         self.move_guide_with(e.id, v, expr);
     }

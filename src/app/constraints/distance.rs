@@ -194,7 +194,7 @@ impl App {
         }
         // distances that can't hold together are drawn red; say so once when it starts
         let items = self.with_plate();
-        let off = self.doc.cons.distances.iter().filter(|c| calc::eval(&c.expr, &self.doc.vars_resolved).ok().is_some_and(|w| constraints::shortfall(c, &items, w).is_some_and(|s| s > 1e-6 * w.abs().max(1.0)))).count();
+        let off = self.doc.cons.distances.iter().filter(|c| calc::eval(&c.expr, &self.doc.derived.vars_resolved).ok().is_some_and(|w| constraints::shortfall(c, &items, w).is_some_and(|s| s > 1e-6 * w.abs().max(1.0)))).count();
         if off > 0 && off != self.distance_conflicts {
             self.status = format!("{off} Abstand/Abstände widersprechen sich und lassen sich nicht alle einhalten (rot markiert): einen davon ändern oder löschen");
         }
@@ -315,7 +315,7 @@ impl App {
     fn take_distance(&mut self) -> Result<(), String> {
         let Some(e) = &self.distance_edit else { return Ok(()) };
         let text = e.text.trim().trim_end_matches('=').trim().to_string();
-        let v = calc::eval(&text, &self.doc.vars_resolved).map_err(|er| crate::lang::calc_message(&er))?;
+        let v = calc::eval(&text, &self.doc.derived.vars_resolved).map_err(|er| crate::lang::calc_message(&er))?;
         if v <= 0.0 {
             return Err(t!("muss größer als 0 sein"));
         }
@@ -729,7 +729,7 @@ impl App {
                 let slim = view == ConstraintView::Slim;
                 let v = fmt(m.d.abs());
                 // a distance the others prevent is red, with the wanted and the real value
-                let wanted = calc::eval(&c.expr, &self.doc.vars_resolved).ok();
+                let wanted = calc::eval(&c.expr, &self.doc.derived.vars_resolved).ok();
                 let off = wanted.is_some_and(|w| (m.d.abs() - w).abs() > 1e-6 * w.abs().max(1.0));
                 let text = match (off, wanted) {
                     (true, Some(w)) => format!("{} ≠ {v} mm", fmt(w)),
@@ -845,8 +845,8 @@ impl App {
         // the shape sizes, the fillet radii and the construction lines
         let tab = std::mem::take(&mut self.distance_tab);
         let names = self.var_names();
-        let value = |n: &str| self.doc.vars_resolved.value(n).ok();
-        let lookup = self.doc.vars_resolved.clone();
+        let value = |n: &str| self.doc.derived.vars_resolved.value(n).ok();
+        let lookup = self.doc.derived.vars_resolved.clone();
         let (outcome, rect) = super::input::edit_number_field(ctx, id, at, &mut e.text, &mut e.input, &names, &value, &lookup, super::input::Accepts::Positive, tab, e.error.is_some());
         e.rect = rect;
         self.distance_edit = Some(e);

@@ -233,7 +233,7 @@ impl App {
     /// The form's radius: its value, and the formula when it is one.
     fn radius_value(&self) -> Result<(f64, Option<String>), String> {
         let text = self.vops.radius_text.trim().to_string();
-        let value = shape_edit::calc::eval(&text, &self.doc.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
+        let value = shape_edit::calc::eval(&text, &self.doc.derived.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
         if value <= 0.0 {
             return Err(t!("Der Radius muss größer als 0 sein"));
         }
@@ -427,8 +427,8 @@ impl App {
         };
         let tab = std::mem::take(&mut self.corner_tab);
         let names = self.var_names();
-        let value = |n: &str| self.doc.vars_resolved.value(n).ok();
-        let lookup = self.doc.vars_resolved.clone();
+        let value = |n: &str| self.doc.derived.vars_resolved.value(n).ok();
+        let lookup = self.doc.derived.vars_resolved.clone();
         // the field sits on the corner's label, which `draw_corners` lays out every frame. Pin it
         // there — never to last frame's text-field rect, whose centre differs from the position we
         // asked for (frame margins), so feeding it back would creep the field sideways frame by frame.
@@ -458,7 +458,7 @@ impl App {
             self.status = t!("Rundung entfernt");
             return;
         }
-        let v = match shape_edit::calc::eval(&text, &self.doc.vars_resolved) {
+        let v = match shape_edit::calc::eval(&text, &self.doc.derived.vars_resolved) {
             Ok(v) => v,
             Err(e) => {
                 ce.error = Some(crate::lang::calc_message(&e));

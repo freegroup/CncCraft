@@ -60,7 +60,7 @@ impl Document {
         if self.cons.distances.len() != before_parallel {
             dropped.not_parallel = true;
         }
-        let vars = &self.vars_resolved;
+        let vars = &self.derived.vars_resolved;
         let value = |e: &str| calc::eval(e, vars).ok().filter(|v| *v > 0.0);
         // the plate takes part for a moment, as the last item
         self.shapes.push(constraints::plate_item(self.job.width, self.job.height));

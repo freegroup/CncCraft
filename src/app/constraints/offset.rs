@@ -169,7 +169,7 @@ impl App {
         let Stage::Typing { source, index } = e.stage else { return Ok(()) };
         let linked = e.linked;
         let expr = e.text.trim().trim_end_matches('=').trim().to_string();
-        let v = shape_edit::calc::eval(&expr, &self.doc.vars_resolved).map_err(|er| crate::lang::calc_message(&er))?;
+        let v = shape_edit::calc::eval(&expr, &self.doc.derived.vars_resolved).map_err(|er| crate::lang::calc_message(&er))?;
         if v.abs() < 1e-6 {
             return Err(t!("Der Versatz darf nicht 0 sein"));
         }
