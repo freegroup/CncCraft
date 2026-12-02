@@ -23,7 +23,8 @@ function check(ok, what) {
 // A Worker that runs its script in a fresh context of its own, as the browser does.
 class FakeWorker {
   constructor(url) {
-    this.context = vm.createContext({ console });
+    const quiet = () => {};
+    this.context = vm.createContext({ console: { log: quiet, info: quiet, warn: quiet, error: quiet, debug: quiet } });
     this.context.self = this.context;
     this.context.self.postMessage = (data) => setTimeout(() => this.onmessage && this.onmessage({ data }), 0);
     vm.runInContext(FakeWorker.sources[url], this.context);
@@ -93,6 +94,16 @@ async function main() {
     check(false, "a broken plugin fails");
   } catch (error) {
     check(error.line === 3, "the error is on line 3, not " + error.line);
+  }
+
+  // what a plugin writes to the console comes back, with its line
+  const talking = 'export default { name: "T", params: {}, draw(v, cad) {\n  console.log("width", 12, { a: 1 });\n  console.warn("careful");\n  cad.circle("c", 0, 0, 1);\n} };';
+  const said = (await runtime.draw(talking, {})).logs;
+  check(said.length === 2 && said[0].text === 'width 12 {"a":1}' && said[0].line === 2 && said[1].kind === "warn" && said[1].line === 3, "the console: " + JSON.stringify(said));
+  try {
+    await runtime.draw('export default { name: "E", params: {}, draw(v, cad) {\n  console.log("before");\n  nothing();\n} };', {});
+  } catch (error) {
+    check(error.logs.length === 1 && error.logs[0].text === "before", "what was written before an error comes back too");
   }
 
   // the finger joints: along every joint the two boards take turns exactly

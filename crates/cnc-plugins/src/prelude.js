@@ -12,6 +12,13 @@ delete globalThis.performance;
   };
 }
 
+// A console that says nothing: what a plugin writes there to find a mistake (the playground on the
+// website shows it) does no harm in the program.
+if (typeof globalThis.console === "undefined") {
+  const quiet = () => {};
+  globalThis.console = Object.freeze({ log: quiet, info: quiet, warn: quiet, error: quiet, debug: quiet });
+}
+
 globalThis.__draw = (values) => {
   const outlines = [];
   const add = (name, closed, points) => {

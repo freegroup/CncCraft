@@ -47,7 +47,7 @@ def command_reference():
 
 from docs_pages import CATEGORIES, PAGES  # noqa: E402
 import docs_template as T  # noqa: E402
-from docs_template import page_html, home_html, product_html, not_found_html  # noqa: E402
+from docs_template import page_html, home_html, product_html, not_found_html, playground_html  # noqa: E402
 
 HELP = "hilfe"          # Ordner der Onlinehilfe in docs/
 PAGE_DIR = "Help/page"   # docs/hilfe/Help/page/<slug>/index.html, wie die Adressen des Originals
@@ -106,8 +106,9 @@ def resolve(body, pages, depth, lang="de"):
                 f"<figcaption>{html.escape(alt)}</figcaption></figure>")
 
     body = re.sub(r"\[\[([^\]]+)\]\]", link, body)
-    # scripts and stylesheets of a page (the plugin gallery): ASSETS/ is the assets folder
-    body = body.replace("ASSETS/", f"{rel_to_root(depth)}assets/")
+    # scripts and stylesheets of a page (the plugin gallery): ASSETS/ is the assets folder, ROOT/ the
+    # language root (where the playground is)
+    body = body.replace("ASSETS/", f"{rel_to_root(depth)}assets/").replace("ROOT/", rel_to_root(depth))
     body = body.replace("<!--COMMANDS-->", COMMANDS_HTML)
     return re.sub(r"\{\{img:([^}]+)\}\}", img, body)
 
@@ -162,6 +163,8 @@ def build_lang(lang, root, pages, cats, order):
         "window.SEARCH_INDEX=" + json.dumps(index, ensure_ascii=False, separators=(",", ":")) + ";", encoding="utf-8")
     (root / "index.html").write_text(product_html(CATEGORIES, order, pages, page_url), encoding="utf-8")
     (root / "404.html").write_text(not_found_html(), encoding="utf-8")
+    (root / "playground").mkdir(parents=True, exist_ok=True)
+    (root / "playground" / "index.html").write_text(playground_html(), encoding="utf-8")
 
 
 def main():

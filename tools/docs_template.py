@@ -268,7 +268,9 @@ def home_html(categories, order, pages, page_url):
     return (head(f"{SITE} {tr('Help', 'Hilfe')}", depth, tr("Online help for CncCraft: design, toolpaths, preview and output.", "Onlinehilfe zu CncCraft: Entwurf, Werkzeugwege, Vorschau und Ausgabe."), "hilfe/Help/page/home/index.html") + top(depth, "hilfe", "hilfe/Help/page/home/index.html") +
             f'<section class="held"><div class="innen"><h1>{tr("Welcome to the CncCraft help", "Willkommen in der CncCraft-Hilfe")}</h1>'
             f'<p>{tr("Everything about designing, generating toolpaths and output for your CNC router – from the first drawing to the finished G-code file.", "Alles zum Entwerfen, Berechnen von Werkzeugwegen und Ausgeben für Ihre CNC-Fräse – von der ersten Zeichnung bis zur fertigen G-Code-Datei.")}</p>{search_box(tr("What are you looking for? e.g. pocket, variables, tabs …", "Wonach suchen Sie? z. B. Tasche, Variablen, Haltestege …"))}</div></section>'
-            f'<div class="inhalt"><div class="karten">{"".join(cards)}</div>'
+            f'<div class="inhalt"><section class="galerie-banner"><span class="pille">{tr("New", "Neu")}</span><h2>{tr("Plugin gallery and playground", "Plugin-Galerie und Playground")}</h2>'
+            f'<p>{tr("Gears, boxes with finger joints, hole patterns for a Raspberry Pi – many ready-made plugins, drawn live. Open one in the playground, change it and download it for CncCraft.", "Zahnräder, Kisten mit Fingerzinken, Lochbilder für den Raspberry Pi – viele fertige Plugins, live gezeichnet. Öffnen Sie eines im Playground, ändern Sie es und laden Sie es für CncCraft herunter.")}</p>'
+            f'{plugin_showcase(rel(depth))}</section><div class="karten">{"".join(cards)}</div>'
             f'<h2>{tr("New compared with the original", "Neu gegenüber dem Original")}</h2><p>{tr("These features CncCraft adds to what the Spark template can do:", "Diese Funktionen hat CncCraft zusätzlich zu dem, was die Vorlage Spark kann:")}</p>'
             f'<ul class="liste-neu">{neu_list}</ul>'
             f'<h2>{tr(SISTER_TITLE_EN, SISTER_TITLE)}</h2><p>{e(tr(SISTER_LEAD_EN, SISTER_LEAD))}</p>{sister_cards(depth)}</div>' + foot(depth))
@@ -394,6 +396,9 @@ def product_html(categories, order, pages, page_url):
             f'<div class="knoepfe"><a class="knopf primaer" href="{link("installation")}">{tr("Installation", "Installation")}</a>'
             f'<a class="knopf" href="hilfe/Help/page/home/index.html">{tr("To the help", "Zur Hilfe")}</a></div></div>{carousel(slides, link)}</div></section>'
             f'<section class="abschnitt"><div class="vorteile">{vorteile_html}</div></section>'
+            f'<section class="abschnitt galerie-abschnitt"><span class="pille">{tr("New", "Neu")}</span><h2>{tr("Shapes from code: plugins", "Formen aus Code: Plugins")}</h2>'
+            f'<p class="unter">{tr("A few lines of JavaScript draw a gear, a box with finger joints or the hole pattern of a Raspberry Pi – change a value and the shape follows. Try them live in the browser, change the code in the playground and take them into CncCraft.", "Ein paar Zeilen JavaScript zeichnen ein Zahnrad, eine Kiste mit Fingerzinken oder das Lochbild eines Raspberry Pi – ändern Sie einen Wert, folgt die Form. Probieren Sie sie live im Browser, ändern Sie den Code im Playground und nehmen Sie sie mit nach CncCraft.")}</p>'
+            f'{plugin_showcase("")}</section>'
             f'<section class="abschnitt"><h2>{tr("Unfold your ideas", "Entfalten Sie Ihre Ideen")}</h2><p class="unter">{tr("From the first sketch to the cut: all in one program.", "Von der ersten Skizze bis zum Schnitt: alles in einem Programm.")}</p>{blocks}</section>'
             f'<section class="abschnitt"><h2>{tr("Features at a glance", "Funktionen im Überblick")}</h2><div class="liste-zwei" style="columns:1">'
             f'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px">{lst}</div></div></section>'
@@ -401,6 +406,35 @@ def product_html(categories, order, pages, page_url):
             f'<section class="abschnitt"><h2>{tr("Frequently asked questions", "Häufig gestellte Fragen")}</h2><div class="faq">{faq_html}</div></section>'
             f'<section class="abschnitt" style="padding-bottom:60px"><h2>{tr("The help", "Die Hilfe")}</h2><p class="unter">{tr("Every feature is described – with pictures from the program. ", "Jede Funktion ist beschrieben – mit Abbildungen aus dem Programm. ")}'
             f'<a href="hilfe/Help/page/home/index.html">{tr("To the online help →", "Zur Onlinehilfe →")}</a></p></section>' + foot(depth))
+
+
+def plugin_scripts(r):
+    """The plugin runtime and the gallery's data, for a page `r` below the language root."""
+    return (f'<link rel="stylesheet" href="{r}assets/plugins/plugins.css">'
+            f'<script src="{r}assets/plugins/prelude.js"></script><script src="{r}assets/plugins/gallery.js"></script>'
+            f'<script src="{r}assets/plugins/runtime.js"></script>')
+
+
+def plugin_showcase(r):
+    """A few plugins of the gallery, drawn live, with the way to the gallery and the playground: on
+    the product page and the help home."""
+    keys = "zahnrad,fingerkiste,schneeflocke,raspberry_pi,ziffernblatt,rosette"
+    return (f'<div id="plugin-galerie" class="galerie-auswahl" data-keys="{keys}" data-playground="{r}playground/index.html"></div>'
+            f'<div class="knoepfe"><a class="knopf primaer" href="{r}hilfe/Help/page/plugin-galerie/index.html">{tr("To the plugin gallery", "Zur Plugin-Galerie")}</a>'
+            f'<a class="knopf" href="{r}playground/index.html">{tr("Open the playground", "Playground öffnen")}</a></div>'
+            + plugin_scripts(r) + f'<script src="{r}assets/plugins/gallery-page.js"></script>')
+
+
+def playground_html():
+    """The playground: a page of its own that fills the window (docs/playground/, docs/de/playground/)."""
+    depth = 1
+    r = rel(depth)
+    title = tr("Plugin playground", "Plugin-Playground")
+    return (head(f"{title} – {SITE}", depth, tr("Write and try CncCraft plugins in the browser: code, fields, a live preview and a console.", "CncCraft-Plugins im Browser schreiben und ausprobieren: Code, Felder, Live-Vorschau und Konsole."), "playground/index.html") +
+            f'<body class="pg-seite-voll"><noscript><h1>{title}</h1><p>{tr("The playground needs JavaScript.", "Der Playground braucht JavaScript.")}</p></noscript>'
+            f'<div class="pg-app" id="plugin-playground" data-home="{r}index.html" data-logo="{r}assets/logo.svg" '
+            f'data-gallery="{r}hilfe/Help/page/plugin-galerie/index.html" data-commands="{r}hilfe/Help/page/plugin-befehle/index.html"></div>'
+            + plugin_scripts(r) + f'<script src="{r}assets/plugins/playground-page.js"></script></body></html>')
 
 
 def not_found_html():

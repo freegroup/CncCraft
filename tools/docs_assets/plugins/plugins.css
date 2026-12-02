@@ -20,22 +20,13 @@
 .galerie-karte p { margin: 0 14px 10px; color: var(--gedaempft); font-size: .9rem; line-height: 1.45; flex: 1; }
 .galerie-oeffnen { margin: 0 14px 14px; font-size: .88rem; color: var(--link); }
 
-/* ---- playground: the page uses the whole width ---- */
-.rahmen.breit { grid-template-columns: minmax(0, 1fr); }
-.rahmen.breit .seitenleiste { display: none; }
-.rahmen.breit article p { max-width: none; }
-
-.pg-leiste { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 1em 0 12px; }
 .pg-wahl { font: inherit; padding: 6px 10px; border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); color: var(--text); min-width: 220px; }
 .pg-knopf { font: inherit; font-size: .92rem; padding: 6px 14px; border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche2); color: var(--text); cursor: pointer; }
 .pg-knopf:hover { border-color: var(--marke); }
 .pg-knopf.pg-haupt { background: var(--marke); border-color: var(--marke); color: #fff; }
 
-.pg-haupt-bereich { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, 1fr); gap: 18px; align-items: start; }
-@media (max-width: 960px) { .pg-haupt-bereich { grid-template-columns: minmax(0, 1fr); } }
 
 /* the editor: coloured code under a transparent text field, both with the same font and spacing */
-.pg-editor { position: relative; display: flex; height: 70vh; min-height: 420px; border: 1px solid var(--linie); border-radius: 10px; overflow: hidden; background: var(--flaeche2); }
 .pg-zeilen { flex: 0 0 46px; padding: 12px 8px 12px 0; text-align: right; color: var(--gedaempft); background: var(--flaeche); border-right: 1px solid var(--linie); user-select: none; overflow: hidden; }
 .pg-zeilen div, .pg-farbe, .pg-text { font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .pg-zeilen .pg-fehlerzeile { color: #fff; background: #c0392b; border-radius: 0 4px 4px 0; }
@@ -59,11 +50,78 @@
 /* the picture and the fields */
 .pg-bild { aspect-ratio: 4 / 3; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); padding: 8px; transition: opacity .2s; }
 .pg-bild.pg-veraltet { opacity: .35; }
-.pg-info { margin: 6px 2px 0; font-size: .88rem; color: var(--gedaempft); }
-.pg-fehler { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: rgba(192, 57, 43, .1); border: 1px solid rgba(192, 57, 43, .4); color: #c0392b; font-size: .92rem; white-space: pre-wrap; }
-.pg-seite h3 { margin: 18px 0 8px; font-size: 1rem; }
 .pg-felder { display: grid; gap: 6px; }
 .pg-feld { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 10px; align-items: center; font-size: .92rem; }
 .pg-feld input[type="text"], .pg-feld input[type="number"], .pg-feld select { font: inherit; padding: 4px 8px; border: 1px solid var(--linie); border-radius: 6px; background: var(--flaeche); color: var(--text); width: 100%; }
 .pg-feld input[type="checkbox"] { justify-self: start; width: 18px; height: 18px; }
 .pg-hinweis { color: var(--gedaempft); font-size: .85rem; margin: 10px 0 0; }
+
+/* ---- the zero point in a picture ---- */
+.plugin-origin { stroke: #d9480f; stroke-width: 1.6; fill: none; vector-effect: non-scaling-stroke; }
+
+/* =============================================================================================
+   The playground: a page of its own that fills the window. */
+.pg-seite-voll { margin: 0; height: 100vh; overflow: hidden; }
+.pg-app { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) minmax(90px, 26vh); }
+
+.pg-oben { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 14px; border-bottom: 1px solid var(--linie); background: var(--flaeche); }
+.pg-marke { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); }
+.pg-marke:hover { text-decoration: none; }
+.pg-marke img { width: 26px; height: 26px; }
+.pg-titel { margin: 0 6px 0 2px; font-size: 1.02rem; font-weight: 600; color: var(--gedaempft); }
+.pg-luecke { flex: 1; }
+.pg-links { display: flex; gap: 14px; margin-left: 8px; font-size: .92rem; }
+
+.pg-teilung { --links: 55%; display: grid; grid-template-columns: var(--links) 6px minmax(0, 1fr); min-height: 0; }
+.pg-links-seite { min-width: 0; min-height: 0; position: relative; }
+.pg-trenner { cursor: col-resize; background: var(--linie); }
+.pg-trenner:hover { background: var(--marke); }
+.pg-app [hidden] { display: none !important; }
+.pg-rechts-seite { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(200px, 1fr) auto fit-content(50%); overflow: hidden; background: var(--flaeche2); }
+
+.pg-buehne { position: relative; min-height: 220px; margin: 10px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); }
+.pg-buehne .pg-bild { position: absolute; inset: 0; padding: 10px; border: 0; aspect-ratio: auto; background: none; }
+.pg-icon { position: absolute; left: 10px; top: 10px; width: 46px; height: 46px; border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche2); padding: 4px; }
+.pg-icon svg { width: 100%; height: 100%; display: block; }
+.pg-icon .icon-solid { fill: rgba(15, 118, 110, .35); stroke: var(--marke); stroke-width: .9; }
+.pg-icon .icon-hollow { fill: var(--flaeche); stroke: var(--marke); stroke-width: .9; }
+.pg-icon .icon-outline, .pg-icon .icon-line, .pg-icon .icon-dashed { fill: none; stroke: var(--marke); stroke-width: 1.1; }
+.pg-icon .icon-dashed { stroke-dasharray: 2 1.5; }
+.pg-icon .icon-node { fill: var(--flaeche); stroke: var(--marke); stroke-width: .8; }
+.pg-groesse { position: absolute; right: 10px; bottom: 8px; font-size: .82rem; color: var(--gedaempft); background: var(--flaeche); padding: 0 4px; border-radius: 4px; }
+.pg-status { position: absolute; left: 10px; right: 10px; bottom: 30px; font-size: .88rem; color: var(--gedaempft); pointer-events: none; }
+.pg-status.pg-fehlerhaft { color: #c0392b; font-weight: 600; }
+
+.pg-reiter { display: flex; gap: 4px; padding: 0 10px; border-bottom: 1px solid var(--linie); }
+.pg-reiter-knopf { font: inherit; font-size: .9rem; padding: 6px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--gedaempft); cursor: pointer; }
+.pg-reiter-knopf.aktiv { color: var(--text); border-bottom-color: var(--akzent); font-weight: 600; }
+.pg-reiter-inhalt { min-height: 0; overflow: auto; padding: 10px 14px 16px; }
+.pg-rot { color: #c0392b !important; }
+
+/* the console along the bottom */
+.pg-konsole { display: grid; grid-template-rows: auto minmax(0, 1fr); border-top: 1px solid var(--linie); background: var(--flaeche); min-height: 0; }
+.pg-konsole-kopf { display: flex; gap: 12px; align-items: baseline; padding: 5px 14px; border-bottom: 1px solid var(--linie); font-size: .9rem; }
+.pg-konsole-kopf .pg-hinweis { margin: 0; }
+.pg-konsole-liste { overflow: auto; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.pg-konsole-leer { padding: 8px 14px; color: var(--gedaempft); }
+.pg-zeile { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 10px; width: 100%; padding: 2px 14px; border: 0; border-bottom: 1px solid var(--linie); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pg-zeile:hover { background: var(--flaeche2); }
+.pg-zeile-nr { color: var(--gedaempft); }
+.pg-zeile-text { white-space: pre-wrap; word-break: break-word; }
+.pg-art-warn { background: rgba(255, 192, 0, .12); }
+.pg-art-error, .pg-art-fehler { background: rgba(192, 57, 43, .1); color: #c0392b; }
+.pg-art-fehler .pg-zeile-text { font-weight: 600; }
+
+/* the plain editor, when Monaco cannot be loaded */
+.pg-schlicht { position: absolute; inset: 0; display: flex; background: var(--flaeche2); }
+.pg-schlicht .pg-zeilen { flex: 0 0 46px; }
+
+@media (max-width: 900px) {
+  .pg-seite-voll { height: auto; overflow: auto; }
+  .pg-app { height: auto; grid-template-rows: auto 60vh auto 30vh; }
+  .pg-teilung { display: contents; }
+  .pg-trenner { display: none; }
+  .pg-links-seite { min-height: 60vh; }
+  .pg-rechts-seite { overflow: visible; grid-template-rows: auto auto auto; }
+  .pg-buehne { min-height: 50vh; }
+}

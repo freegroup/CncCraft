@@ -274,35 +274,54 @@ There is no <code>Date</code>, no files and no network; <code>Math.random</code>
 <p>Jede Karte zeigt, was das Plugin mit seinen Standardwerten zeichnet – live im Browser, mit derselben
 Laufzeit wie CncCraft. Im [[plugin-playground|Playground]] ändern Sie die Werte und den Code und laden
 das Plugin für den Plugin-Ordner herunter.</p>
-<div id="plugin-galerie" data-playground="../plugin-playground/index.html"></div>
+<div id="plugin-galerie" data-playground="ROOT/playground/index.html"></div>
 {SCRIPTS}<script src="ASSETS/plugins/gallery-page.js"></script>
 """,
         "body_en": f"""{STYLE}
 <p>Every card shows what the plugin draws with its default values – live in the browser, with the same
 runtime as CncCraft. In the [[plugin-playground|playground]] you change the values and the code, and
 download the plugin for your plugin folder.</p>
-<div id="plugin-galerie" data-playground="../plugin-playground/index.html"></div>
+<div id="plugin-galerie" data-playground="ROOT/playground/index.html"></div>
 {SCRIPTS}<script src="ASSETS/plugins/gallery-page.js"></script>
 """,
     },
     {
         "slug": "plugin-playground", "cat": C, "title": "Plugin-Playground",
-        "title_en": "Plugin playground", "neu": True, "breit": True,
-        "lead": "Plugins im Browser schreiben und ausprobieren: Code links, Felder und Vorschau rechts. Jede Änderung wird sofort neu gezeichnet.",
-        "lead_en": "Write and try plugins in the browser: code on the left, fields and preview on the right. Every change is drawn again at once.",
-        "body": f"""{STYLE}
-<div id="plugin-playground"></div>
-<p class="pg-hinweis">Ihre Änderungen bleiben in diesem Browser gespeichert, bis Sie „Zurücksetzen“ wählen.
-„Herunterladen“ speichert das Plugin als Datei für den Plugin-Ordner von CncCraft ([[plugins]]); alle
-Befehle stehen unter [[plugin-befehle]].</p>
-{SCRIPTS}<script src="ASSETS/plugins/playground-page.js"></script>
+        "title_en": "Plugin playground", "neu": True,
+        "lead": "Plugins im Browser schreiben und ausprobieren, wie auf den bekannten Code-Spielwiesen: Code links, Vorschau rechts, Konsole unten. Jede Änderung wird sofort neu gezeichnet.",
+        "lead_en": "Write and try plugins in the browser, like on the well-known code playgrounds: code on the left, preview on the right, console below. Every change is drawn again at once.",
+        "body": """
+<p><a class="knopf primaer" href="ROOT/playground/index.html">Playground öffnen</a></p>
+<h2>Was er kann</h2>
+<ul>
+<li><strong>Der Editor</strong> ist der von Visual Studio Code: Farben, Klammern, Einrückung, rote Wellenlinien bei
+Fehlern und Vorschläge nach <code>cad.</code> und <code>pen.</code>.</li>
+<li><strong>Die Vorschau</strong> zeichnet bei jeder Änderung neu, mit dem Nullpunkt als rotem Kreuz, den Maßen und dem Icon
+des Plugins. Die Namen der Umrisse erscheinen, wenn Sie mit der Maus darauf zeigen.</li>
+<li><strong>Felder und Platte</strong> stehen unter der Vorschau; Zahlenfelder nehmen auch Formeln wie <code>platte_d</code>.</li>
+<li><strong>Die Konsole</strong> unten zeigt Fehler und alles, was das Plugin mit <code>console.log</code> schreibt – jeweils
+mit der Zeile; ein Klick springt dorthin. In CncCraft selbst schreibt <code>console.log</code> nichts und stört nicht.</li>
+<li><strong>Link teilen</strong> legt einen Link mit dem ganzen Code in die Zwischenablage, <strong>Herunterladen</strong>
+speichert das Plugin als Datei für den Plugin-Ordner von CncCraft ([[plugins]]). Ihre Änderungen bleiben in diesem
+Browser gespeichert, bis Sie „Zurücksetzen“ wählen.</li>
+</ul>
+<p>Beispiele zum Ausprobieren finden Sie in der [[plugin-galerie|Galerie]], alle Befehle unter [[plugin-befehle]].</p>
 """,
-        "body_en": f"""{STYLE}
-<div id="plugin-playground"></div>
-<p class="pg-hinweis">Your changes are kept in this browser until you choose “Reset”. “Download” saves
-the plugin as a file for CncCraft's plugin folder ([[plugins]]); all commands are listed under
-[[plugin-befehle]].</p>
-{SCRIPTS}<script src="ASSETS/plugins/playground-page.js"></script>
+        "body_en": """
+<p><a class="knopf primaer" href="ROOT/playground/index.html">Open the playground</a></p>
+<h2>What it does</h2>
+<ul>
+<li><strong>The editor</strong> is the one of Visual Studio Code: colours, brackets, indenting, red squiggles at mistakes and
+suggestions after <code>cad.</code> and <code>pen.</code>.</li>
+<li><strong>The preview</strong> draws again at every change, with the zero point as a red cross, the sizes and the plugin's
+icon. The names of the outlines show when you point at them.</li>
+<li><strong>Fields and board</strong> sit below the preview; number fields take formulas such as <code>platte_d</code> too.</li>
+<li><strong>The console</strong> at the bottom shows errors and everything the plugin writes with <code>console.log</code> –
+each with its line; a click goes there. In CncCraft itself <code>console.log</code> writes nothing and does no harm.</li>
+<li><strong>Share link</strong> copies a link with the whole code to the clipboard, <strong>Download</strong> saves the plugin
+as a file for CncCraft's plugin folder ([[plugins]]). Your changes are kept in this browser until you choose “Reset”.</li>
+</ul>
+<p>Examples to try are in the [[plugin-galerie|gallery]], all commands under [[plugin-befehle]].</p>
 """,
     },
 ]

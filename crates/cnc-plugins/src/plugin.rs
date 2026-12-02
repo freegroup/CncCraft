@@ -84,6 +84,18 @@ mod tests {
     }
 
     #[test]
+    fn a_plugin_may_write_to_the_console_which_says_nothing() {
+        let plugin = Plugin::load(r#"export default { name: "C", params: {}, draw(v, cad) {
+          console.log("drawing", 1, [2, 3]);
+          console.warn("careful");
+          console.error("oh");
+          cad.circle("c", 0, 0, 5);
+        } };"#)
+        .unwrap();
+        assert_eq!(plugin.draw(&Values::new()).unwrap().len(), 1);
+    }
+
+    #[test]
     fn the_fields_come_in_the_order_they_are_declared() {
         let p = plugin(r#"teeth: { label: "Zähne", type: "int", default: 20, min: 6, max: 200 }, bore: { label: "Bohrung", type: "length", default: "platte_d / 3" }, kind: { label: "Form", type: "choice", options: { a: "A", b: "B" }, default: "a" }, hub: { label: "Nabe", type: "bool", default: false }"#, "").unwrap();
         assert_eq!(p.params.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["teeth", "bore", "kind", "hub"]);
