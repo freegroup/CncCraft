@@ -14,6 +14,7 @@ pub(super) enum Badge {
     Align,
     OnLine,
     Tangent,
+    Offset,
     Rect,
     Circle,
     Ellipse,
@@ -48,6 +49,9 @@ impl App {
         }
         if self.tangent_mode.is_some() {
             return Some(Badge::Tangent);
+        }
+        if self.offset_mode() {
+            return Some(Badge::Offset);
         }
         match self.tool {
             DrawTool::Select => None,
@@ -87,7 +91,7 @@ impl App {
         }
         ctx.set_cursor_icon(CursorIcon::None);
         self.custom_cursor_badge = Some(badge);
-        let tone = if matches!(badge, Badge::Dimension | Badge::Align | Badge::OnLine | Badge::Tangent) { CONSTRAINT } else { INK };
+        let tone = if matches!(badge, Badge::Dimension | Badge::Align | Badge::OnLine | Badge::Tangent | Badge::Offset) { CONSTRAINT } else { INK };
         // every line gets a light edge, so it can be seen on dark toolpaths and on the board alike
         let halo = Stroke::new(3.2_f32, crate::theme::halo());
         let line = Stroke::new(1.3_f32, tone);
@@ -152,6 +156,8 @@ fn badge_shapes(badge: Badge, c: Pos2) -> Vec<Part> {
         Badge::OnLine => vec![Part::Line(p(-6.0, 3.0), p(6.0, 3.0)), Part::Circle(p(0.0, 3.0), 2.6)],
         // a small circle with a bar just touching its underside (tangent)
         Badge::Tangent => vec![Part::Circle(p(0.0, -1.0), 4.0), Part::Line(p(-6.0, 3.0), p(6.0, 3.0))],
+        // an outline and one drawn round it at a distance
+        Badge::Offset => vec![Part::Poly(vec![p(-2.5, -2.0), p(2.5, -2.0), p(2.5, 2.0), p(-2.5, 2.0)], true), Part::Poly(vec![p(-6.5, -6.0), p(6.5, -6.0), p(6.5, 6.0), p(-6.5, 6.0)], true)],
         Badge::Rect => vec![Part::Poly(vec![p(-6.0, -4.5), p(6.0, -4.5), p(6.0, 4.5), p(-6.0, 4.5)], true)],
         Badge::Circle => vec![Part::Circle(c, 5.5)],
         Badge::Ellipse => vec![Part::Poly((0..24).map(|i| { let a = i as f32 / 24.0 * std::f32::consts::TAU; p(6.5 * a.cos(), 4.0 * a.sin()) }).collect(), true)],
