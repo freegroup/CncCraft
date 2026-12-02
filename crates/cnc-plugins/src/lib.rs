@@ -39,13 +39,9 @@ pub use outline::{Outline, Vertex};
 pub use params::{Kind, Param, Value, Values};
 pub use plugin::Plugin;
 
-/// The first plugins, put into the folder when it is first used: their key and their text.
-pub const FIRST: &[(&str, &str)] = &[
-    ("circle", include_str!("../plugins/circle.js")),
-    ("triangle", include_str!("../plugins/triangle.js")),
-    ("house", include_str!("../plugins/house.js")),
-    ("gear", include_str!("../plugins/gear.js")),
-];
+/// The plugins that come with the program, put into the folder when it is first used: their key and
+/// their text. Many more are in the gallery on the website.
+pub const FIRST: &[(&str, &str)] = &[("gear", include_str!("../plugins/gear.js"))];
 
 /// The same, ready to draw.
 pub fn first() -> std::collections::BTreeMap<String, Plugin> {

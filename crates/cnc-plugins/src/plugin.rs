@@ -227,7 +227,7 @@ mod tests {
     #[test]
     fn each_of_the_first_plugins_draws_with_its_defaults() {
         let all = crate::first();
-        assert_eq!(all.keys().collect::<Vec<_>>(), ["circle", "gear", "house", "triangle"]);
+        assert_eq!(all.keys().collect::<Vec<_>>(), ["gear"]);
         for (key, p) in &all {
             let values = p.worked_out(&Values::new(), &shape_edit::calc::NoVars).unwrap();
             assert!(!p.draw(&values).unwrap().is_empty() && !p.icon.is_empty() && !p.help.is_empty(), "{key}");
@@ -235,9 +235,14 @@ mod tests {
     }
 
     #[test]
-    fn the_first_plugins_draw_what_they_say() {
+    fn plugins_draw_what_they_say() {
         let draw = |key: &str, values: &[(&str, f64)]| {
-            let p = &crate::first()[key];
+            let p = &match key {
+                "circle" => Plugin::load(include_str!("../testdata/circle.js")).unwrap(),
+                "triangle" => Plugin::load(include_str!("../testdata/triangle.js")).unwrap(),
+                "house" => Plugin::load(include_str!("../testdata/house.js")).unwrap(),
+                _ => crate::first()[key].clone(),
+            };
             let values: Values = values.iter().map(|(k, v)| (k.to_string(), Value::Number(*v))).collect();
             p.draw(&p.worked_out(&values, &shape_edit::calc::NoVars).unwrap()).unwrap()
         };
