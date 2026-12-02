@@ -1,3 +1,51 @@
+# [2.0.0](https://github.com/freegroup/CncCraft/compare/v1.40.6...v2.0.0) (2026-12-02)
+
+
+* feat!: load shape plugins and draw their outlines ([a7f9b06](https://github.com/freegroup/CncCraft/commit/a7f9b0649c64063565760858446bc722844b2f46))
+
+
+### Bug Fixes
+
+* choose outlines with the mouse only ([4328487](https://github.com/freegroup/CncCraft/commit/432848749b29f6cb9d8ebb0dfff9a90974b9b65f))
+* gather the document in one structure without a window ([698e818](https://github.com/freegroup/CncCraft/commit/698e8183ecf2c98271af92a677cd1626c96779e3))
+* give every icon its own file ([ea27a12](https://github.com/freegroup/CncCraft/commit/ea27a127f2c672cf3d92933e25a03628d02cdcb1))
+* keep the list of plugins still under the pointer ([1a1a71b](https://github.com/freegroup/CncCraft/commit/1a1a71b1d086213b37328eb67d10ffd200602fc2))
+* keep the two ways of V-carving in files of their own ([6167da0](https://github.com/freegroup/CncCraft/commit/6167da017d68f6dd9eb1cab558205b77038c2535))
+* lay the list of plugins out properly ([14cb791](https://github.com/freegroup/CncCraft/commit/14cb791969cfd4f799473c797e6578093d992d05))
+* let a shape say itself that it can not be resized ([5f71731](https://github.com/freegroup/CncCraft/commit/5f71731f7b3e1464f651fe65fc6b8ed2876e5305))
+* let the test of the plugin list set its theme itself ([09484cd](https://github.com/freegroup/CncCraft/commit/09484cdcfdd81455d70e025f6071769eb50ec49b))
+* move layers, guides and patterns into cnc-core ([3db2ab9](https://github.com/freegroup/CncCraft/commit/3db2ab99e6704771d8c7457298af3a0abd975d46))
+* move the window-free modules into the cnc-core crate ([cc58d36](https://github.com/freegroup/CncCraft/commit/cc58d36ad4d5716f3313856585506c72e9aedb89))
+* name made-up tools the same in every language ([abdaf80](https://github.com/freegroup/CncCraft/commit/abdaf805c532c5f3652c52288b775ab3f186ee6d))
+* name the icon files by theme ([9d7c56b](https://github.com/freegroup/CncCraft/commit/9d7c56b11a9ebbb257211b8ccc151c84ea921ba3))
+* never leave a half-written project or G-code file ([83a06b8](https://github.com/freegroup/CncCraft/commit/83a06b8f2a47d0ba4c5bca7aa27b515f40164a37))
+* put the plugins at the end of the tool column, behind a line ([47b897c](https://github.com/freegroup/CncCraft/commit/47b897c496b9ffa03ad6472f0641ee2bff949977))
+* settle the document in the core, testable without a window ([82db248](https://github.com/freegroup/CncCraft/commit/82db248fec88315401815b998eb06f6258923a8f))
+* treat all plugins alike ([369f964](https://github.com/freegroup/CncCraft/commit/369f96481f3bd977930099846ed56f8a4f61bff1))
+* undo takes back the toolpaths a dissolved pattern gave its copies ([0551f00](https://github.com/freegroup/CncCraft/commit/0551f00807b746fbd006de39644f3e6406747b42))
+* work out the same V-carve every time ([4291afe](https://github.com/freegroup/CncCraft/commit/4291afeae5bbdb0b79aa13e79de524ef7054ab8b))
+
+
+### Features
+
+* add a shape type for what plugins draw ([2572ce8](https://github.com/freegroup/CncCraft/commit/2572ce89ab7fc50f300397d38db5f2494268dfd0))
+* choose single outlines of a plugin shape and mill just those ([36f0239](https://github.com/freegroup/CncCraft/commit/36f02399c1aa3e4f9f43453910edd19f54b1412a))
+* drop the toolpaths menu ([161ea4c](https://github.com/freegroup/CncCraft/commit/161ea4c735c3b4f5318d3f769d796a0394e2ddba))
+* edit plugins in a window of their own ([ec34d5d](https://github.com/freegroup/CncCraft/commit/ec34d5d74560ac45e7b4944370be7f02402e3bc4))
+* embed a JavaScript engine for shape plugins ([851ec54](https://github.com/freegroup/CncCraft/commit/851ec548e333c9a59f800bdbeb01e4728f1052c0))
+* free a plugin's shape from its plugin ([1dfa2ce](https://github.com/freegroup/CncCraft/commit/1dfa2ce8d8ed15f90299d7122627c2cc14bf1bed))
+* keep the post-processors in a folder of the app, to import and export ([263593e](https://github.com/freegroup/CncCraft/commit/263593ed9cd8f27cac871383108a41f7fbd63986))
+* place plugin shapes and edit their values ([6b454af](https://github.com/freegroup/CncCraft/commit/6b454af7c3920f8279b1446166a12b294b11cfab))
+* save or cancel the changes in the plugin window ([98b9ff8](https://github.com/freegroup/CncCraft/commit/98b9ff8362b6971dcfc9ee9f6a0ccb4740a81227))
+* start with four simple plugins ([5a541fe](https://github.com/freegroup/CncCraft/commit/5a541fe6acc072a31d137830f7c3f781cf68042a))
+
+
+### BREAKING CHANGES
+
+* CncCraft 2 begins the move to shape plugins; the document and the plugins are crates of their own.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
 ## [1.40.6](https://github.com/freegroup/CncCraft/compare/v1.40.5...v1.40.6) (2026-12-01)
 
 
