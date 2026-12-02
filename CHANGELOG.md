@@ -1,3 +1,10 @@
+## [2.7.1](https://github.com/freegroup/CncCraft/compare/v2.7.0...v2.7.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* the playground's board tab is called Workpiece (Werkstück), as in the program ([73f9e85](https://github.com/freegroup/CncCraft/commit/73f9e857404e478c5ea1f44ce0476f8889a7e559))
+
 # [2.7.0](https://github.com/freegroup/CncCraft/compare/v2.6.0...v2.7.0) (2026-12-02)
 
 
