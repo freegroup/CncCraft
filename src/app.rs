@@ -1320,17 +1320,17 @@ impl App {
     }
 
     fn mirror(&mut self, flip: Flip) {
-        if self.selection_has_poured_text() {
+        if self.selection_has_text() {
             return;
         }
         let Some(axis) = ops::group_center(&self.selected_shapes()) else { return };
         self.map_selected(|s| s.mirrored(axis, flip));
     }
 
-    /// Whether a text poured into an outline is selected: mirrored writing is no text, so it can't
-    /// be mirrored.
-    pub(super) fn selection_has_poured_text(&self) -> bool {
-        self.doc.cons.text_fits.iter().any(|f| self.edit.selection.contains(&f.text))
+    /// Whether a text is selected: mirrored writing is no text, so a text can't be mirrored (turned
+    /// into curves first, it can).
+    pub(super) fn selection_has_text(&self) -> bool {
+        self.doc.shapes.iter().any(|s| self.edit.selection.contains(&s.id) && matches!(s.shape, Shape::Text(_)))
     }
 
     fn center_on_job(&mut self) {

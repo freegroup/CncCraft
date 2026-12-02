@@ -285,7 +285,7 @@ impl App {
                 (false, has_image)
             }
             Icon::Variables => (self.vars_open, true),
-            Icon::MirrorH | Icon::MirrorV => (false, any && !self.selection_has_poured_text()),
+            Icon::MirrorH | Icon::MirrorV => (false, any && !self.selection_has_text()),
             _ => (false, any),
         }
     }
@@ -295,7 +295,7 @@ impl App {
         let (selected, enabled) = self.icon_state(icon);
         let mut tip = tool_tip(icon);
         if any_selected(self) && !enabled {
-            // something is chosen, it just can't take this (a poured text can't be mirrored)
+            // something is chosen, it just can't take this (a text can't be mirrored)
             tip = tip.without_reason();
         }
         let resp = ui.add_enabled_ui(enabled, |ui| icon_button_tip(ui, icon, selected, tip)).inner;
