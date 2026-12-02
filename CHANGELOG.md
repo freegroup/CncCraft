@@ -1,3 +1,10 @@
+# [2.7.0](https://github.com/freegroup/CncCraft/compare/v2.6.0...v2.7.0) (2026-12-02)
+
+
+### Features
+
+* a honeycomb area in the plugin gallery, and gallery files join by themselves ([93dd174](https://github.com/freegroup/CncCraft/commit/93dd1745246ac2f669a35dd12a3da117b8678363))
+
 # [2.6.0](https://github.com/freegroup/CncCraft/compare/v2.5.1...v2.6.0) (2026-12-02)
 
 
