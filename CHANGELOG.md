@@ -1,3 +1,12 @@
+# [2.1.0](https://github.com/freegroup/CncCraft/compare/v2.0.0...v2.1.0) (2026-12-02)
+
+
+### Features
+
+* give each construction line a GUID instead of a count ([6960348](https://github.com/freegroup/CncCraft/commit/6960348da89544be0f1cc9875fc375d8c6864c6a))
+* give every shape and group a GUID instead of a number ([3a3bff4](https://github.com/freegroup/CncCraft/commit/3a3bff4ba4b1c9e160a189b185b3c027c7615fdb))
+* make the document the one place for what is saved and undone ([bef43a1](https://github.com/freegroup/CncCraft/commit/bef43a12cbdd37ad7a821fbe70a4fe1ba6e0cb5a))
+
 # [2.0.0](https://github.com/freegroup/CncCraft/compare/v1.40.6...v2.0.0) (2026-12-02)
 
 
