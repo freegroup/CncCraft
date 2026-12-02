@@ -3,6 +3,7 @@
 //! format is one new file and one line there. Plain logic without a window, so it can be tested.
 
 mod dxf;
+mod svg;
 
 use shape_edit::Shape;
 use std::path::Path;
@@ -30,7 +31,10 @@ pub struct Format {
     pub read: fn(&[u8]) -> Result<Import, String>,
 }
 
-pub const FORMATS: &[Format] = &[Format { name: "DXF", description: "DXF-Zeichnung (R12, R14 und neuer)", extensions: &["dxf"], read: dxf::read }];
+pub const FORMATS: &[Format] = &[
+    Format { name: "DXF", description: "DXF-Zeichnung (R12, R14 und neuer)", extensions: &["dxf"], read: dxf::read },
+    Format { name: "SVG", description: "SVG-Zeichnung", extensions: &["svg", "svgz"], read: svg::read },
+];
 
 /// The format a file name belongs to, by its extension.
 pub fn format_of(path: &Path) -> Option<&'static Format> {
@@ -52,7 +56,8 @@ mod tests {
     #[test]
     fn the_format_comes_from_the_extension() {
         assert_eq!(format_of(Path::new("/tmp/Teil.DXF")).map(|f| f.name), Some("DXF"));
-        assert!(format_of(Path::new("/tmp/teil.svg")).is_none());
+        assert_eq!(format_of(Path::new("/tmp/Teil.SVG")).map(|f| f.name), Some("SVG"));
+        assert!(format_of(Path::new("/tmp/teil.ai")).is_none());
         assert!(format_of(Path::new("/tmp/ohne")).is_none());
     }
 
