@@ -1,3 +1,16 @@
+# [2.6.0](https://github.com/freegroup/CncCraft/compare/v2.5.1...v2.6.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* a choice lists its options in the plugin's order, and long field labels stay left-aligned ([4986665](https://github.com/freegroup/CncCraft/commit/4986665b4b2b9493fb3fe3be042967d8de22e3d2))
+* a plugin's fields fit the properties panel whatever their labels ([03de3d2](https://github.com/freegroup/CncCraft/commit/03de3d2dfa04c6aeb8152d25b5c5a70844eabec3))
+
+
+### Features
+
+* agent.md, a guide for AI assistants that write plugins ([8ac230e](https://github.com/freegroup/CncCraft/commit/8ac230e4519ffaa9a2bfafebedc8927e4b41ece9))
+
 ## [2.5.1](https://github.com/freegroup/CncCraft/compare/v2.5.0...v2.5.1) (2026-12-02)
 
 
