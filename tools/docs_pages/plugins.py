@@ -13,9 +13,12 @@ GALLERY_CATEGORIES = [
     {"id": "mechanik", "title": "Mechanik", "title_en": "Mechanics"},
     {"id": "elektronik", "title": "Elektronik", "title_en": "Electronics"},
     {"id": "kisten", "title": "Kisten", "title_en": "Boxes"},
+    # what lies in crates/cnc-plugins/gallery/ without an entry below lands here by itself
+    {"id": "weitere", "title": "Weitere", "title_en": "More"},
 ]
 
-# (Datei ohne .js, Thema, englischer Titel, englischer Text)
+# (Datei ohne .js, Thema, englischer Titel, englischer Text). Eine Datei in gallery/ ohne Eintrag
+# hier kommt trotzdem in die Galerie: unter „Weitere“, mit Name und Hilfe aus der Datei (auch englisch).
 GALLERY = [
     ("rechteck", "grundlagen", "Rectangle", "A rectangle, with round corners if you like."),
     ("ring", "grundlagen", "Ring", "A disc with a hole in the middle."),
@@ -30,6 +33,7 @@ GALLERY = [
     ("langloch", "grundlagen", "Slot", "A slot with round ends, for an adjustable screw for example."),
     ("schild", "grundlagen", "Sign", "A plate with round or chamfered corners and screw holes."),
     ("waben", "muster", "Honeycomb", "Hexagonal holes in a honeycomb, for a vent for example."),
+    ("waben_flaeche", "muster", "Honeycomb area", "An area full of honeycomb cells with a set web; the cells are cut off at the border."),
     ("lueftungsgitter", "muster", "Vent", "Parallel slots with round ends in a plate with round corners."),
     ("rosette", "muster", "Rose", "A rose curve with any number of petals, to engrave."),
     ("schneeflocke", "muster", "Snowflake", "The Koch snowflake: every step makes the edge finer."),

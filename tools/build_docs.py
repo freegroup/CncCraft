@@ -223,17 +223,19 @@ def write_plugin_assets(folder):
 
     files = {f.stem for f in (crate / "gallery").glob("*.js")}
     listed = {key for key, *_ in GALLERY}
-    if files != listed:
-        raise SystemExit(f"Galerie: nicht eingeordnet {sorted(files - listed)}, ohne Datei {sorted(listed - files)}")
+    if listed - files:
+        raise SystemExit(f"Galerie: eingetragen, aber ohne Datei: {sorted(listed - files)}")
+    # a file without an entry is shown all the same, under "Weitere", with its own name and help
+    entries = list(GALLERY) + [(key, "weitere", None, None) for key in sorted(files - listed)]
     plugins = []
-    for key, category, title_en, help_en in GALLERY:
+    for key, category, title_en, help_en in entries:
         source = (crate / "gallery" / f"{key}.js").read_text(encoding="utf-8")
         name = re.search(r'\bname:\s*"([^"]*)"', source)
         help_text = re.search(r'\bhelp:\s*"([^"]*)"', source)
         if not name or not help_text:
             raise SystemExit(f"Galerie: {key}.js ohne name oder help")
-        plugins.append({"key": key, "category": category, "title": name.group(1), "title_en": title_en,
-                        "help": help_text.group(1), "help_en": help_en, "source": source})
+        plugins.append({"key": key, "category": category, "title": name.group(1), "title_en": title_en or name.group(1),
+                        "help": help_text.group(1), "help_en": help_en or help_text.group(1), "source": source})
     template = (crate / "plugins" / "template.js").read_text(encoding="utf-8")
     data = {"categories": GALLERY_CATEGORIES, "plugins": plugins, "template": template}
     (folder / "gallery.js").write_text("window.PLUGIN_GALLERY = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8")
