@@ -60,6 +60,8 @@ impl App {
             DrawTool::Erase => Some(Badge::Erase),
             DrawTool::Connect => Some(Badge::Connect),
             DrawTool::FilletOuter | DrawTool::FilletInner => Some(Badge::Fillet),
+            // the object under the pointer shows that it is taken; the system's pointer stays
+            DrawTool::MirrorH | DrawTool::MirrorV | DrawTool::Center | DrawTool::Curves | DrawTool::Array | DrawTool::Ungroup => None,
         }
     }
 

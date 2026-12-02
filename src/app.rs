@@ -54,6 +54,7 @@ mod polyline_selection;
 pub(crate) mod tooltip;
 mod variables;
 mod vector_ops;
+mod object_ops;
 mod clipboard;
 mod preview;
 mod project_io;
@@ -118,6 +119,13 @@ pub enum DrawTool {
     Connect,
     FilletOuter,
     FilletInner,
+    /// Tools that work on the object clicked (see `object_ops`).
+    MirrorH,
+    MirrorV,
+    Center,
+    Curves,
+    Array,
+    Ungroup,
 }
 
 impl DrawTool {
@@ -145,6 +153,12 @@ impl DrawTool {
             DrawTool::Connect => t!("Verbinden: zwei Punkte nacheinander anklicken, sie werden mit einer Linie verbunden"),
             DrawTool::FilletOuter => t!("Ohr: eine Ecke anklicken, sie bekommt einen Kreis um den Eckpunkt (Radius links, jederzeit änderbar)"),
             DrawTool::FilletInner => t!("Abrunden: eine Ecke anklicken, sie wird abgerundet (Radius links, jederzeit änderbar)"),
+            DrawTool::MirrorH => t!("Waagrecht spiegeln: eine Form anklicken"),
+            DrawTool::MirrorV => t!("Senkrecht spiegeln: eine Form anklicken"),
+            DrawTool::Center => t!("Zentrieren: eine Form anklicken, sie kommt in die Mitte der Platte"),
+            DrawTool::Curves => t!("In Kurven umwandeln: eine Form anklicken"),
+            DrawTool::Array => t!("Vervielfältigen: eine Form anklicken"),
+            DrawTool::Ungroup => t!("Gruppe auflösen: eine Gruppe anklicken"),
         }
     }
 }
@@ -1320,17 +1334,8 @@ impl App {
     }
 
     fn mirror(&mut self, flip: Flip) {
-        if self.selection_has_text() {
-            return;
-        }
         let Some(axis) = ops::group_center(&self.selected_shapes()) else { return };
         self.map_selected(|s| s.mirrored(axis, flip));
-    }
-
-    /// Whether a text is selected: mirrored writing is no text, so a text can't be mirrored (turned
-    /// into curves first, it can).
-    pub(super) fn selection_has_text(&self) -> bool {
-        self.doc.shapes.iter().any(|s| self.edit.selection.contains(&s.id) && matches!(s.shape, Shape::Text(_)))
     }
 
     fn center_on_job(&mut self) {
@@ -1806,6 +1811,7 @@ impl App {
         // node handles on the selected curves (spline handles, path squares)
         self.draw_node_handles(&painter, mouse, view);
         self.draw_vector_ops(&painter, mouse);
+        self.draw_object_op(ui.ctx(), &painter, mouse);
 
         // a click in the drawing while sizes are being typed takes them, like Enter; that press
         // does nothing else until the button is let go
@@ -2185,6 +2191,7 @@ impl App {
                 }
             }
             t if t.is_vector_op() => self.vector_op_input(resp, mouse),
+            t if t.is_object_op() => self.object_op_input(resp, mouse),
             DrawTool::Plugin => {
                 let mouse = mouse.map(|m| self.snap(m));
                 if let Some(m) = mouse.filter(|_| resp.clicked()) {

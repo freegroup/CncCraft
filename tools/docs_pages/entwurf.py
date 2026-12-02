@@ -226,25 +226,25 @@ PAGES = [
     {
         "slug": "spiegeln", "cat": C, "title": "Spiegeln",
         "title_en": "Mirror",
-        "lead": "Spiegeln kehrt die gewählten Formen um ihre Mitte waagrecht oder senkrecht um.",
-        "lead_en": "Mirror flips the selected shapes about their centre, level or upright.",
+        "lead": "Spiegeln kehrt eine Form um ihre Mitte waagrecht oder senkrecht um.",
+        "lead_en": "Mirror flips a shape about its centre, level or upright.",
         "body_en": """
-<p>Select the shapes and in the “Align and mirror” group click <strong>Mirror horizontally</strong> or <strong>Mirror vertically</strong>. The shapes are flipped about the centre of the selection; with several shapes their arrangement to one another is kept.</p>
+<p>In the “Align and mirror” group choose <strong>Mirror horizontally</strong> or <strong>Mirror vertically</strong>, then click the shapes one after another: each is flipped about its own centre. A group is flipped as a whole. Text can’t be mirrored; convert it to curves first ([[in-kurven-umwandeln]]).</p>
 """,
         "body": """
-<p>Wählen Sie die Formen und klicken Sie in der Gruppe „Ausrichten und Spiegeln“ auf <strong>Waagrecht spiegeln</strong> oder <strong>Senkrecht spiegeln</strong>. Die Formen werden um die Mitte der Auswahl umgeklappt; bei mehreren Formen bleibt ihre Lage zueinander erhalten.</p>
+<p>Wählen Sie in der Gruppe „Ausrichten und Spiegeln“ <strong>Waagrecht spiegeln</strong> oder <strong>Senkrecht spiegeln</strong> und klicken Sie dann die Formen nacheinander an: Jede wird um ihre eigene Mitte umgeklappt. Eine Gruppe wird als Ganzes gespiegelt. Text lässt sich nicht spiegeln; wandeln Sie ihn dazu erst in Kurven um ([[in-kurven-umwandeln]]).</p>
 """,
     },
     {
         "slug": "zentrieren", "cat": C, "title": "Auf dem Material zentrieren",
         "title_en": "Centre on the material",
-        "lead": "Zentrieren schiebt die Auswahl in die Mitte des Werkstücks.",
-        "lead_en": "Centring moves the selection to the middle of the workpiece.",
+        "lead": "Zentrieren schiebt eine Form in die Mitte des Werkstücks.",
+        "lead_en": "Centring moves a shape to the middle of the workpiece.",
         "body_en": """
-<p>Select the shapes and click <strong>Centre on the material</strong> (“Align and mirror” group). The centre of the whole selection is placed on the centre of the board; its size does not change.</p>
+<p>Choose <strong>Centre on the material</strong> (“Align and mirror” group) and click a shape or group: its centre is placed on the centre of the board; its size does not change.</p>
 """,
         "body": """
-<p>Wählen Sie die Formen und klicken Sie auf <strong>Auf dem Material zentrieren</strong> (Gruppe „Ausrichten und Spiegeln“). Die Mitte der gesamten Auswahl wird auf die Mitte der Platte gelegt; ihre Größe ändert sich nicht.</p>
+<p>Wählen Sie <strong>Auf dem Material zentrieren</strong> (Gruppe „Ausrichten und Spiegeln“) und klicken Sie eine Form oder Gruppe an: Ihre Mitte wird auf die Mitte der Platte gelegt; ihre Größe ändert sich nicht.</p>
 """,
     },
     {
@@ -253,11 +253,11 @@ PAGES = [
         "lead": "Das Umwandeln macht aus Grundformen und Text freie Kurven, deren Knoten Sie bearbeiten können.",
         "lead_en": "Converting turns basic shapes and text into free curves whose nodes you can edit.",
         "body_en": """
-<p>Select shapes or text and click <strong>Convert to curves</strong> (“Edit objects” group). A circle becomes a curve of nodes, text becomes the outlines of the letters. After that everything can be shaped in [[knotenbearbeitung|node editing]] mode.</p>
+<p>Choose <strong>Convert to curves</strong> (“Edit objects” group) and click the shapes or texts one after another. A circle becomes a curve of nodes, text becomes the outlines of the letters. After that everything can be shaped in [[knotenbearbeitung|node editing]] mode.</p>
 <div class="hinweis"><p>Converted shapes no longer have dimension fields like “radius” or “text”, and variables on them are released. So if you still want to change the shape parametrically, convert it last.</p></div>
 """,
         "body": """
-<p>Wählen Sie Formen oder Text und klicken Sie auf <strong>In Kurven umwandeln</strong> (Gruppe „Objekte bearbeiten“). Aus einem Kreis wird eine Kurve aus Knoten, aus Text die Umrisse der Buchstaben. Danach lässt sich alles im Modus [[knotenbearbeitung|Knoten bearbeiten]] formen.</p>
+<p>Wählen Sie <strong>In Kurven umwandeln</strong> (Gruppe „Objekte bearbeiten“) und klicken Sie die Formen oder Texte nacheinander an. Aus einem Kreis wird eine Kurve aus Knoten, aus Text die Umrisse der Buchstaben. Danach lässt sich alles im Modus [[knotenbearbeitung|Knoten bearbeiten]] formen.</p>
 <div class="hinweis"><p>Umgewandelte Formen haben keine Maßfelder wie „Radius“ oder „Text“ mehr, und Variablen an ihnen werden gelöst. Wer die Form noch parametrisch ändern will, wandelt sie deshalb erst am Ende um.</p></div>
 """,
     },
@@ -517,8 +517,8 @@ solange sie einrasten würde.</p></div>
         "lead_en": "Turn one shape into a rectangular pattern of linked copies that stays alive with the shape.",
         "neu": True,
         "body_en": """
-<p>The <strong>Pattern</strong> tool (between Offset and the vector operations) turns <em>one</em> selected shape into a rectangular <strong>pattern</strong>. Unlike a plain copy, the pattern stays live: the copies (the “children”) hang on the source shape and follow it.</p>
-<p>Select a shape, open the tool and fill in the window:</p>
+<p>The <strong>Pattern</strong> tool (between Offset and the vector operations) turns the shape you click into a rectangular <strong>pattern</strong>. Unlike a plain copy, the pattern stays live: the copies (the “children”) hang on the source shape and follow it.</p>
+<p>Choose the tool, click a shape and fill in the window:</p>
 <table>
 <tr><th>Field</th><th>Meaning</th></tr>
 <tr><td>Axis 1 (X) · Quantity</td><td>How many shapes side by side (the source counted in).</td></tr>
@@ -540,8 +540,8 @@ solange sie einrasten würde.</p></div>
 <div class="neu-box"><p>Quantity and distances take numbers, [[variablen|variables]] and [[formeln-in-feldern|formulas]]. For example <code>platte_b / 50</code> columns fill the board whatever its width, and when a variable changes the pattern rebuilds – all in the spirit of [[parametrisch-uebersicht|parametric]] work. Every step can be [[rueckgaengig-wiederholen|undone]].</p></div>
 """,
         "body": """
-<p>Das Werkzeug <strong>Vervielfältigen</strong> (zwischen Versatz und den Vektoroperationen) macht aus <em>einer</em> gewählten Form ein rechteckiges <strong>Muster</strong>. Anders als beim bloßen Kopieren bleibt das Muster lebendig: Die Kopien (die „Kinder“) hängen an der Urform und folgen ihr.</p>
-<p>Wählen Sie eine Form, öffnen Sie das Werkzeug und tragen Sie im Fenster ein:</p>
+<p>Das Werkzeug <strong>Vervielfältigen</strong> (zwischen Versatz und den Vektoroperationen) macht aus der angeklickten Form ein rechteckiges <strong>Muster</strong>. Anders als beim bloßen Kopieren bleibt das Muster lebendig: Die Kopien (die „Kinder“) hängen an der Urform und folgen ihr.</p>
+<p>Wählen Sie das Werkzeug, klicken Sie eine Form an und tragen Sie im Fenster ein:</p>
 <table>
 <tr><th>Feld</th><th>Bedeutung</th></tr>
 <tr><td>Achse 1 (X) · Anzahl</td><td>Wie viele Formen nebeneinander (die Urform mitgezählt).</td></tr>
@@ -570,11 +570,11 @@ solange sie einrasten würde.</p></div>
         "lead_en": "Combine several shapes into a group that selects like a single shape.",
         "body_en": """
 <p><strong>Group</strong> (<kbd>⌘G</kbd>) combines the selection: a click on any part then selects the whole group. Groups can themselves be grouped.</p>
-<p><strong>Ungroup</strong> (<kbd>⇧⌘G</kbd>) dissolves the outermost group of the selection, one level per click. Copies of a group form their own new group ([[kopieren-einfuegen]]).</p>
+<p><strong>Ungroup</strong>: choose the tool and click a group; its outermost level is dissolved, one level per click. <kbd>⇧⌘G</kbd> does the same for the selection. Copies of a group form their own new group ([[kopieren-einfuegen]]).</p>
 """,
         "body": """
 <p><strong>Gruppieren</strong> (<kbd>⌘G</kbd>) fasst die Auswahl zusammen: Ein Klick auf irgendein Teil wählt danach die ganze Gruppe. Gruppen lassen sich selbst wieder gruppieren.</p>
-<p><strong>Gruppe auflösen</strong> (<kbd>⇧⌘G</kbd>) löst die äußerste Gruppe der Auswahl auf, eine Stufe je Klick. Kopien einer Gruppe bilden eine eigene, neue Gruppe ([[kopieren-einfuegen]]).</p>
+<p><strong>Gruppe auflösen</strong>: Werkzeug wählen und eine Gruppe anklicken; ihre äußerste Stufe wird aufgelöst, eine je Klick. <kbd>⇧⌘G</kbd> macht dasselbe mit der Auswahl. Kopien einer Gruppe bilden eine eigene, neue Gruppe ([[kopieren-einfuegen]]).</p>
 """,
     },
     {

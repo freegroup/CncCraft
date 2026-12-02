@@ -3,7 +3,6 @@
 use crate::app::{icon_button_tip, App, DrawTool, Icon, Tip, ViewMode};
 use crate::theme::{ink, muted};
 use egui::{Stroke, Vec2};
-use shape_edit::Flip;
 
 /// A tool that opens a form beside the tool column.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -58,7 +57,6 @@ fn cmd(key: &str) -> String {
 /// The tip of a tool column icon: what it is called (with its key), what it does in one or two
 /// short sentences, and, while it can't be used, what it needs first.
 pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
-    let pick_one = t!("Erst eine oder mehrere Formen auswählen.");
     let pick_two = t!("Erst mindestens zwei Formen auswählen.");
     let tip = match icon {
         Icon::Draw(DrawTool::Select) => Tip::new(t!("Auswählen"), t!("Formen anklicken oder mit einem Rahmen wählen und verschieben. Mit Umschalt kommen weitere dazu.")).shortcut("S"),
@@ -80,16 +78,16 @@ pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
         Icon::Draw(DrawTool::FilletInner) => Tip::new(t!("Abrunden"), t!("Eine Ecke anklicken: Sie wird mit dem Radius aus dem Formular links abgerundet. Der Radius bleibt jederzeit änderbar.")),
         Icon::Transform => Tip::new(t!("Eigenschaften"), t!("Die Eigenschaften der Auswahl eintippen: Lage, Größe und – je nach Form – Radius, Winkel, Eckenzahl oder Text.")),
         Icon::Offset => Tip::new(t!("Versetzen"), t!("Eine neue Kontur im festen Abstand außen oder innen um die Auswahl.")).shortcut("O"),
-        Icon::Array => Tip::new(t!("Vervielfältigen"), t!("Macht aus einer Form ein rechteckiges Muster aus verbundenen Kopien. Doppelklick auf das Muster-Zeichen ändert es wieder.")).when_disabled(pick_one),
-        Icon::MirrorH => Tip::new(t!("Waagrecht spiegeln"), t!("Spiegelt die Auswahl an ihrer senkrechten Mitte (links wird rechts).")).when_disabled(pick_one),
-        Icon::MirrorV => Tip::new(t!("Senkrecht spiegeln"), t!("Spiegelt die Auswahl an ihrer waagrechten Mitte (oben wird unten).")).when_disabled(pick_one),
-        Icon::Center => Tip::new(t!("Auf dem Material zentrieren"), t!("Schiebt die Auswahl in die Mitte der Platte.")).when_disabled(pick_one),
-        Icon::Curves => Tip::new(t!("In Kurven umwandeln"), t!("Macht aus Rechteck, Kreis, Text und Co. frei bearbeitbare Vektoren. Ihre Maße lassen sich danach nicht mehr eintippen.")).when_disabled(pick_one),
+        Icon::Array => Tip::new(t!("Vervielfältigen"), t!("Eine Form anklicken: Sie wird ein rechteckiges Muster aus verbundenen Kopien. Doppelklick auf das Muster-Zeichen ändert es wieder.")),
+        Icon::MirrorH => Tip::new(t!("Waagrecht spiegeln"), t!("Eine Form anklicken: Sie wird an ihrer senkrechten Mitte gespiegelt (links wird rechts).")),
+        Icon::MirrorV => Tip::new(t!("Senkrecht spiegeln"), t!("Eine Form anklicken: Sie wird an ihrer waagrechten Mitte gespiegelt (oben wird unten).")),
+        Icon::Center => Tip::new(t!("Auf dem Material zentrieren"), t!("Eine Form anklicken: Sie kommt in die Mitte der Platte.")),
+        Icon::Curves => Tip::new(t!("In Kurven umwandeln"), t!("Eine Form anklicken: Rechteck, Kreis, Text und Co. werden frei bearbeitbare Vektoren. Ihre Maße lassen sich danach nicht mehr eintippen.")),
         Icon::Union => Tip::new(t!("Vereinen"), t!("Macht aus sich überlappenden Formen eine gemeinsame Umrissform.")).when_disabled(pick_two),
         Icon::Subtract => Tip::new(t!("Abziehen"), t!("Die zuerst gewählte Form minus alle anderen.")).when_disabled(pick_two),
         Icon::Intersect => Tip::new(t!("Schnittmenge"), t!("Behält nur die Fläche, die alle gewählten Formen gemeinsam haben.")).when_disabled(pick_two),
         Icon::Group => Tip::new(t!("Gruppieren"), t!("Die Auswahl wird eine Gruppe: Ein Klick wählt dann alles. Gruppen lassen sich wieder gruppieren.")).shortcut(cmd("G")).when_disabled(pick_two),
-        Icon::Ungroup => Tip::new(t!("Gruppe auflösen"), t!("Löst die äußerste Gruppe der Auswahl auf, eine Ebene je Klick.")).shortcut(cmd("⇧G")).when_disabled(t!("Erst eine Gruppe auswählen.")),
+        Icon::Ungroup => Tip::new(t!("Gruppe auflösen"), t!("Eine Gruppe anklicken: Ihre äußerste Ebene wird aufgelöst, eine je Klick.")).shortcut(cmd("⇧G")),
         Icon::ImportDxf => Tip::new(t!("DXF importieren"), t!("Holt eine Zeichnung aus einer DXF-Datei (R12, R14 und neuer) als eine Gruppe. Rechtsklick auf die Form lädt sie neu von der Platte.")),
         Icon::Job => Tip::new(t!("Werkstück einrichten"), t!("Größe und Dicke der Platte, Material und wo der Nullpunkt liegt.")),
         Icon::Variables => Tip::new(t!("Variablen"), t!("Benannte Werte wie \u{201e}breite\u{201c}, die Ma\u{00df}e, Tiefen und Abst\u{00e4}nde verwenden. \u{00c4}ndert man den Wert, folgt alles.")),
@@ -272,11 +270,15 @@ impl App {
             Icon::Draw(t) => (self.tool == t && !self.picking_mode(), true),
             Icon::Transform => (self.tool_form == Some(ToolForm::Transform), true),
             Icon::Offset => (self.offset_mode(), true),
-            Icon::Array => (false, self.edit.selection.len() == 1),
+            Icon::Array => (self.tool == DrawTool::Array, true),
+            Icon::MirrorH => (self.tool == DrawTool::MirrorH, true),
+            Icon::MirrorV => (self.tool == DrawTool::MirrorV, true),
+            Icon::Center => (self.tool == DrawTool::Center, true),
+            Icon::Curves => (self.tool == DrawTool::Curves, true),
             Icon::Union | Icon::Subtract | Icon::Intersect => (false, self.edit.selection.len() >= 2),
             Icon::Join => (self.tool_form == Some(ToolForm::Join), self.edit.selection.len() >= 2),
             Icon::Group => (false, self.selection_can_group()),
-            Icon::Ungroup => (false, self.selection_has_group()),
+            Icon::Ungroup => (self.tool == DrawTool::Ungroup, true),
             Icon::Job | Icon::ImportDxf | Icon::InsertImage => (false, true),
             Icon::Calibrate => {
                 let has_image = self.doc.layers.get(self.doc.layers.active)
@@ -285,20 +287,13 @@ impl App {
                 (false, has_image)
             }
             Icon::Variables => (self.vars_open, true),
-            Icon::MirrorH | Icon::MirrorV => (false, any && !self.selection_has_text()),
             _ => (false, any),
         }
     }
 
     fn column_icon(&self, ui: &mut egui::Ui, icon: Icon) -> egui::Response {
-        let any_selected = |app: &App| !app.edit.selection.is_empty();
         let (selected, enabled) = self.icon_state(icon);
-        let mut tip = tool_tip(icon);
-        if any_selected(self) && !enabled {
-            // something is chosen, it just can't take this (a text can't be mirrored)
-            tip = tip.without_reason();
-        }
-        let resp = ui.add_enabled_ui(enabled, |ui| icon_button_tip(ui, icon, selected, tip)).inner;
+        let resp = ui.add_enabled_ui(enabled, |ui| icon_button_tip(ui, icon, selected, tool_tip(icon))).inner;
         if icon == Icon::Union {
             ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("cnccraft_union_button"), resp.rect));
         }
@@ -326,17 +321,19 @@ impl App {
                 self.tool_form = None;
                 self.toggle_offset_mode();
             }
-            Icon::Array => {
-                self.tool = DrawTool::Select;
+            // one object at a time: the tool is chosen, then each object clicked takes it
+            Icon::Array | Icon::MirrorH | Icon::MirrorV | Icon::Center | Icon::Curves | Icon::Ungroup => {
+                self.tool = match icon {
+                    Icon::Array => DrawTool::Array,
+                    Icon::MirrorH => DrawTool::MirrorH,
+                    Icon::MirrorV => DrawTool::MirrorV,
+                    Icon::Center => DrawTool::Center,
+                    Icon::Curves => DrawTool::Curves,
+                    _ => DrawTool::Ungroup,
+                };
+                self.tool_form = None;
                 self.mode = ViewMode::TwoD;
-                if let Some(id) = self.edit.selection.first().copied().filter(|_| self.edit.selection.len() == 1) {
-                    self.open_pattern_dialog(id);
-                }
             }
-            Icon::MirrorH => self.mirror(Flip::Horizontal),
-            Icon::MirrorV => self.mirror(Flip::Vertical),
-            Icon::Center => self.center_on_job(),
-            Icon::Curves => self.to_curves(),
             Icon::Union => self.join_selection(),
             Icon::Join => {
                 self.tool_form = if self.tool_form == Some(ToolForm::Join) { None } else { Some(ToolForm::Join) };
@@ -346,7 +343,6 @@ impl App {
             Icon::Subtract => self.subtract_selection(),
             Icon::Intersect => self.intersect_selection(),
             Icon::Group => self.group_selection(),
-            Icon::Ungroup => self.ungroup_selection(),
             Icon::Job => self.job_dialog = Some((self.doc.job.clone(), false)),
             Icon::ImportDxf => self.import_dialog(),
             Icon::Variables => self.vars_open = !self.vars_open,

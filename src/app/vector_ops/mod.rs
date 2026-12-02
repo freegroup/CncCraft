@@ -91,7 +91,7 @@ fn corner_nodes(p: &Path) -> impl Iterator<Item = usize> + '_ {
 }
 
 impl App {
-    fn pick_tolerance(&self) -> f64 {
+    pub(super) fn pick_tolerance(&self) -> f64 {
         PICK_PX / self.zoom as f64
     }
 
