@@ -84,8 +84,13 @@ impl Spline {
         if self.closed { 3 } else { 2 }
     }
 
-    /// Evaluate one cubic Bezier segment from `a` to `b` into `steps` line segments.
+    /// Evaluate one cubic Bezier segment from `a` to `b` into line segments: one when it is
+    /// straight, else `STEPS_PER_SEGMENT`.
     fn eval_segment(a: &SplineNode, b: &SplineNode, pts: &mut Vec<Pt>) {
+        if straight(a.pos, a.cp_out, b.cp_in, b.pos) {
+            pts.push(b.pos);
+            return;
+        }
         let steps = STEPS_PER_SEGMENT;
         for i in 1..=steps {
             let t = i as f64 / steps as f64;
@@ -127,6 +132,23 @@ impl Spline {
 
 const SMOOTHING: f64 = 0.3;
 const STEPS_PER_SEGMENT: usize = 20;
+
+/// Whether the Bezier curve from `a` to `b` is the straight line between them: both handles lie on
+/// that line, between its ends (a corner's handles on its point do).
+fn straight(a: Pt, out: Pt, into: Pt, b: Pt) -> bool {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let len2 = d[0] * d[0] + d[1] * d[1];
+    if len2 < 1e-24 {
+        return true;
+    }
+    let on_line = |h: Pt| {
+        let v = [h[0] - a[0], h[1] - a[1]];
+        let across = (d[0] * v[1] - d[1] * v[0]).abs();
+        let along = (d[0] * v[0] + d[1] * v[1]) / len2;
+        across <= 1e-9 * len2 && (-1e-9..=1.0 + 1e-9).contains(&along)
+    };
+    on_line(out) && on_line(into)
+}
 
 /// One cubic-Bezier point. `pub(crate)` so the spline-trim module can walk the exact curve.
 pub(crate) fn cubic(p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: f64) -> Pt {
@@ -207,10 +229,30 @@ mod tests {
             vec![SplineNode::corner([0.0, 0.0]), SplineNode::corner([10.0, 0.0])],
             false,
         );
+        assert_eq!(s.evaluate(), vec![[0.0, 0.0], [10.0, 0.0]], "one line, not many short ones");
+    }
+
+    #[test]
+    fn a_rounded_rectangle_has_straight_sides_of_one_line_each() {
+        // straight sides between quarter circles: their handles lie on the sides
+        let k = 0.5523;
+        let node = |pos: Pt, cp_in: Pt, cp_out: Pt| SplineNode { pos, cp_in, cp_out, smooth: false };
+        let s = Spline::new(
+            vec![
+                node([1.0, 0.0], [1.0 - k, 0.0], [1.0, 0.0]),
+                node([9.0, 0.0], [9.0, 0.0], [9.0 + k, 0.0]),
+                node([10.0, 1.0], [10.0, 1.0 - k], [10.0, 1.0]),
+                node([10.0, 9.0], [10.0, 9.0], [10.0, 9.0 + k]),
+            ],
+            false,
+        );
         let pts = s.evaluate();
-        for p in &pts {
-            assert!((p[1]).abs() < 1e-12, "y should be zero: {p:?}");
-        }
+        // node, the straight side (one point), the quarter circle (finely), the straight side
+        assert_eq!(pts[..2], [[1.0, 0.0], [9.0, 0.0]]);
+        assert_eq!(pts.len(), 2 + STEPS_PER_SEGMENT + 1);
+        assert_eq!(*pts.last().unwrap(), [10.0, 9.0]);
+        // a handle beyond the end overshoots: that is no straight line
+        assert!(!straight([0.0, 0.0], [12.0, 0.0], [10.0, 0.0], [10.0, 0.0]));
     }
 
     #[test]

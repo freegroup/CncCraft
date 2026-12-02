@@ -256,9 +256,16 @@ mod tests {
             assert_eq!(o.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(), ["plate", "hole 1", "hole 2", "hole 3", "hole 4"]);
             let (lo, hi) = shape(&o[0]).bounds().unwrap();
             assert!((lo[0] + 60.0).abs() < 1e-6 && (hi[0] - 60.0).abs() < 1e-6 && (lo[1] + 30.0).abs() < 1e-6 && (hi[1] - 30.0).abs() < 1e-6, "{style}: {lo:?} {hi:?}");
-            // every point of a corner lies on its arc (or on the straight cut), and the hole is round
-            let corner: Vec<f64> = shape(&o[0]).contours()[0].pts.iter().filter(|p| p[0] > 50.0 && p[1] > 20.0).map(|p| (p[0] - 50.0).hypot(p[1] - 20.0)).collect();
-            assert!(corner.len() > 10 && (style == "cut" || corner.iter().all(|r| (r - 10.0).abs() < 0.02)), "{style}: {corner:?}");
+            // a round corner: every point lies on its arc; a cut one is one straight line between its ends
+            let pts = shape(&o[0]).contours()[0].pts.clone();
+            let corner: Vec<f64> = pts.iter().filter(|p| p[0] > 50.0 && p[1] > 20.0).map(|p| (p[0] - 50.0).hypot(p[1] - 20.0)).collect();
+            if style == "round" {
+                assert!(corner.len() > 10 && corner.iter().all(|r| (r - 10.0).abs() < 0.02), "{style}: {corner:?}");
+            } else {
+                let at = |q: [f64; 2]| pts.iter().position(|p| (p[0] - q[0]).abs() < 1e-9 && (p[1] - q[1]).abs() < 1e-9);
+                assert!(corner.is_empty() && at([60.0, 20.0]).zip(at([50.0, 30.0])).is_some_and(|(a, b)| b == a + 1), "{style}: {pts:?}");
+            }
+            // the hole is round
             assert!(shape(&o[1]).contours()[0].pts.iter().all(|p| ((p[0] + 50.0).hypot(p[1] + 20.0) - 2.5).abs() < 0.01));
         }
         // a radius larger than the sign, and none
