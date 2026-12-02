@@ -258,6 +258,29 @@ mod tests {
     }
 
     #[test]
+    fn a_default_and_a_field_may_use_the_board_and_the_plugin_sees_only_the_number() {
+        const THICK: &str = r#"export default {
+          name: "Brett",
+          params: { thick: { label: "Dicke", type: "length", default: "platte_d" }, wide: { label: "Breite", type: "length", default: 10 } },
+          draw({ thick, wide }, cad) {
+            if (typeof thick !== "number" || typeof wide !== "number") throw new Error("not a number");
+            cad.polygon("board", [[0, 0], [wide, 0], [wide, thick], [0, thick]]);
+          },
+        };"#;
+        let mut doc = with(Plugins::from([("brett".to_string(), Plugin::load(THICK).unwrap())]));
+        doc.job.thickness = 18.0;
+        doc.settle();
+        let id = doc.add_generated("brett", Values::from([("wide".to_string(), Value::formula("platte_b / 10"))]), [0.0, 0.0]).unwrap();
+        let size = |doc: &Document| doc.shapes[0].bounds().map(|(lo, hi)| (hi[0] - lo[0], hi[1] - lo[1])).unwrap();
+        assert_eq!(size(&doc), (doc.job.width / 10.0, 18.0));
+        assert_eq!(doc.generated(id).unwrap().values["thick"], Value::formula("platte_d"), "the field keeps the formula");
+        // a thicker board: the shape follows
+        doc.job.thickness = 12.0;
+        doc.settle();
+        assert_eq!(size(&doc).1, 12.0);
+    }
+
+    #[test]
     fn a_formula_follows_its_variable_also_when_that_is_renamed_or_removed() {
         let mut doc = doc();
         doc.vars.set("breite", "30");
