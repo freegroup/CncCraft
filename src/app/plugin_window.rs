@@ -285,12 +285,14 @@ impl App {
     }
 
     pub(super) fn plugin_window_ui(&mut self, ctx: &egui::Context) {
-        if !self.plugin_window.open {
-            return;
-        }
+        // the folder is watched whether the window is open or not: a plugin put there or taken away
+        // shows in the palette (when the program has nothing to do, at its next frame)
         let changed = self.plugin_window.look();
         if !changed.is_empty() {
             self.plugins_changed(&changed);
+        }
+        if !self.plugin_window.open {
+            return;
         }
         self.plugin_window.check(ctx, &self.doc.derived.vars_resolved);
         ctx.request_repaint_after(LOOK);
@@ -682,6 +684,20 @@ mod tests {
         assert_eq!(std::fs::read_to_string(library::file(&dir, "a")).unwrap(), format!("{A}// a"));
         assert_eq!(std::fs::read_to_string(library::file(&dir, "b")).unwrap(), "export default {", "one with a mistake too");
         assert!(w.plugins().contains_key("mein-neues") && !w.plugins().contains_key("b"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_plugin_put_into_the_folder_or_taken_away_is_seen_with_the_window_closed() {
+        let (mut w, dir) = window("watch");
+        assert!(!w.open && w.look().is_empty(), "not looked again too soon");
+        std::fs::write(library::file(&dir, "c"), A).unwrap();
+        std::fs::remove_file(library::file(&dir, "b")).unwrap();
+        w.looked -= LOOK * 2;
+        let mut changed = w.look();
+        changed.sort();
+        assert_eq!(changed, ["b", "c"]);
+        assert_eq!(w.plugins().keys().collect::<Vec<_>>(), ["a", "c", "gear"]);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
