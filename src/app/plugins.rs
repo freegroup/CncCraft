@@ -173,8 +173,8 @@ impl App {
     }
 
     fn unlink_button(&mut self, ui: &mut egui::Ui) {
-        let tip = t!("Macht daraus normale Formen, die sich wie jede andere bearbeiten lassen. Das Plugin zeichnet sie danach nicht mehr.");
-        if ui.add_sized([ui.available_width(), 24.0], egui::Button::new(t!("Vom Plugin lösen"))).on_hover_text(tip).clicked() {
+        let tip = Tip::new(t!("Vom Plugin lösen"), t!("Macht aus der Plugin-Form normale Formen: Sie lassen sich danach wie jede andere bearbeiten – Knoten verschieben, schneiden, verbinden. Die Werte des Plugins gehen dabei verloren, und das Plugin zeichnet die Form nicht mehr neu. Rückgängig machen geht jederzeit."));
+        if ui.add_sized([ui.available_width(), 24.0], egui::Button::new(t!("Vom Plugin lösen"))).tip(&tip).clicked() {
             self.unlink_plugin_shapes();
         }
     }
