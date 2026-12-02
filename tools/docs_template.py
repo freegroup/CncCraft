@@ -193,6 +193,7 @@ def top(depth, current, tail=""):
 <nav aria-label="{tr("Main menu", "Hauptmenü")}">
 {nav("produkt", r + "index.html", tr("Product", "Produkt"))}
 {nav("hilfe", r + "hilfe/Help/page/home/index.html", tr("Help", "Hilfe"))}
+{nav("plugins", r + "hilfe/Help/page/plugin-galerie/index.html", "Plugins")}
 <a class="github" href="{GITHUB_URL}" target="_blank" rel="noopener" aria-label="GitHub">{GITHUB_SVG}<span>GitHub</span></a>
 </nav>
 <span class="luecke"></span>
@@ -247,7 +248,7 @@ def page_html(p, cat, body, categories, order, prev_p, next_p, depth, page_url, 
     nav += (f'<a href="{page_url(prev_p["slug"], depth)}"><small>{tr("Back", "Zurück")}</small>{e(pt(prev_p, "title"))}</a>' if prev_p else "<span></span>")
     nav += (f'<a class="weiter" href="{page_url(next_p["slug"], depth)}"><small>{tr("Next", "Weiter")}</small>{e(pt(next_p, "title"))}</a>' if next_p else "<span></span>")
     nav += "</div>"
-    return (head(f'{pt(p, "title")} – {SITE} {tr("Help", "Hilfe")}', depth, pt(p, "lead"), tail) + top(depth, "hilfe", tail) +
+    return (head(f'{pt(p, "title")} – {SITE} {tr("Help", "Hilfe")}', depth, pt(p, "lead"), tail) + top(depth, "plugins" if cat["id"] == "plugins" else "hilfe", tail) +
             f'<div class="rahmen{" breit" if p.get("breit") else ""}">{sidebar(categories, order, p["slug"], depth, page_url)}'
             f'<main><article>{crumbs}<h1>{e(pt(p, "title"))} {neu}</h1><p class="einleitung">{e(pt(p, "lead"))}</p>{body}</article>{nav}</main></div>' +
             foot(depth))
