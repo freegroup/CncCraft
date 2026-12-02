@@ -1,4 +1,4 @@
-use super::{curves_mirrored, curves_scaled, is_uniform, place, rotate, scale_point, Dim, DimLine, Flip, Form, Shape};
+use super::{curves_mirrored, place, rotate, scale_point, Dim, DimLine, Flip, Form, Shape};
 use crate::geometry::{bounds_of, dist, dist_to_segment, Contour};
 use crate::Pt;
 use serde::{Deserialize, Serialize};
@@ -77,11 +77,12 @@ impl Form for Text {
         Text { center: [self.center[0] + dx, self.center[1] + dy], ..self.clone() }
     }
 
+    /// A text keeps its proportions and stays a text: pulled one way more than the other, it grows
+    /// or shrinks as a whole, by the factor of the way it was pulled more.
     fn scaled(&self, anchor: Pt, sx: f64, sy: f64) -> Shape {
-        if !is_uniform(sx, sy) {
-            return curves_scaled(self.contours(), anchor, sx, sy);
-        }
-        Text { center: scale_point(self.center, anchor, sx, sy), height: self.height * sx, ..self.clone() }.into()
+        let (sx, sy) = (sx.abs(), sy.abs());
+        let s = if (sx - 1.0).abs() >= (sy - 1.0).abs() { sx } else { sy };
+        Text { center: scale_point(self.center, anchor, s, s), height: self.height * s, ..self.clone() }.into()
     }
 
     fn mirrored(&self, axis: Pt, flip: Flip) -> Shape {
@@ -214,4 +215,20 @@ fn letters(face: &ttf_parser::Face, text: &str, height: f64) -> Vec<(f64, Vec<Co
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_text_pulled_one_way_stays_a_text_and_keeps_its_proportions() {
+        let text = Text { font: "Some Font".into(), ..Text::new([0.0, 0.0], "Ab", 10.0) };
+        let wider = text.scaled([0.0, 0.0], 2.0, 1.0);
+        assert_eq!(wider, Text { height: 20.0, ..text.clone() }.into(), "wider: as a whole, text and font kept");
+        let lower = text.scaled([10.0, 0.0], 1.0, 0.5);
+        assert_eq!(lower, Text { center: [5.0, 0.0], height: 5.0, ..text.clone() }.into(), "about where it is held");
+        let corner = text.scaled([0.0, 0.0], 1.2, 3.0);
+        assert!(matches!(corner, Shape::Text(t) if (t.height - 30.0).abs() < 1e-9), "by the way it was pulled more");
+    }
 }
