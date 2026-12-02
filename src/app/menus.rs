@@ -4,6 +4,7 @@
 
 use super::shortcuts::{self, Action};
 use super::{App, DrawTool};
+use crate::app::tooltip::{Tip, WithTip};
 
 impl App {
     /// The menus, one button each in the menu bar. Every button's and item's screen rect is
@@ -60,7 +61,7 @@ impl App {
                 let mut open: Option<std::path::PathBuf> = None;
                 for path in &self.recent_files {
                     let name = path.file_stem().map_or_else(|| path.display().to_string(), |s| s.to_string_lossy().into_owned());
-                    if ui.button(name).on_hover_text(path.display().to_string()).clicked() {
+                    if ui.button(name.clone()).tip(&Tip::new(name, path.display().to_string())).clicked() {
                         open = Some(path.clone());
                     }
                 }

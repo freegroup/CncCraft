@@ -4,6 +4,7 @@ use crate::app::*;
 use crate::app::variables::*;
 use egui::{Id, RichText};
 use shape_edit::VarEvent;
+use crate::app::tooltip::{Tip, WithTip};
 
 impl App {
     /// The variables dialog: the job's values on top, below them the person's own variables, one
@@ -65,14 +66,14 @@ impl App {
                         renamed = name_resp.changed();
                         edited |= renamed;
                         if !comment.is_empty() {
-                            name_resp.on_hover_text(comment.as_str());
+                            name_resp.tip(&Tip::new(v.name.clone(), comment.as_str()));
                         }
                         ui.label(RichText::new("=").color(muted()));
                         let expr = egui::TextEdit::singleline(&mut v.expr).font(egui::TextStyle::Monospace).hint_text(t!("Zahl oder Formel")).margin(egui::Margin::symmetric(8.0, 4.0));
                         edited |= ui.add_sized([expr_w, 28.0], expr).changed();
                         let failed = problem.is_some() || error.is_some();
                         value_chip(ui, if failed { "–" } else { &value }, chip, if failed { red } else { ink() });
-                        if glyph_button(ui, Glyph::Cross).on_hover_text(t!("Variable löschen")).clicked() {
+                        if glyph_button(ui, Glyph::Cross).tip(&Tip::new(t!("Variable löschen"), "")).clicked() {
                             remove = Some(i);
                         }
                     });
@@ -89,7 +90,7 @@ impl App {
                     // what is wrong, under the row it belongs to (the original's full sentence on hover)
                     match (problem, error) {
                         (Some((short, full)), _) => {
-                            ui.label(RichText::new(short).color(red).size(12.0)).on_hover_text(full);
+                            ui.label(RichText::new(short).color(red).size(12.0)).tip(&Tip::new(t!("Ungültiger Name"), full));
                         }
                         (None, Some(message)) => {
                             ui.label(RichText::new(message).color(red).size(12.0));

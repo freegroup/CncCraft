@@ -1,6 +1,7 @@
 use egui::text::LayoutJob;
 use egui::{Color32, FontId, TextFormat};
 use std::sync::Arc;
+use crate::app::tooltip::{Tip, WithTip};
 
 const MONO: fn() -> FontId = || FontId::monospace(12.0);
 
@@ -253,13 +254,7 @@ pub fn gcode_tooltips(
     if let Some(code) = code_at(line, byte_idx) {
         let upper = code.to_ascii_uppercase();
         if let Some(desc) = gcode_description(&upper) {
-            response.clone().on_hover_ui(|ui| {
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new(&upper).strong().monospace());
-                    ui.label("–");
-                    ui.label(t!(desc));
-                });
-            });
+            response.clone().tip(&Tip::new(upper.clone(), t!(desc)));
         }
     }
 }

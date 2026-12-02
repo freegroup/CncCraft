@@ -16,6 +16,7 @@ use crate::theme::{muted, CONSTRAINT, SELECT};
 use egui::{Stroke, Vec2};
 use shape_edit::vector::envelope::TextFit;
 use shape_edit::{Constrains, ConstraintView, Editable, Pt};
+use crate::app::tooltip::{Tip, WithTip};
 
 /// How close (screen pixels) the pointer must come to an outline to pick it.
 const PICK_PX: f64 = 8.0;
@@ -198,7 +199,7 @@ impl App {
                         self.cancel_text_fit_pick();
                     }
                 } else if attached.is_some() {
-                    if ui.add(egui::Button::new(t!("Lösen")).min_size(size)).on_hover_text(t!("Text und Form wieder trennen – als ob nie etwas gewesen wäre")).clicked() {
+                    if ui.add(egui::Button::new(t!("Lösen")).min_size(size)).tip(&Tip::new(t!("Lösen"), t!("Text und Form wieder trennen – als ob nie etwas gewesen wäre"))).clicked() {
                         self.release_text_fit(text);
                     }
                     if ui.add(egui::Button::new(t!("Andere Form…")).min_size(size)).clicked() {

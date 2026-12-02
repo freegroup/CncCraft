@@ -5,6 +5,7 @@ use crate::app::input::Keys;
 use crate::app::variables::*;
 use egui::RichText;
 use shape_edit::{calc, vars};
+use crate::app::tooltip::{Tip, WithTip};
 
 impl App {
     /// The "Neue Variable" dialog: Name, Ausdruck, Wert (worked out as it is typed), Kommentar,
@@ -35,7 +36,7 @@ impl App {
                     let colour = if name_problem.is_some() { red } else { ink() };
                     ui.add(egui::TextEdit::singleline(&mut nv.name).id(name_id).font(egui::TextStyle::Monospace).text_color(colour).desired_width(f32::INFINITY).margin(egui::Margin::symmetric(8.0, 6.0)));
                     if let Some((short, full)) = name_problem {
-                        ui.label(RichText::new(short).color(red).size(12.0)).on_hover_text(full);
+                        ui.label(RichText::new(short).color(red).size(12.0)).tip(&Tip::new(t!("Ungültiger Name"), full));
                     }
                 });
                 ui.end_row();

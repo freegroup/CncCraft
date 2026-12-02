@@ -4,6 +4,7 @@
 use crate::app::*;
 use crate::widgets::combo_with_manage;
 use egui::Pos2;
+use crate::app::tooltip::{Tip, WithTip};
 
 /// The editor's width: wide rather than tall.
 const EDITOR_WIDTH: f32 = 760.0;
@@ -116,7 +117,7 @@ impl App {
                             ui.label(tp.shape_ids.len().to_string());
                             if !tp.parts.is_empty() {
                                 let names: Vec<&str> = tp.parts.iter().map(|p| p.outline.as_str()).collect();
-                                ui.label(t!("(%{n} Umrisse)", n = names.len())).on_hover_text(names.join(", "));
+                                ui.label(t!("(%{n} Umrisse)", n = names.len())).tip(&Tip::new(t!("Umrisse"), names.join(", ")));
                             }
                             if ui.button(t!("Auswahl übernehmen (%{n})", n = sel_count)).clicked() {
                                 apply = true;
@@ -292,7 +293,7 @@ impl App {
                                 });
                                 ui.end_row();
                                 ui.label(t!("Tiefenbegrenzung"));
-                                ui.add(egui::DragValue::new(max_depth).speed(0.1).range(0.0..=100.0).suffix(" mm")).on_hover_text(t!("0 = nur durch den Fräserdurchmesser begrenzt"));
+                                ui.add(egui::DragValue::new(max_depth).speed(0.1).range(0.0..=100.0).suffix(" mm")).tip(&Tip::new(t!("Tiefenbegrenzung"), t!("0 = nur durch den Fräserdurchmesser begrenzt")));
                                 ui.end_row();
                             }
                             Strategy::Slot { side, climb, caps } => {
@@ -329,10 +330,10 @@ impl App {
                     // Eilgang: the heights the cutter travels at between cuts (the job's, for all toolpaths)
                     group(ui, &t!("Eilgang"), "tp_travel", |ui| {
                         ui.label(t!("Sicher Z"));
-                        ui.add(egui::DragValue::new(&mut safe_z).speed(0.1).range(0.5..=100.0).suffix(" mm")).on_hover_text(t!("Höhe über dem Material für die Fahrten zwischen den Schnitten; gilt für alle Werkzeugwege"));
+                        ui.add(egui::DragValue::new(&mut safe_z).speed(0.1).range(0.5..=100.0).suffix(" mm")).tip(&Tip::new(t!("Sicher Z"), t!("Höhe über dem Material für die Fahrten zwischen den Schnitten; gilt für alle Werkzeugwege")));
                         ui.end_row();
                         ui.label(t!("Start Z"));
-                        ui.add(egui::DragValue::new(&mut home_z).speed(0.1).range(safe_z..=200.0).suffix(" mm")).on_hover_text(t!("Höhe am Anfang und Ende des Jobs; gilt für alle Werkzeugwege"));
+                        ui.add(egui::DragValue::new(&mut home_z).speed(0.1).range(safe_z..=200.0).suffix(" mm")).tip(&Tip::new(t!("Start Z"), t!("Höhe am Anfang und Ende des Jobs; gilt für alle Werkzeugwege")));
                         ui.end_row();
                     });
                 });

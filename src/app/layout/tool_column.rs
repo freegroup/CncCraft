@@ -4,6 +4,7 @@
 use crate::app::{icon_button_tip, App, DrawTool, Icon, Tip, ViewMode};
 use crate::theme::{ink, muted};
 use egui::{Stroke, Vec2};
+use crate::app::tooltip::WithTip;
 
 /// A tool that opens a form beside the tool column.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -149,7 +150,7 @@ impl App {
                 ui.spacing_mut().item_spacing = Vec2::splat(GAP);
                 let chevron = if self.tools_open { "‹" } else { "›" };
                 let hint = if self.tools_open { t!("Werkzeugleiste verkleinern") } else { t!("Werkzeugleiste erweitern") };
-                let fold = ui.add(egui::Button::new(egui::RichText::new(chevron).size(16.0).color(ink())).min_size(Vec2::new(26.0, 22.0)).rounding(4.0)).on_hover_text(hint);
+                let fold = ui.add(egui::Button::new(egui::RichText::new(chevron).size(16.0).color(ink())).min_size(Vec2::new(26.0, 22.0)).rounding(4.0)).tip(&Tip::new(hint, ""));
                 // where it is, for the panel commands that click it with the visible mouse
                 self.control_rects.insert("panel.tools", fold.rect);
                 if fold.clicked() {
@@ -389,7 +390,7 @@ impl App {
                 };
                 ui.label(egui::RichText::new(title).size(15.0).color(ink()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if crate::app::dialogs::close_button(ui).on_hover_text(t!("Schließen")).clicked() {
+                    if crate::app::dialogs::close_button(ui).tip(&Tip::new(t!("Schließen"), "")).clicked() {
                         self.tool_form = None;
                     }
                 });

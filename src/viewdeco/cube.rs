@@ -8,6 +8,7 @@ use super::{View3dContext, ViewDecoration};
 use crate::theme::{INK, MUTED};
 use egui::{Align2, Color32, FontId, Id, Pos2, Rect, Sense, Stroke, Vec2};
 use std::f32::consts::{FRAC_PI_2, PI};
+use crate::app::tooltip::{Tip, WithTip};
 
 /// Half the cube's edge on screen (px) and the room it gets.
 const CUBE: f32 = 23.0;
@@ -140,7 +141,7 @@ impl ViewCube {
 
         // the house: back to the starting view (the perspective choice stays)
         let home = Rect::from_center_size(boxr.left_top() + Vec2::new(4.0, 2.0), Vec2::splat(26.0));
-        let home_resp = ui.interact(home, Id::new("view_cube_home"), Sense::click()).on_hover_text(t!("Ausgangsansicht"));
+        let home_resp = ui.interact(home, Id::new("view_cube_home"), Sense::click()).tip(&Tip::new(t!("Ausgangsansicht"), ""));
         let tone = if home_resp.hovered() { INK } else { MUTED };
         let c = home.center();
         let stroke = Stroke::new(1.5_f32, tone);
@@ -153,7 +154,7 @@ impl ViewCube {
 
         // the arrow: orthographic or perspective
         let arrow = Rect::from_center_size(boxr.right_bottom() + Vec2::new(2.0, 4.0), Vec2::splat(26.0));
-        let arrow_resp = ui.interact(arrow, Id::new("view_cube_menu"), Sense::click()).on_hover_text(t!("Orthogonal oder perspektivisch"));
+        let arrow_resp = ui.interact(arrow, Id::new("view_cube_menu"), Sense::click()).tip(&Tip::new(t!("Orthogonal oder perspektivisch"), ""));
         let tone = if arrow_resp.hovered() { INK } else { MUTED };
         let c = arrow.center();
         painter.add(egui::Shape::line(vec![c + Vec2::new(-8.0, -3.0), c + Vec2::new(8.0, -3.0)], Stroke::new(1.5_f32, tone)));

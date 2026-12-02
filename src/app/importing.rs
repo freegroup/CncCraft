@@ -6,6 +6,7 @@ use super::{App, ViewMode};
 use crate::import;
 use shape_edit::{Shape, Source};
 use std::path::{Path, PathBuf};
+use crate::app::tooltip::{Tip, WithTip};
 
 pub(in crate::app) fn file_dialog() -> rfd::FileDialog {
     let mut dialog = rfd::FileDialog::new();
@@ -153,8 +154,8 @@ impl App {
         ui.add_space(8.0);
         ui.separator();
         ui.label(egui::RichText::new(t!("%{format}-Import", format = first.format)).strong());
-        ui.label(egui::RichText::new(&name).color(crate::theme::muted())).on_hover_text(&first.file);
-        if ui.button(t!("Neu von Platte laden")).on_hover_text(t!("Liest die Datei noch einmal ein und ersetzt die importierten Formen")).clicked() {
+        ui.label(egui::RichText::new(&name).color(crate::theme::muted())).tip(&Tip::new(name.clone(), first.file.clone()));
+        if ui.button(t!("Neu von Platte laden")).tip(&Tip::new(t!("Neu von Platte laden"), t!("Liest die Datei noch einmal ein und ersetzt die importierten Formen"))).clicked() {
             self.reload_import(&first.file, None);
         }
     }

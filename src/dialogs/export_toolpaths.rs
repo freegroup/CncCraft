@@ -4,6 +4,7 @@ use crate::app::{App, Tip};
 use crate::theme::{ink, muted};
 use egui::{Align2, Vec2};
 use crate::widgets::combo_with_manage;
+use crate::app::tooltip::WithTip;
 
 impl App {
     /// The window every export of the toolpaths goes through (the menu and the disk icon): which
@@ -74,7 +75,7 @@ impl App {
                         // several tools in one file only with a post-processor that can change tools
                         let one_file_possible = self.pp().tool_change;
                         let per_tool = self.export_per_tool || !one_file_possible;
-                        if ui.add_enabled(one_file_possible, egui::RadioButton::new(!per_tool, t!("Alles in eine Datei"))).on_disabled_hover_text(t!("Die gewählte Ausgabe unterstützt keinen Werkzeugwechsel: bitte in separate Dateien speichern.")).clicked() {
+                        if ui.add_enabled(one_file_possible, egui::RadioButton::new(!per_tool, t!("Alles in eine Datei"))).tip(&Tip::new(t!("Alles in eine Datei"), "").when_disabled(t!("Die gewählte Ausgabe unterstützt keinen Werkzeugwechsel: bitte in separate Dateien speichern."))).clicked() {
                             self.export_per_tool = false;
                         }
                         if ui.add(egui::RadioButton::new(per_tool, t!("Je Werkzeug eine Datei (zusammen in einer ZIP-Datei)"))).clicked() {
@@ -93,7 +94,7 @@ impl App {
                     // never export while the toolpaths may be out of date (a change still on its way
                     // to them): the same guard the script export uses, here as a disabled button
                     let ready = !self.recompute_pending();
-                    if ui.add_enabled(count > 0 && ready, export).on_disabled_hover_text(if count > 0 && !ready { t!("Werkzeugwege werden noch berechnet …") } else { String::new() }).clicked() {
+                    if ui.add_enabled(count > 0 && ready, export).tip(&Tip::new(t!("Exportieren…"), "").when_disabled(if count > 0 && !ready { t!("Werkzeugwege werden noch berechnet …") } else { t!("Keine Werkzeugwege zum Exportieren") })).clicked() {
                         go = true;
                     }
                     if ui.add(egui::Button::new(t!("Abbrechen")).min_size(Vec2::new(90.0, 30.0)).rounding(4.0)).clicked() {

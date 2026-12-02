@@ -10,6 +10,7 @@ use cnc_plugins::{Kind, Outline, Param, Plugin, Value, Values};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
+use crate::app::tooltip::{Tip, WithTip};
 
 /// How long after the last key the text is checked.
 const PAUSE: Duration = Duration::from_millis(250);
@@ -191,11 +192,11 @@ impl PluginWindow {
         ui.painter().galley(Pos2::new(rect.left() + TEXT_X, rect.center().y - galley.size().y / 2.0), galley, ink());
         if over {
             let bin = Rect::from_center_size(Pos2::new(right - 11.0, rect.center().y), Vec2::splat(22.0));
-            if ui.put(bin, egui::Button::new("🗑").small().frame(false)).on_hover_text(t!("Löschen")).clicked() {
+            if ui.put(bin, egui::Button::new("🗑").small().frame(false)).tip(&Tip::new(t!("Löschen"), "")).clicked() {
                 wish = Some(Wish::Ask);
             }
             let twin = bin.translate(Vec2::new(-26.0, 0.0));
-            let resp = ui.interact(twin, ui.id().with(("plugin_copy", key)), Sense::click()).on_hover_text(t!("Kopieren"));
+            let resp = ui.interact(twin, ui.id().with(("plugin_copy", key)), Sense::click()).tip(&Tip::new(t!("Kopieren"), ""));
             let stroke = Stroke::new(1.3_f32, if resp.hovered() { ink() } else { muted() });
             let sheet = |d: f32| Rect::from_center_size(twin.center() + Vec2::splat(d), Vec2::new(8.0, 10.0));
             ui.painter().rect_stroke(sheet(-2.0), 1.5, stroke);
@@ -369,7 +370,7 @@ impl App {
         if let Some(dir) = &self.plugin_window.dir {
             let path = dir.display().to_string();
             egui::TopBottomPanel::bottom("plugins_folder").frame(egui::Frame::none().inner_margin(egui::Margin::symmetric(4.0, 6.0))).show_separator_line(false).show_inside(ui, |ui| {
-                ui.add(egui::Label::new(egui::RichText::new(&path).small().color(muted())).truncate()).on_hover_text(&path);
+                ui.add(egui::Label::new(egui::RichText::new(&path).small().color(muted())).truncate()).tip(&Tip::new(t!("Plugin-Ordner"), path.clone()));
             });
         }
         let w = &self.plugin_window;
@@ -433,7 +434,7 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             egui::Grid::new("plugins_fields").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
                 for p in &plugin.params {
-                    ui.label(t!(p.label.as_str())).on_hover_text(&p.help);
+                    ui.label(t!(p.label.as_str())).tip(&Tip::new(t!(p.label.as_str()), t!(p.help.as_str())));
                     changed |= preview_field(ui, p, &mut w.values, &self.doc.derived.vars_resolved);
                     ui.end_row();
                 }
@@ -499,16 +500,16 @@ impl App {
                 ui.label(egui::RichText::new(t!("Es gibt ungespeicherte Änderungen.")).color(crate::theme::warning()));
             }
             None => {
-                if ui.add_enabled(can_save && unsaved, main(t!("Speichern"))).on_hover_text("⌘S").clicked() {
+                if ui.add_enabled(can_save && unsaved, main(t!("Speichern"))).tip(&Tip::new(t!("Speichern"), "").shortcut("⌘S")).clicked() {
                     self.save_plugins();
                 }
-                if ui.add(plain(t!("Abbrechen"))).on_hover_text(t!("Verwirft alle ungespeicherten Änderungen und schließt das Fenster")).clicked() {
+                if ui.add(plain(t!("Abbrechen"))).tip(&Tip::new(t!("Abbrechen"), t!("Verwirft alle ungespeicherten Änderungen und schließt das Fenster"))).clicked() {
                     self.plugin_window.discard();
                     self.plugin_window.open = false;
                 }
                 // on the left: where to see what plugins can do, and every command
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    ui.hyperlink_to(t!("Galerie, Beispiele und Hilfe zu Plugins ↗"), GALLERY_URL).on_hover_text(GALLERY_URL);
+                    ui.hyperlink_to(t!("Galerie, Beispiele und Hilfe zu Plugins ↗"), GALLERY_URL).tip(&Tip::new(t!("Plugin-Galerie"), GALLERY_URL));
                 });
             }
         });

@@ -1,6 +1,7 @@
 //! The "Tastenkürzel" window: every key in the table, then what keys do with the mouse.
 
 use crate::app::shortcuts::*;
+use crate::app::tooltip::{Tip, WithTip};
 
 /// The "Tastenkürzel" window: every key in the table, then what keys do with the mouse.
 pub(in crate::app) fn window(ctx: &egui::Context, open: &mut bool) {
@@ -17,7 +18,7 @@ pub(in crate::app) fn window(ctx: &egui::Context, open: &mut bool) {
                 seen.push(s.action);
                 let keys: Vec<String> = SHORTCUTS.iter().filter(|o| o.action == s.action).map(Shortcut::keys).collect();
                 ui.label(egui::RichText::new(keys.join("  ")).monospace().strong());
-                ui.label(s.what.get()).on_hover_text(s.source.get());
+                ui.label(s.what.get()).tip(&Tip::new(s.what.get(), s.source.get()));
                 ui.end_row();
             }
         });

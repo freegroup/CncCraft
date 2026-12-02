@@ -28,6 +28,7 @@ pub(in crate::app) use export::ExportScope;
 use crate::theme::{hairline, ink, muted, panel, surface};
 use egui::{Id, Stroke, Vec2};
 use std::hash::Hash;
+use crate::app::tooltip::{Tip, WithTip};
 
 /// The size of the icon in the header (points).
 const ICON: f32 = 22.0;
@@ -53,7 +54,7 @@ pub(in crate::app) fn header(ui: &mut egui::Ui, title: &str) -> bool {
         ui.add_space(4.0);
         ui.label(egui::RichText::new(title).size(15.0).strong().color(ink()));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if close_button(ui).on_hover_text(t!("Schließen")).clicked() {
+            if close_button(ui).tip(&Tip::new(t!("Schließen"), "")).clicked() {
                 close = true;
             }
         });
@@ -74,7 +75,7 @@ pub(in crate::app) fn header_with_strategy(ui: &mut egui::Ui, title: &str, strat
         ui.add_space(4.0);
         ui.label(egui::RichText::new(title).size(15.0).strong().color(ink()));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if close_button(ui).on_hover_text(t!("Schließen")).clicked() {
+            if close_button(ui).tip(&Tip::new(t!("Schließen"), "")).clicked() {
                 close = true;
             }
         });

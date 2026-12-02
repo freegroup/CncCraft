@@ -3,6 +3,7 @@
 use crate::app::App;
 use crate::theme::muted;
 use egui::Vec2;
+use crate::app::tooltip::{Tip, WithTip};
 
 impl App {
     /// The post-processors from their folder; the shipped ones are put there when they are missing.
@@ -90,8 +91,8 @@ impl App {
                     if let Some(folder) = &folder {
                         tip = format!("{tip}\n{}", t!("Ordner: %{dir}", dir = folder));
                     }
-                    import = ui.add(egui::Button::new(t!("Importieren…")).min_size(Vec2::new(0.0, 30.0)).rounding(4.0)).on_hover_text(tip).clicked();
-                    export = ui.add_enabled(dlg.index.is_some(), egui::Button::new(t!("Exportieren…")).min_size(Vec2::new(0.0, 30.0)).rounding(4.0)).on_hover_text(t!("Den gewählten Postprozessor als Datei speichern, z. B. zum Weitergeben")).clicked();
+                    import = ui.add(egui::Button::new(t!("Importieren…")).min_size(Vec2::new(0.0, 30.0)).rounding(4.0)).tip(&Tip::new(t!("Importieren…"), tip)).clicked();
+                    export = ui.add_enabled(dlg.index.is_some(), egui::Button::new(t!("Exportieren…")).min_size(Vec2::new(0.0, 30.0)).rounding(4.0)).tip(&Tip::new(t!("Exportieren…"), t!("Den gewählten Postprozessor als Datei speichern, z. B. zum Weitergeben"))).clicked();
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new(egui::RichText::new(t!("Speichern")).strong().color(crate::app::INK)).fill(crate::app::ACCENT).min_size(Vec2::new(100.0, 30.0)).rounding(4.0)).clicked() {
                             save = true;
@@ -110,11 +111,11 @@ impl App {
                     // +/- buttons pinned at the bottom
                     egui::TopBottomPanel::bottom("pp_list_buttons").frame(egui::Frame::none().inner_margin(egui::Margin { left: 0.0, right: 0.0, top: 4.0, bottom: 0.0 })).show_separator_line(false).show_inside(ui, |ui| {
                         ui.horizontal(|ui| {
-                            if ui.small_button("+").on_hover_text(t!("Neuen Postprozessor anlegen")).clicked() {
+                            if ui.small_button("+").tip(&Tip::new(t!("Neuen Postprozessor anlegen"), "")).clicked() {
                                 pick = Some(usize::MAX);
                             }
                             let can_delete = dlg.index.is_some() && !is_builtin;
-                            if ui.add_enabled(can_delete, egui::Button::new("−").small()).on_hover_text(t!("Ausgewählten Postprozessor löschen")).clicked() {
+                            if ui.add_enabled(can_delete, egui::Button::new("−").small()).tip(&Tip::new(t!("Ausgewählten Postprozessor löschen"), "")).clicked() {
                                 delete = true;
                             }
                         });

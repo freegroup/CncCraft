@@ -5,6 +5,7 @@ use crate::app::{dialog_buttons, dialog_group, App, ACCENT, INK};
 use crate::export::{dxf, svg, Drawing, Piece, Unit, FORMATS};
 use crate::theme::muted;
 use egui::{Align2, RichText, Vec2};
+use crate::app::tooltip::{Tip, WithTip};
 
 /// Which shapes go into the file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,7 +191,7 @@ fn groups(ui: &mut egui::Ui, format: impl FnOnce(&mut egui::Ui), content: Conten
         ui.checkbox(layers, t!("Ebenen übernehmen"));
         match groups {
             Some(g) => ui.checkbox(g, t!("Gruppen übernehmen")),
-            None => ui.add_enabled(false, egui::Checkbox::new(&mut false, t!("Gruppen übernehmen"))).on_disabled_hover_text(t!("Dieses Format kennt keine Gruppen.")),
+            None => ui.add_enabled(false, egui::Checkbox::new(&mut false, t!("Gruppen übernehmen"))).tip(&Tip::new(t!("Gruppen übernehmen"), "").when_disabled(t!("Dieses Format kennt keine Gruppen."))),
         };
     });
 }

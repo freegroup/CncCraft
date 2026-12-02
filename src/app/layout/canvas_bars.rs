@@ -10,6 +10,7 @@ use egui::{Pos2, Sense, Stroke, Vec2};
 use shape_edit::selection_bounds;
 use super::tool_column::GAP;
 use super::widgets::toolbar_group;
+use crate::app::tooltip::WithTip;
 
 /// Space between the toolbar's groups, well wider than the spacing between icons inside a group, so
 /// the groups read as separate blocks.
@@ -71,7 +72,7 @@ impl App {
                     let mut idx = if self.mode == ViewMode::ThreeD { 1 } else { 0 };
                     let toggle = SlideToggle::new("view_toggle_slide", &["2D", "3D"]).width(72.0);
                     let hint = if idx == 1 { t!("Zur 2D-Ansicht wechseln") } else { t!("Zur 3D-Ansicht wechseln") };
-                    let shown = toggle.show(ui, &mut idx).on_hover_text(hint);
+                    let shown = toggle.show(ui, &mut idx).tip(&Tip::new(hint, ""));
                     // where it is, for the view command that clicks it with the visible mouse
                     self.control_rects.insert("view.toggle", shown.rect);
                     self.mode = if idx == 1 { ViewMode::ThreeD } else { ViewMode::TwoD };

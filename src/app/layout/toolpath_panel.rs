@@ -10,6 +10,7 @@ use egui::{Color32, Pos2, Rect, Sense, Stroke, Vec2};
 use super::tool_column::GAP;
 use super::widgets::{draw_pencil, group_container, group_title};
 use crate::widgets::eye;
+use crate::app::tooltip::WithTip;
 
 /// Where a value between `lo` and `hi` sits on a 0–100 slider (spread logarithmically).
 fn to_slider(value: f64, lo: f64, hi: f64) -> f64 {
@@ -41,7 +42,7 @@ impl App {
     pub(in crate::app) fn toolpath_panel(&mut self, ctx: &egui::Context) {
         if !self.paths_open {
             egui::SidePanel::right("toolpaths_folded").exact_width(30.0).resizable(false).frame(egui::Frame::none().fill(crate::theme::surface()).inner_margin(4.0).stroke(Stroke::new(1.0_f32, hairline()))).show(ctx, |ui| {
-                let unfold = ui.button("‹").on_hover_text(t!("Werkzeugpfade zeigen"));
+                let unfold = ui.button("‹").tip(&Tip::new(t!("Werkzeugpfade zeigen"), ""));
                 // where it is, for the panel commands that click it with the visible mouse
                 self.control_rects.insert("panel.milling", unfold.rect);
                 if unfold.clicked() {
@@ -64,7 +65,7 @@ impl App {
                 ui.set_width(ui.available_width());
                 ui.set_min_height(ui.available_height().max(60.0));
                 group_title(ui, &t!("Werkzeugpfade"), |ui| {
-                    let fold = ui.button("›").on_hover_text(t!("Werkzeugpfade einklappen"));
+                    let fold = ui.button("›").tip(&Tip::new(t!("Werkzeugpfade einklappen"), ""));
                     self.control_rects.insert("panel.milling", fold.rect);
                     if fold.clicked() {
                         self.paths_open = false;
@@ -99,7 +100,7 @@ impl App {
             ui.horizontal(|ui| {
                 // only a problem is marked: a tick on every good board said nothing
                 if !valid {
-                    ui.label(egui::RichText::new("⚠").color(crate::theme::warning())).on_hover_text(t!("Die Platte hat keine gültige Größe: bitte einrichten"));
+                    ui.label(egui::RichText::new("⚠").color(crate::theme::warning())).tip(&Tip::new(t!("Platte ungültig"), t!("Die Platte hat keine gültige Größe: bitte einrichten")));
                 }
                 ui.label(egui::RichText::new(t!("Werkstück")).color(ink()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -114,7 +115,7 @@ impl App {
             ui.painter().rect_stroke(resp.response.rect, 4.0, Stroke::new(1.0_f32, crate::theme::icon_line()));
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
-        if click.on_hover_text(t!("Werkstück einrichten: Größe, Material, Nullpunkt")).clicked() {
+        if click.tip(&Tip::new(t!("Werkstück"), t!("Werkstück einrichten: Größe, Material, Nullpunkt"))).clicked() {
             self.job_dialog = Some((self.doc.job.clone(), false));
         }
     }
@@ -163,7 +164,7 @@ impl App {
             } else {
                 (t!("▶ Simulieren"), t!("Spielt das Fräsen von vorne ab"))
             };
-            let simulate = ui.add(egui::Button::new(label).min_size(size)).on_hover_text(hint);
+            let simulate = ui.add(egui::Button::new(label.clone()).min_size(size)).tip(&Tip::new(label, hint));
             self.control_rects.insert("milling.simulate", simulate.rect);
             if simulate.clicked() {
                 if running {
@@ -172,12 +173,12 @@ impl App {
                     self.start_preview(true);
                 }
             }
-            let preview = ui.add(egui::Button::new(t!("Vorschau")).min_size(size)).on_hover_text(t!("Zeigt das fertig gefräste Material sofort"));
+            let preview = ui.add(egui::Button::new(t!("Vorschau")).min_size(size)).tip(&Tip::new(t!("Vorschau"), t!("Zeigt das fertig gefräste Material sofort")));
             self.control_rects.insert("milling.preview", preview.rect);
             if preview.clicked() {
                 self.start_preview(false);
             }
-            let export = ui.add(egui::Button::new(t!("Exportieren…")).min_size(size)).on_hover_text(t!("Werkzeugpfade exportieren"));
+            let export = ui.add(egui::Button::new(t!("Exportieren…")).min_size(size)).tip(&Tip::new(t!("Exportieren…"), t!("Werkzeugpfade exportieren")));
             self.control_rects.insert("milling.export", export.rect);
             if export.clicked() {
                 self.export_dialog = true;
@@ -185,7 +186,7 @@ impl App {
         });
         if self.sim.is_some() {
             ui.horizontal(|ui| {
-                if ui.button("↺").on_hover_text(t!("Material zurücksetzen")).clicked() {
+                if ui.button("↺").tip(&Tip::new(t!("Material zurücksetzen"), "")).clicked() {
                     self.sim = None;
                 }
                 ui.label(egui::RichText::new(t!("Material zurücksetzen")).small().color(muted()));
@@ -199,7 +200,7 @@ impl App {
             }
         })
         .response
-        .on_hover_text(t!("Welche Werkzeugwege die Vorschau zeigt (der ausgewählte ist der in der Liste angeklickte)"));
+        .tip(&Tip::new(t!("Vorschau"), t!("Welche Werkzeugwege die Vorschau zeigt (der ausgewählte ist der in der Liste angeklickte)")));
         // the sliders take all the width that is left beside their labels
         const LABEL: f32 = 84.0;
         ui.horizontal(|ui| {
@@ -213,7 +214,7 @@ impl App {
             // the middle is real time (1x); the ends are a sixtieth and sixty times that
             let (lo, hi) = (crate::app::SIM_RATE_MIN, crate::app::SIM_RATE_MAX);
             let mut pos = to_slider(self.sim_rate, lo, hi);
-            if ui.add(egui::Slider::new(&mut pos, 0.0..=100.0).integer().show_value(false)).on_hover_text(t!("%{x}× (Echtzeit: 1×)", x = format!("{:.2}", from_slider(pos, lo, hi)))).changed() {
+            if ui.add(egui::Slider::new(&mut pos, 0.0..=100.0).integer().show_value(false)).tip(&Tip::new(t!("Tempo"), t!("%{x}× (Echtzeit: 1×)", x = format!("{:.2}", from_slider(pos, lo, hi))))).changed() {
                 self.sim_rate = if (pos - 50.0).abs() < 2.0 { 1.0 } else { from_slider(pos, lo, hi) };
             }
         });
@@ -229,7 +230,7 @@ impl App {
             ui.spacing_mut().slider_width = ui.available_width().max(60.0);
             let mut pos = to_slider(self.sim_quality, 1.0, sim::SIMULATION_QUALITY_MAX);
             if ui.add(egui::Slider::new(&mut pos, 0.0..=100.0).integer().show_value(false))
-                .on_hover_text(t!("%{pos} %\nWie fein das Material in der Vorschau gezeichnet wird (ändert nicht die Werkzeugwege)\n%{ppm} Punkte je mm · Raster %{spacing} mm", pos = format!("{pos:.0}"), ppm = (self.sim_quality * 10.0).round() / 10.0, spacing = format!("{spacing:.2}")))
+                .tip(&Tip::new(t!("Darstellung"), t!("%{pos} %\nWie fein das Material in der Vorschau gezeichnet wird (ändert nicht die Werkzeugwege)\n%{ppm} Punkte je mm · Raster %{spacing} mm", pos = format!("{pos:.0}"), ppm = (self.sim_quality * 10.0).round() / 10.0, spacing = format!("{spacing:.2}"))))
                 .changed()
             {
                 self.sim_quality = from_slider(pos, 1.0, sim::SIMULATION_QUALITY_MAX);
@@ -247,7 +248,7 @@ impl App {
             });
         });
         let resp = ui.checkbox(&mut self.paths_in_3d, t!("G-Code-Fahrt einblenden"))
-            .on_hover_text(t!("Zeigt die Fahrt des Fräsers: in 2D als Band in Werkzeugfarbe und Fräserbreite (beim V-Fräser nach Tiefe), in 3D so, wie der Postprozessor sie schreibt (Eilgang gestrichelt, Eintauchen gelb). So sieht man, wo der Fräser fährt und welche Konturen er berührt."));
+            .tip(&Tip::new(t!("G-Code-Fahrt einblenden"), t!("Zeigt die Fahrt des Fräsers: in 2D als Band in Werkzeugfarbe und Fräserbreite (beim V-Fräser nach Tiefe), in 3D so, wie der Postprozessor sie schreibt (Eilgang gestrichelt, Eintauchen gelb). So sieht man, wo der Fräser fährt und welche Konturen er berührt.")));
         // where the toggle is, for the gcode_motion command to click it with the visible mouse
         self.control_rects.insert("milling.gcode_motion", resp.rect);
     }
@@ -263,7 +264,7 @@ impl App {
         ui.add_space(4.0);
         ui.allocate_ui_with_layout(Vec2::new(ui.available_width(), 16.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(egui::RichText::new(t!("Σ Fräszeit (sichtbar) %{time}", time = fmt_time(total))).small().color(muted()))
-                .on_hover_text(t!("Gesamte Fräszeit der sichtbaren Werkzeugwege: %{minutes} Minuten", minutes = format!("{total:.2}")));
+                .tip(&Tip::new(t!("Fräszeit"), t!("Gesamte Fräszeit der sichtbaren Werkzeugwege: %{minutes} Minuten", minutes = format!("{total:.2}"))));
         });
     }
 
@@ -286,7 +287,7 @@ impl App {
                 self.sim = None;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let again = ui.small_button("↻").on_hover_text(t!("Alle Werkzeugpfade neu berechnen"));
+                let again = ui.small_button("↻").tip(&Tip::new(t!("Alle Werkzeugpfade neu berechnen"), ""));
                 self.control_rects.insert("milling.recompute", again.rect);
                 if again.clicked() {
                     self.recompute_all();
@@ -320,7 +321,7 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new(t!("Werkzeug: %{name}", name = crate::tools::shown_name(&tp.tool.name))).small().strong().color(muted()))
-                        .on_hover_text(t!("Ab hier fräst dieses Werkzeug, bis ein anderes eingetragen ist. Beim Speichern lässt sich je Werkzeug eine eigene Datei schreiben."));
+                        .tip(&Tip::new(t!("Werkzeugwechsel"), t!("Ab hier fräst dieses Werkzeug, bis ein anderes eingetragen ist. Beim Speichern lässt sich je Werkzeug eine eigene Datei schreiben.")));
                 });
             }
             let active = self.editor.as_ref().is_some_and(|e| e.index == Some(i));
@@ -363,16 +364,16 @@ impl App {
                         tp.visible = !tp.visible;
                     }
                     let minutes = tp.stats().minutes;
-                    let tip = t!("%{name}\n%{kind}: Start %{start} mm, Schnitt %{cut} mm\nGesamte Fräszeit: %{minutes} Minuten (%{time})\nDoppelklick: bearbeiten", name = tp.name, kind = tp.strategy.label(), start = format!("{:.1}", tp.start_depth), cut = format!("{:.1}", tp.cut_depth), minutes = format!("{minutes:.2}"), time = fmt_time(minutes));
+                    let tip = Tip::new(tp.name.clone(), t!("%{kind}: Start %{start} mm, Schnitt %{cut} mm\nGesamte Fräszeit: %{minutes} Minuten (%{time})\nDoppelklick: bearbeiten", kind = tp.strategy.label(), start = format!("{:.1}", tp.start_depth), cut = format!("{:.1}", tp.cut_depth), minutes = format!("{minutes:.2}"), time = fmt_time(minutes)));
                     let (sq, sq_resp) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
                     let sq_col = tp_colors[i];
                     ui.painter().rect_filled(sq, 2.0, sq_col);
-                    sq_resp.on_hover_text(&tip);
+                    sq_resp.tip(&tip);
                     // what the toolpath does, as the little slab of the operation's button
                     let (pic, pic_resp) = ui.allocate_exact_size(Vec2::new(22.0, 18.0), Sense::hover());
                     crate::app::icons::operation_icon(ui.painter(), pic.center(), &tp.strategy, 22.0);
-                    pic_resp.on_hover_text(&tip);
-                    let name = ui.add(egui::Label::new(egui::RichText::new(&tp.name).italics().color(ink())).sense(Sense::click()).truncate()).on_hover_text(&tip);
+                    pic_resp.tip(&tip);
+                    let name = ui.add(egui::Label::new(egui::RichText::new(&tp.name).italics().color(ink())).sense(Sense::click()).truncate()).tip(&tip);
                     if name.double_clicked() {
                         edit = Some(i);
                     } else if name.clicked() {
@@ -383,7 +384,7 @@ impl App {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let hovered = ui.rect_contains_pointer(ui.max_rect());
                         if hovered {
-                            if ui.small_button("🗑").on_hover_text(t!("Löschen")).clicked() {
+                            if ui.small_button("🗑").tip(&Tip::new(t!("Löschen"), "")).clicked() {
                                 remove = Some(i);
                             }
                             let edit_btn = ui.add(egui::Button::new("").small().min_size(Vec2::new(24.0, 20.0)));
@@ -391,7 +392,7 @@ impl App {
                                 edit = Some(i);
                             }
                             draw_pencil(ui.painter(), edit_btn.rect.center(), if edit_btn.hovered() { ink() } else { muted() });
-                            edit_btn.on_hover_text(t!("Bearbeiten"));
+                            edit_btn.tip(&Tip::new(t!("Bearbeiten"), ""));
                         }
                         let computing_this = bg_computing;
                         if computing_this {

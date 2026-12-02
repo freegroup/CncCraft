@@ -7,6 +7,7 @@
 
 use crate::app::*;
 use crate::app::update::Status;
+use crate::app::tooltip::{Tip, WithTip};
 
 impl App {
     pub(in crate::app) fn update_ui(&mut self, ctx: &egui::Context) {
@@ -33,7 +34,7 @@ impl App {
                     });
                     // the close cross sits at the top-right, like the other dialogs
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                        if dialogs::close_button(ui).on_hover_text(t!("Schließen")).clicked() {
+                        if dialogs::close_button(ui).tip(&Tip::new(t!("Schließen"), "")).clicked() {
                             close = true;
                         }
                     });

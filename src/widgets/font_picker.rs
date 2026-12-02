@@ -11,6 +11,7 @@ use egui::{ColorImage, Rect, Sense, TextureHandle, TextureOptions, Vec2};
 use shape_edit::{fonts, Contour};
 use std::collections::HashMap;
 use std::sync::mpsc::{channel, Receiver, Sender};
+use crate::app::tooltip::{Tip, WithTip};
 
 /// Height of one row of the list (points).
 const ROW_H: f32 = 50.0;
@@ -74,7 +75,7 @@ impl FontPicker {
         };
         let popup = ui.make_persistent_id("font_picker");
         // a fixed width: a long family name is shortened, not widening the panel
-        let button = ui.add_sized([190.0, 24.0], egui::Button::new(egui::RichText::new(format!("{shown}  ⏷")).color(ink())).truncate()).on_hover_text(t!("Schrift wählen – jede Schrift zeigt deinen Text als Vorschau"));
+        let button = ui.add_sized([190.0, 24.0], egui::Button::new(egui::RichText::new(format!("{shown}  ⏷")).color(ink())).truncate()).tip(&Tip::new(t!("Schrift"), t!("Schrift wählen – jede Schrift zeigt deinen Text als Vorschau")));
         if button.clicked() {
             ui.memory_mut(|m| m.toggle_popup(popup));
             self.search.clear();
@@ -120,8 +121,8 @@ impl FontPicker {
             // the built-in font has one style only: the switches show, greyed out, and say why
             ui.horizontal(|ui| {
                 let why = t!("Die eingebaute Schrift hat nur einen Schnitt – für Fett und Kursiv eine andere Schrift wählen");
-                ui.add_enabled(false, egui::SelectableLabel::new(false, egui::RichText::new(t!("F")).strong())).on_disabled_hover_text(&why);
-                ui.add_enabled(false, egui::SelectableLabel::new(false, egui::RichText::new(t!("K")).italics())).on_disabled_hover_text(&why);
+                ui.add_enabled(false, egui::SelectableLabel::new(false, egui::RichText::new(t!("F")).strong())).tip(&Tip::new(t!("Fett"), "").when_disabled(why.clone()));
+                ui.add_enabled(false, egui::SelectableLabel::new(false, egui::RichText::new(t!("K")).italics())).tip(&Tip::new(t!("Kursiv"), "").when_disabled(why.clone()));
             });
         } else {
             ui.label(egui::RichText::new(t!("Hier nicht verfügbar – gezeigt in %{name}", name = fonts::BUILT_IN)).small().color(crate::theme::error()));
@@ -215,7 +216,7 @@ fn style_row(ui: &mut egui::Ui, font: &mut String, fam: &'static fonts::Family) 
             }
         });
         let switch = |ui: &mut egui::Ui, on: bool, other: Option<&'static str>, glyph: egui::RichText, tip: String, none: String| {
-            let r = ui.add_enabled(other.is_some(), egui::SelectableLabel::new(on, glyph)).on_hover_text(tip).on_disabled_hover_text(none);
+            let r = ui.add_enabled(other.is_some(), egui::SelectableLabel::new(on, glyph)).tip(&Tip::new(tip, "").when_disabled(none));
             r.clicked().then_some(other).flatten()
         };
         let bold = fonts::with_bold(&me.name, !me.is_bold());

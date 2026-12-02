@@ -4,6 +4,7 @@
 use crate::app::App;
 use crate::theme::{ACCENT, hairline, muted};
 use egui::{Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use crate::app::tooltip::{Tip, WithTip};
 
 /// Space between the theme switch and the language switch's centre.
 const LANG_SLOT: f32 = 38.0;
@@ -29,7 +30,7 @@ impl App {
                 if self.dirty_shown {
                     let dot = Rect::from_center_size(Pos2::new(right.x - 5.0, right.y), Vec2::splat(10.0));
                     ui.painter().circle_filled(dot.center(), 3.5, muted());
-                    ui.interact(label.union(dot), egui::Id::new("dirty_mark"), Sense::hover()).on_hover_text(t!("Ungespeicherte Änderungen"));
+                    ui.interact(label.union(dot), egui::Id::new("dirty_mark"), Sense::hover()).tip(&Tip::new(t!("Ungespeicherte Änderungen"), ""));
                 }
             }
             // the switch for the dark theme, at the right end: a sun in the dark, a moon in the light
@@ -51,7 +52,7 @@ impl App {
                 ui.painter().circle_filled(c, 7.0, tone);
                 ui.painter().circle_filled(c + Vec2::new(3.5, -3.0), 6.0, crate::theme::surface());
             }
-            if resp.on_hover_text(if self.dark { t!("Zum hellen Design wechseln") } else { t!("Zum dunklen Design wechseln") }).clicked() {
+            if resp.tip(&Tip::new(if self.dark { t!("Zum hellen Design wechseln") } else { t!("Zum dunklen Design wechseln") }, "")).clicked() {
                 let choice = if self.dark { crate::theme::Choice::Light } else { crate::theme::Choice::Dark };
                 self.set_theme_choice(ctx, choice);
             }
@@ -64,7 +65,7 @@ impl App {
             }
             ui.painter().text(lang_slot.center(), Align2::CENTER_CENTER, self.lang.code().to_uppercase(), FontId::proportional(13.0), crate::theme::icon_line());
             let popup_id = egui::Id::new("lang_popup");
-            if lang_resp.clone().on_hover_text(t!("Sprache wählen")).clicked() {
+            if lang_resp.clone().tip(&Tip::new(t!("Sprache wählen"), "")).clicked() {
                 ui.memory_mut(|m| m.toggle_popup(popup_id));
             }
             let mut picked = None;

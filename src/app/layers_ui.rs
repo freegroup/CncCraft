@@ -7,6 +7,7 @@ use super::App;
 use crate::layers::{Leftovers, PALETTE};
 use crate::theme::{ink, muted};
 use egui::{Align2, Color32, FontId, Id, Pos2, Rect, Sense, Stroke, Vec2};
+use crate::app::tooltip::{Tip, WithTip};
 
 pub(super) enum LayerDialog {
     /// A name for a new layer (and whether it is an image layer).
@@ -120,7 +121,7 @@ impl App {
         p.text(rect.left_center() + Vec2::new(40.0, 0.0), Align2::LEFT_CENTER, name, FontId::proportional(15.0), ink());
         let c = rect.right_center() - Vec2::new(16.0, 0.0);
         p.add(egui::Shape::line(vec![c + Vec2::new(-5.0, -2.5), c + Vec2::new(0.0, 3.0), c + Vec2::new(5.0, -2.5)], Stroke::new(1.8_f32, ink())));
-        if resp.on_hover_text(t!("Ebenen")).clicked() {
+        if resp.tip(&Tip::new(t!("Ebenen"), "")).clicked() {
             self.layer_open = !self.layer_open;
         }
         if self.layer_open {
@@ -268,7 +269,7 @@ impl App {
                 // Duplicate
                 let dup_btn = ui.allocate_exact_size(Vec2::new(26.0, 22.0), Sense::click());
                 paint_op_icon(ui.painter(), dup_btn.0.center(), "duplicate", tone);
-                if dup_btn.1.on_hover_text(t!("Ebene duplizieren")).clicked() {
+                if dup_btn.1.tip(&Tip::new(t!("Ebene duplizieren"), "")).clicked() {
                     self.change(|doc| doc.layers.duplicate(active_id, &mut doc.shapes));
                     self.recompute_all();
                 }
@@ -276,7 +277,7 @@ impl App {
                 // Merge down
                 let merge_btn = ui.allocate_exact_size(Vec2::new(26.0, 22.0), Sense::click());
                 paint_op_icon(ui.painter(), merge_btn.0.center(), "merge", if can_merge { tone } else { disabled_tone });
-                if can_merge && merge_btn.1.on_hover_text(t!("Auf darunterliegende Ebene reduzieren")).clicked() {
+                if can_merge && merge_btn.1.tip(&Tip::new(t!("Auf darunterliegende Ebene reduzieren"), "")).clicked() {
                     self.change(|doc| doc.layers.merge_down(active_id, &mut doc.shapes));
                     self.recompute_all();
                 }
@@ -284,7 +285,7 @@ impl App {
                 // Flatten
                 let flatten_btn = ui.allocate_exact_size(Vec2::new(26.0, 22.0), Sense::click());
                 paint_op_icon(ui.painter(), flatten_btn.0.center(), "flatten", if layer_count > 1 { tone } else { disabled_tone });
-                if layer_count > 1 && flatten_btn.1.on_hover_text(t!("Alle Ebenen zusammenfassen")).clicked() {
+                if layer_count > 1 && flatten_btn.1.tip(&Tip::new(t!("Alle Ebenen zusammenfassen"), "")).clicked() {
                     self.change(|doc| doc.layers.flatten(&mut doc.shapes));
                     self.recompute_all();
                 }
@@ -293,14 +294,14 @@ impl App {
                 ui.painter().rect_filled(sep, 0.0, crate::theme::outline());
 
                 // New layer
-                if ui.add(egui::Button::new(egui::RichText::new("+").strong().size(15.0)).frame(false).min_size(Vec2::new(26.0, 22.0))).on_hover_text(t!("Neue Ebene")).clicked() {
+                if ui.add(egui::Button::new(egui::RichText::new("+").strong().size(15.0)).frame(false).min_size(Vec2::new(26.0, 22.0))).tip(&Tip::new(t!("Neue Ebene"), "")).clicked() {
                     let default_name = if self.last_layer_image { "Bild" } else { "Ebene" };
                     self.layer_dialog = Some(LayerDialog::New { text: self.doc.layers.free_name(default_name, None), fresh: true, image: self.last_layer_image });
                     *close = true;
                 }
                 let (sep2, _) = ui.allocate_exact_size(Vec2::new(1.0, 14.0), Sense::hover());
                 ui.painter().rect_filled(sep2, 0.0, crate::theme::outline());
-                if ui.add_enabled(can_delete, egui::Button::new(egui::RichText::new("−").strong().size(15.0)).frame(false).min_size(Vec2::new(26.0, 22.0))).on_hover_text(t!("Aktive Ebene löschen")).on_disabled_hover_text(t!("Die letzte Ebene kann nicht gelöscht werden")).clicked() {
+                if ui.add_enabled(can_delete, egui::Button::new(egui::RichText::new("−").strong().size(15.0)).frame(false).min_size(Vec2::new(26.0, 22.0))).tip(&Tip::new(t!("Aktive Ebene löschen"), "").when_disabled(t!("Die letzte Ebene kann nicht gelöscht werden"))).clicked() {
                     self.layer_dialog = Some(LayerDialog::Delete { id: active_id });
                     *close = true;
                 }
@@ -384,16 +385,16 @@ impl App {
         p.circle_stroke(dot_center, 7.5, Stroke::new(1.0_f32, if active { oa } else { crate::theme::outline() }));
 
         // Interactions
-        if eye.on_hover_text(if visible { t!("Sichtbar (klicken zum Ausblenden: Formen werden dann nicht gezeigt, nicht gefräst und nicht exportiert)") } else { t!("Ausgeblendet (klicken zum Einblenden)") }).clicked() {
+        if eye.tip(&Tip::new(t!("Sichtbarkeit"), if visible { t!("Sichtbar (klicken zum Ausblenden: Formen werden dann nicht gezeigt, nicht gefräst und nicht exportiert)") } else { t!("Ausgeblendet (klicken zum Einblenden)") })).clicked() {
             self.change(|doc| doc.layers.set_visible(id, !visible));
-        } else if lock.on_hover_text(if locked { t!("Gesperrt (klicken zum Entsperren)") } else { t!("Entsperrt (klicken zum Sperren: bleibt sichtbar, aber nichts darauf lässt sich anklicken oder ändern)") }).clicked() {
+        } else if lock.tip(&Tip::new(t!("Sperre"), if locked { t!("Gesperrt (klicken zum Entsperren)") } else { t!("Entsperrt (klicken zum Sperren: bleibt sichtbar, aber nichts darauf lässt sich anklicken oder ändern)") })).clicked() {
             self.change(|doc| doc.layers.set_locked(id, !locked));
-        } else if dot.on_hover_text(t!("Ebenenfarbe wechseln")).clicked() {
+        } else if dot.tip(&Tip::new(t!("Ebenenfarbe wechseln"), "")).clicked() {
             self.change(|doc| doc.layers.cycle_colour(id));
         } else if resp.double_clicked() {
             self.layer_dialog = Some(LayerDialog::Rename { id, text: name.to_string(), fresh: true });
             self.layer_open = false;
-        } else if resp.on_hover_text(t!("Auf dieser Ebene zeichnen (Doppelklick: umbenennen)")).clicked() {
+        } else if resp.tip(&Tip::new(name.to_string(), t!("Auf dieser Ebene zeichnen (Doppelklick: umbenennen)"))).clicked() {
             self.doc.layers.activate(id);
             if !self.doc.layers.active_can_place_vectors() {
                 self.tool = crate::app::DrawTool::Select;

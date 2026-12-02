@@ -8,6 +8,7 @@
 use super::App;
 use crate::app::dialogs;
 use crate::theme::{ACCENT, INK};
+use crate::app::tooltip::{Tip, WithTip};
 
 /// The script offered when the window opens on an empty editor, so the format is obvious; an editor
 /// the person has cleared stays empty while it is open, and is only offered the sample again when it
@@ -156,7 +157,7 @@ impl App {
                 let copied = self.agent_md_copied.is_some_and(|t| ui.input(|i| i.time) - t < 2.5);
                 let label = if copied { t!("✓ kopiert") } else { "agent.md".to_string() };
                 let tip = t!("Kopiert eine Anleitung für KI-Agenten in die Zwischenablage: was diese Skriptsprache ist, alle Befehle mit Parametern und Rückgabewerten, Regeln und Beispielskripte.");
-                if ui.button(label).on_hover_text(tip).clicked() {
+                if ui.button(label).tip(&Tip::new("agent.md", tip)).clicked() {
                     ui.ctx().copy_text(crate::scripting::skill::agent_md());
                     self.agent_md_copied = Some(ui.input(|i| i.time));
                 }
@@ -168,7 +169,7 @@ impl App {
                     ui.label(egui::RichText::new(t!("Tempo")).color(crate::theme::ink()));
                     let mut speed = self.demo.speed();
                     let slider = egui::Slider::new(&mut speed, super::demo::SPEED_RANGE).logarithmic(true).fixed_decimals(2).suffix("×");
-                    if ui.add(slider).on_hover_text(t!("Wie schnell die sichtbare Maus abspielt: 1× normal, 2× doppelt so schnell, 0,5× halb so schnell.")).changed() {
+                    if ui.add(slider).tip(&Tip::new(t!("Tempo"), t!("Wie schnell die sichtbare Maus abspielt: 1× normal, 2× doppelt so schnell, 0,5× halb so schnell."))).changed() {
                         self.demo.set_speed(speed);
                     }
                 });

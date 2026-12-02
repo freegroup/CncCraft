@@ -138,3 +138,31 @@ impl WithTip for Response {
         self.on_hover_ui(|ui| tip.show(ui)).on_disabled_hover_ui(|ui| tip.show_disabled(ui))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    /// egui's plain tooltips are never used: every control gets a [`super::Tip`], with at least a
+    /// header. Only this file may call egui's hover functions.
+    #[test]
+    fn no_plain_tooltip_anywhere() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut found = vec![];
+        let mut folders = vec![root.join("src"), root.join("crates")];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(&folder).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("app/tooltip.rs") {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    for (n, line) in text.lines().enumerate() {
+                        if ["on_hover_text(", "on_disabled_hover_text(", "on_hover_ui(", "on_disabled_hover_ui("].iter().any(|f| line.contains(f)) {
+                            found.push(format!("{}:{}", path.strip_prefix(root).unwrap().display(), n + 1));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(found.is_empty(), "plain tooltips: {found:?}");
+    }
+}

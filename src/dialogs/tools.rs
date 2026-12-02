@@ -3,6 +3,7 @@
 use crate::app::App;
 use crate::theme::muted;
 use egui::Vec2;
+use crate::app::tooltip::{Tip, WithTip};
 
 impl App {
     pub(in crate::app) fn tool_dialog_ui(&mut self, ctx: &egui::Context) {
@@ -45,11 +46,11 @@ impl App {
                     });
                     egui::TopBottomPanel::bottom("tool_list_buttons").frame(egui::Frame::none().inner_margin(egui::Margin { left: 0.0, right: 0.0, top: 4.0, bottom: 0.0 })).show_separator_line(false).show_inside(ui, |ui| {
                         ui.horizontal(|ui| {
-                            if ui.small_button("+").on_hover_text(t!("Neues Werkzeug anlegen")).clicked() {
+                            if ui.small_button("+").tip(&Tip::new(t!("Neues Werkzeug anlegen"), "")).clicked() {
                                 pick = Some(usize::MAX);
                             }
                             let can_delete = dlg.index.is_some();
-                            if ui.add_enabled(can_delete, egui::Button::new("−").small()).on_hover_text(t!("Ausgewähltes Werkzeug löschen")).clicked() {
+                            if ui.add_enabled(can_delete, egui::Button::new("−").small()).tip(&Tip::new(t!("Ausgewähltes Werkzeug löschen"), "")).clicked() {
                                 delete = true;
                             }
                         });

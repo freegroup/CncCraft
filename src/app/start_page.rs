@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::tooltip::{Tip, WithTip};
 
 /// How many pages the start-page carousel has: welcome, PatternMaster, HoruCNC.
 const PAGES: usize = 3;
@@ -180,7 +181,7 @@ impl App {
                         if resp.clicked() {
                             open_recent = Some(path.clone());
                         }
-                        resp.on_hover_text(path.display().to_string());
+                        resp.tip(&Tip::new(path.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned()), path.display().to_string()));
                         if i + 1 < shown {
                             ui.add_space(thumb_gap);
                         }
@@ -361,7 +362,7 @@ fn sister_app_page(ui: &mut egui::Ui, which: usize, page: Rect) -> Option<&'stat
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     let clicked = resp.clicked();
-    resp.on_hover_text(*url);
+    resp.tip(&Tip::new(*name, *url));
     clicked.then_some(*url)
 }
 

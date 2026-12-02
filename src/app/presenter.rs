@@ -22,6 +22,7 @@
 use super::App;
 use crate::camera::{CameraFeed, FeedState};
 use crate::theme::{ACCENT, INK};
+use crate::app::tooltip::{Tip, WithTip};
 
 /// The corner of the main window the avatar sits in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -525,7 +526,7 @@ impl App {
         // "Skript abbrechen" is always there, at the bottom right
         egui::TopBottomPanel::bottom("teleprompter_buttons").frame(egui::Frame::none().inner_margin(egui::Margin::symmetric(0.0, 6.0))).show_inside(ui, |ui| {
             super::dialogs::dialog_buttons(ui, |ui| {
-                if ui.add(egui::Button::new(t!("⏹  Skript abbrechen")).min_size(egui::vec2(150.0, 30.0))).on_hover_text(t!("Beendet das Skript sofort, auch während es wartet.")).clicked() {
+                if ui.add(egui::Button::new(t!("⏹  Skript abbrechen")).min_size(egui::vec2(150.0, 30.0))).tip(&Tip::new(t!("Skript abbrechen"), t!("Beendet das Skript sofort, auch während es wartet."))).clicked() {
                     abort = true;
                 }
             });
