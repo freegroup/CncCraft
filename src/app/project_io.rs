@@ -24,9 +24,13 @@ impl App {
 
     /// Write the project to `path` as JSON (pattern children are left out, as references). Shared by
     /// saving and the round-trip self-test.
+    /// The document as it goes into a project file.
+    pub(super) fn project(&self) -> Project {
+        Project { job: self.doc.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.doc.toolpaths.clone(), vars: self.doc.vars.clone(), constraints: self.doc.cons.clone(), layers: self.doc.layers.clone(), guides: self.doc.guides.clone(), guides_locked: self.doc.guides_locked, patterns: self.doc.patterns.clone() }
+    }
+
     pub(super) fn write_project(&self, path: &std::path::Path) -> Result<(), String> {
-        let proj = Project { job: self.doc.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.doc.toolpaths.clone(), vars: self.doc.vars.clone(), constraints: self.doc.cons.clone(), layers: self.doc.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.doc.guides.clone(), guides_locked: self.doc.guides_locked, patterns: self.doc.patterns.clone() };
-        serde_json::to_string_pretty(&proj).map_err(|e| e.to_string()).and_then(|s| crate::safefile::write(path, s.as_bytes()).map_err(|e| e.to_string()))
+        serde_json::to_string_pretty(&self.project()).map_err(|e| e.to_string()).and_then(|s| crate::safefile::write(path, s.as_bytes()).map_err(|e| e.to_string()))
     }
 
     pub(super) fn open_project(&mut self) {
@@ -72,12 +76,6 @@ impl App {
                 }
                 self.image_textures.clear();
                 self.calibrate_mode = None;
-                if !p.postprocs.is_empty() {
-                    self.postprocs = p.postprocs;
-                } else {
-                    self.postprocs = gcode::migrate_old_format(&p.hooks);
-                }
-                self.post_idx = self.post_idx.min(self.postprocs.len().saturating_sub(1));
                 self.vars_committed.clear();
                 self.var_events.clear();
                 self.vars_dirty = true;
@@ -205,3 +203,4 @@ impl App {
         }
     }
 }
+

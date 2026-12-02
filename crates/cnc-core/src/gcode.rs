@@ -7,14 +7,54 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct PostProcessor {
     pub name: String,
+    #[serde(default = "default_ext")]
     pub ext: String,
+    #[serde(default)]
     pub tool_change: bool,
+    #[serde(default)]
     pub job_start: String,
+    #[serde(default)]
     pub job_end: String,
+    #[serde(default)]
     pub on_tool_change: String,
+    #[serde(default)]
     pub before_path: String,
+    #[serde(default)]
     pub after_path: String,
+    #[serde(default)]
     pub builtin: bool,
+}
+
+fn default_ext() -> String {
+    "nc".into()
+}
+
+/// What a post-processor's file says it is.
+pub const FILE_FORMAT: &str = "cnccraft-postprocessor";
+
+/// A post-processor's file: the post-processor, marked as one.
+#[derive(Serialize, Deserialize)]
+struct PostFile {
+    #[serde(default)]
+    format: Option<String>,
+    #[serde(flatten)]
+    post: PostProcessor,
+}
+
+impl PostProcessor {
+    /// The post-processor as a file of its own (JSON).
+    pub fn to_file(&self) -> String {
+        serde_json::to_string_pretty(&PostFile { format: Some(FILE_FORMAT.into()), post: self.clone() }).unwrap_or_default()
+    }
+
+    /// A post-processor from its file. One written by hand may leave the mark and the texts out.
+    pub fn from_file(text: &str) -> Result<PostProcessor, String> {
+        let file: PostFile = serde_json::from_str(text).map_err(|e| t!("Keine Postprozessor-Datei: %{e}", e = e))?;
+        match file.format.as_deref() {
+            None | Some(FILE_FORMAT) => Ok(file.post),
+            Some(other) => Err(t!("Keine Postprozessor-Datei: %{e}", e = other)),
+        }
+    }
 }
 
 impl PostProcessor {
@@ -52,39 +92,87 @@ pub fn builtins() -> Vec<PostProcessor> {
 }
 
 /// Backwards compatibility: deserialize the old Project format that stored `Post` enum + `PostHooks`.
-pub fn migrate_old_format(hooks: &OldPostHooks) -> Vec<PostProcessor> {
-    let mut list = builtins();
-    let non_default = OldPostHooks::default();
-    if hooks != &non_default {
-        for pp in &mut list {
-            pp.job_start = hooks.job_start.clone();
-            pp.job_end = hooks.job_end.clone();
-            pp.on_tool_change = hooks.tool_change.clone();
-            pp.before_path = hooks.before_toolpath.clone();
-            pp.after_path = hooks.after_toolpath.clone();
+/// The post-processors the app has, with the shipped ones that are missing (a newer version brings
+/// them); the shipped ones first, then by name.
+/// The shipped post-processors, in the order the app lists them.
+pub fn builtins_sorted() -> Vec<PostProcessor> {
+    with_builtins(vec![])
+}
+
+pub fn with_builtins(mut list: Vec<PostProcessor>) -> Vec<PostProcessor> {
+    for b in builtins() {
+        if !list.iter().any(|p| p.builtin && p.name == b.name) {
+            list.push(b);
         }
     }
+    list.sort_by_key(|p| (!p.builtin, p.name.to_lowercase()));
     list
 }
 
-/// The old PostHooks struct for backwards-compatible deserialization.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
-pub struct OldPostHooks {
-    #[serde(default)]
-    pub job_start: String,
-    #[serde(default)]
-    pub job_end: String,
-    #[serde(default)]
-    pub tool_change: String,
-    #[serde(default)]
-    pub before_toolpath: String,
-    #[serde(default)]
-    pub after_toolpath: String,
+/// Take into `own` the post-processors that are not there yet (from imported files). One with the
+/// name of another gets a name of its own. Returns how many were taken.
+pub fn adopt_postprocs(own: &mut Vec<PostProcessor>, from_file: Vec<PostProcessor>) -> usize {
+    let mut taken = 0;
+    for mut p in from_file {
+        p.builtin = false;
+        let same = |a: &PostProcessor, b: &PostProcessor| PostProcessor { builtin: false, ..a.clone() } == *b;
+        if own.iter().any(|o| same(o, &p)) {
+            continue;
+        }
+        if own.iter().any(|o| o.name == p.name) {
+            p.name = t!("%{name} (importiert)", name = p.name);
+            if own.iter().any(|o| same(o, &p)) {
+                continue;
+            }
+        }
+        own.push(p);
+        taken += 1;
+    }
+    taken
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_app_keeps_its_post_processors_and_gets_the_shipped_ones() {
+        assert_eq!(with_builtins(vec![]).len(), builtins().len());
+        let mut own = builtins();
+        own[0].job_start = "G90".into();
+        own.remove(1);
+        own.insert(0, PostProcessor { name: "Meine".into(), builtin: false, ..builtins()[0].clone() });
+        let back = with_builtins(own);
+        assert_eq!(back.len(), builtins().len() + 1);
+        assert!(back.iter().any(|p| p.builtin && p.job_start == "G90"), "a changed shipped one stays changed");
+        assert_eq!(back.last().unwrap().name, "Meine", "the shipped ones first");
+    }
+
+    #[test]
+    fn a_post_processor_file_goes_there_and_back_and_may_be_written_by_hand() {
+        let p = PostProcessor { name: "Meine".into(), builtin: false, ..builtins()[0].clone() };
+        let text = p.to_file();
+        assert!(text.contains(FILE_FORMAT));
+        assert_eq!(PostProcessor::from_file(&text), Ok(p));
+        let by_hand = PostProcessor::from_file(r#"{ "name": "Kurz", "job_end": "M30" }"#).unwrap();
+        assert_eq!((by_hand.ext.as_str(), by_hand.job_end.as_str(), by_hand.builtin), ("nc", "M30", false));
+        assert!(PostProcessor::from_file(r#"{ "format": "cnccraft-plugin", "name": "x" }"#).is_err());
+        assert!(PostProcessor::from_file(r#"{ "ext": "nc" }"#).is_err(), "a name it needs");
+        assert!(PostProcessor::from_file("kaputt").is_err());
+    }
+
+    #[test]
+    fn an_import_brings_only_the_post_processors_that_are_new() {
+        let mut own = builtins();
+        let mine = PostProcessor { name: "Meine".into(), builtin: false, ..builtins()[0].clone() };
+        let changed = PostProcessor { job_start: "G91".into(), ..builtins()[0].clone() };
+        let file = vec![builtins()[0].clone(), mine.clone(), changed.clone()];
+        assert_eq!(adopt_postprocs(&mut own, file.clone()), 2);
+        assert_eq!(own.len(), builtins().len() + 2);
+        let renamed = own.last().unwrap();
+        assert!(renamed.name != changed.name && renamed.name.starts_with(&changed.name) && renamed.job_start == "G91" && !renamed.builtin);
+        assert_eq!(adopt_postprocs(&mut own, file), 0, "the same file again brings nothing");
+    }
 
     #[test]
     fn only_grbl_has_no_tool_change() {

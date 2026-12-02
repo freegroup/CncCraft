@@ -227,10 +227,6 @@ struct Project {
     /// The layers and which one is active. Old project files have one layer with everything on it.
     #[serde(default)]
     layers: crate::layers::Layers,
-    #[serde(default)]
-    hooks: gcode::OldPostHooks,
-    #[serde(default)]
-    postprocs: Vec<gcode::PostProcessor>,
     /// Construction lines. Old project files have none.
     #[serde(default)]
     guides: Vec<crate::guides::Guide>,
@@ -413,6 +409,8 @@ pub struct App {
     /// it. Remembered between runs.
     last_job: Option<Job>,
     postprocs: Vec<gcode::PostProcessor>,
+    /// The folder the post-processors are kept in, one file each; none in the self-test.
+    postproc_dir: Option<std::path::PathBuf>,
     post_idx: usize,
     pp_dialog: Option<PpDialog>,
     tool_dialog: Option<ToolDialog>,
@@ -735,7 +733,8 @@ impl App {
             start_page_idx: 0,
             job_dialog: None,
             last_job: cc.storage.and_then(|s| s.get_string("cnccraft_last_job")).and_then(|json| serde_json::from_str(&json).ok()),
-            postprocs: gcode::builtins(),
+            postprocs: gcode::builtins_sorted(),
+            postproc_dir: if shot.is_none() && !selftest { eframe::storage_dir("CncCraft").map(|d| d.join("postprocessors")) } else { None },
             post_idx: cc.storage.and_then(|s| s.get_string("cnccraft_post_idx")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0),
             pp_dialog: None,
             tool_dialog: None,
@@ -898,6 +897,7 @@ impl App {
         for m in app.materials.list.iter().filter(|m| m.builtin) {
             app.lib.add_material("Hardwood", m);
         }
+        app.read_postprocs();
         app.post_idx = app.post_idx.min(app.postprocs.len().saturating_sub(1));
         if cc.storage.and_then(|s| s.get_string("cnccraft_cam_perspective")).is_some_and(|v| v == "true") {
             app.cam.perspective = true;
@@ -1231,8 +1231,7 @@ impl App {
 
     /// The document as project text, to tell whether it changed since it was last saved.
     fn project_text(&self) -> String {
-        let proj = Project { job: self.doc.job.clone(), shapes: self.shapes_without_pattern_children(), toolpaths: self.doc.toolpaths.clone(), vars: self.doc.vars.clone(), constraints: self.doc.cons.clone(), layers: self.doc.layers.clone(), hooks: gcode::OldPostHooks::default(), postprocs: self.postprocs.clone(), guides: self.doc.guides.clone(), guides_locked: self.doc.guides_locked, patterns: self.doc.patterns.clone() };
-        serde_json::to_string(&proj).unwrap_or_default()
+        serde_json::to_string(&self.project()).unwrap_or_default()
     }
 
     /// The document as it is now counts as saved.

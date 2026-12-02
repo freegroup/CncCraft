@@ -5,6 +5,55 @@ use crate::theme::muted;
 use egui::Vec2;
 
 impl App {
+    /// The post-processors from their folder; the shipped ones are put there when they are missing.
+    pub(in crate::app) fn read_postprocs(&mut self) {
+        let Some(dir) = self.postproc_dir.clone() else { return };
+        let (list, problems) = crate::postprocs::read(&dir);
+        self.postprocs = list;
+        if let Some(first) = problems.first() {
+            self.status = t!("Nicht gelesen: %{file}", file = first);
+        }
+        self.write_postprocs();
+    }
+
+    /// Put the post-processors into their folder.
+    pub(in crate::app) fn write_postprocs(&mut self) {
+        let Some(dir) = self.postproc_dir.clone() else { return };
+        if let Err(e) = crate::postprocs::write(&dir, &self.postprocs) {
+            self.status = t!("Postprozessoren nicht gespeichert: %{e}", e = e);
+        }
+    }
+
+    /// Take post-processor files in from elsewhere.
+    fn import_postprocs(&mut self) {
+        let Some(paths) = rfd::FileDialog::new().add_filter(t!("Postprozessor"), &["json"]).pick_files() else { return };
+        let mut found = vec![];
+        let mut problems = vec![];
+        for path in paths {
+            match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| crate::gcode::PostProcessor::from_file(&t)) {
+                Ok(p) => found.push(p),
+                Err(e) => problems.push(e),
+            }
+        }
+        let taken = crate::gcode::adopt_postprocs(&mut self.postprocs, found);
+        self.postprocs = crate::gcode::with_builtins(std::mem::take(&mut self.postprocs));
+        self.write_postprocs();
+        self.status = match problems.first() {
+            Some(e) => e.clone(),
+            None => t!("%{n} Postprozessor(en) importiert", n = taken),
+        };
+    }
+
+    /// Give the post-processor `p` away as a file.
+    fn export_postproc(&mut self, p: &crate::gcode::PostProcessor) {
+        let Some(path) = rfd::FileDialog::new().add_filter(t!("Postprozessor"), &["json"]).set_file_name(crate::postprocs::file_name(p)).save_file() else { return };
+        let given = crate::gcode::PostProcessor { builtin: false, ..p.clone() };
+        self.status = match crate::safefile::write(&path, given.to_file().as_bytes()) {
+            Ok(()) => t!("Exportiert: %{file}", file = path.display()),
+            Err(e) => t!("Nicht exportiert: %{e}", e = e),
+        };
+    }
+
     pub(in crate::app) fn pp_dialog_ui(&mut self, ctx: &egui::Context) {
         let Some(dlg) = &mut self.pp_dialog else { return };
         let title = if dlg.index.is_some() { t!("Postprozessor-Verwaltung") } else { t!("Neuer Postprozessor") };
@@ -12,7 +61,9 @@ impl App {
         let mut delete = false;
         let mut pick: Option<usize> = None;
         let mut close = false;
+        let (mut import, mut export) = (false, false);
         let is_builtin = dlg.editing.builtin;
+        let folder = self.postproc_dir.as_ref().map(|d| d.display().to_string());
 
         let mut open = true;
         let screen = ctx.screen_rect();
@@ -28,6 +79,13 @@ impl App {
                 }
                 // Bottom buttons first so they are always visible
                 egui::TopBottomPanel::bottom("pp_buttons").frame(egui::Frame::none().inner_margin(egui::Margin { left: 0.0, right: 0.0, top: 6.0, bottom: 4.0 })).show_separator_line(true).show_inside(ui, |ui| {
+                    ui.horizontal(|ui| {
+                    let mut tip = t!("Postprozessor-Dateien (JSON) übernehmen");
+                    if let Some(folder) = &folder {
+                        tip = format!("{tip}\n{}", t!("Ordner: %{dir}", dir = folder));
+                    }
+                    import = ui.add(egui::Button::new(t!("Importieren…")).min_size(Vec2::new(0.0, 30.0)).rounding(4.0)).on_hover_text(tip).clicked();
+                    export = ui.add_enabled(dlg.index.is_some(), egui::Button::new(t!("Exportieren…")).min_size(Vec2::new(0.0, 30.0)).rounding(4.0)).on_hover_text(t!("Den gewählten Postprozessor als Datei speichern, z. B. zum Weitergeben")).clicked();
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add(egui::Button::new(egui::RichText::new(t!("Speichern")).strong().color(crate::app::INK)).fill(crate::app::ACCENT).min_size(Vec2::new(100.0, 30.0)).rounding(4.0)).clicked() {
                             save = true;
@@ -36,6 +94,7 @@ impl App {
                         if ui.add(egui::Button::new(t!("Abbrechen")).min_size(Vec2::new(90.0, 30.0)).rounding(4.0)).clicked() {
                             close = true;
                         }
+                    });
                     });
                 });
 
@@ -69,6 +128,17 @@ impl App {
                 Self::pp_editor(ui, dlg);
             });
 
+        if import {
+            self.import_postprocs();
+            return;
+        }
+        if export {
+            // what is saved, not what is being typed
+            if let Some(p) = self.pp_dialog.as_ref().and_then(|d| d.index).and_then(|i| self.postprocs.get(i)).cloned() {
+                self.export_postproc(&p);
+            }
+            return;
+        }
         if let Some(p) = pick {
             if p == usize::MAX {
                 self.pp_dialog = Some(crate::app::PpDialog {
@@ -103,6 +173,7 @@ impl App {
                     self.postprocs.push(dlg.editing);
                     self.post_idx = self.postprocs.len() - 1;
                 }
+                self.write_postprocs();
                 self.status = "Postprozessor gespeichert".into();
             }
             return;
@@ -116,6 +187,7 @@ impl App {
                         if self.post_idx >= self.postprocs.len() {
                             self.post_idx = self.postprocs.len().saturating_sub(1);
                         }
+                        self.write_postprocs();
                         self.status = "Postprozessor gelöscht".into();
                     }
                 }

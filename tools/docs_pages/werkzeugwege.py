@@ -409,6 +409,7 @@ PAGES = [
 <tr><td>G-code (inch)</td><td><code>.tap</code></td><td>Inches</td></tr>
 <tr><td>GRBL (mm)</td><td><code>.gcode</code></td><td>Millimetres, for GRBL controllers</td></tr>
 </table>
+<p>Create your own post-processors in the post-processor manager. They apply to all projects and are kept as one JSON file each in the app's <code>postprocessors</code> folder. <strong>Export …</strong> saves one as a file to pass on; <strong>Import …</strong> takes such files in.</p>
 <p>Then click <strong>Save toolpaths …</strong> and choose the destination and file name.</p>
 <div class="achtung"><p>Check every new file in the [[vorschau-werkzeugwege|preview]] and run it first without material or in scrap. Make sure the origin and safe height ([[neuer-job]]) match your machine.</p></div>
 """,
@@ -437,6 +438,7 @@ PAGES = [
 <tr><td>G-Code (Zoll)</td><td><code>.tap</code></td><td>Zoll</td></tr>
 <tr><td>GRBL (mm)</td><td><code>.gcode</code></td><td>Millimeter, für GRBL-Steuerungen</td></tr>
 </table>
+<p>Eigene Postprozessoren legen Sie in der Postprozessor-Verwaltung an. Sie gelten für alle Projekte und liegen als JSON-Datei je Postprozessor im Ordner <code>postprocessors</code> der App. Mit <strong>Exportieren …</strong> speichern Sie einen als Datei, um ihn weiterzugeben; mit <strong>Importieren …</strong> übernehmen Sie solche Dateien.</p>
 <p>Klicken Sie anschließend auf <strong>Werkzeugpfade speichern …</strong> und wählen Sie Ziel und Dateinamen.</p>
 <div class="achtung"><p>Prüfen Sie jede neue Datei in der [[vorschau-werkzeugwege|Vorschau]] und fahren Sie sie zuerst ohne Material oder mit Abfall ab. Achten Sie darauf, dass Nullpunkt und Sicherheitshöhe ([[neuer-job]]) zu Ihrer Maschine passen.</p></div>
 """,

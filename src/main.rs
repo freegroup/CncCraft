@@ -33,6 +33,7 @@ mod recording;
 mod plugin_editor;
 mod props;
 mod quit;
+mod postprocs;
 mod safefile;
 mod sheet;
 mod sim;
