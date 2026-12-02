@@ -5,7 +5,7 @@ Nur Funktionen, die CncCraft wirklich hat, werden beschrieben; Funktionen der Vo
 fehlen (z. B. Laser, Bildbearbeitung, Werkzeugdatenbank-Dialoge, Maschinenverwaltung), kommen
 nicht vor.
 """
-from . import erste_schritte, entwurf, parametrisch, werkzeugwege, automatisierung, versionen
+from . import erste_schritte, entwurf, parametrisch, plugins, werkzeugwege, automatisierung, versionen
 
 CATEGORIES = [
     {"id": "erste-schritte", "title": "Erste Schritte", "symbol": "▶",
@@ -20,6 +20,10 @@ CATEGORIES = [
      "title_en": "Parametric design",
      "text": "Variablen, Formeln und Bedingungen: Maße, die sich mit der Zeichnung ändern.",
      "text_en": "Variables, formulas and constraints: dimensions that change with the drawing."},
+    {"id": "plugins", "title": "Plugins", "symbol": "⧉",
+     "title_en": "Plugins",
+     "text": "Formen aus JavaScript: ein Zahnrad, eine Kiste, ein Lochbild aus ein paar Werten – mit Galerie und Playground im Browser.",
+     "text_en": "Shapes from JavaScript: a gear, a box, a hole pattern from a few values – with a gallery and a playground in the browser."},
     {"id": "werkzeugwege", "title": "Werkzeugwege", "symbol": "⛭",
      "title_en": "Toolpaths",
      "text": "Profil, Ausschnitt, Tasche, Bohren, V-Carving – berechnen, ansehen, ausgeben.",
@@ -34,4 +38,4 @@ CATEGORIES = [
      "text_en": "What the current version can do and what is new compared with the original."},
 ]
 
-PAGES = erste_schritte.PAGES + entwurf.PAGES + parametrisch.PAGES + werkzeugwege.PAGES + automatisierung.PAGES + versionen.PAGES
+PAGES = erste_schritte.PAGES + entwurf.PAGES + parametrisch.PAGES + plugins.PAGES + werkzeugwege.PAGES + automatisierung.PAGES + versionen.PAGES

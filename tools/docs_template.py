@@ -248,7 +248,7 @@ def page_html(p, cat, body, categories, order, prev_p, next_p, depth, page_url, 
     nav += (f'<a class="weiter" href="{page_url(next_p["slug"], depth)}"><small>{tr("Next", "Weiter")}</small>{e(pt(next_p, "title"))}</a>' if next_p else "<span></span>")
     nav += "</div>"
     return (head(f'{pt(p, "title")} – {SITE} {tr("Help", "Hilfe")}', depth, pt(p, "lead"), tail) + top(depth, "hilfe", tail) +
-            f'<div class="rahmen">{sidebar(categories, order, p["slug"], depth, page_url)}'
+            f'<div class="rahmen{" breit" if p.get("breit") else ""}">{sidebar(categories, order, p["slug"], depth, page_url)}'
             f'<main><article>{crumbs}<h1>{e(pt(p, "title"))} {neu}</h1><p class="einleitung">{e(pt(p, "lead"))}</p>{body}</article>{nav}</main></div>' +
             foot(depth))
 

@@ -23,7 +23,7 @@ export default {
     depth:     { label: "Innentiefe",     type: "length", default: 80,  min: 20 },
     height:    { label: "Innenhöhe",      type: "length", default: 60,  min: 20 },
     thickness: { label: "Materialstärke", type: "length", default: "platte_d", min: 1 },
-    finger:    { label: "Fingerbreite",   type: "length", default: 15,  min: 2, help: "ungefähr; sie wird je Kante angepasst" },
+    finger:    { label: "Fingerbreite",   type: "length", default: 12,  min: 2, help: "ungefähr; sie wird je Kante angepasst" },
     lid:       { label: "Deckel",         type: "bool",   default: false },
     gap:       { label: "Abstand",        type: "length", default: 10,  min: 0, help: "zwischen den Teilen" },
   },
@@ -52,23 +52,33 @@ export default {
     const lidEdge = lid ? "even" : "free";
 
     // Every board: its name, its size, whether it owns the corner squares,
-    // and its edges in the order bottom, right, top, left.
-    const boards = [
-      { name: "bottom", w: sizeX, h: sizeY, corners: false, edges: ["even", "even", "even", "even"] },
-      { name: "front",  w: sizeX, h: sizeZ, corners: true,  edges: ["odd", "even", top, "even"] },
-      { name: "back",   w: sizeX, h: sizeZ, corners: true,  edges: ["odd", "even", top, "even"] },
-      { name: "left",   w: sizeY, h: sizeZ, corners: false, edges: ["odd", "odd", top, "odd"] },
-      { name: "right",  w: sizeY, h: sizeZ, corners: false, edges: ["odd", "odd", top, "odd"] },
+    // and its edges in the order bottom, right, top, left. Two rows of boards.
+    const rows = [
+      [
+        { name: "front", w: sizeX, h: sizeZ, corners: true, edges: ["odd", "even", top, "even"] },
+        { name: "back",  w: sizeX, h: sizeZ, corners: true, edges: ["odd", "even", top, "even"] },
+      ],
+      [
+        { name: "left",   w: sizeY, h: sizeZ, corners: false, edges: ["odd", "odd", top, "odd"] },
+        { name: "right",  w: sizeY, h: sizeZ, corners: false, edges: ["odd", "odd", top, "odd"] },
+        { name: "bottom", w: sizeX, h: sizeY, corners: false, edges: ["even", "even", "even", "even"] },
+      ],
     ];
     if (lid) {
-      boards.push({ name: "lid", w: sizeX, h: sizeY, corners: false, edges: [lidEdge, lidEdge, lidEdge, lidEdge] });
+      rows[0].push({ name: "lid", w: sizeX, h: sizeY, corners: false, edges: [lidEdge, lidEdge, lidEdge, lidEdge] });
     }
 
-    // Lay the boards out in a row, from left to right.
-    let x = 0;
-    for (const board of boards) {
-      cad.polygon(board.name, outline(board, t, finger, x));
-      x += board.w + gap;
+    // Lay the rows out from the bottom up, and each row from left to right.
+    let y = 0;
+    for (const row of rows) {
+      let x = 0;
+      let rowHeight = 0;
+      for (const board of row) {
+        cad.polygon(board.name, outline(board, t, finger, x, y));
+        x += board.w + gap;
+        rowHeight = Math.max(rowHeight, board.h);
+      }
+      y += rowHeight + gap;
     }
   },
 };
@@ -101,8 +111,8 @@ function edgeProfile(length, kind, ownsCorners, t, finger) {
   return { cornerDepth: cornerDepth, pieces: pieces };
 }
 
-// The outline of one board, moved right by offsetX.
-function outline(board, t, finger, offsetX) {
+// The outline of one board, moved right by offsetX and up by offsetY.
+function outline(board, t, finger, offsetX, offsetY) {
   const w = board.w;
   const h = board.h;
 
@@ -120,8 +130,8 @@ function outline(board, t, finger, offsetX) {
     const y = edge.start[1] + edge.along[1] * position + edge.inward[1] * depth;
     const last = points[points.length - 1];
     // leave out a point that repeats the one before
-    if (!last || Math.abs(last[0] - offsetX - x) > 1e-9 || Math.abs(last[1] - y) > 1e-9) {
-      points.push([offsetX + x, y]);
+    if (!last || Math.abs(last[0] - offsetX - x) > 1e-9 || Math.abs(last[1] - offsetY - y) > 1e-9) {
+      points.push([offsetX + x, offsetY + y]);
     }
   }
 

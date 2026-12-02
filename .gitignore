@@ -3,3 +3,4 @@ target/
 .DS_Store
 dist/
 video_scripts/**
+__pycache__/

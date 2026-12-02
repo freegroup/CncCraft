@@ -29,28 +29,31 @@ export default {
   draw({ width, depth, height, thickness, lid, gap }, cad) {
     const t = thickness;
 
-    // Every part as [name, width, height].
-    const parts = [
-      ["front", width + 2 * t, height + t],
-      ["back", width + 2 * t, height + t],
-      ["left", depth, height + t],
-      ["right", depth, height + t],
-      ["bottom", width, depth],
+    // Every part as [name, width, height], in two rows.
+    const rows = [
+      [["front", width + 2 * t, height + t], ["back", width + 2 * t, height + t]],
+      [["left", depth, height + t], ["right", depth, height + t], ["bottom", width, depth]],
     ];
     if (lid) {
-      parts.push(["lid", width + 2 * t, depth + 2 * t]);
+      rows[0].push(["lid", width + 2 * t, depth + 2 * t]);
     }
 
-    // Lay the parts out in a row, from left to right.
-    let x = 0;
-    for (const [name, partWidth, partHeight] of parts) {
-      cad.polygon(name, [
-        [x, 0],
-        [x + partWidth, 0],
-        [x + partWidth, partHeight],
-        [x, partHeight],
-      ]);
-      x += partWidth + gap;
+    // Lay the rows out from the bottom up, and each row from left to right.
+    let y = 0;
+    for (const row of rows) {
+      let x = 0;
+      let rowHeight = 0;
+      for (const [name, partWidth, partHeight] of row) {
+        cad.polygon(name, [
+          [x, y],
+          [x + partWidth, y],
+          [x + partWidth, y + partHeight],
+          [x, y + partHeight],
+        ]);
+        x += partWidth + gap;
+        rowHeight = Math.max(rowHeight, partHeight);
+      }
+      y += rowHeight + gap;
     }
   },
 };

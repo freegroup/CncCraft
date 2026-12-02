@@ -106,6 +106,8 @@ def resolve(body, pages, depth, lang="de"):
                 f"<figcaption>{html.escape(alt)}</figcaption></figure>")
 
     body = re.sub(r"\[\[([^\]]+)\]\]", link, body)
+    # scripts and stylesheets of a page (the plugin gallery): ASSETS/ is the assets folder
+    body = body.replace("ASSETS/", f"{rel_to_root(depth)}assets/")
     body = body.replace("<!--COMMANDS-->", COMMANDS_HTML)
     return re.sub(r"\{\{img:([^}]+)\}\}", img, body)
 
@@ -175,6 +177,7 @@ def main():
     (OUT / "assets").mkdir(parents=True, exist_ok=True)
     for name in ("site.css", "site.js", "logo.svg"):
         shutil.copy(HERE / "docs_assets" / name, OUT / "assets" / name)
+    write_plugin_assets(OUT / "assets" / "plugins")
     icon = APP / "assets" / "icon.png"
     if icon.exists():
         shutil.copy(icon, OUT / "assets" / "favicon.png")
@@ -195,6 +198,37 @@ def main():
     if stale:
         print("Hinweis: nicht mehr benutzte Seitenordner (von Hand löschen):", ", ".join(sorted(stale)))
     print(f"{len(order)} Seiten × 2 Sprachen, {len(CATEGORIES)} Kategorien -> {OUT}")
+
+
+def write_plugin_assets(folder):
+    """The plugin gallery and playground: their scripts and stylesheet, the program's own plugin
+    prelude (as a text the worker runs, never run on the page: it takes Date away), and every plugin
+    of crates/cnc-plugins/gallery with its topic. GitHub Pages serves docs/ only, so all of it is
+    copied there."""
+    from docs_pages.plugins import GALLERY, GALLERY_CATEGORIES
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("runtime.js", "gallery-page.js", "playground-page.js", "plugins.css"):
+        shutil.copy(HERE / "docs_assets" / "plugins" / name, folder / name)
+    crate = APP / "crates" / "cnc-plugins"
+    prelude = (crate / "src" / "prelude.js").read_text(encoding="utf-8")
+    (folder / "prelude.js").write_text("window.PLUGIN_PRELUDE = " + json.dumps(prelude) + ";\n", encoding="utf-8")
+
+    files = {f.stem for f in (crate / "gallery").glob("*.js")}
+    listed = {key for key, *_ in GALLERY}
+    if files != listed:
+        raise SystemExit(f"Galerie: nicht eingeordnet {sorted(files - listed)}, ohne Datei {sorted(listed - files)}")
+    plugins = []
+    for key, category, title_en, help_en in GALLERY:
+        source = (crate / "gallery" / f"{key}.js").read_text(encoding="utf-8")
+        name = re.search(r'\bname:\s*"([^"]*)"', source)
+        help_text = re.search(r'\bhelp:\s*"([^"]*)"', source)
+        if not name or not help_text:
+            raise SystemExit(f"Galerie: {key}.js ohne name oder help")
+        plugins.append({"key": key, "category": category, "title": name.group(1), "title_en": title_en,
+                        "help": help_text.group(1), "help_en": help_en, "source": source})
+    template = (crate / "plugins" / "template.js").read_text(encoding="utf-8")
+    data = {"categories": GALLERY_CATEGORIES, "plugins": plugins, "template": template}
+    (folder / "gallery.js").write_text("window.PLUGIN_GALLERY = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8")
 
 
 def write_seo_files(order):
