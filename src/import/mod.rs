@@ -29,11 +29,14 @@ pub struct Format {
     pub description: &'static str,
     pub extensions: &'static [&'static str],
     pub read: fn(&[u8]) -> Result<Import, String>,
+    /// Whether its drawing is made to fit the view when it comes in: a picture to be milled at any
+    /// size (SVG), not a drawing of true sizes (DXF).
+    pub fits_view: bool,
 }
 
 pub const FORMATS: &[Format] = &[
-    Format { name: "DXF", description: "DXF-Zeichnung (R12, R14 und neuer)", extensions: &["dxf"], read: dxf::read },
-    Format { name: "SVG", description: "SVG-Zeichnung", extensions: &["svg", "svgz"], read: svg::read },
+    Format { name: "DXF", description: "DXF-Zeichnung (R12, R14 und neuer)", extensions: &["dxf"], read: dxf::read, fits_view: false },
+    Format { name: "SVG", description: "SVG-Zeichnung", extensions: &["svg", "svgz"], read: svg::read, fits_view: true },
 ];
 
 /// The format a file name belongs to, by its extension.

@@ -507,8 +507,9 @@ fn dxf_import_is_a_group(app: &mut App) -> (Vec<Event>, Check) {
     let _ = std::fs::remove_file(&path);
     let ids: Vec<Guid> = app.doc.shapes.iter().skip(before).map(|s| s.id).collect();
     app.edit.selection.clear();
-    // on the circle's left edge
-    let at = app.to_screen([30.0, 100.0]);
+    // on the circle's left edge, where the import put it (into the middle of the view)
+    let circle = app.doc.shapes.iter().skip(before).find(|s| matches!(s.shape, shape_edit::Shape::Circle(_))).and_then(|s| s.bounds());
+    let at = app.to_screen(circle.map_or([30.0, 100.0], |(lo, hi)| [lo[0], (lo[1] + hi[1]) / 2.0]));
     let click = vec![
         Event::PointerMoved(at),
         Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() },

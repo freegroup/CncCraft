@@ -72,6 +72,14 @@ fn reload_items(items: &mut Vec<shape_edit::Item>, file: &str, new_file: &str, f
     items.retain(|s| !gone.contains(&s.id));
 }
 
+/// The bounds of all the shapes together.
+fn drawing_bounds(shapes: &[Shape]) -> Option<(shape_edit::Pt, shape_edit::Pt)> {
+    shapes.iter().filter_map(Shape::bounds).reduce(|(a, b), (c, d)| ([a[0].min(c[0]), a[1].min(c[1])], [b[0].max(d[0]), b[1].max(d[1])]))
+}
+
+/// How much of the view a drawing made to fit it takes, at most, either way.
+const FIT: f64 = 0.6;
+
 /// A shape's bounds, as a source keeps them.
 fn bounds(shape: &Shape) -> Option<[shape_edit::Pt; 2]> {
     shape.bounds().map(|(lo, hi)| [lo, hi])
@@ -93,6 +101,22 @@ impl Placing {
             if a > 1e-9 { b / a } else { 1.0 }
         };
         Placing { from: was[0], to: now.0, scale: [scale(0), scale(1)] }
+    }
+
+    /// A drawing with `bounds` put into the middle of `view`; when it is to `fit`, made as big as
+    /// takes [`FIT`] of the view, keeping its proportions.
+    fn into_view(bounds: (shape_edit::Pt, shape_edit::Pt), view: (shape_edit::Pt, shape_edit::Pt), fit: bool) -> Placing {
+        let (lo, hi) = bounds;
+        let size = [hi[0] - lo[0], hi[1] - lo[1]];
+        let room = [view.1[0] - view.0[0], view.1[1] - view.0[1]];
+        let scale = if fit {
+            let each = |axis: usize| if size[axis] > 1e-9 { FIT * room[axis] / size[axis] } else { f64::INFINITY };
+            Some(each(0).min(each(1))).filter(|s| s.is_finite() && *s > 0.0).unwrap_or(1.0)
+        } else {
+            1.0
+        };
+        let middle = [(view.0[0] + view.1[0]) / 2.0, (view.0[1] + view.1[1]) / 2.0];
+        Placing { from: lo, to: [middle[0] - size[0] * scale / 2.0, middle[1] - size[1] * scale / 2.0], scale: [scale, scale] }
     }
 
     /// Only moved, by `offset` (a source from before `was`).
@@ -148,12 +172,14 @@ impl App {
             self.status = note(format.name, &imp).unwrap_or_else(|| format!("In der {}-Datei wurde nichts Übernehmbares gefunden", format.name));
             return;
         }
-        let offset = self.placement(&imp.shapes);
-        let source = Source { file: path.to_string_lossy().into_owned(), format: format.name.into(), index: 0, offset, was: None };
+        // into the middle of what is in view (of the plate, without a window)
+        let view = self.in_view().unwrap_or(([0.0, 0.0], [self.doc.job.width, self.doc.job.height]));
+        let Some(placing) = drawing_bounds(&imp.shapes).map(|b| Placing::into_view(b, view, format.fits_view)) else { return };
+        let source = Source { file: path.to_string_lossy().into_owned(), format: format.name.into(), index: 0, offset: [0.0, 0.0], was: None };
         self.push_undo();
         let mut ids = Vec::new();
         for (index, shape) in imp.shapes.iter().enumerate() {
-            let id = self.add_shape(shape.translated(offset[0], offset[1]));
+            let id = self.add_shape(placing.apply(shape));
             if let Some(item) = self.doc.shapes.iter_mut().find(|s| s.id == id) {
                 item.source = Some(Source { index, was: bounds(shape), ..source.clone() });
             }
@@ -174,23 +200,15 @@ impl App {
         }
     }
 
-    /// How far to move an imported drawing: not at all, unless it lies completely off the plate,
-    /// then onto its middle.
-    fn placement(&self, shapes: &[Shape]) -> [f64; 2] {
-        let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
-        for (a, b) in shapes.iter().filter_map(|s| s.bounds()) {
-            lo = [lo[0].min(a[0]), lo[1].min(a[1])];
-            hi = [hi[0].max(b[0]), hi[1].max(b[1])];
+    /// The part of the drawing in view (mm), when there is a window.
+    fn in_view(&self) -> Option<(shape_edit::Pt, shape_edit::Pt)> {
+        let r = self.canvas_rect;
+        // the start page or the 3D view show no part of the drawing
+        if self.start_page || self.mode != ViewMode::TwoD || !self.fitted || !r.is_positive() || !r.is_finite() {
+            return None;
         }
-        if lo[0] > hi[0] {
-            return [0.0, 0.0];
-        }
-        let (w, h) = (self.doc.job.width, self.doc.job.height);
-        if hi[0] < 0.0 || lo[0] > w || hi[1] < 0.0 || lo[1] > h {
-            [w / 2.0 - (lo[0] + hi[0]) / 2.0, h / 2.0 - (lo[1] + hi[1]) / 2.0]
-        } else {
-            [0.0, 0.0]
-        }
+        let (a, b) = (self.to_mm(r.left_top()), self.to_mm(r.right_bottom()));
+        Some(([a[0].min(b[0]), a[1].min(b[1])], [a[0].max(b[0]), a[1].max(b[1])]))
     }
 
     /// Read the file `file` of an import once more (or, after "Datei suchen", the file `from`) and
@@ -312,6 +330,25 @@ mod tests {
         assert_eq!(items[0].shape.bounds(), Some(([50.0, 20.0], [74.0, 44.0])));
         assert_eq!(items[0].bound, vec![(Dim::Width, "breite".to_string())], "its width stays tied");
         assert_eq!(items[0].id, Guid::from(1), "so do the relations on it");
+    }
+
+    #[test]
+    fn a_drawing_comes_into_the_middle_of_the_view_and_a_picture_is_made_to_fit_it() {
+        use shape_edit::Path;
+        let line: Shape = Path::new(vec![[0.0, 0.0], [10.0, 5.0]], false).into();
+        let view = ([100.0, 50.0], [200.0, 150.0]);
+        // true sizes: only moved, its middle on the view's
+        let moved = Placing::into_view(line.bounds().unwrap(), view, false).apply(&line);
+        assert_eq!(moved.bounds(), Some(([145.0, 97.5], [155.0, 102.5])));
+        // a picture: six tenths of the view's width, its proportions kept
+        let fitted = Placing::into_view(line.bounds().unwrap(), view, true).apply(&line);
+        let (lo, hi) = fitted.bounds().unwrap();
+        assert!((hi[0] - lo[0] - 60.0).abs() < 1e-9 && (hi[1] - lo[1] - 30.0).abs() < 1e-9, "{lo:?} {hi:?}");
+        assert!(((lo[0] + hi[0]) / 2.0 - 150.0).abs() < 1e-9 && ((lo[1] + hi[1]) / 2.0 - 100.0).abs() < 1e-9);
+        // a straight level line still fits by its length
+        let level: Shape = Path::new(vec![[0.0, 0.0], [10.0, 0.0]], false).into();
+        let (lo, hi) = Placing::into_view(level.bounds().unwrap(), view, true).apply(&level).bounds().unwrap();
+        assert!((hi[0] - lo[0] - 60.0).abs() < 1e-9);
     }
 
     #[test]
