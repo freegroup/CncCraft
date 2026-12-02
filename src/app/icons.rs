@@ -104,8 +104,10 @@ icons! {
         Job: job_setup,
         /// Opens the variables dialog (an f(x) button next to Job setup).
         Variables: job_variables,
-        /// Brings in a drawing from a file (a page marked DXF); next to the shape tools.
+        /// Brings in a drawing from a DXF file (a page marked DXF); next to the shape tools.
         ImportDxf: job_import_dxf,
+        /// Brings in a drawing from an SVG file (a page marked SVG).
+        ImportSvg: job_import_svg,
         /// Insert a reference image on the active image layer.
         InsertImage: job_insert_image,
         /// Calibrate the reference image (click two points, enter distance).

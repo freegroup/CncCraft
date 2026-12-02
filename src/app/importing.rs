@@ -63,13 +63,15 @@ fn reload_items(items: &mut Vec<shape_edit::Item>, file: &str, new_file: &str, f
 }
 
 impl App {
-    /// The import button: pick a file, then bring its drawing in.
-    pub(super) fn import_dialog(&mut self) {
+    /// An import button: pick a file of the format called `name`, then bring its drawing in.
+    pub(super) fn import_dialog(&mut self, name: &str) {
+        let Some(format) = import::FORMATS.iter().find(|f| f.name == name) else { return };
+        let dialog = rfd::FileDialog::new().add_filter(t!(format.description), format.extensions);
         // the self-test must never open a native file window: nobody would close it
         if self.selftest.is_some() {
             return;
         }
-        self.ask_file(file_dialog(), super::file_ask::Ask::One, |app, path| app.import_file(&path));
+        self.ask_file(dialog, super::file_ask::Ask::One, |app, path| app.import_file(&path));
     }
 
     /// Put the shapes of a file into the drawing, selected, each remembering the file.
