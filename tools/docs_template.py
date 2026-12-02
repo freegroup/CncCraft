@@ -368,6 +368,9 @@ def product_html(categories, order, pages, page_url):
         (tr("What format does CncCraft save in?", "In welchem Format speichert CncCraft?"),
          tr("Projects are saved as a .cnccraft file (text format). For the router CncCraft writes G-code with the extensions .nc, .tap or .gcode.",
             "Projekte werden als .cnccraft-Datei gespeichert (Textformat). Für die Fräse schreibt CncCraft G-Code mit den Endungen .nc, .tap oder .gcode.")),
+        (tr("Can I make my own shapes?", "Kann ich eigene Formen erzeugen?"),
+         tr("Yes, with plugins: a small JavaScript file draws a shape from a few values – a gear, a box with finger joints, a hole pattern – and draws it again when a value changes. The plugin gallery has many to try and change in the browser; an AI assistant can write new ones for you with the guide agent.md.",
+            "Ja, mit Plugins: Eine kleine JavaScript-Datei zeichnet eine Form aus ein paar Werten – ein Zahnrad, eine Kiste mit Fingerzinken, ein Lochbild – und zeichnet sie neu, wenn sich ein Wert ändert. In der Plugin-Galerie gibt es viele zum Ausprobieren und Ändern im Browser; neue schreibt Ihnen ein KI-Assistent mit der Anleitung agent.md.")),
         (tr("Where do I find help on a feature?", "Wo finde ich Hilfe zu einer Funktion?"),
          tr("In the help. The search at the top finds pages by keyword, and the / key jumps straight into the search box.",
             "In der Hilfe. Die Suche oben findet Seiten nach Stichwort, die Taste / springt direkt ins Suchfeld.")),
@@ -379,6 +382,7 @@ def product_html(categories, order, pages, page_url):
         tr("Edit and combine vectors", "Vektoren bearbeiten und kombinieren"): ["boolesche-operationen", "versatz", "spiegeln", "in-kurven-umwandeln", "vervielfaeltigen", "vektoren-trennen-verbinden", "ecken-abrunden", "gruppieren", "kopieren-einfuegen"],
         tr("CNC toolpaths", "CNC-Werkzeugwege"): ["profil-werkzeugweg", "ausschnitt-werkzeugweg", "taschen-werkzeugweg", "nut-werkzeugweg", "bohr-werkzeugweg", "vcarving-werkzeugweg"],
         tr("Output", "Ausgabe"): ["materialien", "werkzeugauswahl", "vorschau-werkzeugwege", "werkzeugwege-speichern"],
+        tr("Plugins", "Plugins"): ["plugins", "plugin-galerie", "plugin-playground", "plugin-befehle"],
     }
     def column(h, slugs):
         items = "".join(f'<li><a href="{link(s)}">{e(pt(pages[s], "title"))}</a></li>' for s in slugs)
