@@ -146,8 +146,10 @@ impl App {
         ui.spacing_mut().item_spacing.y = 4.0;
         for (i, p) in plugin.params.iter().enumerate() {
             ui.horizontal(|ui| {
+                // the label in a box of its own, from its left edge: cut at the box's end, never moved
                 let (rect, _) = ui.allocate_exact_size(Vec2::new(label_width, ui.spacing().interact_size.y), Sense::hover());
-                let label = ui.put(rect, egui::Label::new(t!(p.label.as_str())).truncate());
+                let place = egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center));
+                let label = ui.allocate_new_ui(place, |ui| ui.add(egui::Label::new(t!(p.label.as_str())).truncate())).inner;
                 label.tip(&Tip::new(t!(p.label.as_str()), t!(p.help.as_str())));
                 let value = values.get(&p.id).unwrap_or(&p.default);
                 if let Some(new) = self.plugin_field(ui, (id, i), p, value, &mut fields, field_width) {
@@ -202,10 +204,10 @@ impl App {
                 return ui.checkbox(&mut on, "").changed().then_some(Value::Bool(on));
             }
             (Kind::Choice, Value::Text(now)) => {
-                let shown = |key: &str| t!(p.options.get(key).map_or(key, String::as_str));
+                let shown = |key: &str| t!(p.option(key).unwrap_or(key));
                 let mut picked = None;
                 egui::ComboBox::from_id_salt(("plugin_choice", id, i)).selected_text(shown(now)).width(width).truncate().show_ui(ui, |ui| {
-                    for key in p.options.keys() {
+                    for (key, _) in &p.options {
                         if ui.selectable_label(key == now, shown(key)).clicked() && key != now {
                             picked = Some(Value::Text(key.clone()));
                         }

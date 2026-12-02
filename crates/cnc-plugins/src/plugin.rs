@@ -125,6 +125,17 @@ mod tests {
     }
 
     #[test]
+    fn a_choice_keeps_its_options_in_the_order_the_plugin_gives_them() {
+        let p = plugin(r#"look: { label: "L", type: "choice", default: "z", options: { z: "Z", a: "A", m: "M" } }, turn: { label: "T", type: "choice", default: "0", options: { "0": "0°", "180": "180°", "270": "270°", "90": "90°" } }"#, "").unwrap();
+        let keys = |i: usize| p.params[i].options.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>();
+        assert_eq!(keys(0), ["z", "a", "m"], "as written, not sorted");
+        // JavaScript itself puts keys that are whole numbers first, ascending: that is the order the plugin gives
+        assert_eq!(keys(1), ["0", "90", "180", "270"]);
+        assert_eq!(p.params[1].option("90"), Some("90°"));
+        assert!(plugin(r#"look: { label: "L", type: "choice", default: "a", options: ["a", "b"] }"#, "").is_err(), "options are key: text");
+    }
+
+    #[test]
     fn draw_gets_the_values_and_the_default_of_those_not_given() {
         let p = plugin(r#"w: { label: "W", type: "length", default: 10 }, h: { label: "H", type: "length", default: 5, max: 50 }, t: { label: "T", type: "text", default: "" }"#, r#"cad.polygon("a" + v.t, [[0, 0], [v.w, 0], [v.w, v.h]]);"#).unwrap();
         let mut values = Values::from([("w".to_string(), Value::Number(30.0))]);

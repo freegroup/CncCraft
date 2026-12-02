@@ -84,7 +84,8 @@ the value: `values.key`, or by destructuring `draw({ width, height }, cad)`.
   - `"bool"`: yes or no, a checkbox. `draw` gets `true` or `false`.
   - `"text"`: a text. `draw` gets a string.
   - `"choice"`: one of a few options. Needs `options: { key: "Shown text", … }`; `draw` gets the
-    chosen key as a string.
+    chosen key as a string. The list shows the options in the order they are written, except that
+    JavaScript puts keys that are whole numbers (`"90"`) first, in ascending order.
 - `default` (required): the value a new shape starts with. It must be of the field's type and within
   `min` and `max`. For a choice it is one of the option keys.
 - `min`, `max`: the limits of a number field. Set them so that **every value in between draws a

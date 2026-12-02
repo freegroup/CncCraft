@@ -111,7 +111,8 @@
     if (!KINDS.includes(param.type)) {
       throw wrong(text("badType"));
     }
-    if (param.type === "choice" && !(param.options && Object.keys(param.options).length)) {
+    // a choice's options come as [key, text] pairs, in the plugin's order
+    if (param.type === "choice" && !(Array.isArray(param.options) && param.options.length)) {
       throw wrong(text("noOptions"));
     }
     return param;
@@ -200,7 +201,7 @@
     } else if (param.type === "bool") {
       if (typeof value !== "boolean") throw new Error(text("badValue"));
     } else if (param.type === "choice") {
-      if (!(value in param.options)) throw new Error(text("noSuchChoice"));
+      if (!param.options.some(([key]) => key === value)) throw new Error(text("noSuchChoice"));
     } else if (typeof value !== "string") {
       throw new Error(text("badValue"));
     }

@@ -36,7 +36,7 @@ fn tries(plugin: &Plugin) -> Vec<(String, Values)> {
                 one("off".into(), Value::Bool(false));
             }
             Kind::Choice => {
-                for key in p.options.keys() {
+                for (key, _) in &p.options {
                     one(key.clone(), Value::Text(key.clone()));
                 }
             }

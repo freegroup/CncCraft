@@ -106,5 +106,9 @@ globalThis.__declare = () => {
   const p = __plugin;
   if (p === null || typeof p !== "object") throw new TypeError("export default { … } is missing");
   if (typeof p.draw !== "function") throw new TypeError("draw(values, cad) is missing");
-  return JSON.stringify({ name: p.name, help: p.help, icon: __icon(), params: Object.entries(p.params ?? {}).map(([id, def]) => ({ id, ...def })) });
+  // a choice's options as [key, text] pairs: a list keeps the order they come in, which JSON
+  // objects read elsewhere need not (JavaScript itself puts whole-number keys first, ascending)
+  const pairs = (options) => (options !== null && typeof options === "object" && !Array.isArray(options) ? Object.entries(options) : options);
+  const field = ([id, def]) => (def !== null && typeof def === "object" && "options" in def ? { id, ...def, options: pairs(def.options) } : { id, ...def });
+  return JSON.stringify({ name: p.name, help: p.help, icon: __icon(), params: Object.entries(p.params ?? {}).map(field) });
 };

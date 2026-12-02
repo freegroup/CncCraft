@@ -662,7 +662,7 @@ fn preview_field(ui: &mut egui::Ui, p: &Param, values: &mut Values, vars: &shape
         }
         (Kind::Choice, Value::Text(v)) => {
             let mut v = v.clone();
-            egui::ComboBox::from_id_salt(("plugins_choice", &p.id)).selected_text(t!(p.options.get(&v).map_or(v.as_str(), String::as_str))).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt(("plugins_choice", &p.id)).selected_text(t!(p.option(&v).unwrap_or(v.as_str()))).show_ui(ui, |ui| {
                 for (key, label) in &p.options {
                     ui.selectable_value(&mut v, key.clone(), t!(label.as_str()));
                 }

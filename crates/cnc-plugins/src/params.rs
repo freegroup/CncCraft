@@ -2,7 +2,6 @@
 
 use crate::Problem;
 use serde::Deserialize;
-use std::collections::BTreeMap;
 
 pub use shape_edit::{Value, Values};
 
@@ -38,9 +37,9 @@ pub struct Param {
     pub min: Option<f64>,
     #[serde(default)]
     pub max: Option<f64>,
-    /// A choice's options: key and shown text.
+    /// A choice's options: key and shown text, in the order the plugin gives them.
     #[serde(default)]
-    pub options: BTreeMap<String, String>,
+    pub options: Vec<(String, String)>,
     #[serde(default)]
     pub help: String,
 }
@@ -87,6 +86,11 @@ impl Param {
         Ok(value)
     }
 
+    /// The text shown for a choice's option `key`.
+    pub fn option(&self, key: &str) -> Option<&str> {
+        self.options.iter().find(|(k, _)| k == key).map(|(_, text)| text.as_str())
+    }
+
     /// Whether `value` (worked out, no formula) may be handed to the plugin for this field.
     pub fn check(&self, value: &Value) -> Result<(), Problem> {
         let wrong = |what: String| Err(Problem::new(t!("Feld „%{id}“: %{what}", id = self.label, what = what)));
@@ -102,7 +106,7 @@ impl Param {
                 }
             }
             (Kind::Bool, Value::Bool(_)) | (Kind::Text, Value::Text(_)) => Ok(()),
-            (Kind::Choice, Value::Text(key)) if self.options.contains_key(key) => Ok(()),
+            (Kind::Choice, Value::Text(key)) if self.option(key).is_some() => Ok(()),
             (Kind::Choice, _) => wrong(t!("diese Auswahl gibt es nicht")),
             _ => wrong(t!("der Wert passt nicht zum Typ")),
         }

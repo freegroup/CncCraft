@@ -451,7 +451,7 @@
 
     if (param.type === "choice") {
       const list = element("select");
-      for (const [key, shown] of Object.entries(param.options)) {
+      for (const [key, shown] of param.options) {
         const option = element("option", "", shown);
         option.value = key;
         list.appendChild(option);

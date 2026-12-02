@@ -67,6 +67,20 @@ async function main() {
   try { runtime.calculate("breite + 1", board); } catch (e) { refused = true; }
   check(refused, "an unknown name is refused");
 
+  // a choice keeps its options in the plugin's order, and every option draws
+  {
+    const source = 'export default { name: "C", params: { look: { label: "L", type: "choice", default: "z", options: { z: "Z", a: "A", m: "M" } } }, draw(v, cad) { cad.circle(v.look, 0, 0, 5); } };';
+    const declared = await runtime.declare(source);
+    check(declared.params[0].options.map(([key]) => key).join() === "z,a,m", "a choice keeps the order it is written in");
+    for (const [key] of declared.params[0].options) {
+      const outlines = await runtime.draw(source, runtime.workedOut(declared.params, { look: key }, board));
+      check(outlines[0].name === key, "the choice " + key + " draws");
+    }
+    let refused = false;
+    try { runtime.workedOut(declared.params, { look: "q" }, board); await runtime.draw(source, { look: "q" }); } catch (e) { refused = true; }
+    check(refused, "a choice that is not there is refused");
+  }
+
   // every plugin in the guide for AI agents (agent.md) runs in the browser too, as it does in the program
   const guide = read("crates/cnc-plugins/agent.md");
   const examples = guide.split("```js\n").slice(1).map((rest) => rest.split("```")[0]).filter((code) => code.includes("export default"));
