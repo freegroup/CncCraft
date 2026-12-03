@@ -9,17 +9,7 @@
 //! The capture needs the system's "Screen Recording" permission (its own question, apart from the
 //! camera). Without it macOS hands back black pictures; the recording then shows black.
 
-/// One grab of the screen: the picture in pixels, and where it sits so the avatar can be laid over
-/// the right spot.
-pub struct Capture {
-    /// The screen's visible area as an RGBA picture (opaque).
-    pub image: egui::ColorImage,
-    /// The top-left of the captured area on screen, in points (the same space as a window's position).
-    pub origin: (f32, f32),
-    /// How many pixels to a point (2 on a Retina screen): the picture is this much larger than the
-    /// area measured in points.
-    pub scale: f32,
-}
+
 
 /// Turn one `CGDisplayCreateImageForRect` picture — 32-bit BGRA, the alpha already multiplied in, the
 /// rows padded to `bytes_per_row` — into an opaque egui RGBA picture `w` × `h`. The screen is opaque,
@@ -92,7 +82,7 @@ pub fn visible_frame() -> Result<(f64, f64, f64, f64), String> {
 
 /// Grab the rectangle (`x`, `y`, `w`, `h`) of the main display, in top-left points, as an RGBA picture.
 #[cfg(target_os = "macos")]
-pub fn capture_region(x: f64, y: f64, w: f64, h: f64) -> Result<Capture, String> {
+pub fn capture_region(x: f64, y: f64, w: f64, h: f64) -> Result<egui::ColorImage, String> {
     use core_graphics::display::CGDisplay;
     use core_graphics::geometry::{CGPoint, CGRect, CGSize};
     if w < 1.0 || h < 1.0 {
@@ -102,10 +92,7 @@ pub fn capture_region(x: f64, y: f64, w: f64, h: f64) -> Result<Capture, String>
     let image = CGDisplay::main().image_for_rect(rect).ok_or("the screen could not be grabbed (is CncCraft allowed to record the screen? System Settings › Privacy & Security › Screen Recording)")?;
     let (wpx, hpx, bpr) = (image.width(), image.height(), image.bytes_per_row());
     let data = image.data();
-    let picture = bgra_to_image(data.bytes(), wpx, hpx, bpr);
-    // pixels per point: the picture's height over the area's height in points
-    let scale = (hpx as f32 / h as f32).max(0.01);
-    Ok(Capture { image: picture, origin: (x as f32, y as f32), scale })
+    Ok(bgra_to_image(data.bytes(), wpx, hpx, bpr))
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -114,7 +101,7 @@ pub fn visible_frame() -> Result<(f64, f64, f64, f64), String> {
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn capture_region(_x: f64, _y: f64, _w: f64, _h: f64) -> Result<Capture, String> {
+pub fn capture_region(_x: f64, _y: f64, _w: f64, _h: f64) -> Result<egui::ColorImage, String> {
     Err("recording the whole screen (area=screen) is only on macOS; use area=window".into())
 }
 

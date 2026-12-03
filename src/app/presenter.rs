@@ -435,16 +435,6 @@ impl App {
         true
     }
 
-    /// The live avatar picture to lay into a screen recording, with the corner it sits in and its set
-    /// diameter (if any). `None` when there is no avatar or its camera has no picture yet.
-    pub(super) fn avatar_shot(&self) -> Option<(std::sync::Arc<egui::ColorImage>, Corner, Option<f32>)> {
-        let av = self.presenter.avatar.as_ref()?;
-        match av.feed.state() {
-            FeedState::Live { picture, .. } => Some((picture, av.corner, av.diameter)),
-            _ => None,
-        }
-    }
-
     /// `avatar hide`: the camera picture goes and the camera is let go (a recording goes on).
     /// Returns whether one was shown.
     pub(super) fn avatar_hide(&mut self) -> bool {
@@ -454,12 +444,9 @@ impl App {
     /// Draw the avatar, if shown, round in its corner over everything in the main window — panels, 3D
     /// view, dialogs, captions and the virtual cursor too (painted after it on the same top layer) —
     /// so it is in the recording. While the camera starts, or if it can't, a dark circle says so.
+    /// WHY: the avatar is always the in-window overlay, in every recording mode. In a screen recording
+    /// the screen grab films the window (and this overlay) as it is, so nothing extra is needed.
     pub(super) fn draw_avatar(&mut self, ctx: &egui::Context) {
-        // during a whole-screen recording the avatar is laid into each frame at the screen corner
-        // instead; drawing it in the window too would film it a second time in the window corner
-        if self.recorder.is_some() && self.recording_area == crate::recording::RecordingArea::Screen {
-            return;
-        }
         let Some(av) = &mut self.presenter.avatar else { return };
         let screen = ctx.screen_rect();
         let rect = avatar_place(av.corner, screen, av.diameter);

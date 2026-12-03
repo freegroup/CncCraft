@@ -2656,19 +2656,9 @@ impl App {
 
     fn capture_screen_frame(&self, ctx: &egui::Context) -> Result<egui::ColorImage, String> {
         let (x, y, w, h) = self.screen_capture_region(ctx)?;
-        let cap = crate::recording::screen::capture_region(x, y, w, h)?;
-        let mut frame = cap.image;
-        if let Some((picture, corner, diameter)) = self.avatar_shot() {
-            // the avatar goes in the corner of the recorded area (the screen), not the window
-            let region = egui::Rect::from_min_size(egui::pos2(x as f32, y as f32), egui::vec2(w as f32, h as f32));
-            let rect = presenter::avatar_place(corner, region, diameter); // screen points
-            let s = cap.scale;
-            let ax = ((rect.min.x - cap.origin.0) * s).round() as i32;
-            let ay = ((rect.min.y - cap.origin.1) * s).round() as i32;
-            let d = (rect.width() * s).round().max(1.0) as u32;
-            crate::recording::overlay_avatar(&mut frame, &picture, ax, ay, d, presenter::AVATAR_RING * s);
-        }
-        Ok(frame)
+        // the avatar is drawn as the in-window overlay (see draw_avatar), so the screen grab already
+        // films it where the window is — no separate compositing needed
+        crate::recording::screen::capture_region(x, y, w, h)
     }
 
 
