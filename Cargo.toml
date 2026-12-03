@@ -47,8 +47,11 @@ nokhwa = { version = "0.10", features = ["input-avfoundation"] }
 # macOS's answer to "may this program use the camera?" (not yet asked / restricted / denied / allowed)
 nokhwa-bindings-macos = "0.2.4"
 objc2 = "0.5"
-objc2-app-kit = { version = "0.2", default-features = false, features = ["NSApplication", "NSResponder"] }
+objc2-app-kit = { version = "0.2", default-features = false, features = ["NSApplication", "NSResponder", "NSScreen"] }
 objc2-foundation = { version = "0.2", default-features = false }
+# screen recording (area=screen): grabs the display's visible area as pixels (Quartz); the camera's
+# own frames still come through nokhwa. CoreGraphics only, no ScreenCaptureKit async stream.
+core-graphics = "0.23"
 # the review runs (--screenshot, --selftest) open their window without taking the focus away from
 # what the person is doing (the same winit eframe uses, only for its macOS event-loop option)
 winit = { version = "0.30", default-features = false }

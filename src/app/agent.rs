@@ -160,21 +160,26 @@ impl App {
 
     /// `avatar show=<corner> [camera=<n>]` or `avatar hide`: show the presenter's camera picture,
     /// round, in a corner of the window (and so in the recording), move it, or take it away.
-    pub(crate) fn agent_avatar(&mut self, ctx: &egui::Context, show: Option<&str>, hide: bool, camera: Option<f64>) -> Result<String, String> {
+    pub(crate) fn agent_avatar(&mut self, ctx: &egui::Context, show: Option<&str>, hide: bool, camera: Option<f64>, diameter: Option<f64>) -> Result<String, String> {
         use super::presenter::Corner;
         let camera = match camera {
             None => None,
             Some(n) if n >= 0.0 && n.fract() == 0.0 && n <= u32::MAX as f64 => Some(n as u32),
             Some(n) => return Err(format!("camera must be a camera number 0, 1, 2 …, not {n}")),
         };
+        let diameter = match diameter {
+            None => None,
+            Some(d) if d.is_finite() && d > 0.0 => Some(d as f32),
+            Some(d) => return Err(format!("diameter must be a size in points greater than 0, not {d}")),
+        };
         match (show, hide) {
             (Some(_), true) => Err("give either show=<position> or hide, not both".into()),
-            (None, true) if camera.is_some() => Err("camera goes with show=<position>, not with hide".into()),
+            (None, true) if camera.is_some() || diameter.is_some() => Err("camera and diameter go with show=<position>, not with hide".into()),
             (None, true) => Ok(if self.avatar_hide() { "avatar hidden".into() } else { "no avatar was shown".into() }),
             (None, false) => Err(format!("give show=<position> ({}) or hide", Corner::NAMES.join(", "))),
             (Some(name), false) => {
                 let corner = Corner::parse(name).ok_or_else(|| format!("unknown position `{name}`: use one of {}", Corner::NAMES.join(", ")))?;
-                let opened = self.avatar_show(ctx, corner, camera);
+                let opened = self.avatar_show(ctx, corner, camera, diameter);
                 let cam = self.presenter.avatar.as_ref().map_or(0, |a| a.camera);
                 Ok(if opened { format!("avatar shows camera {cam} at {}", corner.name()) } else { format!("avatar moved to {}", corner.name()) })
             }
@@ -783,9 +788,19 @@ impl App {
     /// [`DEFAULT_FPS`](crate::recording::DEFAULT_FPS)), the longest side at most `max_side` pixels —
     /// by default the size of the format the window was set to (`window format=…`), else
     /// [`DEFAULT_MAX_SIDE`](crate::recording::DEFAULT_MAX_SIDE).
-    pub(crate) fn agent_recording_start(&mut self, path: &str, fps: Option<f64>, max_side: Option<f64>) -> Result<String, String> {
+    pub(crate) fn agent_recording_start(&mut self, path: &str, fps: Option<f64>, max_side: Option<f64>, area: Option<&str>) -> Result<String, String> {
         if self.recorder.is_some() {
             return Err("a recording is already running; stop it first with recording_stop".into());
+        }
+        let area = match area {
+            None => crate::recording::RecordingArea::Window,
+            Some(a) => crate::recording::RecordingArea::parse(a).ok_or_else(|| format!("area must be one of {}, not {a:?}", crate::recording::RecordingArea::NAMES.join(", ")))?,
+        };
+        // the whole-screen grab is macOS only; reject it cleanly here (before any file is opened)
+        // rather than start a recording that breaks off on its first frame
+        #[cfg(not(target_os = "macos"))]
+        if area == crate::recording::RecordingArea::Screen {
+            return Err("area=screen (recording the whole screen) is only on macOS; use area=window".into());
         }
         let fps = fps.map(|f| f.round() as u32).unwrap_or(crate::recording::DEFAULT_FPS);
         let max_side = max_side.map(|m| m.round() as u32).unwrap_or_else(|| self.video_format.map_or(crate::recording::DEFAULT_MAX_SIDE, |f| f.max_side()));
@@ -794,12 +809,17 @@ impl App {
         let has_sound = mic.is_some();
         let rec = crate::recording::Recorder::start(std::path::Path::new(path), fps, max_side, mic)?;
         self.recorder = Some(rec);
+        self.recording_area = area;
+        // a whole-screen recording hides the desktop icons for its duration; the guard brings them back
+        self.desktop_icons = (area == crate::recording::RecordingArea::Screen).then(crate::recording::screen::DesktopIcons::hide);
         self.recording_failed = None;
-        Ok(serde_json::json!({"recording": path, "fps": fps, "sound": has_sound}).to_string())
+        Ok(serde_json::json!({"recording": path, "fps": fps, "sound": has_sound, "area": area.name()}).to_string())
     }
 
     /// Stop the recording and close the video file. When it broke off while running, say why.
     pub(crate) fn agent_recording_stop(&mut self) -> Result<String, String> {
+        // the desktop icons (hidden for a screen recording) come back
+        self.desktop_icons = None;
         if let Some(why) = self.recording_failed.take() {
             return Err(format!("the recording broke off while running: {why}"));
         }

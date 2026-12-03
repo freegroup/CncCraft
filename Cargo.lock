@@ -693,6 +693,7 @@ dependencies = [
  "chrono",
  "cnc-core",
  "cnc-plugins",
+ "core-graphics 0.23.2",
  "cpal",
  "eframe",
  "egui",

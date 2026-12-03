@@ -70,6 +70,20 @@ impl Corner {
     }
 }
 
+/// How wide the avatar is drawn, in points: the set `diameter` if there is one, else the share of the
+/// window height kept between the two sizes. Shared by the window overlay and the screen recording so
+/// both put the avatar at the same size.
+pub(super) fn avatar_size(diameter: Option<f32>, height: f32) -> f32 {
+    diameter.map(|d| d.max(1.0)).unwrap_or_else(|| (height * AVATAR_SHARE).clamp(AVATAR_MIN, AVATAR_MAX))
+}
+
+/// Where the avatar circle sits inside `within` (points): its size from [`avatar_size`], in the
+/// corner, the usual margin in from the edges. `within` is the window's content for the overlay, or
+/// the window's on-screen rectangle for the screen recording.
+pub(super) fn avatar_place(corner: Corner, within: egui::Rect, diameter: Option<f32>) -> egui::Rect {
+    corner.place(within, avatar_size(diameter, within.height()), AVATAR_MARGIN)
+}
+
 /// The presenter's camera picture in a corner of the main window. Showing the avatar always also
 /// opens the microphone: the voice belongs with the face, and a recording made while the avatar is up
 /// carries that sound, lip-synced to the picture.
@@ -77,6 +91,8 @@ pub(super) struct Avatar {
     pub corner: Corner,
     /// Which camera (0 is the first).
     pub camera: u32,
+    /// How wide the picture is drawn, in points; `None` for the size worked out from the window.
+    pub diameter: Option<f32>,
     feed: CameraFeed,
     /// The microphone, running alongside the camera (its captured sound is shared with a recording,
     /// which writes it). `None` only when the microphone could not be opened — the avatar still
@@ -399,10 +415,13 @@ impl App {
     /// If macOS refuses because another program is responsible for the permission (CncCraft was
     /// launched as a child, e.g. from Craft Anything), the camera reports that with what to do (allow
     /// that program the camera, or start CncCraft as its own app); see `camera.rs`.
-    pub(super) fn avatar_show(&mut self, ctx: &egui::Context, corner: Corner, camera: Option<u32>) -> bool {
+    pub(super) fn avatar_show(&mut self, ctx: &egui::Context, corner: Corner, camera: Option<u32>, diameter: Option<f32>) -> bool {
         if let Some(av) = &mut self.presenter.avatar {
             if camera.is_none_or(|c| c == av.camera) {
                 av.corner = corner;
+                if diameter.is_some() {
+                    av.diameter = diameter;
+                }
                 return false;
             }
         }
@@ -412,8 +431,18 @@ impl App {
         // the microphone runs with the camera; if it can't open, the avatar still shows (the note
         // reports it), the recording is just silent
         let mic = crate::recording::Microphone::start().ok();
-        self.presenter.avatar = Some(Avatar { corner, camera, feed: CameraFeed::start(ctx.clone(), camera), mic, texture: None });
+        self.presenter.avatar = Some(Avatar { corner, camera, diameter, feed: CameraFeed::start(ctx.clone(), camera), mic, texture: None });
         true
+    }
+
+    /// The live avatar picture to lay into a screen recording, with the corner it sits in and its set
+    /// diameter (if any). `None` when there is no avatar or its camera has no picture yet.
+    pub(super) fn avatar_shot(&self) -> Option<(std::sync::Arc<egui::ColorImage>, Corner, Option<f32>)> {
+        let av = self.presenter.avatar.as_ref()?;
+        match av.feed.state() {
+            FeedState::Live { picture, .. } => Some((picture, av.corner, av.diameter)),
+            _ => None,
+        }
     }
 
     /// `avatar hide`: the camera picture goes and the camera is let go (a recording goes on).
@@ -426,10 +455,15 @@ impl App {
     /// view, dialogs, captions and the virtual cursor too (painted after it on the same top layer) —
     /// so it is in the recording. While the camera starts, or if it can't, a dark circle says so.
     pub(super) fn draw_avatar(&mut self, ctx: &egui::Context) {
+        // during a whole-screen recording the avatar is laid into each frame at the screen corner
+        // instead; drawing it in the window too would film it a second time in the window corner
+        if self.recorder.is_some() && self.recording_area == crate::recording::RecordingArea::Screen {
+            return;
+        }
         let Some(av) = &mut self.presenter.avatar else { return };
         let screen = ctx.screen_rect();
-        let size = (screen.height() * AVATAR_SHARE).clamp(AVATAR_MIN, AVATAR_MAX);
-        let rect = av.corner.place(screen, size, AVATAR_MARGIN);
+        let rect = avatar_place(av.corner, screen, av.diameter);
+        let size = rect.width();
         let (centre, radius) = (rect.center(), size / 2.0);
         let painter = ctx.layer_painter(super::top_overlay_layer());
         // a soft shadow lifts it off the drawing
@@ -618,7 +652,7 @@ const AVATAR_MIN: f32 = 110.0;
 const AVATAR_MAX: f32 = 320.0;
 const AVATAR_MARGIN: f32 = 24.0;
 /// The white ring round the avatar (points).
-const AVATAR_RING: f32 = 3.0;
+pub(super) const AVATAR_RING: f32 = 3.0;
 /// How many frames lining the windows up waits for the main window to take a new size.
 const DOCK_PATIENCE: u32 = 60;
 /// The narrowest the teleprompter is made when it is put beside the main window (points).

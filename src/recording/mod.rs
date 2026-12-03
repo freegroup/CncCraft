@@ -20,9 +20,39 @@ use std::thread::JoinHandle;
 mod audio;
 mod encode;
 mod format;
+pub mod screen;
 
 pub use audio::{MicShared, Microphone};
 pub use format::{VideoFormat, FORMATS};
+
+/// What a recording captures: only CncCraft's own window, or the whole screen (so other windows, a
+/// dialog or a web browser are in it too).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum RecordingArea {
+    #[default]
+    Window,
+    Screen,
+}
+
+impl RecordingArea {
+    /// The names a script uses (`recording_start area=…`).
+    pub const NAMES: [&'static str; 2] = ["window", "screen"];
+
+    pub fn parse(name: &str) -> Option<RecordingArea> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "window" => Some(RecordingArea::Window),
+            "screen" => Some(RecordingArea::Screen),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            RecordingArea::Window => "window",
+            RecordingArea::Screen => "screen",
+        }
+    }
+}
 
 /// The audio track's bit rate (bits per second): plenty for spoken commentary.
 const AUDIO_BITRATE: u32 = 128_000;
@@ -244,6 +274,53 @@ fn encode_all(rx: Receiver<Frame>, file: std::fs::File, path: PathBuf, fps: u32,
     }
 }
 
+/// Lay the round avatar picture `avatar` onto the frame `frame` so it sits over everything, its
+/// top-left at (`x`, `y`) pixels, scaled to `diameter` × `diameter`, with a white ring `ring` pixels
+/// wide round its edge (as the window overlay has). `avatar` is the round, soft-edged camera picture:
+/// outside its circle it is see-through, so only the circle is laid on. Pixels that fall off `frame`
+/// are skipped. Used for `area=screen`, where the avatar is painted into each recorded frame on top
+/// of whatever is on screen — so a dialog or browser over the window never hides the presenter.
+pub fn overlay_avatar(frame: &mut egui::ColorImage, avatar: &egui::ColorImage, x: i32, y: i32, diameter: u32, ring: f32) {
+    let [fw, fh] = frame.size;
+    let [aw, ah] = avatar.size;
+    let d = diameter.max(1) as i32;
+    if aw == 0 || ah == 0 {
+        return;
+    }
+    let (r, half_ring) = (d as f32 / 2.0, ring.max(0.0) / 2.0);
+    for ty in 0..d {
+        let py = y + ty;
+        if py < 0 || py >= fh as i32 {
+            continue;
+        }
+        for tx in 0..d {
+            let px = x + tx;
+            if px < 0 || px >= fw as i32 {
+                continue;
+            }
+            let out = (py as usize) * fw + px as usize;
+            // distance from the circle's centre, to find the white ring on the rim
+            let (dx, dy) = (tx as f32 + 0.5 - r, ty as f32 + 0.5 - r);
+            let dist = (dx * dx + dy * dy).sqrt();
+            if ring > 0.0 && (dist - r).abs() <= half_ring {
+                frame.pixels[out] = egui::Color32::WHITE;
+                continue;
+            }
+            // the camera pixel this stands for (nearest), and its coverage (alpha)
+            let sx = ((tx as f32 / d as f32) * aw as f32) as usize;
+            let sy = ((ty as f32 / d as f32) * ah as f32) as usize;
+            let src = avatar.pixels[sy.min(ah - 1) * aw + sx.min(aw - 1)];
+            let a = src.a() as u32;
+            if a == 0 {
+                continue;
+            }
+            let bg = frame.pixels[out];
+            let mix = |s: u8, b: u8| (((s as u32 * a) + (b as u32 * (255 - a))) / 255) as u8;
+            frame.pixels[out] = egui::Color32::from_rgb(mix(src.r(), bg.r()), mix(src.g(), bg.g()), mix(src.b(), bg.b()));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -313,5 +390,40 @@ mod tests {
     fn only_mp4_files_are_written() {
         assert!(Recorder::start(Path::new("/tmp/x.mov"), 30, 1920, None).is_err());
         assert!(Recorder::start(Path::new("/tmp/x.mp4"), 0, 1920, None).is_err());
+    }
+
+    #[test]
+    fn the_avatar_is_laid_on_the_frame_where_asked() {
+        let mut frame = egui::ColorImage::new([8, 8], egui::Color32::BLACK);
+        // a 4×4 avatar: solid red, but its top-left pixel see-through
+        let mut av = egui::ColorImage::new([4, 4], egui::Color32::from_rgb(255, 0, 0));
+        av.pixels[0] = egui::Color32::TRANSPARENT;
+        super::overlay_avatar(&mut frame, &av, 2, 2, 4, 0.0);
+        // a solid avatar pixel landed and is red
+        assert_eq!(frame.pixels[3 * 8 + 3], egui::Color32::from_rgb(255, 0, 0));
+        // the see-through corner left the black frame as it was
+        assert_eq!(frame.pixels[2 * 8 + 2], egui::Color32::BLACK);
+        // outside the placement the frame is untouched
+        assert_eq!(frame.pixels[0], egui::Color32::BLACK);
+    }
+
+    #[test]
+    fn the_avatar_is_clipped_at_the_frame_edge_without_panic() {
+        let mut frame = egui::ColorImage::new([4, 4], egui::Color32::BLACK);
+        let av = egui::ColorImage::new([4, 4], egui::Color32::WHITE);
+        // placed so most of it falls off the top-left; only the bottom-right quarter lands
+        super::overlay_avatar(&mut frame, &av, -2, -2, 4, 0.0);
+        assert_eq!(frame.pixels[0], egui::Color32::WHITE, "the part that lands is drawn");
+        assert_eq!(frame.pixels[3 * 4 + 3], egui::Color32::BLACK, "the rest is untouched");
+    }
+
+    #[test]
+    fn the_white_ring_is_drawn_on_the_rim() {
+        let mut frame = egui::ColorImage::new([10, 10], egui::Color32::BLACK);
+        let av = egui::ColorImage::new([10, 10], egui::Color32::from_rgb(0, 0, 255));
+        super::overlay_avatar(&mut frame, &av, 0, 0, 10, 2.0);
+        // the middle is the blue camera picture, the rim is white
+        assert_eq!(frame.pixels[5 * 10 + 5], egui::Color32::from_rgb(0, 0, 255));
+        assert!(frame.pixels.iter().any(|p| *p == egui::Color32::WHITE), "a white ring on the rim");
     }
 }

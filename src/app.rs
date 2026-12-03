@@ -433,6 +433,11 @@ pub struct App {
     video_format: Option<&'static crate::recording::VideoFormat>,
     /// Why the running recording broke off, kept for the `recording_stop` that ends it.
     recording_failed: Option<String>,
+    /// What the running recording captures: the window, or the whole screen.
+    recording_area: crate::recording::RecordingArea,
+    /// While a whole-screen recording runs, the desktop icons are hidden; this guard brings them back
+    /// when the recording stops (or the app drops).
+    desktop_icons: Option<crate::recording::screen::DesktopIcons>,
     about: bool,
     /// The "Check for updates" status dialog (GridCraft-style): shown while and after a check.
     update_dialog: bool,
@@ -741,6 +746,8 @@ impl App {
             recorder: None,
             video_format: None,
             recording_failed: None,
+            recording_area: crate::recording::RecordingArea::default(),
+            desktop_icons: None,
             about: false,
             update_dialog: false,
             saved_text: String::new(),
@@ -2582,13 +2589,37 @@ impl App {
             return;
         }
         let now = ctx.input(|i| i.time);
-        // pick up a picture asked for on an earlier frame
-        let image = ctx.input(|i| i.raw.events.iter().find_map(|e| match e {
-            egui::Event::Screenshot { image, .. } => Some(image.clone()),
-            _ => None,
-        }));
-        if let (Some(img), Some(rec)) = (image, self.recorder.as_mut()) {
-            rec.frame(img, now);
+        match self.recording_area {
+            // the window: egui's own screenshot of the viewport, asked for on an earlier frame
+            crate::recording::RecordingArea::Window => {
+                let image = ctx.input(|i| i.raw.events.iter().find_map(|e| match e {
+                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                    _ => None,
+                }));
+                if let (Some(img), Some(rec)) = (image, self.recorder.as_mut()) {
+                    rec.frame(img, now);
+                }
+            }
+            // the whole screen: grabbed straight from the display when a frame is due, the avatar laid
+            // on top so it stays over everything (a dialog or browser over the window can't hide it)
+            crate::recording::RecordingArea::Screen => {
+                if self.recorder.as_ref().is_some_and(|r| r.wants_frame(now)) {
+                    match self.capture_screen_frame(ctx) {
+                        Ok(frame) => {
+                            if let Some(rec) = self.recorder.as_mut() {
+                                rec.frame(std::sync::Arc::new(frame), now);
+                            }
+                        }
+                        Err(why) => {
+                            self.status = format!("Aufnahme abgebrochen: {why}");
+                            self.recording_failed = Some(why);
+                            self.recorder = None;
+                            self.desktop_icons = None;
+                            return;
+                        }
+                    }
+                }
+            }
         }
         // the encoder gave up: stop at once and say why, instead of recording into nothing until
         // the script's recording_stop (which then reports this reason)
@@ -2596,14 +2627,50 @@ impl App {
             let why = self.recorder.take().map_or_else(|| "the recording stopped".to_string(), |r| r.stop().err().unwrap_or_else(|| "the recording stopped".into()));
             self.status = format!("Aufnahme abgebrochen: {why}");
             self.recording_failed = Some(why);
+            self.desktop_icons = None;
             return;
         }
-        // ask for the next one when it is due, and keep the frames coming so the video is steady
-        if self.recorder.as_ref().is_some_and(|r| r.wants_frame(now)) {
+        // the window needs a fresh screenshot asked for when the next frame is due; the screen is
+        // grabbed above, so only the window path asks here
+        if matches!(self.recording_area, crate::recording::RecordingArea::Window) && self.recorder.as_ref().is_some_and(|r| r.wants_frame(now)) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot);
         }
         ctx.request_repaint();
     }
+
+    /// One frame of the whole-screen recording: the display's visible area grabbed from CoreGraphics,
+    /// with the live avatar laid on top at the same spot it shows in the window (so it is never hidden
+    /// by a dialog or browser). The avatar's position is worked out in screen points and turned into
+    /// the grabbed picture's pixels with the capture's own origin and scale.
+    /// The screen area a whole-screen recording captures, in top-left points: the main screen's
+    /// visible area, with the teleprompter's docked strip cut off (it is its own window beside the
+    /// main one and must not be in the video). Used for the grab and for placing the avatar, so the
+    /// preview window and the composited avatar land in the same corner.
+    fn screen_capture_region(&self, ctx: &egui::Context) -> Result<(f64, f64, f64, f64), String> {
+        let (x, y, w, h) = crate::recording::screen::visible_frame()?;
+        Ok(match self.script_open.then(|| ctx.input_for(egui::ViewportId::from_hash_of("script_window"), |i| i.viewport().outer_rect)).flatten() {
+            Some(tp) => crate::recording::screen::without_teleprompter((x, y, w, h), (tp.min.x as f64, tp.max.x as f64)),
+            None => (x, y, w, h),
+        })
+    }
+
+    fn capture_screen_frame(&self, ctx: &egui::Context) -> Result<egui::ColorImage, String> {
+        let (x, y, w, h) = self.screen_capture_region(ctx)?;
+        let cap = crate::recording::screen::capture_region(x, y, w, h)?;
+        let mut frame = cap.image;
+        if let Some((picture, corner, diameter)) = self.avatar_shot() {
+            // the avatar goes in the corner of the recorded area (the screen), not the window
+            let region = egui::Rect::from_min_size(egui::pos2(x as f32, y as f32), egui::vec2(w as f32, h as f32));
+            let rect = presenter::avatar_place(corner, region, diameter); // screen points
+            let s = cap.scale;
+            let ax = ((rect.min.x - cap.origin.0) * s).round() as i32;
+            let ay = ((rect.min.y - cap.origin.1) * s).round() as i32;
+            let d = (rect.width() * s).round().max(1.0) as u32;
+            crate::recording::overlay_avatar(&mut frame, &picture, ax, ay, d, presenter::AVATAR_RING * s);
+        }
+        Ok(frame)
+    }
+
 
     fn screenshot(&mut self, ctx: &egui::Context) {
         let Some((_, frames, _)) = &mut self.shot else { return };
