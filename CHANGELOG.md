@@ -1,3 +1,21 @@
+# [2.9.0](https://github.com/freegroup/CncCraft/compare/v2.8.0...v2.9.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* clicking a selected shape again shows the rotate handles ([0830a9d](https://github.com/freegroup/CncCraft/commit/0830a9ddcb4254bfb9bfe2b4b443c626591f6ae2))
+* dragging a value in the properties panel is one undo step ([5f0f050](https://github.com/freegroup/CncCraft/commit/5f0f05080ac0af7a24b640b6ba1a2151fc8c4613))
+* every change to the document can be undone on its own ([c5029ad](https://github.com/freegroup/CncCraft/commit/c5029adb5d695e79d30155d49e0a9d288f4d2fb6))
+* loading the example no longer keeps the previous project's file ([5b0652d](https://github.com/freegroup/CncCraft/commit/5b0652d7a288c020be8edd3eb3f064198d0cbab8))
+
+
+### Features
+
+* rotate shapes a quarter turn with two new tools ([bfd1b9d](https://github.com/freegroup/CncCraft/commit/bfd1b9d2e33e511f0d7dfcd75d6439f96de1e9b2))
+* rotate with one handle above the shape and type its whole angle ([51038ca](https://github.com/freegroup/CncCraft/commit/51038ca7a5d9c3d20a2759e683f8f2be01b03c25))
+* the properties panel no longer shows a shape's point count ([5f3d47c](https://github.com/freegroup/CncCraft/commit/5f3d47c4eabdda79d9a6c8b505faefa1179e183f))
+* the rotate handle keeps its place and angle, and a constraint that holds the angle locks it ([4eef1cc](https://github.com/freegroup/CncCraft/commit/4eef1ccd38366b79f84992273ca3f3dd84155b57))
+
 # [2.8.0](https://github.com/freegroup/CncCraft/compare/v2.7.1...v2.8.0) (2026-12-04)
 
 
