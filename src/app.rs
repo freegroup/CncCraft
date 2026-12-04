@@ -1347,14 +1347,29 @@ impl App {
     /// Turn the selection by `deg` (anticlockwise) about its middle, as one undo step. A text stays
     /// a text and a plugin's shape stays linked to its plugin: both only lie turned.
     fn rotate(&mut self, deg: f64) {
-        if self.doc.cons.pins_angle(&self.edit.selection) {
+        if self.doc.cons.pins_angle(&self.doc.shapes, &self.edit.selection) {
             self.status = t!("Nicht drehbar: ein Constraint hält den Winkel fest");
             return;
         }
         let Some(about) = ops::group_center(&self.selected_shapes()) else { return };
-        self.map_selected(|s| s.rotated(about, deg));
+        // WHY: not map_selected — a typed size must become a binding inside the same undo step,
+        // and before the turn (afterwards its corners no longer tell width from height)
+        self.push_undo();
+        self.free_sizes_to_turn();
+        for it in self.doc.shapes.iter_mut().filter(|s| self.edit.selection.contains(&s.id)) {
+            it.shape = it.shape.rotated(about, deg);
+        }
+        self.sync_patterns();
+        self.edit.retain_existing(&self.doc.shapes);
         // WHY: the quarter turn goes about the box's middle, not the rotate session's pivot
         self.edit.forget_turning();
+    }
+
+    /// The selection is about to turn: its typed widths and heights become size bindings (see
+    /// `ConstraintSet::free_sizes_to_turn`). Call after the undo step is taken.
+    pub(super) fn free_sizes_to_turn(&mut self) {
+        let ids = self.edit.selection.clone();
+        self.doc.cons.free_sizes_to_turn(&mut self.doc.shapes, &ids);
     }
 
     fn to_curves(&mut self) {
@@ -2141,8 +2156,15 @@ impl App {
                     }
                 } else if started {
                     if let Some(p) = press.or(pointer) {
+                        // WHY before the press: the turn works on copies taken at the press, so a typed
+                        // size must have become a binding by then (same undo step as the turn)
+                        let on_knob = !self.edit.rotate_locked && self.edit.rotate_handle(&self.doc.shapes, view).is_some_and(|h| dist(h, p) <= view.tolerance);
+                        if on_knob {
+                            self.push_undo();
+                            self.free_sizes_to_turn();
+                        }
                         self.gesture_undo = self.edit.press(&self.doc.shapes, p, view, tool, additive).edits();
-                        if self.gesture_undo {
+                        if self.gesture_undo && !on_knob {
                             self.push_undo();
                         }
                     }
@@ -2935,7 +2957,7 @@ impl eframe::App for App {
         self.commit_field_edit(ctx);
         // the rotate session lasts as long as the same selection stays in the rotate mode
         self.edit.settle_turning();
-        self.edit.rotate_locked = self.doc.cons.pins_angle(&self.edit.selection);
+        self.edit.rotate_locked = self.doc.cons.pins_angle(&self.doc.shapes, &self.edit.selection);
         // a window that wants an answer first: nothing is left half typed above it
         if self.modal_open() {
             self.abort_inputs();

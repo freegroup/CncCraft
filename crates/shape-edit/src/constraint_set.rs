@@ -46,15 +46,42 @@ impl ConstraintSet {
     /// Whether a relation holds the angle of the shapes `ids`, so turning them together would break
     /// it: a level or upright line, a horizontal or vertical distance, or a distance, point on a
     /// line or tangent to something that does not turn with them (another shape, the plate).
-    /// Relations wholly inside the turning shapes and measured straight turn along unharmed.
-    pub fn pins_angle(&self, ids: &[Guid]) -> bool {
+    /// Relations wholly inside the turning shapes and measured straight turn along unharmed, and so
+    /// does a shape's own width or height (see [`Self::free_sizes_to_turn`]).
+    pub fn pins_angle(&self, items: &[Item], ids: &[Guid]) -> bool {
         let inside = |a: Guid| ids.contains(&a);
         let touches = |a: Guid, b: Guid| inside(a) || inside(b);
         self.aligns.iter().any(|c| touches(c.a.shape(), c.b.shape()))
-            || self.distances.iter().any(|c| touches(c.from.shape(), c.to.shape()) && (c.axis != Axis::Aligned || !(inside(c.from.shape()) && inside(c.to.shape()))))
+            || self.distances.iter().any(|c| {
+                touches(c.from.shape(), c.to.shape())
+                    && !own_size(items, ids, c)
+                    && (c.axis != Axis::Aligned || !(inside(c.from.shape()) && inside(c.to.shape())))
+            })
             || self.on_lines.iter().any(|c| inside(c.point.shape()) != inside(c.line.shape()))
             || self.tangents.iter().any(|c| inside(c.line.shape()) != inside(c.round))
     }
+
+    /// Before the shapes `ids` are turned: a typed width or height of theirs is a horizontal or
+    /// vertical distance, which no longer measures the size once the shape is slanted. It becomes
+    /// the shape's own size binding instead (as a slanted shape's typed size always is), so the
+    /// size stays what was typed and the shape may turn. Returns whether any changed.
+    pub fn free_sizes_to_turn(&mut self, items: &mut [Item], ids: &[Guid]) -> bool {
+        let mut changed = false;
+        self.distances.retain(|c| {
+            let Some(item) = items.iter_mut().find(|it| ids.contains(&it.id) && it.id == c.from.shape()) else { return true };
+            let Some(dim) = constraints::size_dim(item, c) else { return true };
+            item.bound.retain(|(d, _)| *d != dim);
+            item.bound.push((dim, c.expr.clone()));
+            changed = true;
+            false
+        });
+        changed
+    }
+}
+
+/// Whether `c` is the own width or height of one of the shapes `ids`.
+fn own_size(items: &[Item], ids: &[Guid], c: &Distance) -> bool {
+    items.iter().find(|it| it.id == c.from.shape()).is_some_and(|it| ids.contains(&it.id) && constraints::size_dim(it, c).is_some())
 }
 
 #[cfg(test)]
@@ -64,24 +91,47 @@ mod tests {
     #[test]
     fn a_level_line_or_a_tie_to_something_else_holds_the_angle() {
         use crate::constraints::{Anchor, Orient};
+        use crate::{Path, Rect};
         let (a, b) = (Guid::from(1), Guid::from(2));
+        // a: a path (it has no width of its own to bind), b: another shape
+        let items = vec![
+            Item::new(a, Path::new(vec![[0.0, 0.0], [20.0, 0.0], [20.0, 10.0]], false)),
+            Item::new(b, Rect::new([50.0, 5.0], 20.0, 10.0)),
+        ];
+        let distance = |from, to, axis| Distance { from, to, axis, expr: "10".into(), place: [0.0, 0.0], offset: None };
         let mut set = ConstraintSet::default();
-        assert!(!set.pins_angle(&[a]), "nothing holds a free shape");
+        assert!(!set.pins_angle(&items, &[a]), "nothing holds a free shape");
         // a straight distance between two points of the shape itself turns along
-        set.distances.push(Distance { from: Anchor::Point(a, 0), to: Anchor::Point(a, 1), axis: Axis::Aligned, expr: "10".into(), place: [0.0, 0.0], offset: None });
-        assert!(!set.pins_angle(&[a]));
+        set.distances.push(distance(Anchor::Point(a, 0), Anchor::Point(a, 1), Axis::Aligned));
+        assert!(!set.pins_angle(&items, &[a]));
         // measured horizontally it no longer does
         set.distances[0].axis = Axis::Horizontal;
-        assert!(set.pins_angle(&[a]));
+        assert!(set.pins_angle(&items, &[a]));
         // a straight distance to another shape: free only when both turn together
-        set.distances[0] = Distance { from: Anchor::Point(a, 0), to: Anchor::Point(b, 0), axis: Axis::Aligned, expr: "10".into(), place: [0.0, 0.0], offset: None };
-        assert!(set.pins_angle(&[a]));
-        assert!(!set.pins_angle(&[a, b]));
+        set.distances[0] = distance(Anchor::Point(a, 0), Anchor::Point(b, 0), Axis::Aligned);
+        assert!(set.pins_angle(&items, &[a]));
+        assert!(!set.pins_angle(&items, &[a, b]));
         // a level line always holds it, and leaves other shapes alone
         set.distances.clear();
         set.aligns.push(Align { a: Anchor::Point(a, 0), b: Anchor::Point(a, 1), orient: Orient::Horizontal });
-        assert!(set.pins_angle(&[a]));
-        assert!(!set.pins_angle(&[b]));
+        assert!(set.pins_angle(&items, &[a]));
+        assert!(!set.pins_angle(&items, &[b]));
+    }
+
+    #[test]
+    fn a_typed_width_does_not_hold_the_angle_and_becomes_the_shapes_own_binding() {
+        use crate::constraints::Anchor;
+        use crate::{Dim, Rect};
+        let r = Guid::from(1);
+        let mut items = vec![Item::new(r, Rect::new([10.0, 5.0], 20.0, 10.0))];
+        let mut set = ConstraintSet::default();
+        // the width typed in: corners 0 and 1, measured horizontally
+        set.distances.push(Distance { from: Anchor::Point(r, 0), to: Anchor::Point(r, 1), axis: Axis::Horizontal, expr: "breite".into(), place: [0.0, 0.0], offset: None });
+        assert!(!set.pins_angle(&items, &[r]));
+        assert!(set.free_sizes_to_turn(&mut items, &[r]));
+        assert!(set.distances.is_empty());
+        assert_eq!(items[0].bound, vec![(Dim::Width, "breite".to_string())]);
+        assert!(!set.free_sizes_to_turn(&mut items, &[r]), "nothing left to free");
     }
 
     #[test]

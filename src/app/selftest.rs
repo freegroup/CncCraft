@@ -78,9 +78,9 @@ const STAGES: &[Stage] = &[
     stage("Rechteck an der Ecke einer anderen Form einrasten", draw_snapped_rect),
     stage("Breite als Formel eintippen", type_width),
     stage("Tab ins Höhenfeld, Klick in die Arbeitsfläche übernimmt", tab_then_click),
+    stage("Drehmodus mit Waagrecht-Constraint: der Dreh-Anfasser dreht nichts", rotate_held_by_constraint),
     stage("Gewählte Form erneut anklicken: Drehmodus", reclick_rotates),
-    stage("Drehmodus mit waagrechtem Maß: der Dreh-Anfasser dreht nichts", rotate_held_by_constraint),
-    stage("Drehmodus: ein Dreh-Anfasser über der Mitte, eine Vierteldrehung daran zeigt 90 °", rotate_by_handle),
+    stage("Dreh-Anfasser über der Mitte: eine Vierteldrehung zeigt 90 °, die getippte Breite bleibt", rotate_by_handle),
     stage("Eckenradius am eigenen Griff ziehen", corner_radius_grip),
     stage("Taste N: Knotenmodus", node_key),
     Stage { name: "Mit ⌃ ziehen: Kopie", run: ctrl_copy, held: Modifiers::CTRL, reset: Reset::Keep },
@@ -1769,6 +1769,8 @@ fn tab_then_click(app: &mut App) -> (Vec<Event>, Check) {
 /// possible for now (it comes back later as an angle constraint), so nothing turns.
 fn reclick_rotates(app: &mut App) -> (Vec<Event>, Check) {
     let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
+    // the level line of the stage before goes again
+    app.doc.cons.aligns.retain(|c| c.a.shape() != id && c.b.shape() != id);
     app.tool = DrawTool::Select;
     app.edit.selection = vec![id];
     app.edit.rotate_mode = false;
@@ -1793,13 +1795,17 @@ fn reclick_rotates(app: &mut App) -> (Vec<Event>, Check) {
     (events, check)
 }
 
-/// The rectangle's width was typed in before: a horizontal distance, which holds its angle.
+/// Its bottom edge kept level (a horizontal line constraint): that holds the angle.
 fn rotate_held_by_constraint(app: &mut App) -> (Vec<Event>, Check) {
     let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
     app.tool = DrawTool::Select;
     app.edit.selection = vec![id];
     app.edit.rotate_mode = true;
-    let held = app.doc.cons.pins_angle(&[id]);
+    use shape_edit::constraints::{Align, Anchor, Orient};
+    app.doc.cons.aligns.push(Align { a: Anchor::Point(id, 0), b: Anchor::Point(id, 1), orient: Orient::Horizontal });
+    let held = app.doc.cons.pins_angle(&app.doc.shapes, &[id]);
+    // and the press itself must say so: the frame's lock comes after the setup
+    app.edit.rotate_locked = held;
     let (events, _) = handle_quarter_turn(app, id);
     let check: Check = Box::new(move |app| {
         let Some(Shape::Rect(r)) = app.doc.shapes.iter().find(|s| s.id == id).map(|s| &s.shape) else { return Err("Rechteck fehlt".into()) };
@@ -1830,15 +1836,16 @@ fn rotate_by_handle(app: &mut App) -> (Vec<Event>, Check) {
     app.tool = DrawTool::Select;
     app.edit.selection = vec![id];
     app.edit.rotate_mode = true;
-    // without the typed width (the stage before shows it holds the angle) it turns freely
-    app.doc.cons.distances.retain(|d| d.from.shape() != id && d.to.shape() != id);
-    app.edit.rotate_locked = false;
+    // its width was typed in (an earlier stage): that is no reason not to turn
+    let typed = app.doc.cons.distances.iter().any(|c| c.from.shape() == id && c.to.shape() == id);
+    let width = match app.doc.shapes.iter().find(|s| s.id == id).map(|s| &s.shape) { Some(Shape::Rect(r)) => r.width, _ => 0.0 };
     let (events, handles) = handle_quarter_turn(app, id);
     let check: Check = Box::new(move |app| {
         let Some(Shape::Rect(r)) = app.doc.shapes.iter().find(|s| s.id == id).map(|s| &s.shape) else { return Err("Rechteck fehlt".into()) };
         let shown = app.edit.shown_angle(&app.doc.shapes);
-        let msg = format!("Eck-Anfasser: {handles}, Drehung {:.1}°, Feld zeigt {:.1}°", r.rotation, shown);
-        if handles == 0 && near(r.rotation, 90.0, 0.5) && near(shown, 90.0, 0.5) {
+        let bound = app.doc.shapes.iter().find(|s| s.id == id).is_some_and(|s| s.bound.iter().any(|(d, _)| *d == Dim::Width));
+        let msg = format!("Eck-Anfasser: {handles}, Drehung {:.1}°, Feld zeigt {:.1}°, Breite getippt: {typed}, {width:.2} → {:.2} mm, als Bindung: {bound}", r.rotation, shown, r.width);
+        if handles == 0 && near(r.rotation, 90.0, 0.5) && near(shown, 90.0, 0.5) && typed && bound && near(r.width, width, 1e-6) {
             Ok(msg)
         } else {
             Err(msg)

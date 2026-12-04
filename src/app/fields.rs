@@ -642,6 +642,7 @@ impl App {
             let turn = calc::evaluate(&text).map(|deg| deg - current).filter(|d| d.abs() > 1e-9);
             if let Some(turn) = turn {
                 self.push_undo();
+                self.free_sizes_to_turn();
                 self.edit.rotate_selection(&mut self.doc.shapes, turn);
                 self.status = format!("Auf {} ° gedreht", fmt(current + turn));
             }
