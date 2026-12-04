@@ -1,3 +1,15 @@
+# [2.8.0](https://github.com/freegroup/CncCraft/compare/v2.7.1...v2.8.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* ending, stopping or closing a script leaves the workspace clean ([2af5e62](https://github.com/freegroup/CncCraft/commit/2af5e62231a7e3b684d0e9ff448e76dd2e9f2378))
+
+
+### Features
+
+* record the whole screen with recording_start area=screen ([49351e9](https://github.com/freegroup/CncCraft/commit/49351e9cc32a430208aef5eaa886fa5eebc2defb))
+
 ## [2.7.1](https://github.com/freegroup/CncCraft/compare/v2.7.0...v2.7.1) (2026-12-02)
 
 
