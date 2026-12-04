@@ -40,6 +40,11 @@ impl AgentScript {
     fn is_empty(&self) -> bool {
         self.steps.is_empty()
     }
+
+    /// Drop every step still to play (the script that queued them is over).
+    pub(super) fn clear(&mut self) {
+        self.steps.clear();
+    }
 }
 
 /// A builder for a script, so an agent command reads top to bottom: go here, then do this.

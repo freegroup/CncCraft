@@ -61,6 +61,9 @@ pub struct Demo {
     /// The replay speed: 1 is normal, 2 twice as fast, 0.5 half as fast. It scales the glides and
     /// the pauses; a long press is never made shorter than the app needs to see it as one.
     speed: f32,
+    /// A button still held when the run was ended: let go on the next frame, even with the cursor
+    /// already hidden.
+    let_go: Option<PointerButton>,
 }
 
 /// How long pressed keys stay on screen as keycaps (frames, about a second).
@@ -71,7 +74,7 @@ pub const SPEED_RANGE: std::ops::RangeInclusive<f32> = 0.25..=4.0;
 
 impl Default for Demo {
     fn default() -> Self {
-        Demo { on: false, pos: Pos2::new(40.0, 40.0), moving: None, down: None, holding: None, queue: VecDeque::new(), wait: 0, mods: Modifiers::default(), keys: None, speed: 1.0 }
+        Demo { on: false, pos: Pos2::new(40.0, 40.0), moving: None, down: None, holding: None, queue: VecDeque::new(), wait: 0, mods: Modifiers::default(), keys: None, speed: 1.0, let_go: None }
     }
 }
 
@@ -118,9 +121,25 @@ impl Demo {
         self.queue.clear();
     }
 
+    /// The script is over (finished, stopped or its window closed): nothing more plays, nothing is
+    /// held and nothing shows — no cursor, no keycaps. A button still down is let go on the next
+    /// frame, else the app would wait for a release that never comes (a drag cut off half way).
+    pub fn abort(&mut self) {
+        self.clear();
+        self.let_go = self.down.take();
+        self.mods = Modifiers::default();
+        self.keys = None;
+        self.on = false;
+    }
+
     /// Advance the queue by one frame and push the resulting synthetic events into `raw`. The
     /// cursor position is sent as a `PointerMoved` every frame it changes, so hovers work too.
     pub fn feed(&mut self, raw: &mut egui::RawInput) {
+        // WHY before the `on` check: `abort` hides the cursor in the same breath, but the app still
+        // has to see the button come up
+        if let Some(b) = self.let_go.take() {
+            raw.events.push(button_event(self.pos, b, false, Modifiers::default()));
+        }
         if !self.on {
             return;
         }
@@ -469,6 +488,21 @@ mod tests {
         let buttons: Vec<bool> = events.iter().filter_map(|e| if let Event::PointerButton { button: PointerButton::Primary, pressed, .. } = e { Some(*pressed) } else { None }).collect();
         assert_eq!(buttons, vec![true, false], "one press then one release");
         assert!(!demo.busy(), "the queue is empty afterwards");
+    }
+
+    #[test]
+    fn an_aborted_drag_lets_the_button_go_and_leaves_nothing_on_screen() {
+        let mut demo = Demo::default();
+        demo.push([Step::Modifiers(Modifiers::SHIFT), Step::Press(PointerButton::Primary), Step::MoveTo(Pos2::new(300.0, 300.0)), Step::Release(PointerButton::Primary)]);
+        // the press is out, the glide is under way
+        drain(&mut demo, 4);
+        assert!(demo.busy() && demo.down.is_some());
+        demo.abort();
+        assert!(!demo.on && !demo.busy() && !demo.animating() && demo.keycaps_shown().is_empty());
+        let events = drain(&mut demo, 3);
+        let buttons: Vec<bool> = events.iter().filter_map(|e| if let Event::PointerButton { pressed, .. } = e { Some(*pressed) } else { None }).collect();
+        assert_eq!(buttons, vec![false], "exactly one release, nothing after it");
+        assert!(!events.iter().any(|e| matches!(e, Event::PointerMoved(_))), "the glide does not go on");
     }
 
     #[test]

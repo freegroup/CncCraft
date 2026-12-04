@@ -3072,6 +3072,12 @@ impl App {
     fn pump_commands(&mut self, ctx: &egui::Context) {
         let calls: Vec<control::Call> = self.control.rx.try_iter().collect();
         for call in calls {
+            // WHY: a stopped script's line may already be on its way; it must not click, draw or put
+            // a caption back. Only the engine's own winding down (and its idle polling) gets through.
+            if self.script_stopping() && !matches!(call.tool.as_str(), "window" | "clear_overlays" | "recording_stop") {
+                let _ = call.reply.send(control::ToolResult::err("the script was stopped".to_string()));
+                continue;
+            }
             let result = control::tools::dispatch(self, ctx, &call.tool, &call.args)
                 .unwrap_or_else(|| control::ToolResult::err(format!("unknown tool {}", call.tool)));
             let _ = call.reply.send(result);

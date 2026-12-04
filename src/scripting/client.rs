@@ -36,6 +36,10 @@ impl Run {
     pub fn stop(&self) {
         self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
     }
+    /// Whether the run was asked to stop (it may still be winding down).
+    pub fn stopping(&self) -> bool {
+        self.stop.load(std::sync::atomic::Ordering::Relaxed)
+    }
     /// Whether the run has finished (drained, errored or stopped).
     pub fn is_done(&self) -> bool {
         self.done.load(std::sync::atomic::Ordering::Relaxed)
@@ -85,6 +89,12 @@ fn run(stmts: Vec<Statement>, conn: Conn, tx: &Sender<LogLine>, stop: &std::sync
             }
         };
         match conn.call_tool(&stmt.tool, &args) {
+            // the app refused the line because the run was stopped meanwhile: that is the stop, not a fault
+            Ok(_) if stop.load(std::sync::atomic::Ordering::Relaxed) => {
+                let _ = tx.send(LogLine { line_no: stmt.line_no, text: "gestoppt".into(), error: false });
+                ok = false;
+                break;
+            }
             Ok((text, is_error)) => {
                 if let Some(name) = &stmt.bind {
                     let value = serde_json::from_str::<Value>(&text).unwrap_or_else(|_| Value::String(text.clone()));

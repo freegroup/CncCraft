@@ -225,7 +225,7 @@ pub(super) struct Presenter {
     /// reach the drawing either.
     swallow_release: Option<Continue>,
     /// A script started from the script window is playing: when it ends, its text and wait go.
-    in_run: bool,
+    pub(super) in_run: bool,
     /// The presenter's own hand drives the main window (the script waits for them); see
     /// [`App::route_input`].
     pub hand: bool,
@@ -236,7 +236,7 @@ pub(super) struct Presenter {
 impl Presenter {
     /// The script ended (any way): nothing is awaited and no text is shown any more, and the camera
     /// is let go.
-    fn end_run(&mut self) {
+    pub(super) fn end_run(&mut self) {
         self.avatar = None;
         self.prompt = None;
         self.waiting = None;
@@ -360,8 +360,7 @@ impl App {
     /// its teleprompter text and any wait off — nothing is left waiting for a script that is gone.
     pub(super) fn drive_presenter(&mut self) {
         if self.presenter.in_run && !self.script_playing() {
-            self.presenter.end_run();
-            self.presenter.in_run = false;
+            self.end_script_session(false);
         }
     }
 
@@ -401,10 +400,14 @@ impl App {
         self.presenter.active()
     }
 
-    /// "Skript abbrechen": the script stops, and whatever it waited for is no longer awaited.
+    /// "Skript abbrechen", "Stopp" or the script window closed: the script stops at once, and
+    /// nothing of it stays on the main window.
     pub(super) fn presenter_abort(&mut self) {
+        // only a script cut off while playing can have left a gesture half done; with none playing
+        // (the window closed afterwards) what the person is typing or drawing stays
+        let cut_off = self.script_playing();
         self.script_stop();
-        self.presenter.end_run();
+        self.end_script_session(cut_off);
     }
 
     /// `avatar show=<corner> [camera=<n>]`: the camera picture in that corner — shown, or moved there

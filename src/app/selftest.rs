@@ -2056,14 +2056,15 @@ fn closing_script_window_clears_overlays(app: &mut App) -> (Vec<Event>, Check) {
     app.script_open = false;
     let check: Check = Box::new(move |app| {
         let msg = format!(
-            "vorher Text {had_prompt} / Maus {had_cursor}; nachher Text {:?}, Maus {}, Avatar {}, Titel {}, Untertext {}",
+            "vorher Text {had_prompt} / Maus {had_cursor}; nachher Text {:?}, Maus {} (sichtbar {}), Avatar {}, Titel {}, Untertext {}",
             app.presenter.prompt,
             app.demo.busy(),
+            app.demo.on,
             app.presenter.avatar.is_some(),
             app.title_overlay.is_some(),
             app.text_overlay.is_some(),
         );
-        if had_prompt && had_cursor && app.presenter.prompt.is_none() && !app.demo.busy() && app.presenter.avatar.is_none() && app.title_overlay.is_none() && app.text_overlay.is_none() {
+        if had_prompt && had_cursor && app.presenter.prompt.is_none() && !app.demo.busy() && !app.demo.on && app.presenter.avatar.is_none() && app.title_overlay.is_none() && app.text_overlay.is_none() {
             Ok(msg)
         } else {
             Err(msg)

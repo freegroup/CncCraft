@@ -29,6 +29,8 @@ impl App {
     /// Parse and start playing a script. A stale run is dropped first.
     pub(super) fn script_play(&mut self, text: &str) {
         self.script.log.clear();
+        // every script starts at normal speed; it can set its own with `replay_speed`
+        self.demo.set_speed(1.0);
         self.demo.on = true;
         self.presenter_start(upcoming_prompts(text));
         self.script.run = Some(crate::scripting::client::start(text, self.control.tx.clone()));
@@ -39,6 +41,32 @@ impl App {
         if let Some(run) = &self.script.run {
             run.stop();
         }
+    }
+
+    /// Whether the running script was stopped and is only winding down: its commands still in flight
+    /// must not act any more.
+    pub(super) fn script_stopping(&self) -> bool {
+        self.script.run.as_ref().is_some_and(|r| r.stopping() && !r.is_done())
+    }
+
+    /// The script is over — finished, stopped, or its window closed: the main window is left as the
+    /// person had it, with nothing of the script on it. The queued clicks and glides are dropped
+    /// (they would go on acting on the drawing), a held virtual button is let go, and the virtual
+    /// cursor, its keycaps, the captions, the teleprompter, a wait and the avatar all go.
+    /// `stopped`: it was cut off, so a gesture it left half done in the drawing is cancelled too.
+    pub(super) fn end_script_session(&mut self, stopped: bool) {
+        self.agent_script.clear();
+        self.menu_drive = None;
+        if stopped {
+            // WHY before the demo lets go: the release must not complete a cut-off drag
+            self.abort_inputs();
+        }
+        self.demo.abort();
+        let _ = self.agent_clear_overlays();
+        self.presenter.end_run();
+        self.presenter.in_run = false;
+        self.presenter.hand = false;
+        self.cursor_idle = 0;
     }
 
     /// Whether a script is still running.
