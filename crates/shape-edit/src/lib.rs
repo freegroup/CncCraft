@@ -103,6 +103,10 @@ pub trait Editable: Clone {
     fn centre_point(&self) -> Option<Pt> {
         self.bounds().map(|(lo, hi)| [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0])
     }
+    /// The angle the shape keeps of its own, if it has one (see `Shape::own_rotation`).
+    fn rotation(&self) -> Option<f64> {
+        None
+    }
     /// Whether a point within `tol` (world units) picks this shape.
     fn hit(&self, p: Pt, tol: f64) -> bool;
     /// Whether `p` lies inside the shape's area (not used for picking).

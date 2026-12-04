@@ -333,6 +333,10 @@ impl Editable for Item {
         }
     }
 
+    fn rotation(&self) -> Option<f64> {
+        self.shape.own_rotation()
+    }
+
     fn centre_point(&self) -> Option<Pt> {
         // an arc's centre is the circle's centre, which can sit outside its bounding box
         if let Shape::Arc(a) = &self.shape {

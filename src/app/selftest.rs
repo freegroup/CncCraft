@@ -79,6 +79,7 @@ const STAGES: &[Stage] = &[
     stage("Breite als Formel eintippen", type_width),
     stage("Tab ins Höhenfeld, Klick in die Arbeitsfläche übernimmt", tab_then_click),
     stage("Gewählte Form erneut anklicken: Drehmodus", reclick_rotates),
+    stage("Drehmodus: ein Dreh-Anfasser über der Mitte, eine Vierteldrehung daran zeigt 90 °", rotate_by_handle),
     stage("Eckenradius am eigenen Griff ziehen", corner_radius_grip),
     stage("Taste N: Knotenmodus", node_key),
     Stage { name: "Mit ⌃ ziehen: Kopie", run: ctrl_copy, held: Modifiers::CTRL, reset: Reset::Keep },
@@ -1783,6 +1784,32 @@ fn reclick_rotates(app: &mut App) -> (Vec<Event>, Check) {
         let msg = format!("Drehmodus: {}, Drehung {:.1}°", app.edit.rotate_mode, r.rotation);
         // the second click switches to rotating; nothing is turned yet
         if app.edit.rotate_mode && r.rotation == 0.0 {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (events, check)
+}
+
+fn rotate_by_handle(app: &mut App) -> (Vec<Event>, Check) {
+    let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
+    app.tool = DrawTool::Select;
+    app.edit.selection = vec![id];
+    app.edit.rotate_mode = true;
+    let (lo, hi) = bounds_of(app, id);
+    let handles = app.edit.visible_handles(&app.doc.shapes).len();
+    let Some(h) = app.edit.rotate_handle(&app.doc.shapes, app.view()) else { return (vec![], Box::new(|_| Err("kein Dreh-Anfasser".into()))) };
+    // from straight above the middle to as far left of it: a quarter turn
+    let c = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
+    let to = [c[0] - (h[1] - c[1]), c[1]];
+    let from = app.to_screen(h);
+    let events = drag(from, app.to_screen(to) - from);
+    let check: Check = Box::new(move |app| {
+        let Some(Shape::Rect(r)) = app.doc.shapes.iter().find(|s| s.id == id).map(|s| &s.shape) else { return Err("Rechteck fehlt".into()) };
+        let shown = app.edit.shown_angle(&app.doc.shapes);
+        let msg = format!("Eck-Anfasser: {handles}, Drehung {:.1}°, Feld zeigt {:.1}°", r.rotation, shown);
+        if handles == 0 && near(r.rotation, 90.0, 0.5) && near(shown, 90.0, 0.5) {
             Ok(msg)
         } else {
             Err(msg)

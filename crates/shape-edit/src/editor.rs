@@ -28,6 +28,9 @@ pub struct View {
     pub handle_pad: f64,
 }
 
+/// How far the rotate handle stands above the selection box, in pick tolerances (24 px on screen).
+pub const ROTATE_STEM: f64 = 3.0;
+
 /// The gesture in progress, with snapshots of what it changes.
 #[derive(Clone, Debug)]
 pub enum Gesture<S> {
@@ -329,6 +332,10 @@ impl<S: Editable> Editor<S> {
     /// corners round a shape that keeps its proportions, the four on the sides of a ring, none on a
     /// line (which has its ends instead).
     pub fn visible_handles(&self, shapes: &[S]) -> Vec<Handle> {
+        // rotating shows its one turn handle instead (see [`Self::rotate_handle`])
+        if self.rotate_mode {
+            return vec![];
+        }
         match self.style(shapes) {
             SelectionStyle::Box => Handle::ALL.to_vec(),
             SelectionStyle::Corners => vec![Handle::TopLeft, Handle::TopRight, Handle::BottomRight, Handle::BottomLeft],
@@ -443,6 +450,21 @@ impl<S: Editable> Editor<S> {
         self.grips(shapes).into_iter().filter(|g| dist(g.at, p) <= view.tolerance).min_by(|a, b| dist(a.at, p).total_cmp(&dist(b.at, p)))
     }
 
+    /// The one handle of the rotate mode, as in PowerPoint: a little above the middle of the top
+    /// edge. While it is being dragged it goes round the centre with the pointer.
+    pub fn rotate_handle(&self, shapes: &[S], view: View) -> Option<Pt> {
+        if !self.rotate_mode {
+            return None;
+        }
+        if let Some(Gesture::Rotate { center, start, angle, .. }) = &self.gesture {
+            let (sin, cos) = angle.to_radians().sin_cos();
+            let (dx, dy) = (start[0] - center[0], start[1] - center[1]);
+            return Some([center[0] + dx * cos - dy * sin, center[1] + dx * sin + dy * cos]);
+        }
+        let (lo, hi) = selection_bounds(shapes, &self.selection)?;
+        Some([(lo[0] + hi[0]) / 2.0, hi[1] + view.handle_pad + ROTATE_STEM * view.tolerance])
+    }
+
     /// Where the selection's centre mark (the move handle) sits. Normally the middle of the
     /// bounding box, but when exactly one shape is selected the shape decides (an arc puts it on
     /// the circle's centre, which can lie outside the box).
@@ -523,6 +545,14 @@ impl<S: Editable> Editor<S> {
 
     fn press_select(&mut self, shapes: &[S], p: Pt, view: View, additive: bool) -> Started {
         if !additive {
+            // the rotate handle turns the selection about the middle of its box
+            if let (Some(h), Some((lo, hi))) = (self.rotate_handle(shapes, view), selection_bounds(shapes, &self.selection)) {
+                if dist(h, p) <= view.tolerance {
+                    let center = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
+                    self.gesture = Some(Gesture::Rotate { center, start: p, angle: 0.0, orig: self.selected(shapes) });
+                    return Started::Rotate;
+                }
+            }
             // a shape's own grips sit inside its box, so they come before the box handles
             if let Some(g) = self.grip_under(shapes, p, view) {
                 if let Some(orig) = find(shapes, self.selection[0]).cloned() {
@@ -548,16 +578,6 @@ impl<S: Editable> Editor<S> {
             if let Some((lo, hi)) = selection_bounds(shapes, &self.selection) {
                 if let Some(handle) = self.handle_under(shapes, p, view) {
                     let orig = self.selected(shapes);
-                    if self.rotate_mode {
-                        // corners turn the selection about its middle; edges do nothing here
-                        let (ax, ay) = handle.axes();
-                        if ax && ay {
-                            let center = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
-                            self.gesture = Some(Gesture::Rotate { center, start: p, angle: 0.0, orig });
-                            return Started::Rotate;
-                        }
-                        return Started::Nothing;
-                    }
                     // a handle that could only change locked directions does nothing at all
                     let (ax, ay) = handle.axes();
                     let (lx, ly) = locked_of(&orig);
@@ -807,6 +827,22 @@ impl<S: Editable> Editor<S> {
             Some(Gesture::Rotate { angle, .. }) => Some(angle),
             _ => None,
         }
+    }
+
+    /// The angle the rotate field shows: the one selected shape's own angle (where it keeps one),
+    /// live while it is being turned, between −180° and 180°. Otherwise just the turn of the drag.
+    pub fn shown_angle(&self, shapes: &[S]) -> f64 {
+        let turn = self.rotation_angle().unwrap_or(0.0);
+        let own = match (&self.gesture, self.selection.as_slice()) {
+            (Some(Gesture::Rotate { orig, .. }), _) if orig.len() == 1 => orig[0].rotation(),
+            (Some(Gesture::Rotate { .. }), _) => None,
+            (_, [id]) => find(shapes, *id).and_then(Editable::rotation),
+            _ => None,
+        };
+        let a = own.unwrap_or(0.0) + turn;
+        let a = -((-a + 180.0).rem_euclid(360.0) - 180.0);
+        // no "-0"
+        if a.abs() < 1e-9 { 0.0 } else { a }
     }
 
     /// Turn the selection by `deg` about the middle of its bounds (a typed angle).
@@ -1299,9 +1335,19 @@ mod tests {
         ed.release(&shapes);
         assert!(ed.rotate_mode, "second click: rotate");
 
-        // drag the top-right corner a quarter turn round the middle (5, 5)
-        assert_eq!(ed.press(&shapes, [10.0, 10.0], VIEW, Tool::Select, false), Started::Rotate);
-        ed.drag(&mut shapes, [0.0, 10.0], false);
+        // no corner handles any more: the one turn handle sits above the top edge
+        assert!(ed.visible_handles(&shapes).is_empty());
+        assert_eq!(ed.press(&shapes, [10.0, 10.0], VIEW, Tool::Select, false), Started::Move);
+        ed.release(&shapes);
+        ed.rotate_mode = true;
+        let h = ed.rotate_handle(&shapes, VIEW).unwrap();
+        assert_eq!(h, [5.0, 13.0]);
+        // drag it a quarter turn round the middle (5, 5): from straight up to the left
+        assert_eq!(ed.press(&shapes, h, VIEW, Tool::Select, false), Started::Rotate);
+        ed.drag(&mut shapes, [0.0, 5.0], false);
+        // the handle goes round with the pointer
+        let g = ed.rotate_handle(&shapes, VIEW).unwrap();
+        assert!((g[0] + 3.0).abs() < 1e-9 && (g[1] - 5.0).abs() < 1e-9, "{g:?}");
         assert!((ed.rotation_angle().unwrap() - 90.0).abs() < 1e-9);
         assert_eq!(ed.release(&shapes), Outcome::Rotated);
         let p = &shapes[0].pts;
@@ -1319,9 +1365,9 @@ mod tests {
         let mut ed = Editor::default();
         ed.selection = vec![Guid::from(1)];
         ed.rotate_mode = true;
-        ed.press(&shapes, [10.0, 10.0], VIEW, Tool::Select, false);
-        // from 45° to about 59°: with the step key held that is one whole 15° step
-        let a = 59f64.to_radians();
+        ed.press(&shapes, [5.0, 13.0], VIEW, Tool::Select, false);
+        // from 90° to about 104°: with the step key held that is one whole 15° step
+        let a = 104f64.to_radians();
         ed.drag(&mut shapes, [5.0 + 7.0 * a.cos(), 5.0 + 7.0 * a.sin()], true);
         assert_eq!(ed.rotation_angle(), Some(15.0));
         ed.cancel(&mut shapes);

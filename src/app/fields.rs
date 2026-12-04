@@ -9,7 +9,7 @@ use super::input::{ConstraintInput, Keys};
 use super::{App, DrawTool};
 use crate::theme::{CONSTRAINT, INK, MUTED, SELECT};
 use egui::{Align2, Color32, FontId, Id, Pos2, Rect, Stroke, Vec2};
-use shape_edit::{calc, selection_bounds, vars, Constrains, ConstraintView, Dim, DimLine, Shape, SizeConstraint};
+use shape_edit::{calc, vars, Constrains, ConstraintView, Dim, DimLine, Shape, SizeConstraint};
 
 /// How far a dimension line sits outside the shape, and its field beyond that (screen px).
 const LINE_GAP: f32 = 16.0;
@@ -616,28 +616,34 @@ impl App {
         if self.tool != DrawTool::Select || !self.edit.rotate_mode {
             return;
         }
-        let Some((lo, hi)) = selection_bounds(&self.doc.shapes, &self.edit.selection) else { return };
-        let pad = self.view().handle_pad;
-        let top = self.to_screen([(lo[0] + hi[0]) / 2.0, hi[1] + pad]);
-        let pos = top - Vec2::new(0.0, 40.0);
-        // a little curved arrow under the field, as in the original
-        let arc: Vec<Pos2> = (0..=12).map(|i| top - Vec2::new(0.0, 4.0) + Vec2::angled(std::f32::consts::PI * (1.15 + 0.7 * i as f32 / 12.0)) * 10.0).collect();
-        painter.add(egui::Shape::line(arc, Stroke::new(1.6_f32, INK)));
+        let Some(handle) = self.edit.rotate_handle(&self.doc.shapes, self.view()) else { return };
+        let _ = painter;
+        // right of the rotate handle, so the knob stays free to grab
+        let knob = self.to_screen(handle);
+        let at = |ctx: &egui::Context, text: &str| knob + Vec2::new(18.0 + field_width(ctx, text) / 2.0, 0.0);
         let key = Id::new("angle-field");
-        if let Some(a) = self.edit.rotation_angle() {
-            let mut shown = format!("{} °", fmt(a));
+        // the field shows the shape's whole angle (from where it started out), not only the turn
+        // of the drag; a typed angle sets that whole angle
+        let current = self.edit.shown_angle(&self.doc.shapes);
+        if self.edit.rotation_angle().is_some() {
+            let mut shown = format!("{} °", fmt(current));
+            let pos = at(ctx, &shown);
             field(ctx, key.with("live"), pos, &mut shown, false);
             return;
         }
         let mut text = std::mem::take(&mut self.angle_text);
+        if !ctx.memory(|m| m.has_focus(key)) {
+            text = fmt(current);
+        }
+        let pos = at(ctx, &text);
         let resp = field(ctx, key, pos, &mut text, false);
         if resp.lost_focus() && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
-            if let Some(deg) = calc::evaluate(&text).filter(|d| *d != 0.0) {
+            let turn = calc::evaluate(&text).map(|deg| deg - current).filter(|d| d.abs() > 1e-9);
+            if let Some(turn) = turn {
                 self.push_undo();
-                self.edit.rotate_selection(&mut self.doc.shapes, deg);
-                self.status = format!("Um {} ° gedreht", fmt(deg));
+                self.edit.rotate_selection(&mut self.doc.shapes, turn);
+                self.status = format!("Auf {} ° gedreht", fmt(current + turn));
             }
-            text = "0".into();
         } else if text.trim_end().ends_with('=') {
             if let Some(v) = calc::evaluate(&text) {
                 text = fmt(v);

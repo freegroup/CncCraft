@@ -1782,11 +1782,7 @@ impl App {
                 for h in visible_handles.iter().copied() {
                     let p = self.to_screen(handle_point(lo, hi, pad, h));
                     let on = hover == Some(h);
-                    let corner = h.axes() == (true, true);
-                    if rotating && corner {
-                        // rotate mode: open squares on the corners turn the selection
-                        painter.rect(Rect::from_center_size(p, Vec2::splat(if on { 13.0 } else { 11.0 })), 0.0, if on { ACCENT } else { Color32::WHITE }, Stroke::new(2.5_f32, INK));
-                    } else if !rotating {
+                    if !rotating {
                         let (ax, ay) = h.axes();
                         if (!ax || lock_x) && (!ay || lock_y) {
                             // nothing to drag here: a blue diamond instead of a square handle
@@ -1799,8 +1795,18 @@ impl App {
                 }
                 if rotating {
                     painter.rect_filled(Rect::from_center_size(r.center(), Vec2::splat(7.0)), 0.0, INK);
-                    if hover.is_some_and(|h| h.axes() == (true, true)) || self.edit.rotation_angle().is_some() {
-                        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                    if let Some(h) = self.edit.rotate_handle(&self.doc.shapes, view) {
+                        let turning = self.edit.rotation_angle().is_some();
+                        let on = turning || mouse.is_some_and(|m| dist(m, h) <= view.tolerance);
+                        let at = self.to_screen(h);
+                        // the stem: from the top edge, or from the centre while turning (the box
+                        // itself changes as the shapes go round)
+                        let from = if turning { r.center() } else { r.center_top() };
+                        painter.line_segment([from, at], Stroke::new(1.0_f32, SELECT));
+                        rotate_knob(&painter, at, on);
+                        if on {
+                            ui.ctx().set_cursor_icon(if turning { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+                        }
                     }
                 } else if let Some(h) = hover.filter(|h| {
                     let (ax, ay) = h.axes();
@@ -3176,3 +3182,20 @@ impl App {
 }
 
 
+
+/// The rotate handle: a round knob with a circular arrow, as in PowerPoint.
+fn rotate_knob(painter: &egui::Painter, at: Pos2, on: bool) {
+    painter.circle(at, 8.0, if on { ACCENT } else { Color32::WHITE }, Stroke::new(1.2_f32, SELECT));
+    let stroke = Stroke::new(1.4_f32, INK);
+    let r = 4.2;
+    // three quarters of a circle, open at the top right, with the arrow head at its end
+    let a0 = -std::f32::consts::FRAC_PI_4;
+    let sweep = 1.5 * std::f32::consts::PI;
+    let arc: Vec<Pos2> = (0..=16).map(|i| at + Vec2::angled(a0 + sweep * i as f32 / 16.0) * r).collect();
+    let end = *arc.last().unwrap_or(&at);
+    let ang = a0 + sweep;
+    let tangent = Vec2::angled(ang + std::f32::consts::FRAC_PI_2);
+    let normal = Vec2::angled(ang);
+    painter.add(egui::Shape::line(arc, stroke));
+    painter.add(egui::Shape::convex_polygon(vec![end + tangent * 2.6, end + normal * 2.2, end - normal * 2.2], INK, Stroke::NONE));
+}

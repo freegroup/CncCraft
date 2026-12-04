@@ -241,6 +241,20 @@ impl Shape {
         }
     }
 
+    /// The angle the shape keeps of its own (degrees, counter-clockwise), for the forms that have
+    /// one. A path, a slot or a circle has none: turning one moves its points, nothing remembers it.
+    pub fn own_rotation(&self) -> Option<f64> {
+        match self {
+            Shape::Rect(r) => Some(r.rotation),
+            Shape::Ellipse(e) => Some(e.rotation),
+            Shape::Polygon(p) => Some(p.rotation),
+            Shape::Text(t) => Some(t.rotation),
+            Shape::RefImage(r) => Some(r.rotation),
+            Shape::Generated(g) => Some(g.rotation),
+            _ => None,
+        }
+    }
+
     /// The dimension lines this shape shows while it is created.
     pub fn decoration(&self) -> Vec<DimLine> {
         each!(self, f => f.decoration())
