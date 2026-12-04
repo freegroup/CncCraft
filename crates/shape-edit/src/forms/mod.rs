@@ -236,7 +236,7 @@ impl Shape {
                 Spline::new(nodes, s.closed).into()
             }
             Shape::Slot(s) => s.with_line(path(&s.line)).into(),
-            Shape::RefImage(r) => RefImage { center: turn(r.center), ..r.clone() }.into(),
+            Shape::RefImage(r) => RefImage { center: turn(r.center), rotation: r.rotation + deg, ..r.clone() }.into(),
             Shape::Generated(g) => g.rotated(about, deg).into(),
         }
     }
@@ -388,11 +388,27 @@ pub(crate) fn is_uniform(sx: f64, sy: f64) -> bool {
     (sx - sy).abs() < 1e-9
 }
 
-/// Whether a shape symmetric about its own axes is rotated by a multiple of 180°, so its width
-/// still runs along X.
-pub(crate) fn is_axis_aligned(deg: f64) -> bool {
-    let r = deg.rem_euclid(180.0);
-    r < 1e-9 || r > 180.0 - 1e-9
+/// How a shape symmetric about its own axes lies, turned by `deg`: `Some(false)` with its width
+/// along X (a multiple of 180°), `Some(true)` with its width along Y (90° or 270° more), `None`
+/// at a slant.
+pub(crate) fn quarter_turned(deg: f64) -> Option<bool> {
+    let r = deg.rem_euclid(90.0);
+    if !(r < 1e-9 || r > 90.0 - 1e-9) {
+        return None;
+    }
+    Some(((deg / 90.0).round() as i64).rem_euclid(2) == 1)
+}
+
+/// The factors a shape's own width and height grow by when it is stretched by `sx`, `sy` along
+/// X and Y: as they are, or swapped when it lies a quarter turn round; `None` when it lies at a
+/// slant (it can't stay its class then, unless the stretch is the same both ways).
+pub(crate) fn own_scale(deg: f64, sx: f64, sy: f64) -> Option<(f64, f64)> {
+    match quarter_turned(deg) {
+        Some(false) => Some((sx, sy)),
+        Some(true) => Some((sy, sx)),
+        None if is_uniform(sx, sy) => Some((sx, sy)),
+        None => None,
+    }
 }
 
 /// How many segments approximate a curve of radius `r` (finer for bigger radii). Always a
@@ -459,6 +475,38 @@ mod tests {
     }
 
     #[test]
+    fn a_quarter_turned_rect_or_ellipse_stays_one_when_stretched() {
+        // turned 90° (as the rotate buttons do), its own width runs along Y
+        for deg in [90.0, -90.0, 270.0] {
+            let r = Shape::from(Rect::new([0.0, 0.0], 20.0, 10.0)).rotated([0.0, 0.0], deg);
+            let Shape::Rect(s) = r.scaled([0.0, 0.0], 2.0, 3.0) else { panic!("still a rectangle at {deg}°") };
+            // 10 wide along X before, stretched twice; 20 tall along Y, stretched three times
+            assert_eq!((s.width, s.height), (60.0, 20.0), "{deg}°");
+            let (lo, hi) = Shape::Rect(s).bounds().unwrap();
+            assert!(close(lo, [-10.0, -30.0]) && close(hi, [10.0, 30.0]), "{deg}°: {lo:?} {hi:?}");
+            let e = Shape::from(Ellipse::new([0.0, 0.0], 9.0, 4.0)).rotated([0.0, 0.0], deg);
+            assert!(matches!(e.scaled([0.0, 0.0], 2.0, 3.0), Shape::Ellipse(Ellipse { rx, ry, .. }) if rx == 27.0 && ry == 8.0), "{deg}°");
+        }
+    }
+
+    #[test]
+    fn a_turned_picture_stays_a_picture_and_keeps_its_place() {
+        let pic = Shape::from(RefImage::new([0.0, 0.0], 30.0, 20.0, 1));
+        let Shape::RefImage(turned) = pic.rotated([0.0, 0.0], 90.0) else { panic!("a picture") };
+        // its top left corner (as the picture is seen) is now at the bottom left
+        assert!(close(turned.corners()[0], [-10.0, -15.0]), "{:?}", turned.corners());
+        // stretched along Y, it is its own width that grows; at a slant it grows evenly
+        assert!(matches!(Shape::RefImage(turned.clone()).scaled([0.0, 0.0], 1.0, 2.0), Shape::RefImage(RefImage { width, height, .. }) if width == 60.0 && height == 20.0));
+        let slant = Shape::from(RefImage { rotation: 30.0, ..RefImage::new([0.0, 0.0], 30.0, 20.0, 1) });
+        assert!(matches!(slant.scaled([0.0, 0.0], 2.0, 1.0), Shape::RefImage(RefImage { width, height, .. }) if width == 60.0 && height == 40.0));
+        // an upright picture is saved as before (no rotation written), and an old file reads upright
+        let json = serde_json::to_string(&RefImage::new([0.0, 0.0], 30.0, 20.0, 1)).unwrap();
+        assert!(!json.contains("rotation"), "{json}");
+        let old: RefImage = serde_json::from_str(r#"{"center":[1.0,2.0],"width":3.0,"height":4.0,"layer_id":5}"#).unwrap();
+        assert_eq!(old.rotation, 0.0);
+    }
+
+    #[test]
     fn circle_stretched_becomes_ellipse() {
         let c = Shape::from(Circle::new([0.0, 0.0], 5.0));
         assert!(matches!(c.scaled([0.0, 0.0], 2.0, 2.0), Shape::Circle(Circle { radius, .. }) if radius == 10.0));
@@ -492,6 +540,7 @@ mod tests {
             Ellipse::new([1.0, 2.0], 9.0, 4.0).into(),
             Polygon::new([5.0, 5.0], 8.0, 5).into(),
             Path::new(vec![[0.0, 0.0], [4.0, 1.0], [2.0, 5.0]], true).into(),
+            RefImage::new([4.0, 6.0], 30.0, 20.0, 1).into(),
         ];
         let (about, deg) = ([7.0, -3.0], 33.0);
         // a circle has no rotation of its own: only its centre moves

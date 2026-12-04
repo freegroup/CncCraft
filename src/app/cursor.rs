@@ -29,6 +29,8 @@ pub(super) enum Badge {
     Fillet,
     MirrorH,
     MirrorV,
+    RotateLeft,
+    RotateRight,
     Curves,
     Array,
     Ungroup,
@@ -71,6 +73,8 @@ impl App {
             DrawTool::FilletOuter | DrawTool::FilletInner => Some(Badge::Fillet),
             DrawTool::MirrorH => Some(Badge::MirrorH),
             DrawTool::MirrorV => Some(Badge::MirrorV),
+            DrawTool::RotateLeft => Some(Badge::RotateLeft),
+            DrawTool::RotateRight => Some(Badge::RotateRight),
             DrawTool::Curves => Some(Badge::Curves),
             DrawTool::Array => Some(Badge::Array),
             DrawTool::Ungroup => Some(Badge::Ungroup),
@@ -188,6 +192,20 @@ fn badge_shapes(badge: Badge, c: Pos2) -> Vec<Part> {
         // the axis, and an arrowhead either side of it
         Badge::MirrorH => vec![Part::Line(p(0.0, -6.5), p(0.0, 6.5)), Part::Poly(vec![p(-2.5, -4.0), p(-6.5, 0.0), p(-2.5, 4.0)], true), Part::Poly(vec![p(2.5, -4.0), p(6.5, 0.0), p(2.5, 4.0)], true)],
         Badge::MirrorV => vec![Part::Line(p(-6.5, 0.0), p(6.5, 0.0)), Part::Poly(vec![p(-4.0, -2.5), p(0.0, -6.5), p(4.0, -2.5)], true), Part::Poly(vec![p(-4.0, 2.5), p(0.0, 6.5), p(4.0, 2.5)], true)],
+        // three quarters of a circle and the head where it turns to
+        Badge::RotateLeft | Badge::RotateRight => {
+            let side = if matches!(badge, Badge::RotateLeft) { 1.0 } else { -1.0 };
+            let at = |deg: f32| {
+                let a = deg.to_radians();
+                p(side * 5.5 * a.cos(), 5.5 * a.sin())
+            };
+            let arc = (0..=12).map(|i| at(30.0 - 240.0 * i as f32 / 12.0)).collect();
+            // the head points along the way it turns (falling screen angles are anticlockwise)
+            let a = (-210.0_f32).to_radians();
+            let (tip, dir) = (at(-210.0), egui::vec2(side * a.sin(), -a.cos()));
+            let n = egui::vec2(-dir.y, dir.x);
+            vec![Part::Poly(arc, false), Part::Line(tip, tip - dir * 3.0 + n * 2.2), Part::Line(tip, tip - dir * 3.0 - n * 2.2)]
+        }
         // a curve with a node at each end
         Badge::Curves => {
             let curve = (0..=10).map(|i| {

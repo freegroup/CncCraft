@@ -69,6 +69,9 @@ icons! {
         Transform: arrange_transform,
         MirrorH: arrange_mirror_h,
         MirrorV: arrange_mirror_v,
+        /// A quarter turn about the middle of the object clicked, anticlockwise and clockwise.
+        RotateLeft: arrange_rotate_left,
+        RotateRight: arrange_rotate_right,
         /// The pattern tool: turn a shape into a rectangular grid of linked copies.
         Array: arrange_array,
         /// Make the selection one group, and take the outermost group apart (under the boolean operations).
@@ -522,6 +525,22 @@ impl Pen<'_> {
         if let Some((_, draw)) = ICONS.iter().find(|(i, _)| *i == icon) {
             draw(self);
         }
+    }
+
+    /// An upright shape and an arrow turning round it, anticlockwise (`side` 1) or clockwise (-1).
+    fn turned(&self, side: f32) {
+        self.solid(self.rrect(0.0, 2.0, 8.0, 11.0, 1.5));
+        let r = 9.5;
+        // screen angles run clockwise (y points down): anticlockwise is falling angles
+        let at = |deg: f32| {
+            let a = deg.to_radians();
+            self.at(side * r * a.cos(), 1.0 + r * a.sin())
+        };
+        let (from, to) = (25.0_f32, -200.0_f32);
+        let pts: Vec<Pos2> = (0..=28).map(|i| at(from + (to - from) * i as f32 / 28.0)).collect();
+        self.p.add(Shape::line(pts, self.stroke()));
+        let a = to.to_radians();
+        self.thin_arrow(at(to), Vec2::new(side * a.sin(), -a.cos()).normalized());
     }
 
     /// A shape, the mirror line, and its reflection; `flip` turns the picture the way it mirrors.

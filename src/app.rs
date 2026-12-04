@@ -123,6 +123,9 @@ pub enum DrawTool {
     /// Tools that work on the object clicked (see `object_ops`).
     MirrorH,
     MirrorV,
+    /// A quarter turn about the object's middle, anticlockwise (left) or clockwise (right).
+    RotateLeft,
+    RotateRight,
     Curves,
     Array,
     Ungroup,
@@ -155,6 +158,8 @@ impl DrawTool {
             DrawTool::FilletInner => t!("Abrunden: eine Ecke anklicken, sie wird abgerundet (Radius links, jederzeit änderbar)"),
             DrawTool::MirrorH => t!("Waagrecht spiegeln: eine Form anklicken"),
             DrawTool::MirrorV => t!("Senkrecht spiegeln: eine Form anklicken"),
+            DrawTool::RotateLeft => t!("90° nach links drehen: eine Form anklicken"),
+            DrawTool::RotateRight => t!("90° nach rechts drehen: eine Form anklicken"),
             DrawTool::Curves => t!("In Kurven umwandeln: eine Form anklicken"),
             DrawTool::Array => t!("Vervielfältigen: eine Form anklicken"),
             DrawTool::Ungroup => t!("Gruppe auflösen: eine Gruppe anklicken"),
@@ -1339,6 +1344,13 @@ impl App {
         self.map_selected(|s| s.mirrored(axis, flip));
     }
 
+    /// Turn the selection by `deg` (anticlockwise) about its middle, as one undo step. A text stays
+    /// a text and a plugin's shape stays linked to its plugin: both only lie turned.
+    fn rotate(&mut self, deg: f64) {
+        let Some(about) = ops::group_center(&self.selected_shapes()) else { return };
+        self.map_selected(|s| s.rotated(about, deg));
+    }
+
     fn to_curves(&mut self) {
         // a plugin's shape becomes its outlines, each a shape of its own
         if self.doc.shapes.iter().any(|s| self.edit.selection.contains(&s.id) && matches!(s.shape, Shape::Generated(_))) {
@@ -1650,18 +1662,23 @@ impl App {
                 }
             }
             if let Some((tex, _)) = self.image_textures.get(&lid) {
-                let ref_shape = self.doc.shapes.iter().find(|s| matches!(&s.shape, Shape::RefImage(r) if r.layer_id == lid));
-                let (lo, hi) = if let Some(s) = ref_shape {
-                    if let Some(b) = s.shape.bounds() { b } else { continue; }
-                } else {
+                let Some(r) = self.doc.shapes.iter().find_map(|s| match &s.shape {
+                    Shape::RefImage(r) if r.layer_id == lid => Some(r),
+                    _ => None,
+                }) else {
                     continue;
                 };
                 let alpha = (layer.opacity * 255.0) as u8;
                 let tint = Color32::from_rgba_unmultiplied(255, 255, 255, alpha);
-                let tl = self.to_screen([lo[0], hi[1]]);
-                let br = self.to_screen([hi[0], lo[1]]);
-                let img_rect = Rect::from_two_pos(tl, br);
-                painter.image(tex.id(), img_rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), tint);
+                // the picture's own corners, as it lies (it may be turned): two triangles over them
+                let mut mesh = egui::Mesh::with_texture(tex.id());
+                let uv = [Pos2::new(0.0, 0.0), Pos2::new(1.0, 0.0), Pos2::new(1.0, 1.0), Pos2::new(0.0, 1.0)];
+                for (corner, uv) in r.corners().into_iter().zip(uv) {
+                    mesh.vertices.push(egui::epaint::Vertex { pos: self.to_screen(corner), uv, color: tint });
+                }
+                mesh.add_triangle(0, 1, 2);
+                mesh.add_triangle(0, 2, 3);
+                painter.add(egui::Shape::mesh(mesh));
             }
         }
 

@@ -1,4 +1,4 @@
-use super::{box_lines, curves_scaled, flip_point, is_axis_aligned, is_uniform, place, rotate, scale_point, DimLine, Draw, Flip, Form, Grip, GripKind, Shape};
+use super::{box_lines, curves_scaled, flip_point, own_scale, place, rotate, scale_point, DimLine, Draw, Flip, Form, Grip, GripKind, Shape};
 use crate::geometry::Contour;
 use crate::Pt;
 use serde::{Deserialize, Serialize};
@@ -94,13 +94,14 @@ impl Form for Rect {
     }
 
     fn scaled(&self, anchor: Pt, sx: f64, sy: f64) -> Shape {
-        if !(is_uniform(sx, sy) || is_axis_aligned(self.rotation)) {
+        // turned a quarter round, its own width runs along Y: it stays a rectangle all the same
+        let Some((sw, sh)) = own_scale(self.rotation, sx, sy) else {
             return curves_scaled(self.contours(), anchor, sx, sy);
-        }
+        };
         Rect {
             center: scale_point(self.center, anchor, sx, sy),
-            width: self.width * sx,
-            height: self.height * sy,
+            width: self.width * sw,
+            height: self.height * sh,
             corner_radius: self.corner_radius * sx.min(sy),
             rotation: self.rotation,
         }

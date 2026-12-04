@@ -12,7 +12,7 @@ use shape_edit::{Editable, Flip, Guid, Pt, Shape};
 impl DrawTool {
     /// A tool that works on the one object clicked.
     pub(super) fn is_object_op(self) -> bool {
-        matches!(self, DrawTool::MirrorH | DrawTool::MirrorV | DrawTool::Curves | DrawTool::Array | DrawTool::Ungroup)
+        matches!(self, DrawTool::MirrorH | DrawTool::MirrorV | DrawTool::RotateLeft | DrawTool::RotateRight | DrawTool::Curves | DrawTool::Array | DrawTool::Ungroup)
     }
 }
 
@@ -51,6 +51,9 @@ impl App {
         match self.tool {
             DrawTool::MirrorH => self.mirror(Flip::Horizontal),
             DrawTool::MirrorV => self.mirror(Flip::Vertical),
+            // every click a quarter turn; finer angles by hand (a second click on the selection)
+            DrawTool::RotateLeft => self.rotate(90.0),
+            DrawTool::RotateRight => self.rotate(-90.0),
             DrawTool::Curves => self.to_curves(),
             DrawTool::Array => self.open_pattern_dialog(ids[0]),
             DrawTool::Ungroup => self.ungroup_selection(),

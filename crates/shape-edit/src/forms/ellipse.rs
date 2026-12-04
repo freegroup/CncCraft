@@ -1,4 +1,4 @@
-use super::{box_lines, curves_scaled, ellipse_points, flip_point, is_axis_aligned, is_uniform, place, scale_point, DimLine, Draw, Flip, Form, Shape};
+use super::{box_lines, curves_scaled, ellipse_points, flip_point, own_scale, place, scale_point, DimLine, Draw, Flip, Form, Shape};
 use crate::geometry::Contour;
 use crate::Pt;
 use serde::{Deserialize, Serialize};
@@ -49,10 +49,10 @@ impl Form for Ellipse {
     }
 
     fn scaled(&self, anchor: Pt, sx: f64, sy: f64) -> Shape {
-        if !(is_uniform(sx, sy) || is_axis_aligned(self.rotation)) {
+        let Some((sw, sh)) = own_scale(self.rotation, sx, sy) else {
             return curves_scaled(self.contours(), anchor, sx, sy);
-        }
-        Ellipse { center: scale_point(self.center, anchor, sx, sy), rx: self.rx * sx, ry: self.ry * sy, rotation: self.rotation }.into()
+        };
+        Ellipse { center: scale_point(self.center, anchor, sx, sy), rx: self.rx * sw, ry: self.ry * sh, rotation: self.rotation }.into()
     }
 
     fn mirrored(&self, axis: Pt, flip: Flip) -> Shape {

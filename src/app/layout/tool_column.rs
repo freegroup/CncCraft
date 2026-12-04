@@ -25,7 +25,7 @@ const GROUPS: [&[Icon]; GROUP_COUNT] = [
     &[Icon::Draw(DrawTool::Polyline), Icon::Draw(DrawTool::Spline), Icon::Draw(DrawTool::Slot)],
     &[Icon::Draw(DrawTool::Rect), Icon::Draw(DrawTool::Circle), Icon::Draw(DrawTool::Arc), Icon::Draw(DrawTool::Ellipse), Icon::Draw(DrawTool::Polygon), Icon::ImportDxf, Icon::ImportSvg],
     &[Icon::Draw(DrawTool::Text)],
-    &[Icon::MirrorH, Icon::MirrorV],
+    &[Icon::MirrorH, Icon::MirrorV, Icon::RotateLeft, Icon::RotateRight],
     &[Icon::Curves],
     &[Icon::Offset, Icon::Array],
     &[Icon::Draw(DrawTool::Trim), Icon::Draw(DrawTool::Erase), Icon::Draw(DrawTool::Connect), Icon::Join, Icon::Draw(DrawTool::FilletOuter), Icon::Draw(DrawTool::FilletInner)],
@@ -106,6 +106,8 @@ pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
         Icon::Array => Tip::new(t!("Vervielfältigen"), t!("Eine Form anklicken: Sie wird ein rechteckiges Muster aus verbundenen Kopien. Doppelklick auf das Muster-Zeichen ändert es wieder.")),
         Icon::MirrorH => Tip::new(t!("Waagrecht spiegeln"), t!("Eine Form anklicken: Sie wird an ihrer senkrechten Mitte gespiegelt (links wird rechts).")),
         Icon::MirrorV => Tip::new(t!("Senkrecht spiegeln"), t!("Eine Form anklicken: Sie wird an ihrer waagrechten Mitte gespiegelt (oben wird unten).")),
+        Icon::RotateLeft => Tip::new(t!("90° nach links drehen"), t!("Eine Form anklicken: Sie dreht sich um ihre Mitte eine Vierteldrehung gegen den Uhrzeigersinn, mit jedem Klick weiter. Kleinere Winkel: die ausgewählte Form noch einmal anklicken und am Griff drehen.")),
+        Icon::RotateRight => Tip::new(t!("90° nach rechts drehen"), t!("Eine Form anklicken: Sie dreht sich um ihre Mitte eine Vierteldrehung im Uhrzeigersinn, mit jedem Klick weiter. Kleinere Winkel: die ausgewählte Form noch einmal anklicken und am Griff drehen.")),
         Icon::Curves => Tip::new(t!("In Kurven umwandeln"), t!("Eine Form anklicken: Rechteck, Kreis, Text und Co. werden frei bearbeitbare Vektoren. Ihre Maße lassen sich danach nicht mehr eintippen.")),
         Icon::Union => Tip::new(t!("Vereinen"), t!("Macht aus sich überlappenden Formen eine gemeinsame Umrissform.")).when_disabled(pick_two),
         Icon::Subtract => Tip::new(t!("Abziehen"), t!("Die zuerst gewählte Form minus alle anderen.")).when_disabled(pick_two),
@@ -300,6 +302,8 @@ impl App {
             Icon::Array => (self.tool == DrawTool::Array, true),
             Icon::MirrorH => (self.tool == DrawTool::MirrorH, true),
             Icon::MirrorV => (self.tool == DrawTool::MirrorV, true),
+            Icon::RotateLeft => (self.tool == DrawTool::RotateLeft, true),
+            Icon::RotateRight => (self.tool == DrawTool::RotateRight, true),
             Icon::Curves => (self.tool == DrawTool::Curves, true),
             Icon::Union | Icon::Subtract | Icon::Intersect => (false, self.edit.selection.len() >= 2),
             Icon::Join => (self.tool_form == Some(ToolForm::Join), self.edit.selection.len() >= 2),
@@ -348,11 +352,13 @@ impl App {
                 self.toggle_offset_mode();
             }
             // one object at a time: the tool is chosen, then each object clicked takes it
-            Icon::Array | Icon::MirrorH | Icon::MirrorV | Icon::Curves | Icon::Ungroup => {
+            Icon::Array | Icon::MirrorH | Icon::MirrorV | Icon::RotateLeft | Icon::RotateRight | Icon::Curves | Icon::Ungroup => {
                 self.tool = match icon {
                     Icon::Array => DrawTool::Array,
                     Icon::MirrorH => DrawTool::MirrorH,
                     Icon::MirrorV => DrawTool::MirrorV,
+                    Icon::RotateLeft => DrawTool::RotateLeft,
+                    Icon::RotateRight => DrawTool::RotateRight,
                     Icon::Curves => DrawTool::Curves,
                     _ => DrawTool::Ungroup,
                 };
