@@ -365,6 +365,9 @@ pub struct App {
     edit: ShapeEditor<Item>,
     /// Whether the gesture in progress saved an undo step (dropped again if nothing changed).
     gesture_undo: bool,
+    /// The document before a value in the properties panel began to be dragged: it becomes one undo
+    /// step once the mouse is let go.
+    props_before: Option<Document>,
     poly: Vec<Pt>,
     zoom: f32,
     origin: Pos2,
@@ -701,6 +704,7 @@ impl App {
             drawing: None,
             edit: ShapeEditor::default(),
             gesture_undo: false,
+            props_before: None,
             poly: vec![],
             zoom: 2.0,
             origin: Pos2::ZERO,
@@ -1175,6 +1179,8 @@ impl App {
         self.calibrate_mode = None;
         self.edit = ShapeEditor::default();
         self.history.clear();
+        // a drag still pending belongs to the document that is gone
+        self.props_before = None;
         self.editor = None;
         self.sim = None;
         self.path = None;
@@ -1423,6 +1429,8 @@ impl App {
     /// An undo or redo put another document in place: what the window keeps of it follows (the
     /// selection, the chosen toolpath, the simulation, the worked-out values).
     fn after_history_change(&mut self) {
+        // WHY: a drag pending from before the undo/redo would else put the replaced document back
+        self.props_before = None;
         self.edit.retain_existing(&self.doc.shapes);
         self.tp_selected = self.tp_selected.filter(|&i| i < self.doc.toolpaths.len());
         self.sim = None;
@@ -1435,6 +1443,7 @@ impl App {
     fn selection_fields(&mut self, ui: &mut egui::Ui) {
         let Some((lo, hi)) = selection_bounds(&self.doc.shapes, &self.edit.selection) else { return };
         let Some((c, size)) = crate::props::bounds(ui, lo, hi) else { return };
+        // only now, when something changed: not a copy of the whole document every frame
         let before = self.snapshot();
         let was = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
         let factor = |now: f64, then: f64| if then > 1e-9 { now / then } else { 1.0 };
@@ -1445,11 +1454,30 @@ impl App {
         }
         // a pattern source in it rebuilds its copies to match
         self.sync_patterns();
-        // a value dragged is one step once it is let go
-        if !ui.ctx().input(|i| i.pointer.any_down()) {
+        self.props_changed(ui.ctx(), before);
+        self.recompute_all();
+    }
+
+    /// A value in the properties panel changed; `before` is the document as it was before this
+    /// frame's change. Typed, it is one undo step at once. Dragged, the whole drag is one step:
+    /// the document before its first frame is kept until the mouse is let go.
+    fn props_changed(&mut self, ctx: &egui::Context, before: Document) {
+        let before = self.props_before.take().unwrap_or(before);
+        if ctx.input(|i| i.pointer.any_down()) {
+            self.props_before = Some(before);
+        } else {
             self.push_undo_from(before);
         }
-        self.recompute_all();
+    }
+
+    /// Each frame: a drag in the properties panel was let go, so it becomes its undo step. (The
+    /// frame of letting go changes nothing itself, so the panel would not notice it.)
+    fn commit_props_drag(&mut self, ctx: &egui::Context) {
+        if self.props_before.is_some() && !ctx.input(|i| i.pointer.any_down()) {
+            if let Some(before) = self.props_before.take() {
+                self.push_undo_from(before);
+            }
+        }
     }
 
     fn properties(&mut self, ui: &mut egui::Ui) {
@@ -1472,13 +1500,15 @@ impl App {
         }
         let id = self.edit.selection[0];
         let Some(idx) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
-        let before = self.snapshot();
+        // WHY the shape alone: copying the whole document every frame (images included) only to
+        // throw it away when nothing was typed; the document before is put together on a change
+        let before_item = self.doc.shapes[idx].clone();
         if crate::props::edit(ui, &mut self.doc.shapes[idx].shape, &mut self.font_picker) {
+            let mut before = self.snapshot();
+            before.shapes[idx] = before_item;
             // typed in the panel: a plain number now, a formula would only undo it
             self.doc.shapes[idx].bound.clear();
-            if !ui.ctx().input(|i| i.pointer.any_down()) {
-                self.push_undo_from(before);
-            }
+            self.props_changed(ui.ctx(), before);
         }
         // a text can be poured into a closed outline ("Envelope")
         if matches!(self.doc.shapes[idx].shape, shape_edit::Shape::Text(_)) {
@@ -2839,6 +2869,7 @@ impl eframe::App for App {
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(500));
         self.keys(ctx);
+        self.commit_props_drag(ctx);
         // a window that wants an answer first: nothing is left half typed above it
         if self.modal_open() {
             self.abort_inputs();
