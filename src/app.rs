@@ -1122,16 +1122,10 @@ impl App {
     }
 
     fn load_example(&mut self) {
-        self.doc.job = Job { width: 300.0, height: 200.0, thickness: 18.0, ..Job::default() };
-        self.doc.shapes.clear();
-        self.doc.toolpaths.clear();
-        // start from a blank document: no relations or poured-text/offset caches carried over from
-        // whatever was loaded before (a stale text-fit would leave a shape marked "poured" and so
-        // only clickable on its letters)
-        self.doc.cons = shape_edit::ConstraintSet::default();
-        self.doc.derived.text_fit_cache.clear();
-        self.doc.patterns.clear();
-        self.doc.layers = crate::layers::Layers::default();
+        // WHY through `new_job`: the example is a new, unsaved document like any other. It must not
+        // keep the file path of what was open before (⌘S would write the example over that project),
+        // nor its undo steps, variables, guides or half-open dialogs.
+        self.new_job(Job { width: 300.0, height: 200.0, thickness: 18.0, ..Job::default() });
         // the example's layer is marker-yellow, so the "Show G-code motion" bands read nicely
         if let Some(l) = self.doc.layers.list.first_mut() {
             l.colour = crate::layers::PALETTE.len() - 1; // the yellow at the end of the palette
@@ -1156,11 +1150,7 @@ impl App {
             self.doc.toolpaths.push(tp);
         }
         self.recompute_all();
-        self.edit = ShapeEditor::default();
         self.edit.selection = vec![hexagon];
-        self.start_page = false;
-        self.fitted = false;
-        self.sim = None;
         self.mark_clean();
     }
 
