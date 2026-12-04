@@ -409,6 +409,7 @@
  "Waagrecht spiegeln": "Mirror horizontally",
  "Senkrecht spiegeln": "Mirror vertically",
  "90° nach links drehen": "Rotate 90° left",
+ "Nicht drehbar: ein Constraint hält den Winkel fest": "Cannot rotate: a constraint holds the angle",
  "90° nach rechts drehen": "Rotate 90° right",
  "In Kurven umwandeln": "Convert to curves",
  "Löschen": "Delete",

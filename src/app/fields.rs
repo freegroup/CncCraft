@@ -625,7 +625,8 @@ impl App {
         // the field shows the shape's whole angle (from where it started out), not only the turn
         // of the drag; a typed angle sets that whole angle
         let current = self.edit.shown_angle(&self.doc.shapes);
-        if self.edit.rotation_angle().is_some() {
+        // while turning, or with the angle held by a relation, the field only shows the angle
+        if self.edit.rotation_angle().is_some() || self.edit.rotate_locked {
             let mut shown = format!("{} °", fmt(current));
             let pos = at(ctx, &shown);
             field(ctx, key.with("live"), pos, &mut shown, false);

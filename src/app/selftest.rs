@@ -79,6 +79,7 @@ const STAGES: &[Stage] = &[
     stage("Breite als Formel eintippen", type_width),
     stage("Tab ins Höhenfeld, Klick in die Arbeitsfläche übernimmt", tab_then_click),
     stage("Gewählte Form erneut anklicken: Drehmodus", reclick_rotates),
+    stage("Drehmodus mit waagrechtem Maß: der Dreh-Anfasser dreht nichts", rotate_held_by_constraint),
     stage("Drehmodus: ein Dreh-Anfasser über der Mitte, eine Vierteldrehung daran zeigt 90 °", rotate_by_handle),
     stage("Eckenradius am eigenen Griff ziehen", corner_radius_grip),
     stage("Taste N: Knotenmodus", node_key),
@@ -1792,19 +1793,47 @@ fn reclick_rotates(app: &mut App) -> (Vec<Event>, Check) {
     (events, check)
 }
 
+/// The rectangle's width was typed in before: a horizontal distance, which holds its angle.
+fn rotate_held_by_constraint(app: &mut App) -> (Vec<Event>, Check) {
+    let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
+    app.tool = DrawTool::Select;
+    app.edit.selection = vec![id];
+    app.edit.rotate_mode = true;
+    let held = app.doc.cons.pins_angle(&[id]);
+    let (events, _) = handle_quarter_turn(app, id);
+    let check: Check = Box::new(move |app| {
+        let Some(Shape::Rect(r)) = app.doc.shapes.iter().find(|s| s.id == id).map(|s| &s.shape) else { return Err("Rechteck fehlt".into()) };
+        let msg = format!("Winkel festgehalten: {held}, gesperrt: {}, Drehung {:.1}°", app.edit.rotate_locked, r.rotation);
+        if held && app.edit.rotate_locked && r.rotation == 0.0 {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (events, check)
+}
+
+/// A drag of the rotate handle a quarter turn to the left, and the shape's corner handles shown.
+fn handle_quarter_turn(app: &App, id: Guid) -> (Vec<Event>, usize) {
+    let (lo, hi) = bounds_of(app, id);
+    let handles = app.edit.visible_handles(&app.doc.shapes).len();
+    let Some(h) = app.edit.rotate_handle(&app.doc.shapes, app.view()) else { return (vec![], handles) };
+    // from straight above the middle to as far left of it
+    let c = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
+    let to = [c[0] - (h[1] - c[1]), c[1]];
+    let from = app.to_screen(h);
+    (drag(from, app.to_screen(to) - from), handles)
+}
+
 fn rotate_by_handle(app: &mut App) -> (Vec<Event>, Check) {
     let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
     app.tool = DrawTool::Select;
     app.edit.selection = vec![id];
     app.edit.rotate_mode = true;
-    let (lo, hi) = bounds_of(app, id);
-    let handles = app.edit.visible_handles(&app.doc.shapes).len();
-    let Some(h) = app.edit.rotate_handle(&app.doc.shapes, app.view()) else { return (vec![], Box::new(|_| Err("kein Dreh-Anfasser".into()))) };
-    // from straight above the middle to as far left of it: a quarter turn
-    let c = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
-    let to = [c[0] - (h[1] - c[1]), c[1]];
-    let from = app.to_screen(h);
-    let events = drag(from, app.to_screen(to) - from);
+    // without the typed width (the stage before shows it holds the angle) it turns freely
+    app.doc.cons.distances.retain(|d| d.from.shape() != id && d.to.shape() != id);
+    app.edit.rotate_locked = false;
+    let (events, handles) = handle_quarter_turn(app, id);
     let check: Check = Box::new(move |app| {
         let Some(Shape::Rect(r)) = app.doc.shapes.iter().find(|s| s.id == id).map(|s| &s.shape) else { return Err("Rechteck fehlt".into()) };
         let shown = app.edit.shown_angle(&app.doc.shapes);

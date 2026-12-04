@@ -113,6 +113,9 @@ pub struct Editor<S> {
     /// The corner handles turn the selection instead of resizing it. Clicking a selected shape
     /// again switches this on and off ("click again to transform", as in the original).
     pub rotate_mode: bool,
+    /// A relation holds the selection's angle (see `ConstraintSet::pins_angle`): the rotate handle
+    /// shows but turns nothing, and a typed angle is refused. Set by the owner of the relations.
+    pub rotate_locked: bool,
     /// Angle steps in degrees while the step key is held during a turn.
     pub angle_step: f64,
     gesture: Option<Gesture<S>>,
@@ -131,6 +134,26 @@ pub struct Editor<S> {
     /// The press landed on a segment of a wholly selected open vector: the drag moves the whole
     /// selection, but if it ends without moving the click picks just that segment (shape, segment).
     pick_segment_on_release: Option<(Guid, usize)>,
+    /// The turn going on in the rotate mode, kept from one drag (or typed angle) to the next.
+    turning: Option<Turning>,
+}
+
+/// One rotate-mode session of a selection: where it turns about and how far it has turned. The
+/// bounding box of a turned shape changes size and place, so neither the pivot nor the handle
+/// can be read from it after the first turn; a path also keeps no angle of its own.
+#[derive(Clone, Debug, PartialEq)]
+struct Turning {
+    ids: Vec<Guid>,
+    pivot: Pt,
+    /// From the pivot to the top of the selection box as it was when the session began.
+    half: f64,
+    /// The one shape's own angle when the session began (0 when it keeps none).
+    base: f64,
+    /// Turned since the session began.
+    turned: f64,
+    /// The selection's bounds after the last turn: if they change some other way, the shapes were
+    /// changed by something else (a move shifts the pivot along, anything more starts afresh).
+    bounds: (Pt, Pt),
 }
 
 impl<S> Default for Editor<S> {
@@ -144,6 +167,7 @@ impl<S> Default for Editor<S> {
             last_snap: None,
             move_snap: None,
             rotate_mode: false,
+            rotate_locked: false,
             angle_step: 15.0,
             gesture: None,
             clicked_selected: false,
@@ -153,8 +177,16 @@ impl<S> Default for Editor<S> {
             toggle_on_release: None,
             narrow_on_release: None,
             pick_segment_on_release: None,
+            turning: None,
         }
     }
+}
+
+/// `p` turned counter-clockwise by `deg` about `about`.
+fn turn_point(p: Pt, about: Pt, deg: f64) -> Pt {
+    let (sin, cos) = deg.to_radians().sin_cos();
+    let (dx, dy) = (p[0] - about[0], p[1] - about[1]);
+    [about[0] + dx * cos - dy * sin, about[1] + dx * sin + dy * cos]
 }
 
 fn find<S: Editable>(shapes: &[S], id: Guid) -> Option<&S> {
@@ -453,16 +485,65 @@ impl<S: Editable> Editor<S> {
     /// The one handle of the rotate mode, as in PowerPoint: a little above the middle of the top
     /// edge. While it is being dragged it goes round the centre with the pointer.
     pub fn rotate_handle(&self, shapes: &[S], view: View) -> Option<Pt> {
-        if !self.rotate_mode {
+        let t = self.turning(shapes)?;
+        let reach = t.half + view.handle_pad + ROTATE_STEM * view.tolerance;
+        // straight up, turned with the shapes (the live drag included)
+        Some(turn_point([t.pivot[0], t.pivot[1] + reach], t.pivot, t.turned + self.rotation_angle().unwrap_or(0.0)))
+    }
+
+    /// What the rotate mode turns about (the middle of the selection when the session began).
+    pub fn rotate_pivot(&self, shapes: &[S]) -> Option<Pt> {
+        self.turning(shapes).map(|t| t.pivot)
+    }
+
+    /// Ends the rotate session when the selection changed or the rotate mode is off; call once a
+    /// frame (the selection is changed from many places). Also after an undo or redo.
+    pub fn settle_turning(&mut self) {
+        if !self.rotate_mode || self.turning.as_ref().is_some_and(|t| t.ids != self.selection) {
+            self.turning = None;
+        }
+    }
+
+    /// Forgets the session (the shapes went back or were changed some other way).
+    pub fn forget_turning(&mut self) {
+        self.turning = None;
+    }
+
+    /// The rotate session of the current selection: the one going on, or a fresh one.
+    fn turning(&self, shapes: &[S]) -> Option<Turning> {
+        if !self.rotate_mode || self.selection.is_empty() {
             return None;
         }
-        if let Some(Gesture::Rotate { center, start, angle, .. }) = &self.gesture {
-            let (sin, cos) = angle.to_radians().sin_cos();
-            let (dx, dy) = (start[0] - center[0], start[1] - center[1]);
-            return Some([center[0] + dx * cos - dy * sin, center[1] + dx * sin + dy * cos]);
+        let kept = self.turning.as_ref().filter(|t| t.ids == self.selection);
+        // during a drag the box changes with every frame: the session holds still meanwhile
+        if matches!(self.gesture, Some(Gesture::Rotate { .. })) {
+            if let Some(t) = kept {
+                return Some(t.clone());
+            }
         }
         let (lo, hi) = selection_bounds(shapes, &self.selection)?;
-        Some([(lo[0] + hi[0]) / 2.0, hi[1] + view.handle_pad + ROTATE_STEM * view.tolerance])
+        if let Some(t) = kept {
+            let (olo, ohi) = t.bounds;
+            let size = |a: Pt, b: Pt| [b[0] - a[0], b[1] - a[1]];
+            let (s0, s1) = (size(olo, ohi), size(lo, hi));
+            if (s0[0] - s1[0]).abs() < 1e-6 && (s0[1] - s1[1]).abs() < 1e-6 {
+                // the same box, or moved as a whole: the pivot moves along
+                let d = [lo[0] - olo[0], lo[1] - olo[1]];
+                return Some(Turning { pivot: [t.pivot[0] + d[0], t.pivot[1] + d[1]], bounds: (lo, hi), ..t.clone() });
+            }
+        }
+        let base = match self.selection.as_slice() {
+            [id] => find(shapes, *id).and_then(Editable::rotation).unwrap_or(0.0),
+            _ => 0.0,
+        };
+        Some(Turning {
+            ids: self.selection.clone(),
+            pivot: [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0],
+            half: (hi[1] - lo[1]) / 2.0,
+            base,
+            turned: 0.0,
+            bounds: (lo, hi),
+        })
     }
 
     /// Where the selection's centre mark (the move handle) sits. Normally the middle of the
@@ -546,9 +627,14 @@ impl<S: Editable> Editor<S> {
     fn press_select(&mut self, shapes: &[S], p: Pt, view: View, additive: bool) -> Started {
         if !additive {
             // the rotate handle turns the selection about the middle of its box
-            if let (Some(h), Some((lo, hi))) = (self.rotate_handle(shapes, view), selection_bounds(shapes, &self.selection)) {
+            if let (Some(h), Some(t)) = (self.rotate_handle(shapes, view), self.turning(shapes)) {
                 if dist(h, p) <= view.tolerance {
-                    let center = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
+                    // a pinned angle: the press on the handle does nothing at all
+                    if self.rotate_locked {
+                        return Started::Nothing;
+                    }
+                    let center = t.pivot;
+                    self.turning = Some(t);
                     self.gesture = Some(Gesture::Rotate { center, start: p, angle: 0.0, orig: self.selected(shapes) });
                     return Started::Rotate;
                 }
@@ -832,14 +918,8 @@ impl<S: Editable> Editor<S> {
     /// The angle the rotate field shows: the one selected shape's own angle (where it keeps one),
     /// live while it is being turned, between −180° and 180°. Otherwise just the turn of the drag.
     pub fn shown_angle(&self, shapes: &[S]) -> f64 {
-        let turn = self.rotation_angle().unwrap_or(0.0);
-        let own = match (&self.gesture, self.selection.as_slice()) {
-            (Some(Gesture::Rotate { orig, .. }), _) if orig.len() == 1 => orig[0].rotation(),
-            (Some(Gesture::Rotate { .. }), _) => None,
-            (_, [id]) => find(shapes, *id).and_then(Editable::rotation),
-            _ => None,
-        };
-        let a = own.unwrap_or(0.0) + turn;
+        let Some(t) = self.turning(shapes) else { return 0.0 };
+        let a = t.base + t.turned + self.rotation_angle().unwrap_or(0.0);
         let a = -((-a + 180.0).rem_euclid(360.0) - 180.0);
         // no "-0"
         if a.abs() < 1e-9 { 0.0 } else { a }
@@ -848,13 +928,20 @@ impl<S: Editable> Editor<S> {
     /// Turn the selection by `deg` about the middle of its bounds (a typed angle).
     pub fn rotate_selection(&mut self, shapes: &mut [S], deg: f64) -> bool {
         let Some((lo, hi)) = selection_bounds(shapes, &self.selection) else { return false };
-        if deg == 0.0 || !deg.is_finite() {
+        if deg == 0.0 || !deg.is_finite() || self.rotate_locked {
             return false;
         }
-        let center = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
+        // in the rotate mode the session's pivot, so a typed angle turns about the same point
+        let session = self.turning(shapes);
+        let center = session.as_ref().map_or([(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0], |t| t.pivot);
         let turned: Vec<S> = self.selected(shapes).into_iter().map(|s| s.rotated(center, deg)).collect();
         for s in turned {
             put(shapes, s);
+        }
+        if let Some(mut t) = session {
+            t.turned += deg;
+            t.bounds = selection_bounds(shapes, &self.selection).unwrap_or(t.bounds);
+            self.turning = Some(t);
         }
         true
     }
@@ -900,7 +987,13 @@ impl<S: Editable> Editor<S> {
                 }
                 Outcome::Selected
             }
-            Gesture::Rotate { .. } if self.moved => Outcome::Rotated,
+            Gesture::Rotate { angle, .. } if self.moved => {
+                if let Some(t) = self.turning.as_mut() {
+                    t.turned += angle;
+                    t.bounds = selection_bounds(shapes, &self.selection).unwrap_or(t.bounds);
+                }
+                Outcome::Rotated
+            }
             Gesture::Rotate { .. } => Outcome::Unchanged,
             Gesture::Grip { .. } if self.moved => Outcome::Reshaped,
             Gesture::Grip { .. } => Outcome::Unchanged,
@@ -1357,6 +1450,35 @@ mod tests {
         ed.press(&shapes, [0.0, 2.0], VIEW, Tool::Select, false);
         ed.release(&shapes);
         assert!(!ed.rotate_mode);
+    }
+
+    #[test]
+    fn the_rotate_handle_stays_where_it_was_let_go_and_the_angle_adds_up() {
+        // a path 20 wide and 10 high keeps no angle of its own; its box changes as it turns
+        let mut shapes = vec![Poly { id: Guid::from(1), pts: vec![[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]], closed: true }];
+        let mut ed = Editor::default();
+        ed.selection = vec![Guid::from(1)];
+        ed.rotate_mode = true;
+        // middle (10, 5), top edge 5 above it, the stem 3 more
+        let h = ed.rotate_handle(&shapes, VIEW).unwrap();
+        assert_eq!(h, [10.0, 13.0]);
+        assert_eq!(ed.press(&shapes, h, VIEW, Tool::Select, false), Started::Rotate);
+        ed.drag(&mut shapes, [2.0, 5.0], false);
+        assert_eq!(ed.release(&shapes), Outcome::Rotated);
+        ed.settle_turning();
+        // after letting go: the handle is still on the left, the field still says 90
+        let h = ed.rotate_handle(&shapes, VIEW).unwrap();
+        assert!((h[0] - 2.0).abs() < 1e-9 && (h[1] - 5.0).abs() < 1e-9, "{h:?}");
+        assert!((ed.shown_angle(&shapes) - 90.0).abs() < 1e-9);
+        // a typed turn goes on from there, about the same point
+        assert!(ed.rotate_selection(&mut shapes, 45.0));
+        assert!((ed.shown_angle(&shapes) - 135.0).abs() < 1e-9);
+        assert!(dist(ed.rotate_pivot(&shapes).unwrap(), [10.0, 5.0]) < 1e-9);
+        // another selection starts afresh
+        ed.selection = vec![];
+        ed.settle_turning();
+        ed.selection = vec![Guid::from(1)];
+        assert_eq!(ed.shown_angle(&shapes), 0.0);
     }
 
     #[test]

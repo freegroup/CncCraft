@@ -4,7 +4,8 @@
 //! set, so a new kind of relation is one more field here — not one more parameter in every place
 //! that passes the relations around.
 
-use crate::constraints::{self, Align, Distance, OnLine, Tangent};
+use crate::constraints::{self, Align, Axis, Distance, OnLine, Tangent};
+use crate::Guid;
 use crate::vector::envelope::TextFit;
 use crate::{Item, Offset};
 use serde::{Deserialize, Serialize};
@@ -41,11 +42,47 @@ impl ConstraintSet {
     pub fn solve(&self, items: &mut [Item], value: &dyn Fn(&str) -> Option<f64>) -> bool {
         constraints::solve_all_complete(&self.distances, &self.aligns, &self.on_lines, &self.tangents, items, value)
     }
+
+    /// Whether a relation holds the angle of the shapes `ids`, so turning them together would break
+    /// it: a level or upright line, a horizontal or vertical distance, or a distance, point on a
+    /// line or tangent to something that does not turn with them (another shape, the plate).
+    /// Relations wholly inside the turning shapes and measured straight turn along unharmed.
+    pub fn pins_angle(&self, ids: &[Guid]) -> bool {
+        let inside = |a: Guid| ids.contains(&a);
+        let touches = |a: Guid, b: Guid| inside(a) || inside(b);
+        self.aligns.iter().any(|c| touches(c.a.shape(), c.b.shape()))
+            || self.distances.iter().any(|c| touches(c.from.shape(), c.to.shape()) && (c.axis != Axis::Aligned || !(inside(c.from.shape()) && inside(c.to.shape()))))
+            || self.on_lines.iter().any(|c| inside(c.point.shape()) != inside(c.line.shape()))
+            || self.tangents.iter().any(|c| inside(c.line.shape()) != inside(c.round))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_level_line_or_a_tie_to_something_else_holds_the_angle() {
+        use crate::constraints::{Anchor, Orient};
+        let (a, b) = (Guid::from(1), Guid::from(2));
+        let mut set = ConstraintSet::default();
+        assert!(!set.pins_angle(&[a]), "nothing holds a free shape");
+        // a straight distance between two points of the shape itself turns along
+        set.distances.push(Distance { from: Anchor::Point(a, 0), to: Anchor::Point(a, 1), axis: Axis::Aligned, expr: "10".into(), place: [0.0, 0.0], offset: None });
+        assert!(!set.pins_angle(&[a]));
+        // measured horizontally it no longer does
+        set.distances[0].axis = Axis::Horizontal;
+        assert!(set.pins_angle(&[a]));
+        // a straight distance to another shape: free only when both turn together
+        set.distances[0] = Distance { from: Anchor::Point(a, 0), to: Anchor::Point(b, 0), axis: Axis::Aligned, expr: "10".into(), place: [0.0, 0.0], offset: None };
+        assert!(set.pins_angle(&[a]));
+        assert!(!set.pins_angle(&[a, b]));
+        // a level line always holds it, and leaves other shapes alone
+        set.distances.clear();
+        set.aligns.push(Align { a: Anchor::Point(a, 0), b: Anchor::Point(a, 1), orient: Orient::Horizontal });
+        assert!(set.pins_angle(&[a]));
+        assert!(!set.pins_angle(&[b]));
+    }
 
     #[test]
     fn an_old_project_without_the_newer_lists_still_loads_and_the_names_in_the_file_stay() {

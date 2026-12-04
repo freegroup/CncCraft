@@ -1347,8 +1347,14 @@ impl App {
     /// Turn the selection by `deg` (anticlockwise) about its middle, as one undo step. A text stays
     /// a text and a plugin's shape stays linked to its plugin: both only lie turned.
     fn rotate(&mut self, deg: f64) {
+        if self.doc.cons.pins_angle(&self.edit.selection) {
+            self.status = t!("Nicht drehbar: ein Constraint hält den Winkel fest");
+            return;
+        }
         let Some(about) = ops::group_center(&self.selected_shapes()) else { return };
         self.map_selected(|s| s.rotated(about, deg));
+        // WHY: the quarter turn goes about the box's middle, not the rotate session's pivot
+        self.edit.forget_turning();
     }
 
     fn to_curves(&mut self) {
@@ -1464,6 +1470,8 @@ impl App {
         self.vars_committed.clear();
         self.var_events.clear();
         self.edit.retain_existing(&self.doc.shapes);
+        // WHY: the shapes went back, the angle turned in the rotate mode with them
+        self.edit.forget_turning();
         self.tp_selected = self.tp_selected.filter(|&i| i < self.doc.toolpaths.len());
         self.sim = None;
         self.vars_dirty = true;
@@ -1794,17 +1802,24 @@ impl App {
                     }
                 }
                 if rotating {
-                    painter.rect_filled(Rect::from_center_size(r.center(), Vec2::splat(7.0)), 0.0, INK);
+                    let pivot = self.edit.rotate_pivot(&self.doc.shapes).map_or(r.center(), |p| self.to_screen(p));
+                    painter.rect_filled(Rect::from_center_size(pivot, Vec2::splat(7.0)), 0.0, INK);
                     if let Some(h) = self.edit.rotate_handle(&self.doc.shapes, view) {
                         let turning = self.edit.rotation_angle().is_some();
-                        let on = turning || mouse.is_some_and(|m| dist(m, h) <= view.tolerance);
+                        let over = mouse.is_some_and(|m| dist(m, h) <= view.tolerance);
+                        let locked = self.edit.rotate_locked;
+                        let on = !locked && (turning || over);
                         let at = self.to_screen(h);
-                        // the stem: from the top edge, or from the centre while turning (the box
-                        // itself changes as the shapes go round)
-                        let from = if turning { r.center() } else { r.center_top() };
+                        // the stem points from the pivot to the knob and stays as long as the knob
+                        // has turned (the box round the turned shapes no longer shows that way)
+                        let stem = (shape_edit::ROTATE_STEM * 8.0) as f32;
+                        let from = at - (at - pivot).normalized() * stem;
                         painter.line_segment([from, at], Stroke::new(1.0_f32, SELECT));
-                        rotate_knob(&painter, at, on);
-                        if on {
+                        rotate_knob(&painter, at, on, locked);
+                        if locked && over {
+                            // a relation holds the angle: the knob turns nothing
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::NotAllowed);
+                        } else if on {
                             ui.ctx().set_cursor_icon(if turning { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
                         }
                     }
@@ -2918,6 +2933,9 @@ impl eframe::App for App {
         ctx.request_repaint_after(std::time::Duration::from_millis(500));
         self.keys(ctx);
         self.commit_field_edit(ctx);
+        // the rotate session lasts as long as the same selection stays in the rotate mode
+        self.edit.settle_turning();
+        self.edit.rotate_locked = self.doc.cons.pins_angle(&self.edit.selection);
         // a window that wants an answer first: nothing is left half typed above it
         if self.modal_open() {
             self.abort_inputs();
@@ -3184,9 +3202,11 @@ impl App {
 
 
 /// The rotate handle: a round knob with a circular arrow, as in PowerPoint.
-fn rotate_knob(painter: &egui::Painter, at: Pos2, on: bool) {
-    painter.circle(at, 8.0, if on { ACCENT } else { Color32::WHITE }, Stroke::new(1.2_f32, SELECT));
-    let stroke = Stroke::new(1.4_f32, INK);
+fn rotate_knob(painter: &egui::Painter, at: Pos2, on: bool, locked: bool) {
+    // a knob held by a relation is drawn in the colour of the relations, like a locked side
+    let ink = if locked { CONSTRAINT } else { INK };
+    painter.circle(at, 8.0, if on { ACCENT } else { Color32::WHITE }, Stroke::new(1.2_f32, if locked { CONSTRAINT } else { SELECT }));
+    let stroke = Stroke::new(1.4_f32, ink);
     let r = 4.2;
     // three quarters of a circle, open at the top right, with the arrow head at its end
     let a0 = -std::f32::consts::FRAC_PI_4;
@@ -3197,5 +3217,5 @@ fn rotate_knob(painter: &egui::Painter, at: Pos2, on: bool) {
     let tangent = Vec2::angled(ang + std::f32::consts::FRAC_PI_2);
     let normal = Vec2::angled(ang);
     painter.add(egui::Shape::line(arc, stroke));
-    painter.add(egui::Shape::convex_polygon(vec![end + tangent * 2.6, end + normal * 2.2, end - normal * 2.2], INK, Stroke::NONE));
+    painter.add(egui::Shape::convex_polygon(vec![end + tangent * 2.6, end + normal * 2.2, end - normal * 2.2], ink, Stroke::NONE));
 }
