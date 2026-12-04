@@ -109,6 +109,7 @@ impl App {
 
     /// Put the variable the dialog describes into the document.
     pub(in crate::app) fn add_variable(&mut self, name: &str, expr: &str, comment: &str) {
+        self.push_undo();
         self.doc.vars.set(name, expr);
         if let Some(v) = self.doc.vars.list.iter_mut().find(|v| v.name == name) {
             v.comment = comment.to_string();

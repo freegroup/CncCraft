@@ -316,6 +316,8 @@ impl App {
         let bg_computing = self.recalc.busy();
         let tp_colors: Vec<Color32> = self.doc.toolpaths.iter().map(|tp| self.tp_layer_color(tp)).collect();
         let mut scrolled = false;
+        // a toolpath shown or hidden, as an undo step once the list is drawn (it is borrowed here)
+        let mut eye_clicked = None;
         for (i, tp) in self.doc.toolpaths.iter_mut().enumerate() {
             if tool_entries[i] {
                 ui.horizontal(|ui| {
@@ -361,7 +363,7 @@ impl App {
                     }
                     grips.push(grip);
                     if eye(ui, tp.visible, "").clicked() {
-                        tp.visible = !tp.visible;
+                        eye_clicked = Some(i);
                     }
                     let minutes = tp.stats().minutes;
                     let tip = Tip::new(tp.name.clone(), t!("%{kind}: Start %{start} mm, Schnitt %{cut} mm\nGesamte Fräszeit: %{minutes} Minuten (%{time})\nDoppelklick: bearbeiten", kind = tp.strategy.label(), start = format!("{:.1}", tp.start_depth), cut = format!("{:.1}", tp.cut_depth), minutes = format!("{minutes:.2}"), time = fmt_time(minutes)));
@@ -422,6 +424,9 @@ impl App {
                 ui.scroll_to_rect(row.response.rect, Some(egui::Align::Center));
                 scrolled = true;
             }
+        }
+        if let Some(i) = eye_clicked {
+            self.change(|doc| doc.toolpaths[i].visible = !doc.toolpaths[i].visible);
         }
         self.tp_scrolled_for = self.edit.selection.clone();
         self.tp_grips = grips;

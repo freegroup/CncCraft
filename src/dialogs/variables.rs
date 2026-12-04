@@ -15,6 +15,9 @@ impl App {
         }
         let mut open = true;
         let mut edited = false;
+        // WHY the list alone: the whole document copied every frame the dialog is open, only to be
+        // thrown away when nothing was typed; the document before is put together on a change
+        let vars_before = self.doc.vars.clone();
         let mut close = false;
         let red = crate::theme::error();
         let chip = crate::theme::chip();
@@ -118,6 +121,10 @@ impl App {
             });
         });
         if edited {
+            // the shapes that use the variables follow below (refresh_vars): still as before here
+            let mut before = self.snapshot();
+            before.vars = vars_before;
+            self.field_changed(ctx, before);
             self.vars_dirty = true;
             // react at once, so the table below already shows the new names and values
             self.refresh_vars();

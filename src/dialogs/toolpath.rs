@@ -370,8 +370,10 @@ impl App {
         }
         // the travel heights belong to the job: every toolpath follows them
         if (safe_z - self.doc.job.safe_z).abs() > 1e-9 || (home_z - self.doc.job.home_z).abs() > 1e-9 {
+            let before = self.snapshot();
             self.doc.job.safe_z = safe_z;
             self.doc.job.home_z = home_z;
+            self.field_changed(ui.ctx(), before);
             self.recompute_all();
         }
         if apply {

@@ -120,7 +120,9 @@ impl App {
             if is_new {
                 self.new_job(job);
             } else {
-                self.doc.job = job;
+                if self.doc.job != job {
+                    self.change(|doc| doc.job = job);
+                }
                 self.fitted = false;
                 self.recompute_all();
             }

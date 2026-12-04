@@ -110,7 +110,9 @@ impl App {
     /// Lock or open the construction lines. Locked lines can't be added, moved, edited or deleted
     /// (they still catch shapes); a toast says what changed.
     fn set_guides_locked(&mut self, ctx: &egui::Context, locked: bool) {
-        self.doc.guides_locked = locked;
+        if self.doc.guides_locked != locked {
+            self.change(|doc| doc.guides_locked = locked);
+        }
         self.guide_selected = None;
         self.guide_edit = None;
         self.guide_drag = None;

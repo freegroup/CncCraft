@@ -453,6 +453,7 @@ impl App {
 
     /// Create or change a document variable.
     pub(crate) fn agent_set_variable(&mut self, name: &str, expression: &str) -> Result<String, String> {
+        self.push_undo();
         self.doc.vars.set(name, expression);
         self.vars_dirty = true;
         Ok(format!("{name} = {expression}"))

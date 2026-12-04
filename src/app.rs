@@ -365,9 +365,10 @@ pub struct App {
     edit: ShapeEditor<Item>,
     /// Whether the gesture in progress saved an undo step (dropped again if nothing changed).
     gesture_undo: bool,
-    /// The document before a value in the properties panel began to be dragged: it becomes one undo
-    /// step once the mouse is let go.
-    props_before: Option<Document>,
+    /// The document before a field began to be dragged or typed in (properties panel, travel
+    /// heights, variables): the whole edit becomes one undo step once the mouse is let go and no
+    /// field has the keyboard any more, or as soon as any other step is recorded.
+    field_before: Option<Document>,
     poly: Vec<Pt>,
     zoom: f32,
     origin: Pos2,
@@ -704,7 +705,7 @@ impl App {
             drawing: None,
             edit: ShapeEditor::default(),
             gesture_undo: false,
-            props_before: None,
+            field_before: None,
             poly: vec![],
             zoom: 2.0,
             origin: Pos2::ZERO,
@@ -1099,20 +1100,29 @@ impl App {
     /// The document is about to change: what it is now becomes an undo step.
     fn push_undo(&mut self) {
         let before = self.doc.state();
-        self.history.record(before);
+        self.record(before);
     }
 
     /// The document changed: `before` (from [`Self::snapshot`]) becomes an undo step.
     fn push_undo_from(&mut self, before: Document) {
-        self.history.record(before);
+        self.record(before);
     }
 
     /// Change the document in one undo step; returns what the change returns.
     fn change<R>(&mut self, f: impl FnOnce(&mut Document) -> R) -> R {
         let before = self.doc.state();
         let result = f(&mut self.doc);
-        self.history.record(before);
+        self.record(before);
         result
+    }
+
+    /// Every undo step goes through here. WHY: a field edit still open (see `field_before`) is
+    /// older than this step, so it goes in first; else the two would be undone as one.
+    fn record(&mut self, before: Document) {
+        if let Some(field) = self.field_before.take() {
+            self.history.record(field);
+        }
+        self.history.record(before);
     }
 
     fn add_shape(&mut self, shape: impl Into<Shape>) -> Guid {
@@ -1179,8 +1189,8 @@ impl App {
         self.calibrate_mode = None;
         self.edit = ShapeEditor::default();
         self.history.clear();
-        // a drag still pending belongs to the document that is gone
-        self.props_before = None;
+        // a field edit still open belongs to the document that is gone
+        self.field_before = None;
         self.editor = None;
         self.sim = None;
         self.path = None;
@@ -1415,12 +1425,20 @@ impl App {
     // ---------------- UI ----------------
 
     fn do_undo(&mut self) {
+        // a field edit still open is a step of its own: it is the one taken back first
+        if let Some(field) = self.field_before.take() {
+            self.history.record(field);
+        }
         if self.history.undo(&mut self.doc) {
             self.after_history_change();
         }
     }
 
     fn do_redo(&mut self) {
+        // an open field edit is new work: it ends what could be done again, as any change does
+        if let Some(field) = self.field_before.take() {
+            self.history.record(field);
+        }
         if self.history.redo(&mut self.doc) {
             self.after_history_change();
         }
@@ -1429,8 +1447,10 @@ impl App {
     /// An undo or redo put another document in place: what the window keeps of it follows (the
     /// selection, the chosen toolpath, the simulation, the worked-out values).
     fn after_history_change(&mut self) {
-        // WHY: a drag pending from before the undo/redo would else put the replaced document back
-        self.props_before = None;
+        // WHY: the names the variables dialog remembers (to tell a rename) may not be those of the
+        // variables put back; it reads them afresh
+        self.vars_committed.clear();
+        self.var_events.clear();
         self.edit.retain_existing(&self.doc.shapes);
         self.tp_selected = self.tp_selected.filter(|&i| i < self.doc.toolpaths.len());
         self.sim = None;
@@ -1454,28 +1474,33 @@ impl App {
         }
         // a pattern source in it rebuilds its copies to match
         self.sync_patterns();
-        self.props_changed(ui.ctx(), before);
+        self.field_changed(ui.ctx(), before);
         self.recompute_all();
     }
 
-    /// A value in the properties panel changed; `before` is the document as it was before this
-    /// frame's change. Typed, it is one undo step at once. Dragged, the whole drag is one step:
-    /// the document before its first frame is kept until the mouse is let go.
-    fn props_changed(&mut self, ctx: &egui::Context, before: Document) {
-        let before = self.props_before.take().unwrap_or(before);
-        if ctx.input(|i| i.pointer.any_down()) {
-            self.props_before = Some(before);
+    /// Whether a field edit is still going on: a value being dragged, or a field being typed in.
+    fn field_edit_going_on(ctx: &egui::Context) -> bool {
+        ctx.input(|i| i.pointer.any_down()) || ctx.memory(|m| m.focused().is_some())
+    }
+
+    /// A field changed the document; `before` is the document as it was before this frame's change.
+    /// A whole drag, or all the typing in a field, is one undo step: the document before its first
+    /// change is kept until the edit is over (see [`Self::commit_field_edit`]).
+    pub(super) fn field_changed(&mut self, ctx: &egui::Context, before: Document) {
+        let before = self.field_before.take().unwrap_or(before);
+        if Self::field_edit_going_on(ctx) {
+            self.field_before = Some(before);
         } else {
-            self.push_undo_from(before);
+            self.record(before);
         }
     }
 
-    /// Each frame: a drag in the properties panel was let go, so it becomes its undo step. (The
-    /// frame of letting go changes nothing itself, so the panel would not notice it.)
-    fn commit_props_drag(&mut self, ctx: &egui::Context) {
-        if self.props_before.is_some() && !ctx.input(|i| i.pointer.any_down()) {
-            if let Some(before) = self.props_before.take() {
-                self.push_undo_from(before);
+    /// Each frame: a field edit is over (the mouse let go, the field left), so it becomes its undo
+    /// step. (The frame it ends in changes nothing itself, so the field would not notice it.)
+    fn commit_field_edit(&mut self, ctx: &egui::Context) {
+        if self.field_before.is_some() && !Self::field_edit_going_on(ctx) {
+            if let Some(before) = self.field_before.take() {
+                self.history.record(before);
             }
         }
     }
@@ -1508,7 +1533,7 @@ impl App {
             before.shapes[idx] = before_item;
             // typed in the panel: a plain number now, a formula would only undo it
             self.doc.shapes[idx].bound.clear();
-            self.props_changed(ui.ctx(), before);
+            self.field_changed(ui.ctx(), before);
         }
         // a text can be poured into a closed outline ("Envelope")
         if matches!(self.doc.shapes[idx].shape, shape_edit::Shape::Text(_)) {
@@ -2869,7 +2894,7 @@ impl eframe::App for App {
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(500));
         self.keys(ctx);
-        self.commit_props_drag(ctx);
+        self.commit_field_edit(ctx);
         // a window that wants an answer first: nothing is left half typed above it
         if self.modal_open() {
             self.abort_inputs();
