@@ -78,7 +78,7 @@ const STAGES: &[Stage] = &[
     stage("Rechteck an der Ecke einer anderen Form einrasten", draw_snapped_rect),
     stage("Breite als Formel eintippen", type_width),
     stage("Tab ins Höhenfeld, Klick in die Arbeitsfläche übernimmt", tab_then_click),
-    stage("Erneut klicken dreht nicht mehr (Drehen kommt später als Winkel-Constraint)", no_rotation),
+    stage("Gewählte Form erneut anklicken: Drehmodus", reclick_rotates),
     stage("Eckenradius am eigenen Griff ziehen", corner_radius_grip),
     stage("Taste N: Knotenmodus", node_key),
     Stage { name: "Mit ⌃ ziehen: Kopie", run: ctrl_copy, held: Modifiers::CTRL, reset: Reset::Keep },
@@ -1765,23 +1765,24 @@ fn tab_then_click(app: &mut App) -> (Vec<Event>, Check) {
 
 /// Clicking the selected rectangle once more used to start the rotate mode; rotating shapes is not
 /// possible for now (it comes back later as an angle constraint), so nothing turns.
-fn no_rotation(app: &mut App) -> (Vec<Event>, Check) {
+fn reclick_rotates(app: &mut App) -> (Vec<Event>, Check) {
     let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
     app.tool = DrawTool::Select;
     app.edit.selection = vec![id];
     app.edit.rotate_mode = false;
     let (lo, hi) = bounds_of(app, id);
-    // a click on the bottom edge, away from its handle: twice
+    // the rectangle is selected already: one more click on its bottom edge, away from its handle
     let on_edge = app.to_screen([lo[0] + (hi[0] - lo[0]) * 0.3, lo[1]]);
-    let click = |p: Pos2| [Event::PointerMoved(p), Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }];
-    let mut events = Vec::new();
-    events.extend(click(on_edge));
-    events.extend((0..10).map(|_| Event::PointerMoved(on_edge)));
-    events.extend(click(on_edge));
+    let events = vec![
+        Event::PointerMoved(on_edge),
+        Event::PointerButton { pos: on_edge, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() },
+        Event::PointerButton { pos: on_edge, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() },
+    ];
     let check: Check = Box::new(move |app| {
         let Some(Shape::Rect(r)) = app.doc.shapes.iter().find(|s| s.id == id).map(|s| &s.shape) else { return Err("Rechteck fehlt".into()) };
         let msg = format!("Drehmodus: {}, Drehung {:.1}°", app.edit.rotate_mode, r.rotation);
-        if !app.edit.rotate_mode && r.rotation == 0.0 {
+        // the second click switches to rotating; nothing is turned yet
+        if app.edit.rotate_mode && r.rotation == 0.0 {
             Ok(msg)
         } else {
             Err(msg)

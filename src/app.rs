@@ -2924,8 +2924,6 @@ impl eframe::App for App {
             self.rebase = false;
             self.saved_text = self.project_text();
         }
-        // rotating shapes is not possible for now: it comes back later as an angle constraint
-        self.edit.rotate_mode = false;
         // the arrangement of the original: see the layout module
         self.title_bar(ctx);
         self.layer_window(ctx);
