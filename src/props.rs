@@ -100,20 +100,14 @@ fn text(ui: &mut egui::Ui, t: &mut Text, fonts: &mut FontPicker) {
 }
 
 fn path(ui: &mut egui::Ui, p: &mut Path) {
-    row(ui, &t!("Punkte"), |ui| {
-        ui.label(p.points.len().to_string());
-    });
     row(ui, &t!("Geschlossen"), |ui| {
         ui.checkbox(&mut p.closed, "");
     });
 }
 
-/// A slot shows its centre-line's point count and its radius; the line itself is edited on the
-/// canvas, node by node, like a polyline.
+/// A slot shows its radius; the centre line itself is edited on the canvas, node by node, like a
+/// polyline.
 fn slot(ui: &mut egui::Ui, s: &mut Slot) {
-    row(ui, &t!("Punkte"), |ui| {
-        ui.label(s.line.points.len().to_string());
-    });
     row(ui, &t!("Radius"), |ui| {
         ui.add(mm(&mut s.radius).range(0.1..=10000.0));
     });
@@ -122,9 +116,6 @@ fn slot(ui: &mut egui::Ui, s: &mut Slot) {
 fn compound(ui: &mut egui::Ui, c: &Compound) {
     row(ui, &t!("Konturen"), |ui| {
         ui.label(c.paths.len().to_string());
-    });
-    row(ui, &t!("Punkte"), |ui| {
-        ui.label(c.paths.iter().map(|p| p.points.len()).sum::<usize>().to_string());
     });
 }
 
