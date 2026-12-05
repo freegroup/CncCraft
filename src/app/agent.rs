@@ -465,8 +465,8 @@ impl App {
     /// click the first end (`shape1`'s `location1`, the reference), click the second (`shape2`'s
     /// `location2`, whose shape moves), click beside them to place the dimension, type `value` (a
     /// number, formula or variable; none keeps the distance as it is) into the field that opens,
-    /// Enter, and D again to leave the mode. A shape is its id, or `plate` for the material plate
-    /// (which never moves, so it is always the reference). `axis` (horizontal, vertical, aligned)
+    /// Enter, and Esc to leave the mode. A shape is its id, or `plate` for the material plate
+    /// (which never moves, so it is always the reference; it offers its four sides only). `axis` (horizontal, vertical, aligned)
     /// is for two points only — a line sets the direction itself; without it two points are measured
     /// across the way they lie farther apart. Everything is checked first, so a wrong end or value
     /// fails here and nothing is clicked. Returns {"from", "to", "axis", "value"}.

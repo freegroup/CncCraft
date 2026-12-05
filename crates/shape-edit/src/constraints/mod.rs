@@ -254,8 +254,9 @@ pub fn pick(items: &[Item], p: Pt, tol: f64) -> Option<Anchor> {
     // WHY: a pattern's centre right in the middle of the plate must be picked, not the plate's middle
     let mut nearest: Option<(f64, bool, Anchor)> = None;
     for it in items.iter().copied() {
-        // a construction line is a line only: its ends and middle are no points to measure from
-        if it.guide {
+        // a construction line is a line only: its ends and middle are no points to measure from;
+        // the plate offers its four edges only (no corners, no middle)
+        if it.guide || it.id == PLATE {
             continue;
         }
         for k in 0..point_count(it) {
@@ -339,6 +340,7 @@ pub fn pickable(items: &[Item], anchor: Anchor) -> Result<(), String> {
         return Err(format!("shape {id} is hidden or locked"));
     }
     match anchor {
+        Anchor::Point(..) if id == PLATE => Err("the plate offers its four edges only: left, right, top or bottom".into()),
         Anchor::Point(_, k) if k < point_count(it) && point_of(it, k).is_some() => Ok(()),
         Anchor::Point(..) => Err(format!("shape {id} has no such point (a node number past its last node?)")),
         Anchor::Edge(_, k) if k < 4 && it.selection_style() == crate::SelectionStyle::Polyline => {
@@ -1014,12 +1016,17 @@ mod tests {
     }
 
     #[test]
-    fn a_point_on_the_plates_middle_is_picked_before_the_plate_middle() {
-        // the plate listed first: the pattern centre on its middle must still win the tie
+    fn the_plate_offers_its_four_edges_but_no_points() {
         let items = vec![plate_item(300.0, 200.0), point_item(Guid::from(9), [150.0, 100.0], false)];
+        // a pattern centre on the plate's middle is picked
         assert_eq!(pick(&items, [150.0, 100.0], 1.0), Some(Anchor::Point(Guid::from(9), 0)));
-        // a nearer plate point still wins: only the same spot is a tie
-        assert_eq!(pick(&items, [0.2, 0.2], 1.0), Some(Anchor::Point(PLATE, 0)));
+        // at the plate's corner: one of its edges, not the corner
+        assert!(matches!(pick(&items, [0.2, 0.2], 1.0), Some(Anchor::Edge(PLATE, 0 | 3))));
+        // nothing near: the plate's middle alone is no point to measure from
+        assert_eq!(pick(&[plate_item(300.0, 200.0)], [150.0, 100.0], 1.0), None);
+        assert!(pickable(&items, Anchor::Point(PLATE, 4)).is_err());
+        assert!(pickable(&items, Anchor::Point(PLATE, 0)).is_err());
+        assert!(pickable(&items, Anchor::Edge(PLATE, 3)).is_ok());
     }
 
     #[test]
@@ -1255,8 +1262,12 @@ mod tests {
         // the plate can't be the moving end
         let back = d(Anchor::Point(Guid::from(1), 0), Anchor::Edge(PLATE, 3), Axis::Aligned);
         assert!(back.check(&items).is_err());
-        // a corner of the plate as the reference of a vertical distance
+        // a corner of the plate is no reference: the plate offers its four edges only
         let v = d(Anchor::Point(PLATE, 0), Anchor::Point(Guid::from(1), 0), Axis::Vertical);
+        assert!(v.check(&items).is_err());
+        assert!(v.measure(&items).is_none(), "so it cannot be measured and is dropped");
+        // its bottom edge is
+        let v = d(Anchor::Edge(PLATE, 0), Anchor::Point(Guid::from(1), 0), Axis::Aligned);
         v.apply(&mut items, 25.0);
         assert!((point_of(&items[0], 0).unwrap()[1] - 25.0).abs() < 1e-9);
         assert!(pick(&items, [0.2, 100.0], 1.0) == Some(Anchor::Edge(PLATE, 3)), "the plate's side can be picked");

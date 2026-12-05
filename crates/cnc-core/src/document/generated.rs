@@ -365,8 +365,8 @@ mod tests {
         let mut doc = doc();
         doc.job = Job { width: 300.0, height: 200.0, ..Job::default() };
         let id = doc.add_generated("plate", Values::new(), [50.0, 50.0]).unwrap();
-        // from the plate's corner to the shape's, lower left each
-        doc.cons.distances.push(shape_edit::Distance { from: Anchor::Point(constraints::PLATE, 0), to: Anchor::Point(id, 0), axis: shape_edit::Axis::Horizontal, expr: "80".into(), place: [0.0, 0.0], offset: None });
+        // from the plate's left edge to the shape's lower-left corner
+        doc.cons.distances.push(shape_edit::Distance { from: Anchor::Edge(constraints::PLATE, 3), to: Anchor::Point(id, 0), axis: shape_edit::Axis::Aligned, expr: "80".into(), place: [0.0, 0.0], offset: None });
         doc.settle();
         assert!(near(ends(&doc), (80.0, 120.0)), "{:?}", ends(&doc));
         doc.set_generated_values(id, width(Value::Number(60.0))).unwrap();

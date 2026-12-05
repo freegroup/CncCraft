@@ -55,6 +55,13 @@ impl Distance {
     }
 
     /// Both ends exist and the pair makes sense, or why it doesn't (for a message).
+    /// Whether an end is a point of the plate (which offers its four edges only).
+    /// (The length of a plate edge, both ends on the plate, is geometry only, never a constraint.)
+    fn plate_point(&self) -> bool {
+        let on_plate = |a: &Anchor| a.shape() == PLATE;
+        !(on_plate(&self.from) && on_plate(&self.to)) && [self.from, self.to].iter().any(|a| matches!(a, Anchor::Point(id, _) if *id == PLATE))
+    }
+
     pub fn check(&self, items: &[Item]) -> Result<(), String> {
         let (fa, fb) = (find(items, self.from.shape()), find(items, self.to.shape()));
         let (Some(_), Some(_)) = (fa, fb) else { return Err("Eine der Formen gibt es nicht mehr".into()) };
@@ -69,6 +76,9 @@ impl Distance {
         }
         if self.from.shape() == self.to.shape() && fa.is_some_and(|i| !i.shape.resizable()) {
             return Err("Die Größe einer Plugin-Form folgt aus ihren Eigenschaften und lässt sich nicht bemaßen".into());
+        }
+        if self.plate_point() {
+            return Err("Die Platte bietet nur ihre vier Kanten zum Bemaßen".into());
         }
         if self.from.shape() == PLATE && self.to.shape() == PLATE {
             return Err("Beide Enden liegen auf der Platte".into());
@@ -136,6 +146,11 @@ impl Distance {
 
     /// The distance as it is now, or `None` when an end is missing.
     pub fn measure(&self, items: &[Item]) -> Option<Measured> {
+        // a point of the plate (a corner, its middle) is nothing to measure from: such a distance
+        // cannot be measured and so is dropped
+        if self.plate_point() {
+            return None;
+        }
         let ia = find(items, self.from.shape())?;
         let ib = find(items, self.to.shape())?;
         match (self.from, self.to) {

@@ -43,7 +43,7 @@ a = draw_rectangle cx=80 cy=100 width=60 height=40
 b = draw_circle cx=200 cy=100 radius=20
 text_subtitle text=\"The circle keeps 40 mm to the rectangle\"
 dimension shape1=$a.id location1=right shape2=$b.id location2=left value=40
-dimension shape1=$a.id location1=bottom_left shape2=plate location2=bottom_left value=30 axis=horizontal
+dimension shape1=plate location1=left shape2=$a.id location2=left value=30
 drag_shape id=$a.id left=30 top=150     # up: the circle follows, both distances hold",
     ),
     (
@@ -196,7 +196,8 @@ Use this guide to write scripts. Play them in CncCraft's script window (Help →
 - `dimension` sets a distance between two shapes (or a shape and the `plate`) with the mouse, as the
   \"D\" tool does: `shape1` is the reference, `shape2` moves until the distance holds and keeps it
   when `shape1` is moved later. The ends are named sides (`left`, `right`, `top`, `bottom`), the
-  `center`, corners (`bottom_left` …) or a vector's `node<N>` / `segment<N>`.
+  `center`, corners (`bottom_left` …) or a vector's `node<N>` / `segment<N>`; the `plate` offers
+  its four sides only (`left`, `right`, `top`, `bottom`).
 - The toolbar's switches are set with `decoration name=origin|grid|dimensions|rulers` and
   `snap name=geometry|center|gap` (`on=false` turns one off): the mouse clicks the button, and only
   when it is not already as asked — so a script can make sure the dimensions show before a recording.

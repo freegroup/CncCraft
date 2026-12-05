@@ -78,7 +78,7 @@ const STAGES: &[Stage] = &[
     feature_on_example("Größe über den linken Anfasser ändern", resize_left),
     feature_on_example("Kreis: der rechte Anfasser vergrößert", resize_corner),
     feature_on_example("Form verschieben", move_shape),
-    feature("Rahmen aufziehen und auswählen", band_select),
+    feature_on_example("Rahmen aufziehen und auswählen: die drei Bohrungen des Beispiels", band_select),
     feature_on_example("Knoten ziehen", drag_node),
     feature("Rechteck an der Ecke einer anderen Form einrasten", draw_snapped_rect),
     feature_on_example("Breite als Formel eintippen", type_width),
@@ -178,7 +178,7 @@ const STAGES: &[Stage] = &[
     feature("Muster: den Durchmesser des Urkreises eintippen macht die Kinder mit groß", pattern_circle_typed),
     feature("D an: Ziehen bewegt nichts – weder ein Rechteck noch eine Linie (bewegt wird nur mit S)", dimension_mode_moves_nothing),
     prepared("Skriptbefehl dimension: die virtuelle Maus bemaßt Kante zu Kante, die zweite Form rückt nach", script_pair, dimension_command_edges),
-    prepared("Skriptbefehl dimension: Ecke zur Platte senkrecht, die Platte bleibt der Bezug", script_pair, dimension_command_plate),
+    prepared("Skriptbefehl dimension: Ecke zur unteren Plattenkante; Ecke oder Mitte der Platte werden abgelehnt", script_pair, dimension_command_plate),
     feature("Skriptbefehle decoration und snap: die virtuelle Maus klickt die Schalter, nur wenn nötig", toolbar_switches_by_script),
     feature("Versatz (O): einen Kreis anklicken, Wert tippen – ein Geist entsteht, gebunden an die Form", offset_makes_a_ghost),
     prepared("Versatz: die Urform verschieben, der Geist folgt; er lässt sich nicht größer ziehen", offset_circle, offset_ghost_follows_and_is_driven),
@@ -2420,7 +2420,8 @@ fn move_shape(app: &mut App) -> (Vec<Event>, Check) {
 
 fn band_select(app: &mut App) -> (Vec<Event>, Check) {
     app.edit.selection.clear();
-    let holes: Vec<Guid> = app.doc.shapes.iter().filter(|s| matches!(s.shape, Shape::Circle(_))).map(|s| s.id).collect();
+    let mut holes: Vec<Guid> = app.doc.shapes.iter().filter(|s| matches!(s.shape, Shape::Circle(_))).map(|s| s.id).collect();
+    holes.sort();
     // a box around the three drill holes on the right, starting on empty material
     let from = app.to_screen([235.0, 175.0]);
     // far enough right for the right-hand holes of the example (by pixels, so it depends on zoom)
@@ -2429,7 +2430,7 @@ fn band_select(app: &mut App) -> (Vec<Event>, Check) {
         let mut sel = app.edit.selection.clone();
         sel.sort();
         let msg = format!("{} von {} Bohrungen ausgewählt", sel.iter().filter(|id| holes.contains(id)).count(), holes.len());
-        if sel == holes {
+        if holes.len() == 3 && sel == holes {
             Ok(msg)
         } else {
             Err(format!("{msg}, Auswahl {sel:?}"))
@@ -3219,14 +3220,16 @@ fn dimension_command_edges(app: &mut App) -> (Vec<Event>, Check) {
 fn dimension_command_plate(app: &mut App) -> (Vec<Event>, Check) {
     let (_, b) = app.selftest_pair.expect("made by script_pair");
     let x_before = app.doc.shapes.iter().find(|s| s.id == b).and_then(|s| s.bounds()).map(|(lo, _)| lo[0]);
-    let result = app.agent_dimension(&b.to_string(), "bottom_left", "plate", "bottom_left", Some("20".into()), Some("vertical"));
+    // the plate has no corners or middle to measure from, only its four sides
+    let refused = [app.agent_dimension(&b.to_string(), "bottom_left", "plate", "bottom_left", Some("20".into()), Some("vertical")).is_err(), app.agent_dimension(&b.to_string(), "center", "plate", "center", None, None).is_err()];
+    let result = app.agent_dimension(&b.to_string(), "bottom_left", "plate", "bottom", Some("20".into()), None);
     let check: Check = Box::new(move |app| {
         let Some((lb, _)) = app.doc.shapes.iter().find(|s| s.id == b).and_then(|s| s.bounds()) else { return Err("Rechteck fehlt".into()) };
-        use shape_edit::constraints::{Axis, PLATE};
-        use shape_edit::Anchor::Point;
-        let made = app.doc.cons.distances.iter().any(|c| c.from == Point(PLATE, 0) && c.to == Point(b, 0) && c.axis == Axis::Vertical && c.expr == "20");
-        let msg = format!("Antwort {result:?}, Constraint {made}, B unten links {:.2}/{:.2} (x vorher {x_before:?}), Modus an {}, Skript läuft {}, Status {:?}", lb[0], lb[1], app.dim_mode.is_some(), app.script_busy(), app.status);
-        let ok = result.is_ok() && made && near(lb[1], 20.0, 1e-6) && x_before.is_some_and(|x| near(lb[0], x, 1e-6)) && app.dim_mode.is_none() && !app.script_busy();
+        use shape_edit::constraints::PLATE;
+        use shape_edit::Anchor::{Edge, Point};
+        let made = app.doc.cons.distances.iter().any(|c| c.from == Edge(PLATE, 0) && c.to == Point(b, 0) && c.expr == "20");
+        let msg = format!("Ecke/Mitte der Platte abgelehnt {refused:?}, Antwort {result:?}, Constraint {made}, B unten links {:.2}/{:.2} (x vorher {x_before:?}), Modus an {}, Skript läuft {}, Status {:?}", lb[0], lb[1], app.dim_mode.is_some(), app.script_busy(), app.status);
+        let ok = refused.iter().all(|r| *r) && result.is_ok() && made && near(lb[1], 20.0, 1e-6) && x_before.is_some_and(|x| near(lb[0], x, 1e-6)) && app.dim_mode.is_none() && !app.script_busy();
         if ok {
             Ok(msg)
         } else {
