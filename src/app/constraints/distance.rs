@@ -581,6 +581,11 @@ impl App {
             return true;
         }
         let Some(p) = pressed_at else { return false };
+        // WHY only in the drawing: a press in a panel (a button of the chosen pattern, say) would
+        // otherwise unchoose what that panel shows, and the button would be gone before its click
+        if !self.canvas_rect.contains(p) {
+            return false;
+        }
         if over_distance(p).is_none() && over_dim(p).is_none() && over_align(p).is_none() && over_on_line(p).is_none() && over_fix(p).is_none() && over_tangent(p).is_none() && over_text_fit(p).is_none() && over_offset(p).is_none() && over_corner(p).is_none() {
             self.selected_constraint = None;
         }

@@ -159,13 +159,13 @@ impl App {
         self.pattern_form = Some(form);
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            let free = ui.button(t!("Muster auflösen")).tip(&Tip::new(t!("Muster auflösen"), t!("Die Kopien werden eigene Formen und bekommen die Werkzeugwege der Urform.")));
+            let free = ui.button(t!("Muster entkoppeln")).tip(&Tip::new(t!("Muster entkoppeln"), t!("Die Kopien werden eigene Formen und bekommen die Werkzeugwege der Urform.")));
             if free.clicked() {
                 self.push_undo();
                 self.unlink_pattern(group);
                 self.recompute_all();
                 self.selected_constraint = None;
-                self.status = t!("Muster aufgelöst: jede Kopie ist eine eigene Form");
+                self.status = t!("Muster entkoppelt: jede Kopie ist eine eigene Form");
             }
             let delete = ui.button(t!("Löschen")).tip(&Tip::new(t!("Muster löschen"), t!("Die Kopien gehen, die Form selbst bleibt (wie Entf).")));
             if delete.clicked() {
