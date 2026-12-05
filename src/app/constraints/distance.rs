@@ -79,6 +79,14 @@ pub(super) enum LabelTarget {
     Fix(usize),
 }
 
+impl LabelTarget {
+    /// Whether holding the press opens a value to type: a symbol (level, on line, tangent,
+    /// envelope, pin) has none, so it gets no hold bar either.
+    fn has_value(self) -> bool {
+        !matches!(self, LabelTarget::Align(_) | LabelTarget::OnLine(_) | LabelTarget::Tangent(_) | LabelTarget::TextFit(_) | LabelTarget::Fix(_))
+    }
+}
+
 /// A press on a drawn dimension value that is going on.
 pub(super) struct LabelPress {
     target: LabelTarget,
@@ -381,7 +389,7 @@ impl App {
         if let Some(mut lp) = self.label_press.take() {
             if !down {
                 // let go after holding still (a frame may have been missed): open it now
-                if !lp.moved && !lp.opened && now - lp.t0 >= HOLD_SECS {
+                if !lp.moved && !lp.opened && lp.target.has_value() && now - lp.t0 >= HOLD_SECS {
                     self.open_label_target(lp.target);
                 } else if !lp.moved && !lp.opened {
                     // a quick click chooses the constraint (Entf deletes it); a size that is no
@@ -435,6 +443,8 @@ impl App {
                     self.nudge_corner_label(id, pi, ni, delta);
                     ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
                 }
+            } else if !lp.target.has_value() {
+                // WHY: a symbol has no value: holding it would fill a bar that opens nothing
             } else if !lp.opened && now - lp.t0 >= HOLD_SECS {
                 lp.opened = true;
                 self.open_label_target(lp.target);
