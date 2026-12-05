@@ -26,6 +26,7 @@ pub(super) enum Badge {
     Trim,
     Erase,
     Connect,
+    Blend,
     Fillet,
     Chamfer,
     MirrorH,
@@ -71,6 +72,7 @@ impl App {
             DrawTool::Trim => Some(Badge::Trim),
             DrawTool::Erase => Some(Badge::Erase),
             DrawTool::Connect => Some(Badge::Connect),
+            DrawTool::Blend => Some(Badge::Blend),
             DrawTool::FilletOuter | DrawTool::FilletInner => Some(Badge::Fillet),
             DrawTool::Chamfer => Some(Badge::Chamfer),
             DrawTool::MirrorH => Some(Badge::MirrorH),
@@ -183,6 +185,8 @@ fn badge_shapes(badge: Badge, c: Pos2) -> Vec<Part> {
         Badge::Erase => vec![Part::Line(p(-4.5, -4.5), p(4.5, 4.5)), Part::Line(p(4.5, -4.5), p(-4.5, 4.5))],
         // two points and the line between them
         Badge::Connect => vec![Part::Circle(p(-5.0, 4.0), 1.8), Part::Circle(p(5.0, -4.0), 1.8), Part::Line(p(-3.5, 2.8), p(3.5, -2.8))],
+        // two points and a soft curve between them
+        Badge::Blend => vec![Part::Circle(p(-5.0, 4.0), 1.8), Part::Circle(p(5.0, -4.0), 1.8), Part::Poly(vec![p(-3.3, 4.0), p(-0.5, 3.6), p(0.5, -3.6), p(3.3, -4.0)], false)],
         // a rounded corner
         Badge::Fillet => {
             let arc = (0..=6).map(|i| {

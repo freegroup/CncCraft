@@ -121,6 +121,7 @@ pub enum DrawTool {
     Trim,
     Erase,
     Connect,
+    Blend,
     FilletOuter,
     FilletInner,
     Chamfer,
@@ -138,7 +139,7 @@ pub enum DrawTool {
 impl DrawTool {
     /// One of the vector operations (they work on vectors by clicking, see `vector_ops`).
     fn is_vector_op(self) -> bool {
-        matches!(self, DrawTool::Trim | DrawTool::Erase | DrawTool::Connect | DrawTool::FilletOuter | DrawTool::FilletInner | DrawTool::Chamfer)
+        matches!(self, DrawTool::Trim | DrawTool::Erase | DrawTool::Connect | DrawTool::Blend | DrawTool::FilletOuter | DrawTool::FilletInner | DrawTool::Chamfer)
     }
 
     fn tip(&self) -> String {
@@ -158,6 +159,7 @@ impl DrawTool {
             DrawTool::Trim => t!("Trennen: einen Vektor anklicken, er wird an jeder Kreuzung mit anderen Vektoren geteilt"),
             DrawTool::Erase => t!("Löschen: einen Vektor anklicken, er wird gelöscht"),
             DrawTool::Connect => t!("Verbinden: zwei Punkte nacheinander anklicken, sie werden mit einer Linie verbunden"),
+            DrawTool::Blend => t!("Übergang: ein offenes Ende anklicken, dann ein anderes Ende oder einen Punkt; dazwischen entsteht eine weiche Kurve"),
             DrawTool::FilletOuter => t!("Ohr: eine Ecke anklicken, sie bekommt einen Kreis um den Eckpunkt (Radius links, jederzeit änderbar)"),
             DrawTool::FilletInner => t!("Abrunden: eine Ecke anklicken, sie wird abgerundet (Radius links, jederzeit änderbar)"),
             DrawTool::Chamfer => t!("Fase: eine Ecke anklicken, sie wird gerade abgeschnitten (Länge jederzeit änderbar)"),

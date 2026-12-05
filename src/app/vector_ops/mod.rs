@@ -11,6 +11,7 @@
 //! away again at any time.
 
 mod chamfer;
+mod blend;
 mod connect;
 mod delete;
 mod fillet_inner;
@@ -189,6 +190,7 @@ impl App {
             DrawTool::Trim => self.trim_at(m),
             DrawTool::Erase => self.delete_segment_at(m),
             DrawTool::Connect => self.connect_click(m),
+            DrawTool::Blend => self.blend_click(m),
             DrawTool::FilletOuter => self.fillet_outer_click(m),
             DrawTool::FilletInner => self.fillet_inner_click(m),
             DrawTool::Chamfer => self.chamfer_click(m),
@@ -355,6 +357,22 @@ impl App {
                     if let Some(m) = mouse {
                         let b = screen(m);
                         painter.add(egui::Shape::dashed_line(&[a, b], Stroke::new(1.5_f32, SELECT), 6.0, 4.0));
+                    }
+                }
+            }
+            DrawTool::Blend => {
+                if let Some(from) = self.vops.connect_from {
+                    painter.circle_filled(screen(from), 4.0, SELECT);
+                    if let Some(curve) = mouse.and_then(|m| self.blend_preview(from, self.edit.snap_free(&self.doc.shapes, m).0)) {
+                        let pts: Vec<Pos2> = curve.iter().map(|p| screen(*p)).collect();
+                        painter.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.5_f32, SELECT), 6.0, 4.0));
+                    }
+                } else if let Some(m) = mouse {
+                    // the end a blend would start from
+                    let tol = self.pick_tolerance() / 4.0;
+                    let p = self.edit.snap_free(&self.doc.shapes, m).0;
+                    if let Some(end) = self.doc.shapes.iter().filter(|s| !s.hidden && !s.frozen).find_map(|s| shape_edit::vector::blend::end_at(&s.shape, p, tol).map(|_| p)) {
+                        painter.circle_stroke(screen(end), 7.0, Stroke::new(2.0_f32, ACCENT));
                     }
                 }
             }

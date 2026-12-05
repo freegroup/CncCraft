@@ -51,6 +51,7 @@ icons! {
         Trim: vector_trim,
         Erase: vector_erase,
         Connect: vector_connect,
+        Blend: vector_blend,
         FilletOuter: vector_fillet_outer,
         FilletInner: vector_fillet_inner,
         Chamfer: vector_chamfer,
@@ -401,6 +402,32 @@ impl Pen<'_> {
             self.p.add(Shape::closed_line(pts, Stroke::new(self.w(1.2), line)));
         }
         self.p.line_segment([at(-8.7, -9.0), at(-8.7, 9.0)], self.stroke());
+    }
+
+    /// Two loose line ends (grey) and what joins them (blue): a straight line for Connect, a soft
+    /// S-curve leaving and arriving along the lines for Blend; the joints are white-ringed dots.
+    fn link(&self, soft: bool) {
+        let (a, b) = ((-5.25_f32, 6.0_f32), (5.25_f32, -6.0_f32));
+        self.ghost_line(&[(-9.75, 6.0), a]);
+        self.ghost_line(&[b, (9.75, -6.0)]);
+        let joint: Vec<(f32, f32)> = if soft {
+            let (c1, c2) = ((1.5_f32, 6.0_f32), (-1.5_f32, -6.0_f32));
+            (0..=24)
+                .map(|i| {
+                    let t = i as f32 / 24.0;
+                    let u = 1.0 - t;
+                    let w = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
+                    (w[0] * a.0 + w[1] * c1.0 + w[2] * c2.0 + w[3] * b.0, w[0] * a.1 + w[1] * c1.1 + w[2] * c2.1 + w[3] * b.1)
+                })
+                .collect()
+        } else {
+            vec![a, b]
+        };
+        self.line(&joint);
+        for (x, y) in [a, b] {
+            self.p.add(Shape::convex_polygon(self.disc(x, y, 2.2), self.k.back, Stroke::NONE));
+            self.p.add(Shape::convex_polygon(self.disc(x, y, 1.3), self.k.line, Stroke::NONE));
+        }
     }
 
     /// A quarter arc about (`cx`, `cy`) from angle `a0` (radians, y down) a quarter turn on.

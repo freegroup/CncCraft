@@ -156,6 +156,7 @@ const STAGES: &[Stage] = &[
     stage("Abrunden: Klick auf die gerundete Ecke wählt sie für ihren Radius", super::selftest_vector_ops::fillet_click_picks_the_corner),
     stage("Fase: die dritte Ecke wird gerade abgeschnitten, Rundung und Ohr bleiben", super::selftest_vector_ops::chamfer_cuts_the_corner),
     stage("Zusammenfügen: zwei Linien mit nahen Enden verschmelzen zu einem Linienzug, die Naht liegt in der Mitte", super::selftest_vector_ops::join_welds_loose_ends),
+    stage("Übergang: Ende der einen, Anfang der anderen Linie: ein Spline ohne Knick", super::selftest_vector_ops::blend_links_two_lines),
     stage("Werkzeugweg-Dialog: die ComboBox ist immer über dem Dialog", combobox_above_dialog),
     stage("Tooltip: über dem Raster-Knopf erscheinen Überschrift, Text und links das Icon", tooltip_with_icon),
     stage("Tooltip: ein ausgegrautes Werkzeug zeigt seinen Tooltip und darunter den Grund", tooltip_on_disabled_tool),

@@ -153,6 +153,28 @@ pub(super) fn chamfer_cuts_the_corner(app: &mut App) -> (Vec<Event>, Check) {
     (events, check)
 }
 
+/// Übergang (Blend): the end of one line, then the start of another: one spline, which leaves the
+/// first line straight on and arrives along the second.
+pub(super) fn blend_links_two_lines(app: &mut App) -> (Vec<Event>, Check) {
+    app.doc.shapes.clear();
+    app.doc.toolpaths.clear();
+    app.edit.selection.clear();
+    app.add_shape(Path::new(vec![[40.0, 40.0], [80.0, 40.0]], false));
+    app.add_shape(Path::new(vec![[120.0, 80.0], [160.0, 80.0]], false));
+    app.tool = DrawTool::Blend;
+    app.vops.connect_from = None;
+    let mut events = click(app, [80.0, 40.0]);
+    events.extend(click(app, [120.0, 80.0]));
+    let check: Check = Box::new(|app| {
+        let splines: Vec<_> = app.doc.shapes.iter().filter_map(|s| if let Shape::Spline(sp) = &s.shape { Some(sp.clone()) } else { None }).collect();
+        let one = app.doc.shapes.len() == 1 && splines.len() == 1;
+        let pos: Vec<Pt> = splines.first().map(|s| s.nodes.iter().map(|n| n.pos).collect()).unwrap_or_default();
+        let smooth = splines.first().is_some_and(|s| s.nodes[1].cp_out[1] == 40.0 && s.nodes[1].cp_out[0] > 80.0 && s.nodes[2].cp_in[1] == 80.0 && s.nodes[2].cp_in[0] < 120.0);
+        result(one && pos == vec![[40.0, 40.0], [80.0, 40.0], [120.0, 80.0], [160.0, 80.0]] && smooth, format!("{} Formen, Knoten {pos:?}, ohne Knick: {smooth}, Status: {}", app.doc.shapes.len(), app.status))
+    });
+    (events, check)
+}
+
 /// Zusammenfügen (Join): two separate lines whose inner ends are closer than the set distance weld
 /// into one open polyline; the shared end sits in the middle of the two.
 pub(super) fn join_welds_loose_ends(app: &mut App) -> (Vec<Event>, Check) {
