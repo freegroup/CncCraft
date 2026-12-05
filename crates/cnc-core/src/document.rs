@@ -329,6 +329,24 @@ mod tests {
     }
 
     #[test]
+    fn a_free_circular_pattern_centre_is_measured_from_and_moves_the_pattern() {
+        use crate::pattern::Circular;
+        // a 20 × 10 rect at (150, 100), four pieces round a free centre (100, 100): radius 50
+        let (mut doc, id) = doc(150.0);
+        let group = Guid::new();
+        doc.shapes[0].groups.push(group);
+        let circular = Circular { count: "4".into(), angle: "360".into(), center: [100.0, 100.0], around: None };
+        doc.patterns.push(Pattern { source: id, group, cols: "1".into(), rows: "1".into(), dist_x: "0".into(), dist_y: "0".into(), circular: Some(circular) });
+        doc.settle();
+        // the centre 80 from the plate's left edge: the centre goes there, the source along
+        doc.cons.distances.push(Distance { from: Anchor::Edge(constraints::PLATE, 3), to: Anchor::Point(group, 0), axis: Axis::Aligned, expr: "80".into(), place: [0.0, 0.0], offset: None });
+        doc.settle();
+        assert_eq!(doc.cons.distances.len(), 1, "the distance holds");
+        assert_eq!(doc.patterns[0].circular.as_ref().unwrap().center, [80.0, 100.0]);
+        assert_eq!(centres(&doc), vec![[30.0, 100.0], [80.0, 50.0], [80.0, 150.0], [130.0, 100.0]], "the whole pattern 20 to the left");
+    }
+
+    #[test]
     fn an_offset_outline_follows_its_source() {
         let (mut doc, id) = doc(40.0);
         let ghost = Guid::new();

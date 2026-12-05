@@ -45,6 +45,12 @@ pub fn guide_item(id: Guid, a: Pt, b: Pt) -> Item {
     Item { fixed: true, guide: true, ..Item::new(id, crate::forms::Path::new(vec![a, b], false)) }
 }
 
+/// A single point as an item with its own `id` (a circular pattern's centre): every point it
+/// offers is that point, so a distance can be measured from it. `fixed` when it must not give way.
+pub fn point_item(id: Guid, at: Pt, fixed: bool) -> Item {
+    Item { fixed, ..Item::new(id, crate::forms::Path::new(vec![at], false)) }
+}
+
 /// Whether the shape `id` is a reference that never moves (the plate, a construction line).
 pub fn is_fixed(items: &[Item], id: Guid) -> bool {
     id == PLATE || find(items, id).is_some_and(|it| it.fixed)

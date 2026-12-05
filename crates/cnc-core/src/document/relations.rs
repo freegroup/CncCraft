@@ -23,7 +23,7 @@ impl Document {
         items
     }
 
-    /// The plate and every construction line as items. A line reaches well past the plate on
+    /// The plate, every construction line and every circular pattern's centre as items. A line reaches well past the plate on
     /// both sides, so it can be picked wherever it is drawn.
     pub fn references(&self) -> Vec<Item> {
         let (w, h) = (self.job.width, self.job.height);
@@ -34,6 +34,14 @@ impl Document {
                 crate::guides::GuideAxis::Horizontal => ([-w, g.offset], [2.0 * w, g.offset]),
             };
             items.push(constraints::guide_item(g.id, a, b));
+        }
+        // a circular pattern's centre, a point to measure from: a free one gives way to its
+        // distances (and takes the source along, see `apply_constraints`); one on a shape or on
+        // guides follows them instead
+        for p in &self.patterns {
+            if let Some(c) = &p.circular {
+                items.push(constraints::point_item(p.group, c.center, c.around.is_some()));
+            }
         }
         items
     }
@@ -66,7 +74,9 @@ impl Document {
         let shapes = &self.shapes;
         // a distance may also measure from a construction line
         let guides = &self.guides;
-        let there = |id: Guid| id == constraints::PLATE || shapes.iter().any(|s| s.id == id) || guides.iter().any(|g| g.id == id);
+        // … or from a circular pattern's centre
+        let centres = &self.patterns;
+        let there = |id: Guid| id == constraints::PLATE || shapes.iter().any(|s| s.id == id) || guides.iter().any(|g| g.id == id) || centres.iter().any(|p| p.group == id && p.circular.is_some());
         self.cons.distances.retain(|c| there(c.from.shape()) && there(c.to.shape()));
         if self.cons.distances.len() != before {
             dropped.gone = true;
@@ -88,7 +98,20 @@ impl Document {
         let n = self.shapes.len();
         self.shapes.extend(references);
         self.cons.solve(&mut self.shapes, &value);
+        // a free pattern centre the solver moved: the pattern goes there (its source along)
+        let moved: Vec<(Guid, shape_edit::Pt)> = self.shapes[n..]
+            .iter()
+            .filter(|it| self.patterns.iter().any(|p| p.group == it.id && p.circular.as_ref().is_some_and(|c| c.around.is_none())))
+            .filter_map(|it| Some((it.id, constraints::point_of(it, 4)?)))
+            .collect();
         self.shapes.truncate(n);
+        for (group, at) in moved {
+            let was = self.patterns.iter().find(|p| p.group == group).and_then(|p| p.circular.as_ref()).map(|c| c.center);
+            if was.is_some_and(|w| (w[0] - at[0]).abs() > 1e-9 || (w[1] - at[1]).abs() > 1e-9) {
+                self.move_pattern_center(group, at);
+                self.regenerate_pattern(group);
+            }
+        }
         dropped
     }
 }

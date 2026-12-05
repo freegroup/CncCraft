@@ -152,6 +152,10 @@ impl App {
             self.recompute_all();
             return true;
         }
+        // WHY: while dimensioning the centre is a point to measure from, not a handle
+        if self.dim_mode.is_some() {
+            return false;
+        }
         let Some(p) = resp.interact_pointer_pos().or_else(|| resp.hover_pos()) else { return false };
         let Some(group) = self.circ_center_marks.iter().find(|(_, at)| at.distance(p) <= CENTER_MARK + 3.0).map(|(g, _)| *g) else { return false };
         resp.ctx.set_cursor_icon(egui::CursorIcon::Grab);
