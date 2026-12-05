@@ -1204,9 +1204,15 @@ mod tests {
         let turn = |p: Pt, q: Pt| (q[1] - p[1]).atan2(q[0] - p[0]);
         assert!((turn(n[1], n[2]) - turn([40.0, 0.0], [47.0, 36.0])).abs() < 1e-9, "the neighbour kept its angle");
 
-        // a click on a segment without moving only picks it
+        // a click on the picked segment without moving turns the whole to rotating, as a second
+        // click does on any shape; a click on the segment while rotating picks it again
         assert_eq!(ed.press(&items, [20.0, 5.0], VIEW, Tool::Select, false), Started::Segment);
         assert_eq!(ed.release(&items), Outcome::Selected);
+        assert!(ed.rotate_mode && ed.active_segment.is_none(), "rotating the whole");
+        assert_eq!(ed.style(&items), crate::SelectionStyle::Box, "the box with its rotate handle");
+        assert_eq!(ed.press(&items, [20.0, 5.0], VIEW, Tool::Select, false), Started::Move);
+        assert_eq!(ed.release(&items), Outcome::Selected);
+        assert!(!ed.rotate_mode && ed.active_segment == Some((Guid::from(1), 0)), "the segment is picked again");
         // an arrow key across it moves it across; along it does nothing
         assert!(ed.nudge(&mut items, Tool::Select, 0.0, 1.0));
         assert!(!ed.nudge(&mut items, Tool::Select, 1.0, 0.0), "a segment never slides along itself");
@@ -1275,7 +1281,11 @@ mod tests {
         assert_eq!(items[0].nodes().unwrap(), vec![[5.0, 3.0], [45.0, 3.0], [5.0, 33.0], [45.0, 33.0]], "everything moved together");
         assert!(ed.polyline_whole(&items), "still all selected after the move");
 
-        // a click on a segment of the whole selection (no drag) narrows it to that segment
+        // a click on the whole selection (no drag) turns it to rotating, as on any shape; a further
+        // click on a segment narrows it to that segment
+        assert_eq!(ed.press(&items, [25.0, 33.0], VIEW, Tool::Select, false), Started::Move);
+        assert_eq!(ed.release(&items), Outcome::Selected);
+        assert!(ed.rotate_mode, "the second click rotates");
         assert_eq!(ed.press(&items, [25.0, 33.0], VIEW, Tool::Select, false), Started::Move);
         assert_eq!(ed.release(&items), Outcome::Selected);
         assert_eq!(ed.active_segment, Some((Guid::from(1), 2)), "just the top segment is picked now");

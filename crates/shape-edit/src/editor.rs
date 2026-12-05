@@ -134,6 +134,8 @@ pub struct Editor<S> {
     /// The press landed on a segment of a wholly selected open vector: the drag moves the whole
     /// selection, but if it ends without moving the click picks just that segment (shape, segment).
     pick_segment_on_release: Option<(Guid, usize)>,
+    /// A press on the segment already picked: released without moving, the whole turns to rotating.
+    rotate_on_release: bool,
     /// The turn going on in the rotate mode, kept from one drag (or typed angle) to the next.
     turning: Option<Turning>,
 }
@@ -177,6 +179,7 @@ impl<S> Default for Editor<S> {
             toggle_on_release: None,
             narrow_on_release: None,
             pick_segment_on_release: None,
+            rotate_on_release: false,
             turning: None,
         }
     }
@@ -591,6 +594,7 @@ impl<S: Editable> Editor<S> {
         self.toggle_on_release = None;
         self.narrow_on_release = None;
         self.pick_segment_on_release = None;
+        self.rotate_on_release = false;
         self.gesture = None;
         self.last_snap = None;
         self.move_snap = None;
@@ -734,9 +738,6 @@ impl<S: Editable> Editor<S> {
     /// on it moves it; a drag on another segment picks that one instead. Grouped shapes keep the
     /// group rule (the press picks the group). `None` when the press is not on such a segment.
     fn press_segment(&mut self, shapes: &[S], p: Pt, view: View) -> Option<Started> {
-        if self.rotate_mode {
-            return None;
-        }
         let id = self.shape_under(shapes, p, view)?;
         let s = find(shapes, id).filter(|s| s.selection_style() == SelectionStyle::Polyline && s.group().is_none())?;
         let k = segment_of(s, p, view)?;
@@ -747,7 +748,10 @@ impl<S: Editable> Editor<S> {
             self.gesture = Some(Gesture::Move { start: p, orig: self.selected(shapes) });
             return Some(Started::Move);
         }
-        // the segment that is picked moves; any other segment becomes the selection and moves alone
+        // the segment that is picked moves; any other segment becomes the selection and moves alone.
+        // A click on the segment already picked turns to rotating, as a second click does on any
+        // shape (see `release`)
+        self.rotate_on_release = self.active_segment == Some((id, k)) && self.selection == [id];
         self.selection = vec![id];
         self.active_segment = Some((id, k));
         self.active_node = None;
@@ -960,11 +964,17 @@ impl<S: Editable> Editor<S> {
                 Outcome::Moved
             }
             Gesture::Move { .. } => {
-                // a click on a segment of the whole selected polyline picks just that segment
+                // a click on the whole selected polyline turns to rotating, as on any shape; while
+                // rotating, a click on one of its segments picks just that segment
                 if let Some((id, k)) = self.pick_segment_on_release.take() {
-                    self.selection = vec![id];
-                    self.active_segment = Some((id, k));
-                    self.active_node = None;
+                    if self.rotate_mode {
+                        self.rotate_mode = false;
+                        self.selection = vec![id];
+                        self.active_segment = Some((id, k));
+                        self.active_node = None;
+                    } else {
+                        self.rotate_mode = true;
+                    }
                     return Outcome::Selected;
                 }
                 if let Some(id) = self.toggle_on_release.take() {
@@ -1001,8 +1011,15 @@ impl<S: Editable> Editor<S> {
             Gesture::Resize { .. } if self.moved => Outcome::Resized,
             Gesture::Node { .. } | Gesture::Segment { .. } if self.moved => Outcome::NodeMoved,
             Gesture::Resize { .. } | Gesture::Node { .. } => Outcome::Unchanged,
-            // a click on a segment without moving only picks it
-            Gesture::Segment { .. } => Outcome::Selected,
+            // a click on a segment without moving only picks it; on the one already picked it turns
+            // the whole to rotating
+            Gesture::Segment { .. } => {
+                if std::mem::take(&mut self.rotate_on_release) {
+                    self.active_segment = None;
+                    self.rotate_mode = true;
+                }
+                Outcome::Selected
+            }
             Gesture::Band { start, end, additive } => {
                 if self.moved {
                     let lo = [start[0].min(end[0]), start[1].min(end[1])];
