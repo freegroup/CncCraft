@@ -79,6 +79,8 @@ const STAGES: &[Stage] = &[
     stage("Breite als Formel eintippen", type_width),
     stage("Tab ins Höhenfeld, Klick in die Arbeitsfläche übernimmt", tab_then_click),
     stage("Drehmodus mit Waagrecht-Constraint: der Dreh-Anfasser dreht nichts", rotate_held_by_constraint),
+    stage("Waagrecht-Constraint gewählt und Entf: er ist weg", constraint_delete),
+    stage("Undo nach dem Löschen: der Waagrecht-Constraint ist wieder da", constraint_delete_undoes),
     stage("Gewählte Form erneut anklicken: Drehmodus", reclick_rotates),
     stage("Dreh-Anfasser über der Mitte: eine Vierteldrehung zeigt 90 °, die getippte Breite bleibt", rotate_by_handle),
     stage("Eckenradius am eigenen Griff ziehen", corner_radius_grip),
@@ -1817,6 +1819,35 @@ fn rotate_held_by_constraint(app: &mut App) -> (Vec<Event>, Check) {
         }
     });
     (events, check)
+}
+
+/// How many level-line constraints sit on the newest rectangle.
+fn aligns_on(app: &App, id: Guid) -> usize {
+    app.doc.cons.aligns.iter().filter(|c| c.a.shape() == id).count()
+}
+
+/// The level-line constraint of the stage before, picked and deleted with Entf.
+fn constraint_delete(app: &mut App) -> (Vec<Event>, Check) {
+    let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
+    let Some(i) = app.doc.cons.aligns.iter().position(|c| c.a.shape() == id) else { return (vec![], Box::new(|_| Err("kein Waagrecht-Constraint".into()))) };
+    app.tool = DrawTool::Select;
+    app.selected_constraint = Some(super::distance::LabelTarget::Align(i));
+    let check: Check = Box::new(move |app| {
+        let msg = format!("Waagrecht-Constraints danach {}", aligns_on(app, id));
+        if aligns_on(app, id) == 0 { Ok(msg) } else { Err(msg) }
+    });
+    (vec![key(egui::Key::Delete)], check)
+}
+
+/// After the delete above: an undo brings the constraint back, and redo can delete it again.
+fn constraint_delete_undoes(app: &mut App) -> (Vec<Event>, Check) {
+    let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
+    app.do_undo();
+    let check: Check = Box::new(move |app| {
+        let msg = format!("Waagrecht-Constraints {}, Wiederholen möglich: {}", aligns_on(app, id), app.history.can_redo());
+        if aligns_on(app, id) == 1 && app.history.can_redo() { Ok(msg) } else { Err(msg) }
+    });
+    (vec![], check)
 }
 
 /// A drag of the rotate handle a quarter turn to the left, and the shape's corner handles shown.

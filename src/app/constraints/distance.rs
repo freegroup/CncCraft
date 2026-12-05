@@ -493,6 +493,7 @@ impl App {
         // right-click on a symbol deletes the constraint
         if let (true, Some(i)) = (right, hover.and_then(over_align)) {
             if i < self.doc.cons.aligns.len() {
+                self.push_undo();
                 self.doc.cons.aligns.remove(i);
                 self.selected_constraint = None;
                 self.status = "Waagrecht/Senkrecht gelöscht".into();
@@ -501,6 +502,7 @@ impl App {
         }
         if let (true, Some(i)) = (right, hover.and_then(over_on_line)) {
             if i < self.doc.cons.on_lines.len() {
+                self.push_undo();
                 self.doc.cons.on_lines.remove(i);
                 self.selected_constraint = None;
                 self.status = "Punkt auf Linie gelöscht".into();
@@ -509,6 +511,7 @@ impl App {
         }
         if let (true, Some(i)) = (right, hover.and_then(over_tangent)) {
             if i < self.doc.cons.tangents.len() {
+                self.push_undo();
                 self.doc.cons.tangents.remove(i);
                 self.selected_constraint = None;
                 self.status = "Tangente gelöscht".into();
@@ -529,6 +532,7 @@ impl App {
         }
         if let (true, Some(i)) = (right, hover.and_then(over_distance)) {
             if i < self.doc.cons.distances.len() {
+                self.push_undo();
                 self.doc.cons.distances.remove(i);
                 self.status = "Abstand gelöscht".into();
             }
@@ -596,24 +600,31 @@ impl App {
         let Some(target) = self.selected_constraint.take() else { return false };
         match target {
             LabelTarget::Distance(i) if i < self.doc.cons.distances.len() => {
+                self.push_undo();
                 self.doc.cons.distances.remove(i);
                 self.status = "Abstand gelöscht".into();
             }
             LabelTarget::ShapeDim(id, dim) => {
+                if self.doc.shapes.iter().any(|s| s.id == id && s.bound.iter().any(|(d, _)| *d == dim)) {
+                    self.push_undo();
+                }
                 if let Some(it) = self.doc.shapes.iter_mut().find(|s| s.id == id) {
                     it.bound.retain(|(d, _)| *d != dim);
                 }
                 self.status = "Längen-Constraint gelöscht: der Wert bleibt, wie er ist".into();
             }
             LabelTarget::Align(i) if i < self.doc.cons.aligns.len() => {
+                self.push_undo();
                 self.doc.cons.aligns.remove(i);
                 self.status = "Waagrecht/Senkrecht gelöscht: die Linie bleibt, wie sie ist".into();
             }
             LabelTarget::OnLine(i) if i < self.doc.cons.on_lines.len() => {
+                self.push_undo();
                 self.doc.cons.on_lines.remove(i);
                 self.status = "Punkt auf Linie gelöscht: die Form bleibt, wo sie ist".into();
             }
             LabelTarget::Tangent(i) if i < self.doc.cons.tangents.len() => {
+                self.push_undo();
                 self.doc.cons.tangents.remove(i);
                 self.status = "Tangente gelöscht: die Formen bleiben, wo sie sind".into();
             }
