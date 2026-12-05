@@ -34,6 +34,15 @@ impl Document {
                     for g in &mut self.guides {
                         users_changed |= g.rename_variable(from, to);
                     }
+                    for o in &mut self.cons.offsets {
+                        if calc::names_in(&o.expr).iter().any(|n| n == from) {
+                            o.expr = calc::rename_in(&o.expr, from, to);
+                            users_changed = true;
+                        }
+                    }
+                    for p in &mut self.patterns {
+                        users_changed |= p.rename_variable(from, to);
+                    }
                 }
                 VarEvent::Removed(name) => {
                     for tp in &mut self.toolpaths {
@@ -49,6 +58,17 @@ impl Document {
                     // a construction line that used it stays where it is, as a plain number
                     for g in &mut self.guides {
                         users_changed |= g.release_variable(name);
+                    }
+                    // an offset keeps its distance, as a plain number
+                    for o in &mut self.cons.offsets {
+                        if calc::names_in(&o.expr).iter().any(|n| n == name) {
+                            o.expr.clear();
+                            users_changed = true;
+                        }
+                    }
+                    // a pattern keeps its counts and distances; the old values are still resolved here
+                    for p in &mut self.patterns {
+                        users_changed |= p.release_variable(name, &self.derived.vars_resolved);
                     }
                 }
                 VarEvent::Added(_) | VarEvent::ValueChanged(_) => {}
@@ -130,5 +150,35 @@ impl Document {
         }
         // an attached shape that is a pattern source takes its children along
         self.sync_patterns();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pattern::Pattern;
+
+    #[test]
+    fn offsets_and_patterns_follow_a_renamed_variable_and_keep_their_values_when_it_is_removed() {
+        let mut doc = Document::default();
+        doc.vars.set("abstand", "12.5");
+        doc.resolve_vars(&mut vec![]);
+        let (source, group) = (Guid::new(), Guid::new());
+        let mut rect = shape_edit::Item::new(source, shape_edit::Rect::new([0.0, 0.0], 20.0, 10.0));
+        rect.groups.push(group);
+        doc.shapes.push(rect);
+        doc.cons.offsets.push(shape_edit::Offset { source, ghost: Guid::new(), dist: 25.0, expr: "abstand*2".into() });
+        doc.patterns.push(Pattern { source, group, cols: "3".into(), rows: "2".into(), dist_x: "abstand".into(), dist_y: "abstand + 1".into() });
+        // renamed: the formulas use the new name
+        doc.vars = Default::default();
+        doc.vars.set("a", "12.5");
+        doc.resolve_vars(&mut vec![VarEvent::Renamed { from: "abstand".into(), to: "a".into() }]);
+        assert_eq!(doc.cons.offsets[0].expr, "a*2");
+        assert_eq!((doc.patterns[0].dist_x.as_str(), doc.patterns[0].dist_y.as_str()), ("a", "a + 1"));
+        // removed: each keeps the value it had, as a plain number
+        doc.vars = Default::default();
+        doc.resolve_vars(&mut vec![VarEvent::Removed("a".into())]);
+        assert_eq!((doc.cons.offsets[0].expr.as_str(), doc.cons.offsets[0].dist), ("", 25.0));
+        assert_eq!((doc.patterns[0].dist_x.as_str(), doc.patterns[0].dist_y.as_str(), doc.patterns[0].cols.as_str()), ("12.5", "13.5", "3"));
     }
 }
