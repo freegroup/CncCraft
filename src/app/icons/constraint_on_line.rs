@@ -3,7 +3,7 @@
 use super::*;
 
 pub(super) fn draw(pen: &Pen) {
-    // a line with a point sitting on it (Coincident: a point on a line)
-    pen.line(&[(-9.0, 4.0), (9.0, 4.0)]);
-    pen.solid(pen.disc(0.0, 4.0, 3.2));
+    // a line with a point held on it (Coincident): the point a ring, so the line shows through
+    pen.line(&[(-8.1, 3.9), (0.0, -1.5), (8.1, 2.1)]);
+    pen.solid(pen.disc(0.0, -1.5, 2.6));
 }

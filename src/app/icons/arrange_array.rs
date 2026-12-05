@@ -3,15 +3,25 @@
 use super::*;
 
 pub(super) fn draw(pen: &Pen) {
-    // a 3×2 grid of small squares: the top-left one solid (the original), the rest hollow
-    for (r, c) in (0..2).flat_map(|r| (0..3).map(move |c| (r, c))) {
-        let x = -8.0 + c as f32 * 8.0;
-        let y = -5.0 + r as f32 * 10.0;
-        let cell = Rect::from_center_size(pen.at(x, y), Vec2::new(pen.w(5.5), pen.w(5.5)));
-        if r == 0 && c == 0 {
-            pen.p.rect_filled(cell, 1.0, pen.k.line);
-        } else {
-            pen.p.rect_stroke(cell, 1.0, pen.stroke());
+    // a 3×2 grid on faint grid lines: the original top left in grey, the copies made from it blue
+    let (xs, ys) = ([-8.25, 0.0, 8.25], [-5.25, 5.25]);
+    let faint = Stroke::new(pen.w(1.0), GHOST);
+    for y in ys {
+        pen.p.extend(Shape::dashed_line(&[pen.at(xs[0], y), pen.at(xs[2], y)], faint, 1.2, 1.6));
+    }
+    for x in xs {
+        pen.p.extend(Shape::dashed_line(&[pen.at(x, ys[0]), pen.at(x, ys[1])], faint, 1.2, 1.6));
+    }
+    for (r, y) in ys.iter().enumerate() {
+        for (c, x) in xs.iter().enumerate() {
+            let cell = rounded_rect(Rect::from_center_size(pen.at(*x, *y), Vec2::splat(pen.w(4.4))), 0.6);
+            if r == 0 && c == 0 {
+                fill_gradient(pen.p, &cell, GHOST_FILL, GHOST_FILL);
+                pen.p.add(Shape::closed_line(cell, Stroke::new(pen.w(1.3), GHOST)));
+            } else {
+                fill_gradient(pen.p, &cell, pen.k.top, pen.k.bottom);
+                pen.p.add(Shape::closed_line(cell, Stroke::new(pen.w(1.3), pen.k.line)));
+            }
         }
     }
 }

@@ -155,6 +155,9 @@ pub(super) use list_layers::paint_layers_symbol;
 /// Size of an icon button, and the width of every outline.
 const BUTTON: f32 = 38.0;
 const LINE: f32 = 1.8;
+/// The grey of what an operation starts from, and the pale fill inside it.
+const GHOST: Color32 = Color32::from_rgb(0x8e, 0x9f, 0xaf);
+const GHOST_FILL: Color32 = Color32::from_rgb(0xe2, 0xe8, 0xef);
 
 /// The colours an icon is drawn with.
 #[derive(Clone, Copy)]
@@ -362,6 +365,21 @@ impl Pen<'_> {
 
     fn stroke(&self) -> Stroke {
         Stroke::new(LINE, self.k.line)
+    }
+
+    /// What an operation starts from (the reference, the original), drawn in grey so what it
+    /// makes stands out in blue.
+    fn ghost(&self) -> Stroke {
+        Stroke::new(LINE, GHOST)
+    }
+
+    fn ghost_line(&self, pts: &[(f32, f32)]) {
+        self.p.add(Shape::line(pts.iter().map(|&(x, y)| self.at(x, y)).collect(), self.ghost()));
+    }
+
+    /// A quarter arc about (`cx`, `cy`) from angle `a0` (radians, y down) a quarter turn on.
+    fn quarter(&self, cx: f32, cy: f32, r: f32, a0: f32) -> Vec<(f32, f32)> {
+        (0..=10).map(|i| a0 + i as f32 / 10.0 * FRAC_PI_2).map(|a| (cx + a.cos() * r, cy + a.sin() * r)).collect()
     }
 
     fn line(&self, pts: &[(f32, f32)]) {
