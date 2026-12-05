@@ -1,3 +1,45 @@
+# [2.10.0](https://github.com/freegroup/CncCraft/compare/v2.9.0...v2.10.0) (2026-12-05)
+
+
+### Bug Fixes
+
+* a circular pattern centre on the plate's middle is picked for a dimension, not the plate's middle ([14ed87e](https://github.com/freegroup/CncCraft/commit/14ed87e272f676920aeab5d1c4ec75408ac5cf60))
+* a circular pattern's centre dragged snaps onto a guide crossing or a shape's middle and follows it from then on ([184fbde](https://github.com/freegroup/CncCraft/commit/184fbde9a07aab5189dd64a729f2c33e25fa12df))
+* a circular pattern's centre on guides or a shape can be dimensioned too; the distance frees it and holds it ([90321d5](https://github.com/freegroup/CncCraft/commit/90321d576ac0f2ffe4330a88cd5b944898885d05))
+* a distance shows its value while it, its shapes, a pattern it measures from or any shape of that pattern is chosen ([1536d54](https://github.com/freegroup/CncCraft/commit/1536d5490cf846922c880b3ba9e651029c54d57f))
+* a guide a circular pattern's source also hangs on moves the pattern once instead of changing its radius ([5fcd0bf](https://github.com/freegroup/CncCraft/commit/5fcd0bfdce8637d73af1f56688bad9d82385e72f))
+* a press that changes nothing no longer clears redo ([612d354](https://github.com/freegroup/CncCraft/commit/612d354913066acd11189e7906dc3819e3215a01))
+* a second click on a selected polyline or spline turns it to rotating ([e8c3c54](https://github.com/freegroup/CncCraft/commit/e8c3c5466c2d222856de89c9a8bb4610cb6f5746))
+* an open file window blocks the app, and the export never writes changed toolpaths ([a2cbcb6](https://github.com/freegroup/CncCraft/commit/a2cbcb67554488d46faf132778719ac5a0e8fc30))
+* connect and blend take the line end in reach and show it before each click ([2459265](https://github.com/freegroup/CncCraft/commit/245926535ab7b5342ca5b6cf7867dcfc23152f75))
+* deleting a constraint can be undone ([e36c7b5](https://github.com/freegroup/CncCraft/commit/e36c7b5a298b0c8ebaee5d382691a5f8ae115ebf))
+* every self-test stage runs alone on a clean sheet ([0b2b9af](https://github.com/freegroup/CncCraft/commit/0b2b9af21ecd77f86db76616355a3df3aa9f68b7))
+* holding a constraint symbol no longer shows a progress bar that opens nothing ([608548e](https://github.com/freegroup/CncCraft/commit/608548e929b7ca9f97e4657026fc0e4e65ce2de3))
+* moving a circular pattern's centre takes its source along, so the whole pattern moves and keeps its radius ([fca0dcf](https://github.com/freegroup/CncCraft/commit/fca0dcfe025d506897bb674bc4e7f4f1e99fca12))
+* moving a dimension can be undone ([513979d](https://github.com/freegroup/CncCraft/commit/513979deab3eb95a04020132629b9ffb4a232c3d))
+* no stale snap mark stands as a second point while dimensioning ([71f7358](https://github.com/freegroup/CncCraft/commit/71f7358730995360e09d71ee936d977e5efa458f))
+* offsets and patterns follow a renamed or removed variable ([c0d3284](https://github.com/freegroup/CncCraft/commit/c0d3284eadbc1af5ca95b22a375836b8b53e559c))
+* showing the grid no longer snaps to it; snapping to the grid is its own switch ([82dcd16](https://github.com/freegroup/CncCraft/commit/82dcd1624a938379f815a38e4104e52b35b6a79f))
+* the self-test checks that a free circular pattern centre holds a y and an x distance and takes the source along ([342eb01](https://github.com/freegroup/CncCraft/commit/342eb01e62465209b1168fbebc1aca2171659e57))
+* Unlink pattern in Properties works: a press outside the drawing no longer unchooses the pattern before the button's click ([af7b1af](https://github.com/freegroup/CncCraft/commit/af7b1afda8c06eb4bb3d66fdbb692c408a4d6ba7))
+
+
+### Features
+
+* a circular pattern's centre can be dimensioned with D; a free one moves to the value and takes the pattern along ([ce142f3](https://github.com/freegroup/CncCraft/commit/ce142f38cd29ac16d7b62b413a351238da93f628))
+* a pattern's marker is chosen like a constraint and Del removes the pattern but keeps its shape ([f00208f](https://github.com/freegroup/CncCraft/commit/f00208fc4eec8f6aa30b9ddbd81bc65503df2786))
+* a pattern's values are changed under Properties instead of a dialog, live and undoable ([d24b97f](https://github.com/freegroup/CncCraft/commit/d24b97fccfa2b1b8d2aaad8ceb360ef7bb93d06a))
+* a selected open spline shows its points to drag, like a polyline ([5d71889](https://github.com/freegroup/CncCraft/commit/5d718899fca0cc5e5c1c854ee1a3d7b47686b0d1))
+* a typed width or height no longer stops a shape from turning ([e69cde9](https://github.com/freegroup/CncCraft/commit/e69cde9b48e2070450f0d9317d90ef423fe6f28a))
+* blend two line ends with a soft curve ([3ac56ce](https://github.com/freegroup/CncCraft/commit/3ac56ce83b566310920374e37bbfe645e6b5a4f1))
+* chamfer a corner ([d39f493](https://github.com/freegroup/CncCraft/commit/d39f493662682b734d708972db13123334838236))
+* circular pattern round a shape, a guide crossing or a free centre ([597abcc](https://github.com/freegroup/CncCraft/commit/597abcc6562619d78f40e4d9c75e5936cf5086d7))
+* clearer icons for offset, level/upright, pattern, point on line and trim ([ffd025f](https://github.com/freegroup/CncCraft/commit/ffd025f81c7d22816c0fa7e9d798f3e8166e5527))
+* dimension from a construction line ([c65e142](https://github.com/freegroup/CncCraft/commit/c65e142151e99bbb53fcd07be99de6a9a394eaed))
+* fix a point so it stays where it is ([0ef71e4](https://github.com/freegroup/CncCraft/commit/0ef71e40032c1cd749cacdc4fd8318f2fe7ffe5d))
+* line shapes up on their left, right, top or bottom edges ([7b1ffeb](https://github.com/freegroup/CncCraft/commit/7b1ffeb4723143580b70fd37b8f2cfda91a2a9d3))
+* pressing D, H, K or T again stays in the mode; S or Esc leave it ([bc0cf5b](https://github.com/freegroup/CncCraft/commit/bc0cf5b35d6c64ed1c7cefb605319d76670c3de3))
+
 # [2.9.0](https://github.com/freegroup/CncCraft/compare/v2.8.0...v2.9.0) (2026-12-04)
 
 
