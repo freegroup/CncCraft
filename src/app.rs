@@ -21,6 +21,8 @@ mod align;
 mod on_line;
 #[path = "app/constraints/tangent.rs"]
 mod tangent;
+#[path = "app/constraints/fix.rs"]
+mod fix;
 #[path = "app/constraints/text_fit.rs"]
 mod text_fit;
 #[path = "app/constraints/offset.rs"]
@@ -546,6 +548,9 @@ pub struct App {
     /// drawn last frame (for choosing and deleting them).
     on_line_mode: Option<on_line::OnLineMode>,
     on_line_labels: Vec<(usize, Rect)>,
+    /// The fix mode (pin points where they are), and the pins drawn last frame.
+    fix_mode: Option<fix::FixMode>,
+    fix_labels: Vec<(usize, Rect)>,
     /// The mode that makes tangent constraints (a line touching a circle/arc), and where their
     /// symbols were drawn last frame.
     tangent_mode: Option<tangent::TangentMode>,
@@ -821,6 +826,8 @@ impl App {
             align_labels: Vec::new(),
             on_line_mode: None,
             on_line_labels: Vec::new(),
+            fix_mode: None,
+            fix_labels: Vec::new(),
             text_fit_pick: None,
             offset_edit: None,
             offset_labels: Vec::new(),
@@ -1188,6 +1195,7 @@ impl App {
         self.guide_labels.clear();
         self.align_mode = None;
         self.on_line_mode = None;
+        self.fix_mode = None;
         self.tangent_mode = None;
         self.text_fit_pick = None;
         self.dim_mode = None;
@@ -1426,7 +1434,7 @@ impl App {
     /// Whether a mode that picks points and lines is on — the dimension (D), level/upright (H),
     /// point-on-line (K) or tangent (G) mode. Its clicks pick; nothing can be moved or resized.
     fn picking_mode(&self) -> bool {
-        self.dim_mode.is_some() || self.align_mode.is_some() || self.on_line_mode.is_some() || self.tangent_mode.is_some() || self.text_fit_pick.is_some() || self.offset_mode()
+        self.dim_mode.is_some() || self.align_mode.is_some() || self.on_line_mode.is_some() || self.fix_mode.is_some() || self.tangent_mode.is_some() || self.text_fit_pick.is_some() || self.offset_mode()
     }
 
     fn update_snapping(&mut self) {
@@ -2028,6 +2036,7 @@ impl App {
         self.draw_distances(&painter, resp.hover_pos());
         self.draw_aligns(&painter);
         self.draw_on_lines(&painter);
+        self.draw_fixes(&painter);
         self.draw_tangents(&painter);
         self.draw_text_fits(&painter);
         self.draw_offsets(&painter);
@@ -2111,6 +2120,8 @@ impl App {
                 self.align_input(resp, mouse);
             } else if self.on_line_mode.is_some() {
                 self.on_line_input(resp, mouse);
+            } else if self.fix_mode.is_some() {
+                self.fix_input(resp, mouse);
             } else if self.tangent_mode.is_some() {
                 self.tangent_input(resp, mouse);
             } else if self.text_fit_pick.is_some() {
@@ -2539,6 +2550,7 @@ impl App {
         self.dim_mode = None;
         self.align_mode = None;
         self.on_line_mode = None;
+        self.fix_mode = None;
         self.tangent_mode = None;
         self.text_fit_pick = None;
         self.distance_edit = None;
@@ -2579,6 +2591,9 @@ impl App {
             return;
         }
         if self.cancel_on_line_mode() {
+            return;
+        }
+        if self.cancel_fix_mode() {
             return;
         }
         if self.cancel_tangent_mode() {

@@ -91,6 +91,8 @@ icons! {
         OnLine: constraint_on_line,
         /// Keep a line tangent to a circle/arc.
         Tangent: constraint_tangent,
+        /// Pin a point where it is (Fix).
+        Fix: constraint_fix,
         // snap_: what the pointer snaps to
         Grid: snap_grid,
         Snap: snap_geometry,

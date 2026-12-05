@@ -60,6 +60,9 @@ impl App {
                     if icon_button_tip(ui, Icon::Tangent, self.tangent_mode.is_some(), Tip::new(t!("Tangente"), t!("Eine Linie und einen Kreis (oder ein Kreissegment) wählen; die Linie berührt den Kreis genau. Basis fürs Langloch.")).shortcut("G")).clicked() {
                         self.toggle_tangent_mode();
                     }
+                    if icon_button_tip(ui, Icon::Fix, self.fix_mode.is_some(), Tip::new(t!("Fixieren"), t!("Einen Punkt anklicken: Er bleibt, wo er ist – Ziehen, Größe ändern und andere Constraints bewegen ihn nicht mehr. Ein fixierter Punkt wird mit einem weiteren Klick wieder frei. In Fusion 360 „Fix“."))).clicked() {
+                        self.toggle_fix_mode();
+                    }
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if icon_button(ui, Icon::ZoomSelection, false, &t!("Auf die Auswahl zoomen")).clicked() {

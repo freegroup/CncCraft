@@ -60,6 +60,7 @@ impl App {
         self.dim_mode = None;
         self.align_mode = None;
         self.on_line_mode = None;
+        self.fix_mode = None;
         self.tangent_mode = None;
         self.text_fit_pick = None;
         self.distance_edit = None;

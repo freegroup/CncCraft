@@ -4,7 +4,7 @@
 //! set, so a new kind of relation is one more field here — not one more parameter in every place
 //! that passes the relations around.
 
-use crate::constraints::{self, Align, Axis, Distance, OnLine, Tangent};
+use crate::constraints::{self, Align, Axis, Distance, Fix, OnLine, Tangent};
 use crate::Guid;
 use crate::vector::envelope::TextFit;
 use crate::{Item, Offset};
@@ -33,6 +33,9 @@ pub struct ConstraintSet {
     /// Offset relations: a ghost outline bound to a source at a fixed distance.
     #[serde(default)]
     pub offsets: Vec<Offset>,
+    /// Points pinned to their place.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fixes: Vec<Fix>,
 }
 
 impl ConstraintSet {
@@ -40,7 +43,36 @@ impl ConstraintSet {
     /// holds (a text fit and an offset are rebuilt from their shapes elsewhere, they don't move
     /// anything). `value` gives a variable's number for a formula. Returns whether any shape changed.
     pub fn solve(&self, items: &mut [Item], value: &dyn Fn(&str) -> Option<f64>) -> bool {
-        constraints::solve_all_complete(&self.distances, &self.aligns, &self.on_lines, &self.tangents, items, value)
+        // a shape with a pinned point is a reference for the others, like the plate
+        let pinned = self.mark_pinned(items);
+        let mut changed = constraints::solve_all_complete(&self.distances, &self.aligns, &self.on_lines, &self.tangents, items, value);
+        for i in pinned {
+            items[i].fixed = false;
+        }
+        changed |= self.hold_fixes(items);
+        changed
+    }
+
+    /// Mark the shapes with a pinned point as references (`Item::fixed`); returns the ones that
+    /// were not marked before, to unmark them again.
+    pub fn mark_pinned(&self, items: &mut [Item]) -> Vec<usize> {
+        let mut marked = Vec::new();
+        for (i, it) in items.iter_mut().enumerate() {
+            if !it.fixed && self.fixes.iter().any(|f| f.point.shape() == it.id) {
+                it.fixed = true;
+                marked.push(i);
+            }
+        }
+        marked
+    }
+
+    /// Every pinned point back to its place. Returns whether any shape moved.
+    pub fn hold_fixes(&self, items: &mut [Item]) -> bool {
+        let mut changed = false;
+        for f in &self.fixes {
+            changed |= f.hold(items);
+        }
+        changed
     }
 
     /// Whether a relation holds the angle of the shapes `ids`, so turning them together would break
@@ -87,6 +119,27 @@ fn own_size(items: &[Item], ids: &[Guid], c: &Distance) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pinned_point_stays_and_a_distance_to_its_shape_moves_the_other_one() {
+        use crate::constraints::Anchor;
+        use crate::{Editable, Rect};
+        let (a, b) = (Guid::from(1), Guid::from(2));
+        let mut items = vec![Item::new(a, Rect::new([10.0, 10.0], 20.0, 20.0)), Item::new(b, Rect::new([60.0, 10.0], 20.0, 20.0))];
+        let mut set = ConstraintSet::default();
+        set.fixes.push(Fix::here(&items, Anchor::Point(a, 0)).expect("a corner"));
+        // dragged away: it comes back, whole
+        items[0] = items[0].translated(5.0, 7.0);
+        let value = |e: &str| e.parse().ok();
+        assert!(set.solve(&mut items, &value));
+        assert_eq!(items[0].bounds(), Some(([0.0, 0.0], [20.0, 20.0])));
+        // a's right side 50 from b's left side, b being the one picked second: b moves, a stays
+        set.distances.push(Distance { from: Anchor::Edge(a, 1), to: Anchor::Edge(b, 3), axis: Axis::Aligned, expr: "50".into(), place: [0.0, 0.0], offset: None });
+        set.solve(&mut items, &value);
+        assert_eq!(items[0].bounds(), Some(([0.0, 0.0], [20.0, 20.0])));
+        assert!((items[1].bounds().unwrap().0[0] - 70.0).abs() < 1e-6, "{:?}", items[1].bounds());
+        assert!(items.iter().all(|it| !it.fixed), "the mark is only for the solve");
+    }
 
     #[test]
     fn a_level_line_or_a_tie_to_something_else_holds_the_angle() {

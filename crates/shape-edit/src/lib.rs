@@ -42,7 +42,7 @@ pub mod vars;
 pub mod vector;
 
 pub use constraint_set::ConstraintSet;
-pub use constraints::{Align, Anchor, Axis, Constrains, ConstraintView, Distance, OnLine, Orient, SizeConstraint, Tangent};
+pub use constraints::{Align, Anchor, Axis, Constrains, ConstraintView, Distance, Fix, OnLine, Orient, SizeConstraint, Tangent};
 pub use editor::{Editor, Gesture, Outcome, Started, Tool, View, ROTATE_STEM};
 pub use forms::{Arc, Circle, Compound, Dim, DimLine, Draw, Ellipse, Flip, Form, Generated, Grip, GripKind, Outline, Path, Polygon, Rect, RefImage, Shape, Slot, SLOT_DEFAULT_RADIUS, Spline, SplineNode, Text, Vertex};
 pub use geometry::Contour;

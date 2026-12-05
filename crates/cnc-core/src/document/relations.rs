@@ -17,6 +17,8 @@ impl Document {
     /// construction lines. What constraints look at.
     pub fn with_plate(&self) -> Vec<Item> {
         let mut items = self.shapes.clone();
+        // a shape with a pinned point never gives way either
+        self.cons.mark_pinned(&mut items);
         items.extend(self.references());
         items
     }
@@ -47,7 +49,7 @@ impl Document {
         for it in &mut self.shapes {
             it.locked = shape_edit::constraints::locked_sides(it, list);
         }
-        if self.cons.distances.is_empty() && self.cons.aligns.is_empty() && self.cons.on_lines.is_empty() && self.cons.tangents.is_empty() {
+        if self.cons.distances.is_empty() && self.cons.aligns.is_empty() && self.cons.on_lines.is_empty() && self.cons.tangents.is_empty() && self.cons.fixes.is_empty() {
             // nothing to solve (a poured text, if any, was already updated above)
             return dropped;
         }
@@ -58,6 +60,7 @@ impl Document {
             self.cons.aligns.retain(|al| there(al.a.shape()) && there(al.b.shape()));
             self.cons.on_lines.retain(|ol| there(ol.point.shape()) && there(ol.line.shape()));
             self.cons.tangents.retain(|tg| there(tg.line.shape()) && there(tg.round));
+            self.cons.fixes.retain(|f| there(f.point.shape()));
         }
         let before = self.cons.distances.len();
         let shapes = &self.shapes;

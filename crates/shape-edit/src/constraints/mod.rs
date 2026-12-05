@@ -20,10 +20,12 @@ use serde::{Deserialize, Serialize};
 
 mod align;
 mod distance;
+mod fix;
 mod on_line;
 mod tangent;
 pub use align::{Align, Orient};
 pub use distance::{Distance, Measured};
+pub use fix::Fix;
 pub use on_line::OnLine;
 pub use tangent::Tangent;
 
@@ -40,7 +42,7 @@ pub fn plate_item(width: f64, height: f64) -> Item {
 /// A construction line from `a` to `b` as an item with the line's own `id`: one segment (its
 /// line `4`) a distance can be measured from. Like the plate it never moves.
 pub fn guide_item(id: Guid, a: Pt, b: Pt) -> Item {
-    Item { fixed: true, ..Item::new(id, crate::forms::Path::new(vec![a, b], false)) }
+    Item { fixed: true, guide: true, ..Item::new(id, crate::forms::Path::new(vec![a, b], false)) }
 }
 
 /// Whether the shape `id` is a reference that never moves (the plate, a construction line).
@@ -86,6 +88,12 @@ impl Constrains for Distance {
 impl Constrains for Align {
     fn shapes(&self) -> Vec<Guid> {
         vec![self.a.shape(), self.b.shape()]
+    }
+}
+
+impl Constrains for Fix {
+    fn shapes(&self) -> Vec<Guid> {
+        vec![self.point.shape()]
     }
 }
 
@@ -238,7 +246,7 @@ pub fn pick(items: &[Item], p: Pt, tol: f64) -> Option<Anchor> {
     let items: Vec<&Item> = items.iter().filter(|i| !i.hidden && !i.frozen).collect();
     for it in items.iter().copied() {
         // a construction line is a line only: its ends and middle are no points to measure from
-        if it.fixed && it.id != PLATE {
+        if it.guide {
             continue;
         }
         for k in 0..point_count(it) {

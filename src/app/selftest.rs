@@ -182,6 +182,8 @@ const STAGES: &[Stage] = &[
     // last: a new job clears the document the stages before worked on
     stage("Neuer Job: alle Hilfslinien in den Linealen sind weg", new_job_clears_guides),
     stage("Zwei Formen links und oben ausrichten: ihre Kanten liegen auf einer Linie", align_two_shapes),
+    stage("Fixieren: ein Klick auf die Ecke heftet sie an", fix_by_click),
+    stage("Die fixierte Form wegziehen: sie bleibt, wo sie ist", fixed_shape_stays),
 ];
 
 /// A fresh rectangle; a 3×2 pattern (centre distances 25 mm X, 15 mm Y, columns from a formula)
@@ -1881,6 +1883,37 @@ fn align_two_shapes(app: &mut App) -> (Vec<Event>, Check) {
         if (la[0] - 5.0).abs() < 1e-9 && (lb[0] - 5.0).abs() < 1e-9 && (ha[1] - 72.5).abs() < 1e-9 && (hb[1] - 72.5).abs() < 1e-9 { Ok(msg) } else { Err(msg) }
     });
     (vec![], check)
+}
+
+/// A click on a fresh rectangle's lower left corner in the fix mode pins it.
+fn fix_by_click(app: &mut App) -> (Vec<Event>, Check) {
+    let id = app.new_id();
+    app.doc.shapes.push(shape_edit::Item::new(id, shape_edit::Rect::new([150.0, 100.0], 40.0, 20.0)));
+    app.edit.selection.clear();
+    app.toggle_fix_mode();
+    let at = app.to_screen([130.0, 90.0]);
+    let check: Check = Box::new(move |app| {
+        let fix = app.doc.cons.fixes.iter().find(|f| f.point.shape() == id);
+        let msg = format!("Fixierungen {}, an {:?}, Status: {}", app.doc.cons.fixes.len(), fix.map(|f| f.at), app.status);
+        if fix.is_some_and(|f| f.at == [130.0, 90.0]) { Ok(msg) } else { Err(msg) }
+    });
+    let events = vec![Event::PointerMoved(at), Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }];
+    (events, check)
+}
+
+/// The pinned rectangle dragged 30 mm to the right with the select tool: it does not move.
+fn fixed_shape_stays(app: &mut App) -> (Vec<Event>, Check) {
+    let Some(id) = app.doc.cons.fixes.last().map(|f| f.point.shape()) else { return (vec![], Box::new(|_| Err("keine Fixierung".into()))) };
+    app.fix_mode = None;
+    app.tool = DrawTool::Select;
+    let from = app.to_screen([150.0, 100.0]);
+    let by = app.to_screen([180.0, 100.0]) - from;
+    let check: Check = Box::new(move |app| {
+        let (lo, _) = bounds_of(app, id);
+        let msg = format!("Ecke unten links {:.1}/{:.1}", lo[0], lo[1]);
+        if (lo[0] - 130.0).abs() < 1e-6 && (lo[1] - 90.0).abs() < 1e-6 { Ok(msg) } else { Err(msg) }
+    });
+    (drag(from, by), check)
 }
 
 /// A drag of the rotate handle a quarter turn to the left, and the shape's corner handles shown.

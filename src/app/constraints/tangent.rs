@@ -43,6 +43,7 @@ impl App {
         self.dim_mode = None;
         self.align_mode = None;
         self.on_line_mode = None;
+        self.fix_mode = None;
         self.distance_edit = None;
         self.edit.rotate_mode = false;
         self.poly.clear();

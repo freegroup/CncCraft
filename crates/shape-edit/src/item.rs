@@ -82,6 +82,10 @@ pub struct Item {
     /// other end always gives way. Never saved.
     #[serde(skip)]
     pub fixed: bool,
+    /// The item stands for a construction line (see `constraints::guide_item`): a line only, with
+    /// no points of its own to pick. Never saved.
+    #[serde(skip)]
+    pub guide: bool,
 }
 
 /// The default for [`Item::resizable`]: an ordinary shape is resizable.
@@ -213,7 +217,7 @@ impl Item {
     }
 
     pub fn new(id: Guid, shape: impl Into<Shape>) -> Self {
-        Item { id, shape: shape.into(), source: None, groups: vec![], bound: vec![], dim_offsets: vec![], locked: (false, false), layer: 1, hidden: false, frozen: false, fitted: None, resizable: true, fixed: false }
+        Item { id, shape: shape.into(), source: None, groups: vec![], bound: vec![], dim_offsets: vec![], locked: (false, false), layer: 1, hidden: false, frozen: false, fitted: None, resizable: true, fixed: false, guide: false }
     }
 
     /// The outlines the shape shows and is milled along: bent ones while a relation bends it (see

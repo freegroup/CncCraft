@@ -35,6 +35,7 @@ impl App {
     pub(super) fn toggle_on_line_mode(&mut self) {
         if self.on_line_mode.is_some() {
             self.on_line_mode = None;
+            self.fix_mode = None;
             self.status = "Punkt auf Linie beendet".into();
             return;
         }
@@ -63,6 +64,7 @@ impl App {
             }
             Some(_) => {
                 self.on_line_mode = None;
+                self.fix_mode = None;
                 self.status = "Punkt auf Linie beendet".into();
                 true
             }
@@ -77,6 +79,7 @@ impl App {
         // another tool was chosen: the mode is over
         if self.tool != mode.tool {
             self.on_line_mode = None;
+            self.fix_mode = None;
             return;
         }
         let Some(m) = mouse else { return };
