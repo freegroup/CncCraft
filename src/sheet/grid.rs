@@ -17,8 +17,8 @@ impl Decoration for Grid {
 
     fn paint(&self, view: &SheetView, painter: &Painter) {
         let board = view.board();
-        // the board edge is always drawn; the grid lines only when snapping to the grid is on
-        if !view.snap_grid {
+        // the board edge is always drawn; the grid lines only when they are switched on
+        if !view.grid_lines {
             painter.rect_stroke(board, 0.0, Stroke::new(1.0_f32, Color32::from_gray(150)));
             return;
         }

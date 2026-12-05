@@ -486,6 +486,8 @@ pub struct App {
     snap_to_center: bool,
     snap_to_gap: bool,
     snap_grid: bool,
+    /// Whether the grid lines are drawn (a decoration only; snapping to them is `snap_grid`).
+    show_grid: bool,
     grid_spacing: f64,
     snap_mark: Option<(Pt, SnapKind)>,
     /// Snap radius in whole pixels, kept between the slider's limits.
@@ -786,7 +788,9 @@ impl App {
             snap_to_geometry: cc.storage.and_then(|s| s.get_string("cnccraft_snap_to_geometry")).is_none_or(|v| v != "false"),
             snap_to_center: cc.storage.and_then(|s| s.get_string("cnccraft_snap_to_center")).is_none_or(|v| v != "false"),
             snap_to_gap: cc.storage.and_then(|s| s.get_string("cnccraft_snap_to_gap")).is_none_or(|v| v != "false"),
-            snap_grid: cc.storage.and_then(|s| s.get_string("cnccraft_snap_grid")).is_some_and(|v| v == "true"),
+            // WHY: new keys, not the old "cnccraft_snap_grid" that did both: both start off once
+            snap_grid: cc.storage.and_then(|s| s.get_string("cnccraft_grid_snap")).is_some_and(|v| v == "true"),
+            show_grid: cc.storage.and_then(|s| s.get_string("cnccraft_grid_shown")).is_some_and(|v| v == "true"),
             grid_spacing: cc.storage.and_then(|s| s.get_string("cnccraft_grid_spacing")).and_then(|v| v.parse().ok()).unwrap_or(GRID_SPACING),
             snap_mark: None,
             snap_radius_px: cc.storage.and_then(|s| s.get_string("cnccraft_snap_radius")).and_then(|v| v.parse().ok()).unwrap_or(SNAP_RADIUS_PX),
@@ -2075,7 +2079,7 @@ impl App {
             Datum::LowerLeft => [0.0, 0.0],
             Datum::Center => [self.doc.job.width / 2.0, self.doc.job.height / 2.0],
         };
-        sheet::SheetView { canvas, zoom: self.zoom, origin: self.origin, width: self.doc.job.width, height: self.doc.job.height, datum, pointer: self.mouse_mm, snap_grid: self.snap_grid }
+        sheet::SheetView { canvas, zoom: self.zoom, origin: self.origin, width: self.doc.job.width, height: self.doc.job.height, datum, pointer: self.mouse_mm, grid_lines: self.show_grid }
     }
 
     /// The shape a drawing tool makes from a drag between `a` and `b`.
@@ -2862,7 +2866,8 @@ impl eframe::App for App {
         storage.set_string("cnccraft_snap_to_geometry", self.snap_to_geometry.to_string());
         storage.set_string("cnccraft_snap_to_center", self.snap_to_center.to_string());
         storage.set_string("cnccraft_snap_to_gap", self.snap_to_gap.to_string());
-        storage.set_string("cnccraft_snap_grid", self.snap_grid.to_string());
+        storage.set_string("cnccraft_grid_snap", self.snap_grid.to_string());
+        storage.set_string("cnccraft_grid_shown", self.show_grid.to_string());
         storage.set_string("cnccraft_grid_spacing", self.grid_spacing.to_string());
         storage.set_string("cnccraft_snap_radius", self.snap_radius_px.to_string());
         storage.set_string("cnccraft_show_dims", self.show_dims.to_string());

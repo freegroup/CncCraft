@@ -32,8 +32,7 @@ impl App {
                 // the last entry of its tool list, 0x10011d034)
                 toolbar_group(ui, &t!("Dekoration"), |ui| {
                     self.switch_button(ui, ToolbarSwitch::Origin, Icon::Origin, Tip::new(t!("Nullpunkt"), t!("Zeigt oder versteckt das Achsenkreuz im Blatt und in der 3D-Ansicht.")));
-                    let grid = self.switch_button(ui, ToolbarSwitch::Grid, Icon::Grid, Tip::new(t!("Am Raster einrasten"), t!("Punkte springen beim Zeichnen und Verschieben auf das nächste Rasterkreuz.")));
-                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("cnccraft_grid_button"), grid.rect));
+                    self.switch_button(ui, ToolbarSwitch::Grid, Icon::Grid, Tip::new(t!("Raster"), t!("Zeigt oder versteckt die Rasterlinien. Nur zur Orientierung: Einrasten am Raster schaltet der Knopf unter „Einrasten“.")));
                     self.switch_button(ui, ToolbarSwitch::Dimensions, Icon::Dimensions, Tip::new(t!("Maße anzeigen"), t!("Blaue Maße sind Constraints. Linien: blau = frei, schwarz = Länge festgelegt.")));
                     self.switch_button(ui, ToolbarSwitch::Rulers, Icon::Ruler, Tip::new(t!("Lineale"), t!("Zeigt die Lineale am Rand. Ein Klick darauf legt eine Hilfslinie an, die man zum Einrasten nutzen kann.")));
                 });
@@ -44,6 +43,8 @@ impl App {
                 toolbar_group(ui, &t!("Einrasten"), |ui| {
                     self.switch_button(ui, ToolbarSwitch::SnapGeometry, Icon::Snap, Tip::new(t!("An Geometrie einrasten"), t!("Die Form rastet mit ihrer Bounding-Box auf Kanten, Ecken und Knoten anderer Formen und Gruppen ein.")));
                     self.switch_button(ui, ToolbarSwitch::SnapCenter, Icon::SnapCenter, Tip::new(t!("An Mitte einrasten"), t!("Die Mitte der Form rastet auf die Mitte einer anderen Form oder Gruppe ein.")));
+                    let grid = self.switch_button(ui, ToolbarSwitch::SnapGrid, Icon::SnapGrid, Tip::new(t!("Am Raster einrasten"), t!("Punkte springen beim Zeichnen und Verschieben auf das nächste Rasterkreuz – auch wenn das Raster nicht angezeigt wird.")));
+                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("cnccraft_grid_button"), grid.rect));
                     self.switch_button(ui, ToolbarSwitch::SnapGap, Icon::SnapGap, Tip::new(t!("An gleichen Abstand einrasten"), t!("Die Form rastet auf den gleichen Abstand zu einem Nachbarn ein; der Abstand wird als Pfeil angezeigt.")));
                 });
                 ui.add_space(GROUP_GAP);

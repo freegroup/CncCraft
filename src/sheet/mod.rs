@@ -49,9 +49,9 @@ pub struct SheetView {
     pub datum: [f64; 2],
     /// The pointer in mm, when it is over the drawing.
     pub pointer: Option<[f64; 2]>,
-    /// Whether snapping to the grid is on. The grid decoration only draws then, so the grid is
-    /// visible exactly when it snaps (the original couples both in `vcSnapGrid`).
-    pub snap_grid: bool,
+    /// Whether the grid lines are drawn. Only a decoration: snapping to the grid is a switch of
+    /// its own, so showing the lines never changes how drawing behaves.
+    pub grid_lines: bool,
 }
 
 impl SheetView {
@@ -161,7 +161,7 @@ mod tests {
     }
 
     fn view() -> SheetView {
-        SheetView { canvas: Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0)), zoom: 2.0, origin: Pos2::new(100.0, 500.0), width: 300.0, height: 200.0, datum: [0.0, 0.0], pointer: None, snap_grid: false }
+        SheetView { canvas: Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0)), zoom: 2.0, origin: Pos2::new(100.0, 500.0), width: 300.0, height: 200.0, datum: [0.0, 0.0], pointer: None, grid_lines: false }
     }
 
     #[test]

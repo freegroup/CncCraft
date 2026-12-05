@@ -96,13 +96,16 @@ icons! {
         /// Pin a point where it is (Fix).
         Fix: constraint_fix,
         // snap_: what the pointer snaps to
-        Grid: snap_grid,
+        /// Snap to the grid crossings (thin grid lines with a snapped point).
+        SnapGrid: snap_grid,
         Snap: snap_geometry,
         /// Snap to the centre of another shape/group (two thin rings with a dot).
         SnapCenter: snap_center,
         /// Snap to an equal gap/spacing (two little boxes with a measured gap between).
         SnapGap: snap_gap,
         // decoration_: what is shown around the drawing
+        /// Show or hide the grid lines (only a decoration: snapping to them is `SnapGrid`).
+        Grid: decoration_grid,
         /// Show or hide the rulers (and, with them, the construction lines).
         Ruler: decoration_ruler,
         /// Show or hide the origin: the axis cross of the sheet and the zero cross of the 3D view.

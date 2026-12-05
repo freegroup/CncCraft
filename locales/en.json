@@ -434,6 +434,8 @@
  "Hier passt kein Übergang": "No blend fits here",
  "Übergang: ein offenes Ende anklicken, dann ein anderes Ende oder einen Punkt; dazwischen entsteht eine weiche Kurve": "Blend: click an open end, then another end or a point; a soft curve joins them",
  "Ein offenes Ende anklicken, dann ein anderes Ende oder einen freien Punkt: Dazwischen entsteht eine weiche Kurve, die die Linien ohne Knick fortsetzt. Die Linien werden mit ihr zu einem Spline.": "Click an open end, then another end or a free point: a soft curve joins them, carrying the lines on without a kink. Together with it the lines become one spline.",
+ "Zeigt oder versteckt die Rasterlinien. Nur zur Orientierung: Einrasten am Raster schaltet der Knopf unter „Einrasten“.": "Shows or hides the grid lines. Only a guide for the eye: snapping to the grid is the button under “Snapping”.",
+ "Punkte springen beim Zeichnen und Verschieben auf das nächste Rasterkreuz – auch wenn das Raster nicht angezeigt wird.": "Points jump to the nearest grid crossing while drawing and moving – even when the grid is not shown.",
  "Gruppieren": "Group",
  "Objekte transformieren (Lage und Größe eingeben)": "Transform objects (enter position and size)",
  "Vektoren versetzen": "Offset vectors",

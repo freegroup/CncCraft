@@ -138,7 +138,8 @@ impl App {
         });
         ui.separator();
         // every worksheet decoration can be shown or hidden on its own; the grid isn't listed
-        // here — it follows "snap to grid" (shown exactly when it snaps)
+        // here — its lines have their own toolbar switch, and the decoration also draws the
+        // board's edge, which always stays
         ui.label(egui::RichText::new(t!("Arbeitsfläche")).strong());
         for (name, shown) in self.sheet.switches() {
             if name == "Raster" {

@@ -1,5 +1,7 @@
 //! The on/off switches in the toolbar over the drawing — the "Dekoration" group (origin, grid,
-//! dimensions, rulers) and the "Einrasten" group (snap to geometry, centre, equal gap) — as one list.
+//! dimensions, rulers) and the "Einrasten" group (snap to geometry, centre, equal gap, grid) — as
+//! one list. Showing the grid and snapping to it are two switches: a decoration never changes how
+//! drawing behaves.
 //! The toolbar draws its buttons from it, and the script commands `decoration` and `snap` find the
 //! same buttons by it and click them with the visible mouse, so a switch reads, toggles and is found
 //! on screen in exactly one way.
@@ -16,6 +18,7 @@ pub(crate) enum ToolbarSwitch {
     SnapGeometry,
     SnapCenter,
     SnapGap,
+    SnapGrid,
 }
 
 /// The toolbar group a switch sits in, which is also the script command that sets it.
@@ -28,12 +31,12 @@ pub(crate) enum SwitchGroup {
 }
 
 impl ToolbarSwitch {
-    pub(crate) const ALL: [ToolbarSwitch; 7] = [Self::Origin, Self::Grid, Self::Dimensions, Self::Rulers, Self::SnapGeometry, Self::SnapCenter, Self::SnapGap];
+    pub(crate) const ALL: [ToolbarSwitch; 8] = [Self::Origin, Self::Grid, Self::Dimensions, Self::Rulers, Self::SnapGeometry, Self::SnapCenter, Self::SnapGap, Self::SnapGrid];
 
     pub(crate) fn group(self) -> SwitchGroup {
         match self {
             Self::Origin | Self::Grid | Self::Dimensions | Self::Rulers => SwitchGroup::Decoration,
-            Self::SnapGeometry | Self::SnapCenter | Self::SnapGap => SwitchGroup::Snap,
+            Self::SnapGeometry | Self::SnapCenter | Self::SnapGap | Self::SnapGrid => SwitchGroup::Snap,
         }
     }
 
@@ -47,6 +50,7 @@ impl ToolbarSwitch {
             Self::SnapGeometry => "geometry",
             Self::SnapCenter => "center",
             Self::SnapGap => "gap",
+            Self::SnapGrid => "grid",
         }
     }
 
@@ -60,6 +64,7 @@ impl ToolbarSwitch {
             Self::SnapGeometry => "toolbar.snap_geometry",
             Self::SnapCenter => "toolbar.snap_center",
             Self::SnapGap => "toolbar.snap_gap",
+            Self::SnapGrid => "toolbar.snap_grid",
         }
     }
 
@@ -80,12 +85,13 @@ impl App {
     pub(crate) fn switch_on(&mut self, switch: ToolbarSwitch) -> bool {
         match switch {
             ToolbarSwitch::Origin => self.origin_shown(),
-            ToolbarSwitch::Grid => self.snap_grid,
+            ToolbarSwitch::Grid => self.show_grid,
             ToolbarSwitch::Dimensions => self.show_dims,
             ToolbarSwitch::Rulers => self.rulers_shown(),
             ToolbarSwitch::SnapGeometry => self.snap_to_geometry,
             ToolbarSwitch::SnapCenter => self.snap_to_center,
             ToolbarSwitch::SnapGap => self.snap_to_gap,
+            ToolbarSwitch::SnapGrid => self.snap_grid,
         }
     }
 
@@ -93,12 +99,13 @@ impl App {
     pub(crate) fn set_switch(&mut self, switch: ToolbarSwitch, on: bool) {
         match switch {
             ToolbarSwitch::Origin => self.set_origin_shown(on),
-            ToolbarSwitch::Grid => self.snap_grid = on,
+            ToolbarSwitch::Grid => self.show_grid = on,
             ToolbarSwitch::Dimensions => self.show_dims = on,
             ToolbarSwitch::Rulers => self.set_rulers_shown(on),
             ToolbarSwitch::SnapGeometry => self.snap_to_geometry = on,
             ToolbarSwitch::SnapCenter => self.snap_to_center = on,
             ToolbarSwitch::SnapGap => self.snap_to_gap = on,
+            ToolbarSwitch::SnapGrid => self.snap_grid = on,
         }
     }
 
@@ -139,8 +146,10 @@ mod tests {
             }
         }
         assert_eq!(ToolbarSwitch::names(SwitchGroup::Decoration), ["origin", "grid", "dimensions", "rulers"]);
-        assert_eq!(ToolbarSwitch::names(SwitchGroup::Snap), ["geometry", "center", "gap"]);
-        assert_eq!(ToolbarSwitch::named(SwitchGroup::Snap, "Grid"), None, "the grid is in the decoration group");
+        assert_eq!(ToolbarSwitch::names(SwitchGroup::Snap), ["geometry", "center", "gap", "grid"]);
+        // showing the grid and snapping to it are separate switches, one in each group
+        assert_eq!(ToolbarSwitch::named(SwitchGroup::Snap, "Grid"), Some(ToolbarSwitch::SnapGrid));
+        assert_eq!(ToolbarSwitch::named(SwitchGroup::Decoration, "grid"), Some(ToolbarSwitch::Grid));
         assert_eq!(ToolbarSwitch::named(SwitchGroup::Decoration, " Rulers "), Some(ToolbarSwitch::Rulers));
     }
 }
