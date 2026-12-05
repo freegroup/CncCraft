@@ -168,7 +168,7 @@ mod tests {
         rect.groups.push(group);
         doc.shapes.push(rect);
         doc.cons.offsets.push(shape_edit::Offset { source, ghost: Guid::new(), dist: 25.0, expr: "abstand*2".into() });
-        doc.patterns.push(Pattern { source, group, cols: "3".into(), rows: "2".into(), dist_x: "abstand".into(), dist_y: "abstand + 1".into() });
+        doc.patterns.push(Pattern { source, group, cols: "3".into(), rows: "2".into(), dist_x: "abstand".into(), dist_y: "abstand + 1".into(), circular: None });
         // renamed: the formulas use the new name
         doc.vars = Default::default();
         doc.vars.set("a", "12.5");

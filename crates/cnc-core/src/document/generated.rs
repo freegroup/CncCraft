@@ -350,7 +350,7 @@ mod tests {
         let id = doc.add_generated("plate", Values::new(), [50.0, 50.0]).unwrap();
         let (group, ghost) = (Guid::new(), Guid::new());
         doc.shapes[0].groups.push(group);
-        doc.patterns.push(Pattern { source: id, group, cols: "2".into(), rows: "1".into(), dist_x: "100".into(), dist_y: "0".into() });
+        doc.patterns.push(Pattern { source: id, group, cols: "2".into(), rows: "1".into(), dist_x: "100".into(), dist_y: "0".into(), circular: None });
         doc.cons.offsets.push(Offset { source: id, ghost, dist: 5.0, expr: String::new() });
         doc.settle();
         doc.set_generated_values(id, width(Value::Number(60.0))).unwrap();
@@ -456,7 +456,7 @@ mod tests {
         let id = doc.add_generated("plate", Values::from([("hole".to_string(), Value::Bool(false))]), [0.0, 0.0]).unwrap();
         let group = Guid::new();
         doc.shapes[0].groups.push(group);
-        doc.patterns.push(Pattern { source: id, group, cols: "2".into(), rows: "1".into(), dist_x: "50".into(), dist_y: "0".into() });
+        doc.patterns.push(Pattern { source: id, group, cols: "2".into(), rows: "1".into(), dist_x: "50".into(), dist_y: "0".into(), circular: None });
         doc.settle();
         assert_eq!(doc.shapes.len(), 2);
         assert_eq!(doc.unlink_generated(id), Ok(vec![id]));
@@ -516,7 +516,7 @@ mod tests {
         // a pattern's copies are cut at the same outlines
         let group = Guid::new();
         doc.shapes[0].groups.push(group);
-        doc.patterns.push(Pattern { source: id, group, cols: "2".into(), rows: "1".into(), dist_x: "130".into(), dist_y: "0".into() });
+        doc.patterns.push(Pattern { source: id, group, cols: "2".into(), rows: "1".into(), dist_x: "130".into(), dist_y: "0".into(), circular: None });
         doc.settle();
         assert_eq!(places(&cut(&doc, &holes)), [[50, 100], [150, 100], [180, 100], [280, 100]]);
         // saved with the toolpath; one without a choice is saved as before

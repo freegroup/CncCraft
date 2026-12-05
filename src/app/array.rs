@@ -27,10 +27,10 @@ impl App {
     pub(super) fn open_pattern_dialog(&mut self, source: Guid) {
         let existing = self.doc.patterns.iter().find(|p| p.source == source).cloned();
         let dialog = match existing {
-            Some(p) => PatternDialog { source, group: Some(p.group), cols: p.cols, rows: p.rows, dist_x: p.dist_x, dist_y: p.dist_y, error: None },
+            Some(p) => PatternDialog { source, group: Some(p.group), cols: p.cols, rows: p.rows, dist_x: p.dist_x, dist_y: p.dist_y, circular: p.circular, error: None },
             None => {
                 let (w, h) = self.doc.shapes.iter().find(|s| s.id == source).and_then(|s| s.bounds()).map(|(lo, hi)| (hi[0] - lo[0], hi[1] - lo[1])).unwrap_or((20.0, 20.0));
-                PatternDialog { source, group: None, cols: "3".into(), rows: "2".into(), dist_x: fmt_mm(w.max(1.0)), dist_y: fmt_mm(h.max(1.0)), error: None }
+                PatternDialog { source, group: None, cols: "3".into(), rows: "2".into(), dist_x: fmt_mm(w.max(1.0)), dist_y: fmt_mm(h.max(1.0)), circular: None, error: None }
             }
         };
         self.pattern_dialog = Some(dialog);
@@ -45,13 +45,18 @@ impl App {
         }
         let mut ok = false;
         let mut cancel = false;
-        let title = if d.group.is_some() { t!("Muster ändern") } else { t!("Rechteckiges Muster") };
+        let title = match (d.group.is_some(), d.circular.is_some()) {
+            (true, _) => t!("Muster ändern"),
+            (false, true) => t!("Kreismuster"),
+            (false, false) => t!("Rechteckiges Muster"),
+        };
         dialogs::window("pattern_dialog", ctx).anchor(Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
             ui.set_width(300.0);
             if dialogs::header(ui, &title) {
                 cancel = true;
             }
-            ui.label(egui::RichText::new(t!("Anzahl und Abstand (Mitte zu Mitte) – je als Zahl, Variable oder Formel.")).small().color(muted()));
+            let intro = if d.circular.is_some() { t!("Anzahl und Winkel – je als Zahl, Variable oder Formel.") } else { t!("Anzahl und Abstand (Mitte zu Mitte) – je als Zahl, Variable oder Formel.") };
+            ui.label(egui::RichText::new(intro).small().color(muted()));
             ui.add_space(6.0);
             let field = |ui: &mut egui::Ui, label: String, text: &mut String, id: &str| {
                 ui.horizontal(|ui| {
@@ -59,26 +64,47 @@ impl App {
                     ui.add(egui::TextEdit::singleline(text).id_salt(id).desired_width(150.0).font(egui::TextStyle::Monospace));
                 });
             };
-            dialog_group(ui, &t!("Achse 1 (X)"), |ui| {
-                field(ui, t!("Anzahl"), &mut d.cols, "pat_cols");
-                field(ui, t!("Abstand"), &mut d.dist_x, "pat_dist_x");
-            });
-            dialog_group(ui, &t!("Achse 2 (Y)"), |ui| {
-                field(ui, t!("Anzahl"), &mut d.rows, "pat_rows");
-                field(ui, t!("Abstand"), &mut d.dist_y, "pat_dist_y");
-            });
+            if let Some(c) = &mut d.circular {
+                dialog_group(ui, &t!("Im Kreis"), |ui| {
+                    field(ui, t!("Anzahl"), &mut c.count, "pat_count");
+                    field(ui, t!("Winkel (°)"), &mut c.angle, "pat_angle");
+                });
+                ui.label(egui::RichText::new(t!("Anzahl mit der Form selbst. 360° verteilt sie gleichmäßig; ein kleinerer Winkel setzt die erste und die letzte an seine Enden.")).small().color(muted()));
+            } else {
+                dialog_group(ui, &t!("Achse 1 (X)"), |ui| {
+                    field(ui, t!("Anzahl"), &mut d.cols, "pat_cols");
+                    field(ui, t!("Abstand"), &mut d.dist_x, "pat_dist_x");
+                });
+                dialog_group(ui, &t!("Achse 2 (Y)"), |ui| {
+                    field(ui, t!("Anzahl"), &mut d.rows, "pat_rows");
+                    field(ui, t!("Abstand"), &mut d.dist_y, "pat_dist_y");
+                });
+            }
             // the live result, or why it can't be worked out
-            let probe = Pattern { source: d.source, group: Guid::new(), cols: d.cols.clone(), rows: d.rows.clone(), dist_x: d.dist_x.clone(), dist_y: d.dist_y.clone() };
-            match probe.resolved(&self.doc.derived.vars_resolved) {
-                Some((c, r, _, _)) if c.saturating_mul(r) <= MAX_CELLS => {
+            let probe = Pattern { source: d.source, group: Guid::new(), cols: d.cols.clone(), rows: d.rows.clone(), dist_x: d.dist_x.clone(), dist_y: d.dist_y.clone(), circular: d.circular.clone() };
+            let circle = probe.circular.as_ref().map(|c| c.resolved(&self.doc.derived.vars_resolved).map(|(n, step)| (n, step)));
+            match (circle, probe.resolved(&self.doc.derived.vars_resolved)) {
+                (Some(Some((n, step))), _) if n <= MAX_CELLS => {
                     d.error = None;
-                    ui.label(egui::RichText::new(t!("%{n} Kopien (%{c} × %{r})", n = (c * r).to_string(), c = c.to_string(), r = r.to_string())).small().color(muted()));
+                    ui.label(egui::RichText::new(t!("%{n} Stück, je %{a}° gedreht", n = n.to_string(), a = fmt_mm(step))).small().color(muted()));
                 }
-                Some(_) => {
+                (Some(Some(_)), _) => {
                     d.error = Some(t!("Höchstens %{n} Kopien", n = MAX_CELLS.to_string()));
                     ui.label(egui::RichText::new(d.error.clone().unwrap()).small().color(crate::theme::error()));
                 }
-                None => {
+                (Some(None), _) => {
+                    d.error = Some(t!("Eine Eingabe lässt sich nicht berechnen"));
+                    ui.label(egui::RichText::new(d.error.clone().unwrap()).small().color(crate::theme::error()));
+                }
+                (None, Some((c, r, _, _))) if c.saturating_mul(r) <= MAX_CELLS => {
+                    d.error = None;
+                    ui.label(egui::RichText::new(t!("%{n} Kopien (%{c} × %{r})", n = (c * r).to_string(), c = c.to_string(), r = r.to_string())).small().color(muted()));
+                }
+                (None, Some(_)) => {
+                    d.error = Some(t!("Höchstens %{n} Kopien", n = MAX_CELLS.to_string()));
+                    ui.label(egui::RichText::new(d.error.clone().unwrap()).small().color(crate::theme::error()));
+                }
+                (None, None) => {
                     d.error = Some(t!("Eine Eingabe lässt sich nicht berechnen"));
                     ui.label(egui::RichText::new(d.error.clone().unwrap()).small().color(crate::theme::error()));
                 }
@@ -106,7 +132,7 @@ impl App {
     pub(super) fn apply_pattern_dialog(&mut self, d: &PatternDialog) {
         let before = self.snapshot();
         let group = d.group.unwrap_or_else(|| self.new_id());
-        let pattern = Pattern { source: d.source, group, cols: d.cols.clone(), rows: d.rows.clone(), dist_x: d.dist_x.clone(), dist_y: d.dist_y.clone() };
+        let pattern = Pattern { source: d.source, group, cols: d.cols.clone(), rows: d.rows.clone(), dist_x: d.dist_x.clone(), dist_y: d.dist_y.clone(), circular: d.circular.clone() };
         // put the source into the pattern group (new patterns), and replace any existing record
         if let Some(src) = self.doc.shapes.iter_mut().find(|s| s.id == d.source) {
             if !src.groups.contains(&group) {
@@ -180,8 +206,14 @@ impl App {
             painter.circle_filled(centre, MARKER / 2.0, crate::theme::surface().gamma_multiply(if hot { 1.0 } else { 0.85 }));
             painter.circle_stroke(centre, MARKER / 2.0, egui::Stroke::new(1.0_f32, if hot { ACCENT } else { CONSTRAINT.gamma_multiply(0.6) }));
             let dot = if hot { ACCENT } else { CONSTRAINT };
-            for (dx, dy) in [(-2.0, -2.0), (2.0, -2.0), (-2.0, 2.0), (2.0, 2.0)] {
-                painter.circle_filled(centre + egui::vec2(dx, dy), 1.4, dot);
+            // a grid of four dots, or a ring of six for a circular pattern
+            let dots: Vec<egui::Vec2> = if p.circular.is_some() {
+                (0..6).map(|k| egui::Vec2::angled(k as f32 / 6.0 * std::f32::consts::TAU) * 3.6).collect()
+            } else {
+                [(-2.0, -2.0), (2.0, -2.0), (-2.0, 2.0), (2.0, 2.0)].iter().map(|&(x, y)| egui::vec2(x, y)).collect()
+            };
+            for d in dots {
+                painter.circle_filled(centre + d, if p.circular.is_some() { 1.1 } else { 1.4 }, dot);
             }
             rects.push((p.source, rect));
         }

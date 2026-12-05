@@ -267,7 +267,7 @@ mod tests {
     fn pattern(doc: &mut Document, source: Guid) {
         let group = Guid::new();
         doc.shapes.iter_mut().for_each(|s| s.groups.push(group));
-        doc.patterns.push(Pattern { source, group, cols: "3".into(), rows: "1".into(), dist_x: "25".into(), dist_y: "0".into() });
+        doc.patterns.push(Pattern { source, group, cols: "3".into(), rows: "1".into(), dist_x: "25".into(), dist_y: "0".into(), circular: None });
     }
 
     #[test]
@@ -281,6 +281,44 @@ mod tests {
         let mut at: Vec<f64> = doc.shapes.iter().map(|s| middle(&doc, s.id)).collect();
         at.sort_by(f64::total_cmp);
         assert!(at.iter().zip([90.0, 115.0, 140.0]).all(|(a, b)| (a - b).abs() < 1e-6), "{at:?}");
+    }
+
+    fn centres(doc: &Document) -> Vec<[f64; 2]> {
+        let mut out: Vec<[f64; 2]> = doc.shapes.iter().filter_map(|s| s.bounds()).map(|(lo, hi)| [((lo[0] + hi[0]) / 2.0 * 1e6).round() / 1e6, ((lo[1] + hi[1]) / 2.0 * 1e6).round() / 1e6]).collect();
+        out.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+        out
+    }
+
+    #[test]
+    fn a_circular_pattern_turns_copies_round_its_centre_and_follows_source_and_centre() {
+        use crate::guides::{Guide, GuideAxis};
+        use crate::pattern::{CenterOn, Circular};
+        // a 20 × 10 rect at (150, 100), four pieces round (100, 100): radius 50
+        let (mut doc, id) = doc(150.0);
+        let group = Guid::new();
+        doc.shapes[0].groups.push(group);
+        let circular = Circular { count: "4".into(), angle: "360".into(), center: [100.0, 100.0], around: None };
+        doc.patterns.push(Pattern { source: id, group, cols: "1".into(), rows: "1".into(), dist_x: "0".into(), dist_y: "0".into(), circular: Some(circular) });
+        doc.settle();
+        assert_eq!(centres(&doc), vec![[50.0, 100.0], [100.0, 50.0], [100.0, 150.0], [150.0, 100.0]]);
+        // the copies are turned, not only moved: the one above stands upright
+        let up = doc.shapes.iter().find(|s| s.bounds().is_some_and(|(lo, _)| lo[1] > 120.0)).and_then(|s| s.bounds()).unwrap();
+        assert!(((up.1[0] - up.0[0]) - 10.0).abs() < 1e-6, "{up:?}");
+
+        // the source moves out: every copy goes out to the new radius
+        doc.shapes[0] = doc.shapes[0].translated(20.0, 0.0);
+        doc.settle();
+        assert_eq!(centres(&doc), vec![[30.0, 100.0], [100.0, 30.0], [100.0, 170.0], [170.0, 100.0]]);
+
+        // the centre sits on two crossing guides: moving one takes all along
+        let (v, h) = (Guid::new(), Guid::new());
+        doc.guides.push(Guide::new(v, GuideAxis::Vertical, 100.0));
+        doc.guides.push(Guide::new(h, GuideAxis::Horizontal, 100.0));
+        doc.patterns[0].circular.as_mut().unwrap().around = Some(CenterOn::Guides(v, h));
+        doc.guides[0].offset = 110.0;
+        doc.settle();
+        assert_eq!(doc.patterns[0].circular.as_ref().unwrap().center, [110.0, 100.0]);
+        assert_eq!(centres(&doc), vec![[50.0, 100.0], [110.0, 40.0], [110.0, 160.0], [170.0, 100.0]], "round (110, 100), radius 60 now");
     }
 
     #[test]

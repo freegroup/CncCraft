@@ -4,6 +4,35 @@ use super::*;
 use shape_edit::Editable;
 
 impl Document {
+    /// Where a pattern centre sitting on `on` is now: the middle of the shape (its own centre
+    /// mark, else the middle of its box), or the crossing of the two guides; `None` once it is gone.
+    pub fn center_at(&self, on: crate::pattern::CenterOn) -> Option<shape_edit::Pt> {
+        match on {
+            crate::pattern::CenterOn::Shape(id) => {
+                let s = self.shapes.iter().find(|s| s.id == id)?;
+                s.centre_point().or_else(|| s.bounds().map(|(lo, hi)| [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0]))
+            }
+            crate::pattern::CenterOn::Guides(v, h) => {
+                let x = self.guides.iter().find(|g| g.id == v && g.axis == crate::guides::GuideAxis::Vertical)?.offset;
+                let y = self.guides.iter().find(|g| g.id == h && g.axis == crate::guides::GuideAxis::Horizontal)?.offset;
+                Some([x, y])
+            }
+        }
+    }
+
+    /// A circular pattern whose centre is a shape's middle takes the centre from where that shape
+    /// is now; once the shape is gone the centre stays where it last was.
+    fn follow_pattern_center(&mut self, group: Guid) {
+        let Some(around) = self.patterns.iter().find(|p| p.group == group).and_then(|p| p.circular.as_ref()?.around) else { return };
+        let at = self.center_at(around);
+        if let Some(c) = self.patterns.iter_mut().find(|p| p.group == group).and_then(|p| p.circular.as_mut()) {
+            match at {
+                Some(at) => c.center = at,
+                None => c.around = None,
+            }
+        }
+    }
+
     /// Which pattern a shape is a child of (not the source), if any.
     pub fn pattern_of_child(&self, id: Guid) -> Option<&Pattern> {
         let item = self.shapes.iter().find(|s| s.id == id)?;
@@ -27,25 +56,21 @@ impl Document {
     /// ids, cells removed by a smaller count drop out. Assumes the caller wraps this in an undo
     /// step. Does not recompute toolpaths.
     pub fn regenerate_pattern(&mut self, group: Guid) {
+        self.follow_pattern_center(group);
         let Some(pattern) = self.patterns.iter().find(|p| p.group == group).cloned() else { return };
-        let Some((cols, rows, dist_x, dist_y)) = pattern.resolved(&self.derived.vars_resolved) else { return };
-        if cols.saturating_mul(rows) > MAX_CELLS {
-            return; // a variable change blew the grid up past the cap: leave the children as they were
+        let Some(places) = pattern.placements(&self.derived.vars_resolved) else { return };
+        if places.len() >= MAX_CELLS {
+            return; // a variable change blew the pattern up past the cap: leave the children as they were
         }
         let Some(src) = self.shapes.iter().find(|s| s.id == pattern.source).cloned() else { return };
         // the ids of the current children, in reading order, to reuse cell by cell
         let mut free: std::collections::VecDeque<Guid> = self.shapes.iter().filter(|s| s.groups.contains(&group) && s.id != pattern.source).map(|s| s.id).collect();
         // drop the current children; we add them back (reusing ids) so positions stay in order
         self.shapes.retain(|s| !(s.groups.contains(&group) && s.id != pattern.source));
-        for r in 0..rows {
-            for c in 0..cols {
-                if c == 0 && r == 0 {
-                    continue; // cell (0, 0) is the source itself
-                }
-                // rows grow downward (−Y), columns to the right (+X), centre to centre
-                let shift = [c as f64 * dist_x, -(r as f64) * dist_y];
+        for place in places {
+            {
                 let id = free.pop_front().unwrap_or_else(|| Guid::new());
-                let mut child = src.translated(shift[0], shift[1]);
+                let mut child = place.apply(&src);
                 child.id = id;
                 child.source = None; // a child is not an imported shape
                 child.bound.clear(); // its size is the source's, not its own binding
@@ -126,16 +151,19 @@ impl Document {
     }
 
     fn pattern_is_stale(&self, pattern: &Pattern) -> bool {
-        let Some((cols, rows, dist_x, dist_y)) = pattern.resolved(&self.derived.vars_resolved) else { return false };
+        // a circle whose centre shape has moved is stale whatever its copies look like
+        if pattern.circular.as_ref().is_some_and(|c| c.around.and_then(|on| self.center_at(on)).is_some_and(|at| at != c.center)) {
+            return true;
+        }
+        let Some(places) = pattern.placements(&self.derived.vars_resolved) else { return false };
         let Some(src) = self.shapes.iter().find(|s| s.id == pattern.source) else { return false };
         // too large: regenerating leaves the copies as they are
-        if cols.saturating_mul(rows) > MAX_CELLS {
+        if places.len() >= MAX_CELLS {
             return false;
         }
         let mut copies = self.shapes.iter().filter(|s| s.id != pattern.source && s.groups.contains(&pattern.group));
-        let cells = (0..rows).flat_map(|r| (0..cols).map(move |c| (c, r))).skip(1);
-        for (c, r) in cells {
-            let wanted = src.translated(c as f64 * dist_x, -(r as f64) * dist_y);
+        for place in places {
+            let wanted = place.apply(&src);
             if copies.next().is_none_or(|copy| copy.shape != wanted.shape) {
                 return true;
             }

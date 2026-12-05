@@ -12,7 +12,7 @@ use shape_edit::{Editable, Flip, Guid, Pt, Shape};
 impl DrawTool {
     /// A tool that works on the one object clicked.
     pub(super) fn is_object_op(self) -> bool {
-        matches!(self, DrawTool::MirrorH | DrawTool::MirrorV | DrawTool::RotateLeft | DrawTool::RotateRight | DrawTool::Curves | DrawTool::Array | DrawTool::Ungroup)
+        matches!(self, DrawTool::MirrorH | DrawTool::MirrorV | DrawTool::RotateLeft | DrawTool::RotateRight | DrawTool::Curves | DrawTool::Array | DrawTool::ArrayCircle | DrawTool::Ungroup)
     }
 }
 
@@ -34,7 +34,7 @@ impl App {
             // mirrored writing is no text: turned into curves first, it can be mirrored
             DrawTool::MirrorH | DrawTool::MirrorV => shapes().all(|s| !matches!(s.shape, Shape::Text(_))),
             DrawTool::Curves => shapes().any(|s| s.fitted.is_some() || s.shape.to_curves() != s.shape),
-            DrawTool::Array => ids.len() == 1 && self.pattern_of_child(ids[0]).is_none(),
+            DrawTool::Array | DrawTool::ArrayCircle => ids.len() == 1 && self.pattern_of_child(ids[0]).is_none(),
             DrawTool::Ungroup => shapes().any(|s| !s.groups.is_empty()),
             _ => true,
         }
@@ -42,7 +42,14 @@ impl App {
 
     /// A click while one of these tools is on: the object there takes it, as one undo step.
     pub(super) fn object_op_input(&mut self, resp: &Response, mouse: Option<Pt>) {
+        if resp.ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.circ_source = None;
+        }
         if !resp.clicked() {
+            return;
+        }
+        // the circular pattern's second click is its centre, wherever it is
+        if self.tool == DrawTool::ArrayCircle && mouse.is_some_and(|m| self.circle_pattern_click(m)) {
             return;
         }
         let Some(ids) = mouse.and_then(|m| self.object_at(m)).filter(|ids| self.takes(ids)) else { return };
@@ -56,6 +63,11 @@ impl App {
             DrawTool::RotateRight => self.rotate(-90.0),
             DrawTool::Curves => self.to_curves(),
             DrawTool::Array => self.open_pattern_dialog(ids[0]),
+            DrawTool::ArrayCircle => {
+                self.circ_source = Some(ids[0]);
+                self.status = t!("Form gewählt – jetzt den Mittelpunkt anklicken: eine Form, die Kreuzung zweier Hilfslinien oder ein freier Punkt (Esc bricht ab)");
+                return;
+            }
             DrawTool::Ungroup => self.ungroup_selection(),
             _ => {}
         }
@@ -65,7 +77,8 @@ impl App {
     /// The object the tool would take, outlined under the pointer; over one it can't take, the
     /// pointer says so.
     pub(super) fn draw_object_op(&self, ctx: &egui::Context, painter: &egui::Painter, mouse: Option<Pt>) {
-        if !self.tool.is_object_op() {
+        // once the circular pattern has its shape, the pointer looks for the centre instead
+        if !self.tool.is_object_op() || (self.tool == DrawTool::ArrayCircle && self.circ_source.is_some()) {
             return;
         }
         let Some(ids) = mouse.and_then(|m| self.object_at(m)) else { return };

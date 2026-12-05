@@ -4,6 +4,7 @@
 mod agent;
 mod agent_script;
 mod array;
+mod array_circle;
 mod outlines;
 mod plugin_window;
 mod plugins;
@@ -133,6 +134,8 @@ pub enum DrawTool {
     RotateRight,
     Curves,
     Array,
+    /// The circular pattern: a shape, then its centre (see `array_circle`).
+    ArrayCircle,
     Ungroup,
 }
 
@@ -169,6 +172,7 @@ impl DrawTool {
             DrawTool::RotateRight => t!("90° nach rechts drehen: eine Form anklicken"),
             DrawTool::Curves => t!("In Kurven umwandeln: eine Form anklicken"),
             DrawTool::Array => t!("Vervielfältigen: eine Form anklicken"),
+            DrawTool::ArrayCircle => t!("Kreismuster: eine Form anklicken, dann den Mittelpunkt"),
             DrawTool::Ungroup => t!("Gruppe auflösen: eine Gruppe anklicken"),
         }
     }
@@ -338,6 +342,8 @@ pub(super) struct PatternDialog {
     pub rows: String,
     pub dist_x: String,
     pub dist_y: String,
+    /// Set for a circular pattern (count, angle, centre); the grid fields are then unused.
+    pub circular: Option<cnc_core::pattern::Circular>,
     pub error: Option<String>,
 }
 
@@ -433,6 +439,12 @@ pub struct App {
     join_dist: f64,
     /// The open pattern dialog (create or edit), if any.
     pattern_dialog: Option<PatternDialog>,
+    /// The circular pattern tool's shape, once clicked: the next click picks the centre.
+    circ_source: Option<Guid>,
+    /// The circular pattern whose centre marker is being dragged (its group).
+    circ_center_drag: Option<Guid>,
+    /// Where each circular pattern's centre marker is on the screen (group, place).
+    circ_center_marks: Vec<(Guid, Pos2)>,
     /// The virtual cursor and action queue for screen demos (see `demo`).
     demo: demo::Demo,
     /// Where the script engine hands its commands to the app (see [`control`]).
@@ -761,6 +773,9 @@ impl App {
             mouse_mm: None,
             join_dist: 0.5,
             pattern_dialog: None,
+            circ_source: None,
+            circ_center_drag: None,
+            circ_center_marks: vec![],
             demo: demo::Demo::default(),
             control: control::Bus::new(),
             update: update::Update::default(),
@@ -1000,7 +1015,7 @@ impl App {
             if std::env::var("CNCCRAFT_SHOW_PATTERN").is_ok() {
                 if let Some(hex) = app.doc.shapes.iter().find(|s| matches!(s.shape, shape_edit::Shape::Polygon(_))).map(|s| s.id) {
                     app.edit.selection = vec![hex];
-                    let d = PatternDialog { source: hex, group: None, cols: "3".into(), rows: "2".into(), dist_x: "40".into(), dist_y: "40".into(), error: None };
+                    let d = PatternDialog { source: hex, group: None, cols: "3".into(), rows: "2".into(), dist_x: "40".into(), dist_y: "40".into(), circular: None, error: None };
                     app.apply_pattern_dialog(&d);
                 }
             }
@@ -1907,6 +1922,7 @@ impl App {
         self.draw_node_handles(&painter, mouse, view);
         self.draw_vector_ops(&painter, mouse);
         self.draw_object_op(ui.ctx(), &painter, mouse);
+        self.draw_circle_pattern_tool(&painter, mouse);
 
         // a click in the drawing while sizes are being typed takes them, like Enter; that press
         // does nothing else until the button is let go
@@ -2050,6 +2066,7 @@ impl App {
         self.draw_offsets(&painter);
         self.draw_corners(&painter);
         self.draw_pattern_markers(&painter, resp.hover_pos());
+        self.draw_circle_centers(&painter, resp.hover_pos());
         self.distance_edit_ui(ui.ctx(), &painter);
         self.offset_edit_ui(ui.ctx(), &painter);
         self.dims_ui(ui.ctx(), &painter);
@@ -2105,7 +2122,7 @@ impl App {
             return;
         }
         // a pattern marker takes its clicks (double-click opens the dialog), before selection
-        if self.pattern_marker_interact(resp) {
+        if self.circle_center_interact(resp) || self.pattern_marker_interact(resp) {
             return;
         }
         // the picking modes — dimension (D), level/upright (H), point on line (K) — take the clicks:

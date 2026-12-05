@@ -27,7 +27,7 @@ const GROUPS: [&[Icon]; GROUP_COUNT] = [
     &[Icon::Draw(DrawTool::Text)],
     &[Icon::MirrorH, Icon::MirrorV, Icon::RotateLeft, Icon::RotateRight],
     &[Icon::Curves],
-    &[Icon::Offset, Icon::Array],
+    &[Icon::Offset, Icon::Array, Icon::ArrayCircle],
     &[Icon::Draw(DrawTool::Trim), Icon::Draw(DrawTool::Erase), Icon::Draw(DrawTool::Connect), Icon::Draw(DrawTool::Blend), Icon::Join, Icon::Draw(DrawTool::FilletOuter), Icon::Draw(DrawTool::FilletInner), Icon::Draw(DrawTool::Chamfer)],
     &[Icon::Union, Icon::Subtract, Icon::Intersect],
     &[Icon::Group, Icon::Ungroup],
@@ -106,6 +106,7 @@ pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
         Icon::Draw(DrawTool::Chamfer) => Tip::new(t!("Fase"), t!("Eine Ecke anklicken: Sie wird gerade abgeschnitten, entlang beider Kanten gleich weit. Ein langer Druck auf den Wert ändert die Länge; der Eckpunkt bleibt erhalten.")),
         Icon::Transform => Tip::new(t!("Eigenschaften"), t!("Die Eigenschaften der Auswahl eintippen: Lage, Größe und – je nach Form – Radius, Winkel, Eckenzahl oder Text.")),
         Icon::Offset => Tip::new(t!("Versetzen"), t!("Eine neue Kontur im festen Abstand außen oder innen um die Auswahl.")).shortcut("O"),
+        Icon::ArrayCircle => Tip::new(t!("Kreismuster"), t!("Eine Form anklicken, dann den Mittelpunkt: die Mitte einer anderen Form, die Kreuzung zweier Hilfslinien oder einen freien Punkt. Die Kopien drehen sich um ihn; sie folgen der Form und dem Mittelpunkt, wenn diese sich bewegen.")),
         Icon::Array => Tip::new(t!("Vervielfältigen"), t!("Eine Form anklicken: Sie wird ein rechteckiges Muster aus verbundenen Kopien. Doppelklick auf das Muster-Zeichen ändert es wieder.")),
         Icon::MirrorH => Tip::new(t!("Waagrecht spiegeln"), t!("Eine Form anklicken: Sie wird an ihrer senkrechten Mitte gespiegelt (links wird rechts).")),
         Icon::MirrorV => Tip::new(t!("Senkrecht spiegeln"), t!("Eine Form anklicken: Sie wird an ihrer waagrechten Mitte gespiegelt (oben wird unten).")),
@@ -307,6 +308,7 @@ impl App {
             Icon::Transform => (self.tool_form == Some(ToolForm::Transform), true),
             Icon::Offset => (self.offset_mode(), true),
             Icon::Array => (self.tool == DrawTool::Array, true),
+            Icon::ArrayCircle => (self.tool == DrawTool::ArrayCircle, true),
             Icon::MirrorH => (self.tool == DrawTool::MirrorH, true),
             Icon::MirrorV => (self.tool == DrawTool::MirrorV, true),
             Icon::RotateLeft => (self.tool == DrawTool::RotateLeft, true),
@@ -360,9 +362,10 @@ impl App {
                 self.toggle_offset_mode();
             }
             // one object at a time: the tool is chosen, then each object clicked takes it
-            Icon::Array | Icon::MirrorH | Icon::MirrorV | Icon::RotateLeft | Icon::RotateRight | Icon::Curves | Icon::Ungroup => {
+            Icon::Array | Icon::ArrayCircle | Icon::MirrorH | Icon::MirrorV | Icon::RotateLeft | Icon::RotateRight | Icon::Curves | Icon::Ungroup => {
                 self.tool = match icon {
                     Icon::Array => DrawTool::Array,
+                    Icon::ArrayCircle => DrawTool::ArrayCircle,
                     Icon::MirrorH => DrawTool::MirrorH,
                     Icon::MirrorV => DrawTool::MirrorV,
                     Icon::RotateLeft => DrawTool::RotateLeft,
@@ -370,6 +373,7 @@ impl App {
                     Icon::Curves => DrawTool::Curves,
                     _ => DrawTool::Ungroup,
                 };
+                self.circ_source = None;
                 self.tool_form = None;
                 self.mode = ViewMode::TwoD;
             }

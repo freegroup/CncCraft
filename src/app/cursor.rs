@@ -35,6 +35,7 @@ pub(super) enum Badge {
     RotateRight,
     Curves,
     Array,
+    ArrayCircle,
     Ungroup,
 }
 
@@ -81,6 +82,7 @@ impl App {
             DrawTool::RotateRight => Some(Badge::RotateRight),
             DrawTool::Curves => Some(Badge::Curves),
             DrawTool::Array => Some(Badge::Array),
+            DrawTool::ArrayCircle => Some(Badge::ArrayCircle),
             DrawTool::Ungroup => Some(Badge::Ungroup),
         }
     }
@@ -223,6 +225,16 @@ fn badge_shapes(badge: Badge, c: Pos2) -> Vec<Part> {
             vec![Part::Poly(curve.collect(), false), Part::Poly(vec![p(-6.5, 2.5), p(-3.5, 2.5), p(-3.5, 5.5), p(-6.5, 5.5)], true), Part::Poly(vec![p(3.5, -5.5), p(6.5, -5.5), p(6.5, -2.5), p(3.5, -2.5)], true)]
         }
         // a grid of copies
+        // a ring of small squares round a centre dot
+        Badge::ArrayCircle => {
+            let mut parts: Vec<Part> = (0..6).map(|k| {
+                let a = k as f32 / 6.0 * std::f32::consts::TAU;
+                let (x, y) = (5.5 * a.cos(), 5.5 * a.sin());
+                Part::Circle(p(x, y), 1.4)
+            }).collect();
+            parts.push(Part::Circle(p(0.0, 0.0), 0.8));
+            parts
+        }
         Badge::Array => [(-6.0, -6.0), (1.0, -6.0), (-6.0, 1.0), (1.0, 1.0)].iter().map(|&(x, y)| Part::Poly(vec![p(x, y), p(x + 5.0, y), p(x + 5.0, y + 5.0), p(x, y + 5.0)], true)).collect(),
         // two pieces coming apart
         Badge::Ungroup => vec![Part::Poly(vec![p(-6.5, -6.0), p(-1.5, -6.0), p(-1.5, -1.0), p(-6.5, -1.0)], true), Part::Poly(vec![p(1.5, 1.0), p(6.5, 1.0), p(6.5, 6.0), p(1.5, 6.0)], true)],

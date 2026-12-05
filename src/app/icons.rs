@@ -76,6 +76,8 @@ icons! {
         RotateRight: arrange_rotate_right,
         /// The pattern tool: turn a shape into a rectangular grid of linked copies.
         Array: arrange_array,
+        /// The circular pattern: copies of a shape turned round a centre.
+        ArrayCircle: arrange_array_circle,
         /// Move the selected shapes so their left, right, top or bottom edges line up.
         AlignLeft: arrange_align_left,
         AlignRight: arrange_align_right,
