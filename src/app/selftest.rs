@@ -188,6 +188,8 @@ const STAGES: &[Stage] = &[
     stage("Die fixierte Form wegziehen: sie bleibt, wo sie ist", fixed_shape_stays),
     stage("Kreismuster: Form anklicken, dann den Mittelpunkt: der Dialog kommt mit diesem Mittelpunkt", circle_pattern_picks_centre),
     stage("Kreismuster mit 4 Stück: die Kopien liegen gedreht rund um den Mittelpunkt", circle_pattern_made),
+    stage("Klick auf den Mittelpunkt des Kreismusters: das Muster ist gewählt", circle_pattern_chosen),
+    stage("Entf mit gewähltem Muster: die Kopien sind weg, die Form bleibt", circle_pattern_deleted),
 ];
 
 /// A fresh rectangle; a 3×2 pattern (centre distances 25 mm X, 15 mm Y, columns from a formula)
@@ -1943,6 +1945,33 @@ fn circle_pattern_made(app: &mut App) -> (Vec<Event>, Check) {
         if mids == vec![[150, 60], [200, 10], [200, 110]] { Ok(msg) } else { Err(msg) }
     });
     (vec![], check)
+}
+
+/// A click on the centre marker of the circular pattern (at 200/60) chooses the pattern, as a
+/// constraint's symbol.
+fn circle_pattern_chosen(app: &mut App) -> (Vec<Event>, Check) {
+    let Some(group) = app.doc.patterns.iter().find(|p| p.circular.is_some()).map(|p| p.group) else { return (vec![], Box::new(|_| Err("kein Kreismuster".into()))) };
+    app.tool = DrawTool::Select;
+    app.selected_constraint = None;
+    let at = app.to_screen([200.0, 60.0]);
+    let events = vec![Event::PointerMoved(at), Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }];
+    let check: Check = Box::new(move |app| {
+        let msg = format!("gewählt: {}, Status: {}", app.selected_constraint.is_some(), app.status);
+        if matches!(app.selected_constraint, Some(super::distance::LabelTarget::Pattern(g)) if g == group) { Ok(msg) } else { Err(msg) }
+    });
+    (events, check)
+}
+
+/// Entf with the pattern chosen: the pattern and its copies go, the source stays, out of the group.
+fn circle_pattern_deleted(app: &mut App) -> (Vec<Event>, Check) {
+    let Some((group, source)) = app.doc.patterns.iter().find(|p| p.circular.is_some()).map(|p| (p.group, p.source)) else { return (vec![], Box::new(|_| Err("kein Kreismuster".into()))) };
+    let check: Check = Box::new(move |app| {
+        let left = app.doc.shapes.iter().filter(|s| s.groups.contains(&group)).count();
+        let src = app.doc.shapes.iter().any(|s| s.id == source);
+        let msg = format!("Muster noch da: {}, Formen in der Gruppe: {left}, Form da: {src}", app.doc.patterns.iter().any(|p| p.group == group));
+        if !app.doc.patterns.iter().any(|p| p.group == group) && left == 0 && src { Ok(msg) } else { Err(msg) }
+    });
+    (vec![key(egui::Key::Delete)], check)
 }
 
 /// The pinned rectangle dragged 30 mm to the right with the select tool: it does not move.

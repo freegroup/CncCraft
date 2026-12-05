@@ -202,10 +202,12 @@ impl App {
             let centre = self.to_screen([lo[0], hi[1]]) + egui::vec2(-9.0, -9.0);
             let rect = egui::Rect::from_center_size(centre, egui::vec2(MARKER, MARKER));
             let hot = hover.is_some_and(|h| rect.contains(h));
-            // a round button behind the dots; brighter and ringed while hovered
-            painter.circle_filled(centre, MARKER / 2.0, crate::theme::surface().gamma_multiply(if hot { 1.0 } else { 0.85 }));
-            painter.circle_stroke(centre, MARKER / 2.0, egui::Stroke::new(1.0_f32, if hot { ACCENT } else { CONSTRAINT.gamma_multiply(0.6) }));
-            let dot = if hot { ACCENT } else { CONSTRAINT };
+            let chosen = matches!(self.selected_constraint, Some(super::distance::LabelTarget::Pattern(g)) if g == p.group);
+            // drawn like a constraint's label (a pattern is a relation of the copies to the source):
+            // the label's ground, its tone round it — the choice colour when chosen (Entf deletes it)
+            let tone = if chosen { crate::theme::SELECT } else if hot { ACCENT } else { CONSTRAINT };
+            painter.circle(centre, MARKER / 2.0, crate::theme::SHEET_LABEL, egui::Stroke::new(if chosen { 1.6 } else { 1.0_f32 }, tone));
+            let dot = tone;
             // a grid of four dots, or a ring of six for a circular pattern
             let dots: Vec<egui::Vec2> = if p.circular.is_some() {
                 (0..6).map(|k| egui::Vec2::angled(k as f32 / 6.0 * std::f32::consts::TAU) * 3.6).collect()
@@ -231,6 +233,14 @@ impl App {
             self.open_pattern_dialog(source);
             return true;
         }
+        // a click chooses the pattern like a constraint: Entf then takes the pattern away
+        if resp.clicked() {
+            if let Some(group) = self.doc.patterns.iter().find(|p| p.source == source).map(|p| p.group) {
+                self.selected_constraint = Some(super::distance::LabelTarget::Pattern(group));
+                self.status = t!("Muster gewählt: Entf löscht die Kopien, die Form selbst bleibt · Doppelklick ändert es");
+            }
+            return true;
+        }
         // a single press on the marker is swallowed too, so it never starts a drag of the shape
         resp.clicked() || resp.drag_started_by(egui::PointerButton::Primary)
     }
@@ -248,6 +258,19 @@ impl App {
     /// See [`cnc_core::document::Document::sync_patterns`].
     pub(super) fn sync_patterns(&mut self) -> bool {
         self.doc.sync_patterns()
+    }
+
+    /// Take the pattern with group `group` away: its copies go, the source stays as a shape of its
+    /// own (as deleting a constraint leaves the shapes). Assumes the caller wraps this in an undo step.
+    pub(super) fn remove_pattern(&mut self, group: Guid) {
+        let Some(pattern) = self.doc.patterns.iter().find(|p| p.group == group).cloned() else { return };
+        self.doc.shapes.retain(|s| s.id == pattern.source || !s.groups.contains(&group));
+        if let Some(src) = self.doc.shapes.iter_mut().find(|s| s.id == pattern.source) {
+            src.groups.retain(|g| *g != group);
+        }
+        self.doc.patterns.retain(|p| p.group != group);
+        self.edit.retain_existing(&self.doc.shapes);
+        self.recompute_all();
     }
 
     /// Free the pattern with group `group`: the source and all its children stop being one group

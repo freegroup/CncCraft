@@ -77,13 +77,15 @@ pub(super) enum LabelTarget {
     Corner(Guid, usize, usize),
     /// The pin of a pinned point, by index into `fixes`.
     Fix(usize),
+    /// The marker of a pattern (rectangular or circular), by its group.
+    Pattern(Guid),
 }
 
 impl LabelTarget {
     /// Whether holding the press opens a value to type: a symbol (level, on line, tangent,
     /// envelope, pin) has none, so it gets no hold bar either.
     fn has_value(self) -> bool {
-        !matches!(self, LabelTarget::Align(_) | LabelTarget::OnLine(_) | LabelTarget::Tangent(_) | LabelTarget::TextFit(_) | LabelTarget::Fix(_))
+        !matches!(self, LabelTarget::Align(_) | LabelTarget::OnLine(_) | LabelTarget::Tangent(_) | LabelTarget::TextFit(_) | LabelTarget::Fix(_) | LabelTarget::Pattern(_))
     }
 }
 
@@ -402,6 +404,7 @@ impl App {
                         LabelTarget::TextFit(i) => i < self.doc.cons.text_fits.len(),
                         LabelTarget::Offset(i) => i < self.doc.cons.offsets.len(),
                         LabelTarget::Fix(i) => i < self.doc.cons.fixes.len(),
+                        LabelTarget::Pattern(g) => self.doc.patterns.iter().any(|p| p.group == g),
                         LabelTarget::ShapeDim(id, dim) => self.doc.shapes.iter().any(|s| s.id == id && s.bound.iter().any(|(d, _)| *d == dim)),
                         LabelTarget::Corner(..) => true,
                     };
@@ -601,6 +604,8 @@ impl App {
             LabelTarget::TextFit(i) => self.text_fit_labels.iter().find(|(n, _)| *n == i).map(|(_, r)| *r),
             LabelTarget::Offset(i) => self.offset_labels.iter().find(|(n, _)| *n == i).map(|(_, r)| *r),
             LabelTarget::Corner(id, pi, ni) => self.corner_labels.iter().find(|(i, p, n, _)| *i == id && *p == pi && *n == ni).map(|(_, _, _, r)| *r),
+            // the pattern marker takes its own clicks (`pattern_marker_interact`), never a label press
+            LabelTarget::Pattern(_) => None,
         }
         .unwrap_or(Rect::from_center_size(p, Vec2::splat(20.0)));
         self.label_press = Some(LabelPress { target, start: p, last: p, t0: now, moved: false, opened: false, rect });
@@ -667,6 +672,11 @@ impl App {
                 }
                 self.status = "Envelope gelöst: Text und Form sind wieder für sich".into();
             }
+            LabelTarget::Pattern(group) if self.doc.patterns.iter().any(|p| p.group == group) => {
+                self.push_undo();
+                self.remove_pattern(group);
+                self.status = t!("Muster gelöscht: die Form selbst bleibt");
+            }
             LabelTarget::Corner(id, pi, ni) => {
                 self.push_undo();
                 self.set_corner_by_id(id, pi, ni, None);
@@ -677,7 +687,7 @@ impl App {
                 self.delete_offset(i);
             }
             LabelTarget::Fix(i) => self.delete_fix(i),
-            LabelTarget::Distance(_) | LabelTarget::Align(_) | LabelTarget::OnLine(_) | LabelTarget::Tangent(_) => return false,
+            LabelTarget::Distance(_) | LabelTarget::Align(_) | LabelTarget::OnLine(_) | LabelTarget::Tangent(_) | LabelTarget::Pattern(_) => return false,
         }
         true
     }
@@ -701,6 +711,11 @@ impl App {
             LabelTarget::Offset(i) => self.open_offset_label(i),
             // a symbol has no value to change
             LabelTarget::Align(_) | LabelTarget::OnLine(_) | LabelTarget::Tangent(_) | LabelTarget::TextFit(_) | LabelTarget::Fix(_) => {}
+            LabelTarget::Pattern(g) => {
+                if let Some(source) = self.doc.patterns.iter().find(|p| p.group == g).map(|p| p.source) {
+                    self.open_pattern_dialog(source);
+                }
+            }
         }
     }
 

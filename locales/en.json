@@ -449,6 +449,8 @@
  "Anzahl mit der Form selbst. 360° verteilt sie gleichmäßig; ein kleinerer Winkel setzt die erste und die letzte an seine Enden.": "Count including the shape itself. 360° spreads them evenly; a smaller angle puts the first and the last at its ends.",
  "%{n} Stück, je %{a}° gedreht": "%{n} pieces, each turned %{a}°",
  "Anzahl und Winkel – je als Zahl, Variable oder Formel.": "Count and angle – each a number, a variable or a formula.",
+ "Muster gelöscht: die Form selbst bleibt": "Pattern deleted: the shape itself stays",
+ "Muster gewählt: Entf löscht die Kopien, die Form selbst bleibt · Doppelklick ändert es": "Pattern chosen: Del removes the copies, the shape itself stays · double-click edits it",
  "Gruppieren": "Group",
  "Objekte transformieren (Lage und Größe eingeben)": "Transform objects (enter position and size)",
  "Vektoren versetzen": "Offset vectors",

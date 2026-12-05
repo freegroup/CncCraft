@@ -100,12 +100,13 @@ impl App {
             let Some(src) = self.doc.shapes.iter().find(|s| s.id == p.source).filter(|s| !s.hidden) else { continue };
             let at = self.to_screen(c.center);
             let hot = hover.is_some_and(|h| h.distance(at) <= CENTER_MARK + 3.0) || self.circ_center_drag == Some(p.group);
-            let tone = if hot { ACCENT } else { CONSTRAINT };
+            let chosen = matches!(self.selected_constraint, Some(super::distance::LabelTarget::Pattern(g)) if g == p.group);
+            let tone = if chosen { SELECT } else if hot { ACCENT } else { CONSTRAINT };
             if let Some((lo, hi)) = src.bounds() {
                 let mid = self.to_screen([(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0]);
                 painter.extend(egui::Shape::dashed_line(&[at, mid], Stroke::new(1.0_f32, tone.gamma_multiply(0.5)), 4.0, 3.0));
             }
-            painter.circle(at, CENTER_MARK, crate::theme::surface().gamma_multiply(0.9), Stroke::new(1.4_f32, tone));
+            painter.circle(at, CENTER_MARK, crate::theme::SHEET_LABEL, Stroke::new(1.4_f32, tone));
             let k = CENTER_MARK - 2.0;
             painter.line_segment([at - egui::vec2(k, 0.0), at + egui::vec2(k, 0.0)], Stroke::new(1.2_f32, tone));
             painter.line_segment([at - egui::vec2(0.0, k), at + egui::vec2(0.0, k)], Stroke::new(1.2_f32, tone));
@@ -143,6 +144,18 @@ impl App {
             self.status = t!("Mittelpunkt verschieben: die Kopien folgen");
             return true;
         }
-        resp.clicked()
+        // a click chooses the pattern, as on its other marker: Entf then takes it away
+        if resp.clicked() {
+            self.selected_constraint = Some(super::distance::LabelTarget::Pattern(group));
+            self.status = t!("Muster gewählt: Entf löscht die Kopien, die Form selbst bleibt · Doppelklick ändert es");
+            return true;
+        }
+        if resp.double_clicked() {
+            if let Some(source) = self.doc.patterns.iter().find(|p| p.group == group).map(|p| p.source) {
+                self.open_pattern_dialog(source);
+            }
+            return true;
+        }
+        false
     }
 }
