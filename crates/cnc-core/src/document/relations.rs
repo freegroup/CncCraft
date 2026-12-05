@@ -13,10 +13,26 @@ pub struct Dropped {
 }
 
 impl Document {
-    /// The shapes and, last, the material plate: what constraints look at.
+    /// The shapes and, last, the references that never move: the material plate and the
+    /// construction lines. What constraints look at.
     pub fn with_plate(&self) -> Vec<Item> {
         let mut items = self.shapes.clone();
-        items.push(constraints::plate_item(self.job.width, self.job.height));
+        items.extend(self.references());
+        items
+    }
+
+    /// The plate and every construction line as items. A line reaches well past the plate on
+    /// both sides, so it can be picked wherever it is drawn.
+    pub fn references(&self) -> Vec<Item> {
+        let (w, h) = (self.job.width, self.job.height);
+        let mut items = vec![constraints::plate_item(w, h)];
+        for g in &self.guides {
+            let (a, b) = match g.axis {
+                crate::guides::GuideAxis::Vertical => ([g.offset, -h], [g.offset, 2.0 * h]),
+                crate::guides::GuideAxis::Horizontal => ([-w, g.offset], [2.0 * w, g.offset]),
+            };
+            items.push(constraints::guide_item(g.id, a, b));
+        }
         items
     }
 
@@ -45,7 +61,9 @@ impl Document {
         }
         let before = self.cons.distances.len();
         let shapes = &self.shapes;
-        let there = |id: Guid| id == constraints::PLATE || shapes.iter().any(|s| s.id == id);
+        // a distance may also measure from a construction line
+        let guides = &self.guides;
+        let there = |id: Guid| id == constraints::PLATE || shapes.iter().any(|s| s.id == id) || guides.iter().any(|g| g.id == id);
         self.cons.distances.retain(|c| there(c.from.shape()) && there(c.to.shape()));
         if self.cons.distances.len() != before {
             dropped.gone = true;
@@ -62,10 +80,12 @@ impl Document {
         }
         let vars = &self.derived.vars_resolved;
         let value = |e: &str| calc::eval(e, vars).ok().filter(|v| *v > 0.0);
-        // the plate takes part for a moment, as the last item
-        self.shapes.push(constraints::plate_item(self.job.width, self.job.height));
+        // the plate and the construction lines take part for a moment, as the last items
+        let references = self.references();
+        let n = self.shapes.len();
+        self.shapes.extend(references);
         self.cons.solve(&mut self.shapes, &value);
-        self.shapes.pop();
+        self.shapes.truncate(n);
         dropped
     }
 }

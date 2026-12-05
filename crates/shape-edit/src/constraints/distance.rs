@@ -61,8 +61,11 @@ impl Distance {
         if self.from == self.to {
             return Err("Zwei verschiedene Punkte wählen".into());
         }
-        if self.to.shape() == PLATE {
-            return Err("Die Platte bleibt, wo sie ist: zuerst die Form, dann die Platte wählen".into());
+        if self.from.shape() != self.to.shape() && is_fixed(items, self.from.shape()) && is_fixed(items, self.to.shape()) {
+            return Err("Platte und Hilfslinien bleiben, wo sie sind: eine Form muss dabei sein".into());
+        }
+        if is_fixed(items, self.to.shape()) {
+            return Err("Die Platte und die Hilfslinien bleiben, wo sie sind: zuerst die Form, dann den Bezug wählen".into());
         }
         if self.from.shape() == self.to.shape() && fa.is_some_and(|i| !i.shape.resizable()) {
             return Err("Die Größe einer Plugin-Form folgt aus ihren Eigenschaften und lässt sich nicht bemaßen".into());

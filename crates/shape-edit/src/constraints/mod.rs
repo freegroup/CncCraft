@@ -34,7 +34,18 @@ pub const PLATE: Guid = Guid::fixed(u64::MAX as u128);
 /// The material plate (0/0 to `width`/`height`) as an item, to be added to the shapes when
 /// constraints are picked, measured or solved.
 pub fn plate_item(width: f64, height: f64) -> Item {
-    Item::new(PLATE, crate::Rect::new([width / 2.0, height / 2.0], width, height))
+    Item { fixed: true, ..Item::new(PLATE, crate::Rect::new([width / 2.0, height / 2.0], width, height)) }
+}
+
+/// A construction line from `a` to `b` as an item with the line's own `id`: one segment (its
+/// line `4`) a distance can be measured from. Like the plate it never moves.
+pub fn guide_item(id: Guid, a: Pt, b: Pt) -> Item {
+    Item { fixed: true, ..Item::new(id, crate::forms::Path::new(vec![a, b], false)) }
+}
+
+/// Whether the shape `id` is a reference that never moves (the plate, a construction line).
+pub fn is_fixed(items: &[Item], id: Guid) -> bool {
+    id == PLATE || find(items, id).is_some_and(|it| it.fixed)
 }
 
 /// How much of a constraint is drawn.
@@ -226,6 +237,10 @@ pub fn pick(items: &[Item], p: Pt, tol: f64) -> Option<Anchor> {
     // shapes on a hidden or locked layer take no part
     let items: Vec<&Item> = items.iter().filter(|i| !i.hidden && !i.frozen).collect();
     for it in items.iter().copied() {
+        // a construction line is a line only: its ends and middle are no points to measure from
+        if it.fixed && it.id != PLATE {
+            continue;
+        }
         for k in 0..point_count(it) {
             if let Some(q) = point_of(it, k) {
                 let d = dist(p, q);

@@ -197,6 +197,30 @@ mod tests {
         (lo[0] + hi[0]) / 2.0
     }
 
+    #[test]
+    fn a_distance_from_a_construction_line_holds_the_shape_and_follows_the_line() {
+        use crate::guides::{Guide, GuideAxis};
+        let (mut doc, id) = doc(200.0);
+        let line = Guid::new();
+        doc.guides.push(Guide::new(line, GuideAxis::Vertical, 50.0));
+        // the line is the reference, the rectangle's left side 30 mm right of it
+        let c = Distance { from: Anchor::Edge(line, 4), to: Anchor::Edge(id, 3), axis: Axis::Aligned, expr: "30".into(), place: [0.0, 0.0], offset: None };
+        assert_eq!(c.check(&doc.with_plate()), Ok(()));
+        let back = Distance { from: c.to, to: c.from, ..c.clone() };
+        assert!(back.check(&doc.with_plate()).is_err(), "the line never gives way");
+        doc.cons.distances.push(c);
+        doc.apply_constraints();
+        assert!((middle(&doc, id) - 90.0).abs() < 1e-6, "{}", middle(&doc, id));
+        // the line moves: the shape keeps its distance
+        doc.guides[0].offset = 70.0;
+        doc.apply_constraints();
+        assert!((middle(&doc, id) - 110.0).abs() < 1e-6, "{}", middle(&doc, id));
+        // the line goes: so does the distance, the shape stays
+        doc.guides.clear();
+        doc.apply_constraints();
+        assert!(doc.cons.distances.is_empty() && (middle(&doc, id) - 110.0).abs() < 1e-6);
+    }
+
     /// Keep the shape's right edge `expr` away from the plate's.
     fn keep_from_plates_right(doc: &mut Document, id: Guid, expr: &str) {
         let right = |items: &[Item], id: Guid| {

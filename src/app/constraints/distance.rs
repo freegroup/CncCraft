@@ -101,7 +101,15 @@ fn distance_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
 impl App {
     /// See [`cnc_core::document::Document::with_plate`].
     pub(super) fn with_plate(&self) -> Vec<Item> {
-        self.doc.with_plate()
+        let mut items = self.doc.with_plate();
+        // WHY: construction lines are drawn only with the rulers; hidden, they can't be picked
+        // (a distance from one still holds)
+        if !self.sheet.is_shown("Lineale") {
+            for it in items.iter_mut().filter(|it| it.fixed && it.id != constraints::PLATE) {
+                it.hidden = true;
+            }
+        }
+        items
     }
 
     /// For a scripted dimension (`dimension …`): after each visible click, the dimension mode's picks
@@ -259,8 +267,8 @@ impl App {
                     return;
                 };
                 let mut f = f;
-                // the plate never moves: it is always the reference
-                if h.shape() == constraints::PLATE && f.shape() != constraints::PLATE {
+                // the plate and the construction lines never move: they are always the reference
+                if constraints::is_fixed(&items, h.shape()) && !constraints::is_fixed(&items, f.shape()) {
                     std::mem::swap(&mut f, &mut h);
                     self.dim_mode.as_mut().expect("checked above").first = Some(f);
                 }

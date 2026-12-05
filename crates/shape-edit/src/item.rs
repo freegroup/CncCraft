@@ -77,6 +77,11 @@ pub struct Item {
     /// handles follow (no per-feature flags). Set by the app every frame, never saved.
     #[serde(skip, default = "yes")]
     pub resizable: bool,
+    /// A reference that never moves: the material plate or a construction line, added for a
+    /// moment while constraints are picked, measured and solved. A constraint measures from it; the
+    /// other end always gives way. Never saved.
+    #[serde(skip)]
+    pub fixed: bool,
 }
 
 /// The default for [`Item::resizable`]: an ordinary shape is resizable.
@@ -208,7 +213,7 @@ impl Item {
     }
 
     pub fn new(id: Guid, shape: impl Into<Shape>) -> Self {
-        Item { id, shape: shape.into(), source: None, groups: vec![], bound: vec![], dim_offsets: vec![], locked: (false, false), layer: 1, hidden: false, frozen: false, fitted: None, resizable: true }
+        Item { id, shape: shape.into(), source: None, groups: vec![], bound: vec![], dim_offsets: vec![], locked: (false, false), layer: 1, hidden: false, frozen: false, fitted: None, resizable: true, fixed: false }
     }
 
     /// The outlines the shape shows and is milled along: bent ones while a relation bends it (see
