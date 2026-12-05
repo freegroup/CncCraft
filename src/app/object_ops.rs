@@ -62,7 +62,7 @@ impl App {
             DrawTool::RotateLeft => self.rotate(90.0),
             DrawTool::RotateRight => self.rotate(-90.0),
             DrawTool::Curves => self.to_curves(),
-            DrawTool::Array => self.open_pattern_dialog(ids[0]),
+            DrawTool::Array => self.show_pattern_form(ids[0]),
             DrawTool::ArrayCircle => {
                 self.circ_source = Some(ids[0]);
                 self.status = t!("Form gewählt – jetzt den Mittelpunkt anklicken: eine Form, die Kreuzung zweier Hilfslinien oder ein freier Punkt (Esc bricht ab)");

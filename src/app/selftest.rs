@@ -186,7 +186,7 @@ const STAGES: &[Stage] = &[
     stage("Zwei Formen links und oben ausrichten: ihre Kanten liegen auf einer Linie", align_two_shapes),
     stage("Fixieren: ein Klick auf die Ecke heftet sie an", fix_by_click),
     stage("Die fixierte Form wegziehen: sie bleibt, wo sie ist", fixed_shape_stays),
-    stage("Kreismuster: Form anklicken, dann den Mittelpunkt: der Dialog kommt mit diesem Mittelpunkt", circle_pattern_picks_centre),
+    stage("Kreismuster: Form anklicken, dann den Mittelpunkt: das Muster steht mit diesem Mittelpunkt unter Eigenschaften", circle_pattern_picks_centre),
     stage("Kreismuster mit 4 Stück: die Kopien liegen gedreht rund um den Mittelpunkt", circle_pattern_made),
     stage("Klick auf den Mittelpunkt des Kreismusters: das Muster ist gewählt", circle_pattern_chosen),
     stage("Entf mit gewähltem Muster: die Kopien sind weg, die Form bleibt", circle_pattern_deleted),
@@ -198,9 +198,9 @@ const STAGES: &[Stage] = &[
 fn array_grid(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Rect::new([40.0, 150.0], 20.0, 10.0));
     app.edit.selection = vec![id];
-    app.open_pattern_dialog(id);
-    let d = super::PatternDialog { source: id, group: None, cols: "1+2".into(), rows: "2".into(), dist_x: "25".into(), dist_y: "15".into(), circular: None, error: None };
-    app.apply_pattern_dialog(&d);
+    app.show_pattern_form(id);
+    let d = super::PatternForm { source: id, group: None, cols: "1+2".into(), rows: "2".into(), dist_x: "25".into(), dist_y: "15".into(), circular: None, error: None };
+    app.apply_pattern_form(&d);
     let check: Check = Box::new(move |app| {
 
         let group = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group);
@@ -222,8 +222,8 @@ fn array_grid(app: &mut App) -> (Vec<Event>, Check) {
 fn pattern_source_moves(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Rect::new([40.0, 60.0], 20.0, 10.0));
     app.edit.selection = vec![id];
-    let d = super::PatternDialog { source: id, group: None, cols: "2".into(), rows: "1".into(), dist_x: "25".into(), dist_y: "15".into(), circular: None, error: None };
-    app.apply_pattern_dialog(&d);
+    let d = super::PatternForm { source: id, group: None, cols: "2".into(), rows: "1".into(), dist_x: "25".into(), dist_y: "15".into(), circular: None, error: None };
+    app.apply_pattern_form(&d);
     // move the whole group (source + child) by +100 mm in X
     let group = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group).unwrap();
     let members: Vec<Guid> = app.doc.shapes.iter().filter(|s| s.groups.contains(&group)).map(|s| s.id).collect();
@@ -253,8 +253,8 @@ fn pattern_source_moves(app: &mut App) -> (Vec<Event>, Check) {
 fn pattern_source_resized(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Rect::new([40.0, 100.0], 20.0, 10.0));
     app.edit.selection = vec![id];
-    let d = super::PatternDialog { source: id, group: None, cols: "2".into(), rows: "1".into(), dist_x: "60".into(), dist_y: "15".into(), circular: None, error: None };
-    app.apply_pattern_dialog(&d);
+    let d = super::PatternForm { source: id, group: None, cols: "2".into(), rows: "1".into(), dist_x: "60".into(), dist_y: "15".into(), circular: None, error: None };
+    app.apply_pattern_form(&d);
     let group = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group).unwrap();
     let child_before: Vec<Guid> = app.doc.shapes.iter().filter(|s| s.id != id && s.groups.contains(&group)).map(|s| s.id).collect();
     // resize the source to 40×30 (keeping its centre) and sync
@@ -282,8 +282,8 @@ fn pattern_source_resized(app: &mut App) -> (Vec<Event>, Check) {
 fn pattern_source_deleted(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Rect::new([40.0, 30.0], 10.0, 10.0));
     app.edit.selection = vec![id];
-    let d = super::PatternDialog { source: id, group: None, cols: "3".into(), rows: "1".into(), dist_x: "15".into(), dist_y: "15".into(), circular: None, error: None };
-    app.apply_pattern_dialog(&d);
+    let d = super::PatternForm { source: id, group: None, cols: "3".into(), rows: "1".into(), dist_x: "15".into(), dist_y: "15".into(), circular: None, error: None };
+    app.apply_pattern_form(&d);
     let group = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group).unwrap();
     // delete the source: it is the whole selection
     app.edit.selection = vec![id];
@@ -307,8 +307,8 @@ fn pattern_source_deleted(app: &mut App) -> (Vec<Event>, Check) {
 fn pattern_ungroup(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Circle::new([60.0, 30.0], 4.0));
     app.edit.selection = vec![id];
-    let d = super::PatternDialog { source: id, group: None, cols: "3".into(), rows: "1".into(), dist_x: "12".into(), dist_y: "12".into(), circular: None, error: None };
-    app.apply_pattern_dialog(&d);
+    let d = super::PatternForm { source: id, group: None, cols: "3".into(), rows: "1".into(), dist_x: "12".into(), dist_y: "12".into(), circular: None, error: None };
+    app.apply_pattern_form(&d);
     let group = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group).unwrap();
     let children: Vec<Guid> = app.doc.shapes.iter().filter(|s| s.id != id && s.groups.contains(&group)).map(|s| s.id).collect();
     // a drill toolpath on the source (its id only)
@@ -334,8 +334,8 @@ fn pattern_ungroup(app: &mut App) -> (Vec<Event>, Check) {
 fn pattern_children_frozen(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Rect::new([40.0, 170.0], 10.0, 10.0));
     app.edit.selection = vec![id];
-    let d = super::PatternDialog { source: id, group: None, cols: "3".into(), rows: "1".into(), dist_x: "15".into(), dist_y: "15".into(), circular: None, error: None };
-    app.apply_pattern_dialog(&d);
+    let d = super::PatternForm { source: id, group: None, cols: "3".into(), rows: "1".into(), dist_x: "15".into(), dist_y: "15".into(), circular: None, error: None };
+    app.apply_pattern_form(&d);
     let group = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group).unwrap();
     app.freeze_pattern_children();
     let check: Check = Box::new(move |app| {
@@ -357,8 +357,8 @@ fn pattern_children_frozen(app: &mut App) -> (Vec<Event>, Check) {
 fn pattern_round_trip(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Rect::new([40.0, 60.0], 10.0, 10.0));
     app.edit.selection = vec![id];
-    let d = super::PatternDialog { source: id, group: None, cols: "3".into(), rows: "2".into(), dist_x: "15".into(), dist_y: "15".into(), circular: None, error: None };
-    app.apply_pattern_dialog(&d);
+    let d = super::PatternForm { source: id, group: None, cols: "3".into(), rows: "2".into(), dist_x: "15".into(), dist_y: "15".into(), circular: None, error: None };
+    app.apply_pattern_form(&d);
     let path = std::env::temp_dir().join(format!("cnccraft-pattern-{}.cnccraft", std::process::id()));
     let wrote = app.write_project(&path);
     app.open_path(path.clone());
@@ -381,8 +381,8 @@ fn pattern_round_trip(app: &mut App) -> (Vec<Event>, Check) {
 fn pattern_circle_grip(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Circle::new([40.0, 60.0], 6.0));
     app.edit.selection = vec![id];
-    let d = super::PatternDialog { source: id, group: None, cols: "2".into(), rows: "1".into(), dist_x: "40".into(), dist_y: "40".into(), circular: None, error: None };
-    app.apply_pattern_dialog(&d);
+    let d = super::PatternForm { source: id, group: None, cols: "2".into(), rows: "1".into(), dist_x: "40".into(), dist_y: "40".into(), circular: None, error: None };
+    app.apply_pattern_form(&d);
     let group = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group).unwrap();
     let (lo, _) = bounds_of(app, id);
     let px = 40.0;
@@ -407,8 +407,8 @@ fn pattern_circle_grip(app: &mut App) -> (Vec<Event>, Check) {
 fn pattern_circle_typed(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Circle::new([40.0, 120.0], 5.0));
     app.edit.selection = vec![id];
-    let d = super::PatternDialog { source: id, group: None, cols: "2".into(), rows: "1".into(), dist_x: "40".into(), dist_y: "40".into(), circular: None, error: None };
-    app.apply_pattern_dialog(&d);
+    let d = super::PatternForm { source: id, group: None, cols: "2".into(), rows: "1".into(), dist_x: "40".into(), dist_y: "40".into(), circular: None, error: None };
+    app.apply_pattern_form(&d);
     let group = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group).unwrap();
     let idx = app.doc.shapes.iter().position(|s| s.id == id).unwrap();
     // the same two calls a typed size in the Properties panel makes
@@ -1914,14 +1914,14 @@ fn circle_pattern_picks_centre(app: &mut App) -> (Vec<Event>, Check) {
     app.doc.shapes.push(shape_edit::Item::new(id, shape_edit::Rect::new([250.0, 60.0], 20.0, 10.0)));
     app.edit.selection.clear();
     app.fix_mode = None;
-    app.pattern_dialog = None;
+    app.pattern_form = None;
     app.tool = DrawTool::ArrayCircle;
     let click = |at: egui::Pos2| vec![Event::PointerMoved(at), Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }];
     let mut events = click(app.to_screen([260.0, 60.0]));
     events.extend(click(app.to_screen([200.0, 60.0])));
     let check: Check = Box::new(move |app| {
-        let c = app.pattern_dialog.as_ref().and_then(|d| d.circular.as_ref().map(|c| (d.source, c.center)));
-        let msg = format!("Dialog für {:?}, Status: {}", c, app.status);
+        let c = app.pattern_form.as_ref().and_then(|d| d.circular.as_ref().map(|c| (d.source, c.center)));
+        let msg = format!("Muster für {:?}, Status: {}", c, app.status);
         if c.is_some_and(|(s, at)| s == id && (at[0] - 200.0).abs() < 0.6 && (at[1] - 60.0).abs() < 0.6) { Ok(msg) } else { Err(msg) }
     });
     (events, check)
@@ -1929,13 +1929,13 @@ fn circle_pattern_picks_centre(app: &mut App) -> (Vec<Event>, Check) {
 
 /// The dialog of the stage before with 4 pieces: three copies, turned a quarter each round the centre.
 fn circle_pattern_made(app: &mut App) -> (Vec<Event>, Check) {
-    let Some(mut d) = app.pattern_dialog.take() else { return (vec![], Box::new(|_| Err("kein Dialog".into()))) };
+    let Some(mut d) = app.pattern_form.take() else { return (vec![], Box::new(|_| Err("kein Dialog".into()))) };
     if let Some(c) = d.circular.as_mut() {
         c.count = "4".into();
         c.center = [200.0, 60.0];
     }
     let source = d.source;
-    app.apply_pattern_dialog(&d);
+    app.apply_pattern_form(&d);
     app.tool = DrawTool::Select;
     let check: Check = Box::new(move |app| {
         let Some(p) = app.doc.patterns.iter().find(|p| p.source == source) else { return Err("kein Muster".into()) };

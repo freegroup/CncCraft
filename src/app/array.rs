@@ -5,7 +5,8 @@
 //!   source and its children share one group, so they pick, move and scale as one "PatternShape".
 //! - The children are rebuilt ([`App::regenerate_pattern`]) whenever the source moves or changes,
 //!   or a variable the counts/distances use changes.
-//! - The source carries a small marker; a double-click on it reopens the dialog ([`App::edit_pattern`]).
+//! - The source carries a small marker; a click chooses the pattern (Entf deletes it), a double-click shows
+//!   its values under "Eigenschaften" ([`App::pattern_properties`]).
 //! - A toolpath put on the source is applied to every child too ([`App::pattern_toolpath_ids`]);
 //!   children never own toolpaths of their own.
 //! - Deleting the source deletes the children; `Ungroup` frees the children, copying the source's
@@ -20,116 +21,38 @@ use crate::theme::{ink, muted};
 /// Diameter of the round pattern marker button, in screen points.
 const MARKER: f32 = 16.0;
 
+impl PatternForm {
+    /// The form filled from the pattern `p`.
+    pub(super) fn of(p: &Pattern) -> Self {
+        PatternForm { source: p.source, group: Some(p.group), cols: p.cols.clone(), rows: p.rows.clone(), dist_x: p.dist_x.clone(), dist_y: p.dist_y.clone(), circular: p.circular.clone(), error: None }
+    }
+}
+
 impl App {
-    /// Open the pattern dialog for shape `source`: pre-filled from its pattern if it has one, else
-    /// with sensible starting values based on the shape's size (distance = size, so copies sit edge
-    /// to edge to begin with).
-    pub(super) fn open_pattern_dialog(&mut self, source: Guid) {
-        let existing = self.doc.patterns.iter().find(|p| p.source == source).cloned();
-        let dialog = match existing {
-            Some(p) => PatternDialog { source, group: Some(p.group), cols: p.cols, rows: p.rows, dist_x: p.dist_x, dist_y: p.dist_y, circular: p.circular, error: None },
-            None => {
-                let (w, h) = self.doc.shapes.iter().find(|s| s.id == source).and_then(|s| s.bounds()).map(|(lo, hi)| (hi[0] - lo[0], hi[1] - lo[1])).unwrap_or((20.0, 20.0));
-                PatternDialog { source, group: None, cols: "3".into(), rows: "2".into(), dist_x: fmt_mm(w.max(1.0)), dist_y: fmt_mm(h.max(1.0)), circular: None, error: None }
-            }
-        };
-        self.pattern_dialog = Some(dialog);
+    /// The pattern of shape `source`, shown under "Eigenschaften" (the panel opens): one it has
+    /// already, or else a new one made at once with sensible starting values (distance = size, so
+    /// the copies sit edge to edge) — the copies show while the values are changed.
+    pub(super) fn show_pattern_form(&mut self, source: Guid) {
+        if let Some(group) = self.doc.patterns.iter().find(|p| p.source == source).map(|p| p.group) {
+            self.choose_pattern(group);
+            return;
+        }
+        let (w, h) = self.doc.shapes.iter().find(|s| s.id == source).and_then(|s| s.bounds()).map(|(lo, hi)| (hi[0] - lo[0], hi[1] - lo[1])).unwrap_or((20.0, 20.0));
+        let form = PatternForm { source, group: None, cols: "3".into(), rows: "2".into(), dist_x: fmt_mm(w.max(1.0)), dist_y: fmt_mm(h.max(1.0)), circular: None, error: None };
+        self.apply_pattern_form(&form);
     }
 
-    /// The pattern dialog window: counts and centre distances (each a number, variable or formula),
-    /// a live copy count, and OK/Cancel. OK creates or updates the pattern and regenerates it.
-    pub(super) fn pattern_dialog_ui(&mut self, ctx: &egui::Context) {
-        let Some(mut d) = self.pattern_dialog.take() else { return };
-        if !self.doc.shapes.iter().any(|s| s.id == d.source) {
-            return; // the source is gone
-        }
-        let mut ok = false;
-        let mut cancel = false;
-        let title = match (d.group.is_some(), d.circular.is_some()) {
-            (true, _) => t!("Muster ändern"),
-            (false, true) => t!("Kreismuster"),
-            (false, false) => t!("Rechteckiges Muster"),
-        };
-        dialogs::window("pattern_dialog", ctx).anchor(Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
-            ui.set_width(300.0);
-            if dialogs::header(ui, &title) {
-                cancel = true;
-            }
-            let intro = if d.circular.is_some() { t!("Anzahl und Winkel – je als Zahl, Variable oder Formel.") } else { t!("Anzahl und Abstand (Mitte zu Mitte) – je als Zahl, Variable oder Formel.") };
-            ui.label(egui::RichText::new(intro).small().color(muted()));
-            ui.add_space(6.0);
-            let field = |ui: &mut egui::Ui, label: String, text: &mut String, id: &str| {
-                ui.horizontal(|ui| {
-                    ui.add_sized(Vec2::new(90.0, 0.0), egui::Label::new(egui::RichText::new(label).color(ink())));
-                    ui.add(egui::TextEdit::singleline(text).id_salt(id).desired_width(150.0).font(egui::TextStyle::Monospace));
-                });
-            };
-            if let Some(c) = &mut d.circular {
-                dialog_group(ui, &t!("Im Kreis"), |ui| {
-                    field(ui, t!("Anzahl"), &mut c.count, "pat_count");
-                    field(ui, t!("Winkel (°)"), &mut c.angle, "pat_angle");
-                });
-                ui.label(egui::RichText::new(t!("Anzahl mit der Form selbst. 360° verteilt sie gleichmäßig; ein kleinerer Winkel setzt die erste und die letzte an seine Enden.")).small().color(muted()));
-            } else {
-                dialog_group(ui, &t!("Achse 1 (X)"), |ui| {
-                    field(ui, t!("Anzahl"), &mut d.cols, "pat_cols");
-                    field(ui, t!("Abstand"), &mut d.dist_x, "pat_dist_x");
-                });
-                dialog_group(ui, &t!("Achse 2 (Y)"), |ui| {
-                    field(ui, t!("Anzahl"), &mut d.rows, "pat_rows");
-                    field(ui, t!("Abstand"), &mut d.dist_y, "pat_dist_y");
-                });
-            }
-            // the live result, or why it can't be worked out
-            let probe = Pattern { source: d.source, group: Guid::new(), cols: d.cols.clone(), rows: d.rows.clone(), dist_x: d.dist_x.clone(), dist_y: d.dist_y.clone(), circular: d.circular.clone() };
-            let circle = probe.circular.as_ref().map(|c| c.resolved(&self.doc.derived.vars_resolved).map(|(n, step)| (n, step)));
-            match (circle, probe.resolved(&self.doc.derived.vars_resolved)) {
-                (Some(Some((n, step))), _) if n <= MAX_CELLS => {
-                    d.error = None;
-                    ui.label(egui::RichText::new(t!("%{n} Stück, je %{a}° gedreht", n = n.to_string(), a = fmt_mm(step))).small().color(muted()));
-                }
-                (Some(Some(_)), _) => {
-                    d.error = Some(t!("Höchstens %{n} Kopien", n = MAX_CELLS.to_string()));
-                    ui.label(egui::RichText::new(d.error.clone().unwrap()).small().color(crate::theme::error()));
-                }
-                (Some(None), _) => {
-                    d.error = Some(t!("Eine Eingabe lässt sich nicht berechnen"));
-                    ui.label(egui::RichText::new(d.error.clone().unwrap()).small().color(crate::theme::error()));
-                }
-                (None, Some((c, r, _, _))) if c.saturating_mul(r) <= MAX_CELLS => {
-                    d.error = None;
-                    ui.label(egui::RichText::new(t!("%{n} Kopien (%{c} × %{r})", n = (c * r).to_string(), c = c.to_string(), r = r.to_string())).small().color(muted()));
-                }
-                (None, Some(_)) => {
-                    d.error = Some(t!("Höchstens %{n} Kopien", n = MAX_CELLS.to_string()));
-                    ui.label(egui::RichText::new(d.error.clone().unwrap()).small().color(crate::theme::error()));
-                }
-                (None, None) => {
-                    d.error = Some(t!("Eine Eingabe lässt sich nicht berechnen"));
-                    ui.label(egui::RichText::new(d.error.clone().unwrap()).small().color(crate::theme::error()));
-                }
-            }
-            dialog_buttons(ui, |ui| {
-                let primary = if d.group.is_some() { t!("Übernehmen") } else { t!("Erstellen") };
-                let button = egui::Button::new(egui::RichText::new(&primary).strong().color(INK)).fill(ACCENT).min_size(Vec2::new(100.0, 30.0)).rounding(4.0);
-                if ui.add_enabled(d.error.is_none(), button).clicked() {
-                    ok = true;
-                }
-                ui.add_space(4.0);
-                if ui.add(egui::Button::new(t!("Abbrechen")).min_size(Vec2::new(100.0, 30.0)).rounding(4.0)).clicked() {
-                    cancel = true;
-                }
-            });
-        });
-        if ok {
-            self.apply_pattern_dialog(&d);
-        } else if !cancel {
-            self.pattern_dialog = Some(d);
-        }
+    /// Choose the pattern `group` (as a constraint is chosen) and show its values under
+    /// "Eigenschaften", opening the panel.
+    pub(super) fn choose_pattern(&mut self, group: Guid) {
+        self.selected_constraint = Some(super::distance::LabelTarget::Pattern(group));
+        self.pattern_form = self.doc.patterns.iter().find(|p| p.group == group).map(PatternForm::of);
+        self.tool_form = Some(ToolForm::Transform);
     }
 
-    /// Create or update the pattern from the dialog, then rebuild its children. One undo step.
-    pub(super) fn apply_pattern_dialog(&mut self, d: &PatternDialog) {
+    /// Create or update the pattern from `d`, rebuild its children and show it under
+    /// "Eigenschaften". One undo step.
+    pub(super) fn apply_pattern_form(&mut self, d: &PatternForm) {
         let before = self.snapshot();
         let group = d.group.unwrap_or_else(|| self.new_id());
         let pattern = Pattern { source: d.source, group, cols: d.cols.clone(), rows: d.rows.clone(), dist_x: d.dist_x.clone(), dist_y: d.dist_y.clone(), circular: d.circular.clone() };
@@ -147,7 +70,111 @@ impl App {
         self.edit.selection = vec![d.source];
         self.push_undo_from(before);
         self.recompute_all();
-        self.status = t!("Muster angelegt");
+        self.choose_pattern(group);
+        self.status = t!("Muster angelegt: die Werte stehen unter „Eigenschaften“");
+    }
+
+    /// What the values of `d` give: the number of pieces, or why they can't be worked out.
+    fn pattern_check(&self, d: &PatternForm) -> Result<String, String> {
+        let probe = Pattern { source: d.source, group: Guid::new(), cols: d.cols.clone(), rows: d.rows.clone(), dist_x: d.dist_x.clone(), dist_y: d.dist_y.clone(), circular: d.circular.clone() };
+        let vars = &self.doc.derived.vars_resolved;
+        let too_many = || t!("Höchstens %{n} Kopien", n = MAX_CELLS.to_string());
+        let unknown = || t!("Eine Eingabe lässt sich nicht berechnen");
+        match &probe.circular {
+            Some(c) => match c.resolved(vars) {
+                Some((n, _)) if n > MAX_CELLS => Err(too_many()),
+                Some((n, step)) => Ok(t!("%{n} Stück, je %{a}° gedreht", n = n.to_string(), a = fmt_mm(step))),
+                None => Err(unknown()),
+            },
+            None => match probe.resolved(vars) {
+                Some((c, r, _, _)) if c.saturating_mul(r) > MAX_CELLS => Err(too_many()),
+                Some((c, r, _, _)) => Ok(t!("%{n} Kopien (%{c} × %{r})", n = (c * r).to_string(), c = c.to_string(), r = r.to_string())),
+                None => Err(unknown()),
+            },
+        }
+    }
+
+    /// The chosen pattern under "Eigenschaften": its values, live (each change rebuilds the copies
+    /// and is one undo step, as a shape's values are), and buttons to free or delete it.
+    pub(super) fn pattern_properties(&mut self, ui: &mut egui::Ui, group: Guid) {
+        let Some(record) = self.doc.patterns.iter().find(|p| p.group == group).cloned() else { return };
+        let mut form = match self.pattern_form.take() {
+            Some(f) if f.group == Some(group) => f,
+            _ => PatternForm::of(&record),
+        };
+        let title = if record.circular.is_some() { t!("Kreismuster") } else { t!("Rechteckiges Muster") };
+        ui.label(egui::RichText::new(title).strong().color(ink()));
+        let intro = if record.circular.is_some() { t!("Anzahl und Winkel – je als Zahl, Variable oder Formel.") } else { t!("Anzahl und Abstand (Mitte zu Mitte) – je als Zahl, Variable oder Formel.") };
+        ui.label(egui::RichText::new(intro).small().color(muted()));
+        ui.add_space(4.0);
+        let (mut changed, mut focused) = (false, false);
+        let mut field = |ui: &mut egui::Ui, label: String, text: &mut String, id: &str| {
+            ui.horizontal(|ui| {
+                ui.add_sized(Vec2::new(80.0, 0.0), egui::Label::new(egui::RichText::new(label).color(ink())));
+                let r = ui.add(egui::TextEdit::singleline(text).id_salt(id).desired_width(130.0).font(egui::TextStyle::Monospace));
+                changed |= r.changed();
+                focused |= r.has_focus();
+            });
+        };
+        if let Some(c) = &mut form.circular {
+            dialog_group(ui, &t!("Im Kreis"), |ui| {
+                field(ui, t!("Anzahl"), &mut c.count, "pat_count");
+                field(ui, t!("Winkel (°)"), &mut c.angle, "pat_angle");
+            });
+            ui.label(egui::RichText::new(t!("Anzahl mit der Form selbst. 360° verteilt sie gleichmäßig; ein kleinerer Winkel setzt die erste und die letzte an seine Enden.")).small().color(muted()));
+        } else {
+            dialog_group(ui, &t!("Achse 1 (X)"), |ui| {
+                field(ui, t!("Anzahl"), &mut form.cols, "pat_cols");
+                field(ui, t!("Abstand"), &mut form.dist_x, "pat_dist_x");
+            });
+            dialog_group(ui, &t!("Achse 2 (Y)"), |ui| {
+                field(ui, t!("Anzahl"), &mut form.rows, "pat_rows");
+                field(ui, t!("Abstand"), &mut form.dist_y, "pat_dist_y");
+            });
+        }
+        let check = self.pattern_check(&form);
+        match &check {
+            Ok(what) => ui.label(egui::RichText::new(what).small().color(muted())),
+            Err(why) => ui.label(egui::RichText::new(why).small().color(crate::theme::error())),
+        };
+        form.error = check.as_ref().err().cloned();
+        if changed && check.is_ok() {
+            let before = self.snapshot();
+            if let Some(p) = self.doc.patterns.iter_mut().find(|p| p.group == group) {
+                (p.cols, p.rows, p.dist_x, p.dist_y) = (form.cols.clone(), form.rows.clone(), form.dist_x.clone(), form.dist_y.clone());
+                // WHY only count and angle: the centre is the marker's (dragged, or following a
+                // shape or guides) and may have moved since the form was filled
+                if let (Some(c), Some(f)) = (p.circular.as_mut(), form.circular.as_ref()) {
+                    (c.count, c.angle) = (f.count.clone(), f.angle.clone());
+                }
+            }
+            self.regenerate_pattern(group);
+            self.recompute_all();
+            self.field_changed(ui.ctx(), before);
+        } else if !changed && !focused {
+            // WHY: out of the fields the record leads (undo, a dragged centre); a value that
+            // could not be worked out is dropped when its field is left
+            form = PatternForm::of(&record);
+        }
+        self.pattern_form = Some(form);
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            let free = ui.button(t!("Muster auflösen")).tip(&Tip::new(t!("Muster auflösen"), t!("Die Kopien werden eigene Formen und bekommen die Werkzeugwege der Urform.")));
+            if free.clicked() {
+                self.push_undo();
+                self.unlink_pattern(group);
+                self.recompute_all();
+                self.selected_constraint = None;
+                self.status = t!("Muster aufgelöst: jede Kopie ist eine eigene Form");
+            }
+            let delete = ui.button(t!("Löschen")).tip(&Tip::new(t!("Muster löschen"), t!("Die Kopien gehen, die Form selbst bleibt (wie Entf).")));
+            if delete.clicked() {
+                self.push_undo();
+                self.remove_pattern(group);
+                self.selected_constraint = None;
+                self.status = t!("Muster gelöscht: die Form selbst bleibt");
+            }
+        });
     }
 
     /// See [`cnc_core::document::Document::pattern_of_child`].
@@ -230,14 +257,14 @@ impl App {
         let Some((source, _)) = self.pattern_markers.iter().find(|(_, r)| r.contains(p)).copied() else { return false };
         resp.ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
         if resp.double_clicked() {
-            self.open_pattern_dialog(source);
+            self.show_pattern_form(source);
             return true;
         }
         // a click chooses the pattern like a constraint: Entf then takes the pattern away
         if resp.clicked() {
             if let Some(group) = self.doc.patterns.iter().find(|p| p.source == source).map(|p| p.group) {
                 self.selected_constraint = Some(super::distance::LabelTarget::Pattern(group));
-                self.status = t!("Muster gewählt: Entf löscht die Kopien, die Form selbst bleibt · Doppelklick ändert es");
+                self.status = t!("Muster gewählt: Entf löscht die Kopien, die Form selbst bleibt · Doppelklick zeigt es unter „Eigenschaften“");
             }
             return true;
         }

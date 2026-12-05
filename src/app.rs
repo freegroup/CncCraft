@@ -335,7 +335,7 @@ pub(crate) use cnc_core::pattern::Pattern;
 /// The open pattern dialog: the settings being edited and which source they belong to. `group` is
 /// `Some` when an existing pattern is being changed (double-click on its marker), `None` for a new
 /// one being created from the current selection.
-pub(super) struct PatternDialog {
+pub(super) struct PatternForm {
     pub source: Guid,
     pub group: Option<Guid>,
     pub cols: String,
@@ -438,7 +438,7 @@ pub struct App {
     /// How close two loose ends must be (mm) for the Join operation to weld them to one point.
     join_dist: f64,
     /// The open pattern dialog (create or edit), if any.
-    pattern_dialog: Option<PatternDialog>,
+    pattern_form: Option<PatternForm>,
     /// The circular pattern tool's shape, once clicked: the next click picks the centre.
     circ_source: Option<Guid>,
     /// The circular pattern whose centre marker is being dragged (its group).
@@ -772,7 +772,7 @@ impl App {
             status: "Bereit".into(),
             mouse_mm: None,
             join_dist: 0.5,
-            pattern_dialog: None,
+            pattern_form: None,
             circ_source: None,
             circ_center_drag: None,
             circ_center_marks: vec![],
@@ -1008,15 +1008,15 @@ impl App {
             if std::env::var("CNCCRAFT_SHOW_ARRAY").is_ok() {
                 if let Some(hex) = app.doc.shapes.iter().find(|s| matches!(s.shape, shape_edit::Shape::Polygon(_))).map(|s| s.id) {
                     app.edit.selection = vec![hex];
-                    app.open_pattern_dialog(hex);
+                    app.show_pattern_form(hex);
                 }
             }
             // an applied pattern, to review the ghost children and the source marker
             if std::env::var("CNCCRAFT_SHOW_PATTERN").is_ok() {
                 if let Some(hex) = app.doc.shapes.iter().find(|s| matches!(s.shape, shape_edit::Shape::Polygon(_))).map(|s| s.id) {
                     app.edit.selection = vec![hex];
-                    let d = PatternDialog { source: hex, group: None, cols: "3".into(), rows: "2".into(), dist_x: "40".into(), dist_y: "40".into(), circular: None, error: None };
-                    app.apply_pattern_dialog(&d);
+                    let d = PatternForm { source: hex, group: None, cols: "3".into(), rows: "2".into(), dist_x: "40".into(), dist_y: "40".into(), circular: None, error: None };
+                    app.apply_pattern_form(&d);
                 }
             }
             // a line or a circle selected, to review their selection feedback
@@ -1210,7 +1210,7 @@ impl App {
         self.vars_committed.clear();
         self.var_events.clear();
         self.vars_dirty = true;
-        self.pattern_dialog = None;
+        self.pattern_form = None;
         self.guide_drag = None;
         self.guide_selected = None;
         self.guide_edit = None;
@@ -1573,6 +1573,13 @@ impl App {
     }
 
     fn properties(&mut self, ui: &mut egui::Ui) {
+        // a chosen pattern (its marker clicked) shows its own values, as a chosen shape does
+        if let Some(distance::LabelTarget::Pattern(group)) = self.selected_constraint {
+            if self.doc.patterns.iter().any(|p| p.group == group) {
+                self.pattern_properties(ui, group);
+                return;
+            }
+        }
         match self.edit.selection.len() {
             0 => {
                 ui.label(egui::RichText::new(t!("Nichts ausgewählt. Klicke eine Form an oder ziehe einen Rahmen.")).color(muted()));
@@ -3059,7 +3066,6 @@ impl eframe::App for App {
             self.sheet_interact(ctx);
         }
         self.job_dialog_ui(ctx);
-        self.pattern_dialog_ui(ctx);
         self.variables_dialog(ctx);
         self.new_variable_dialog(ctx);
         self.export_dialog_ui(ctx);

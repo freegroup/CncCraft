@@ -1,6 +1,6 @@
 //! The **circular pattern** tool ("Kreismuster"): copies of one shape turned round a centre. A
-//! click on the shape, then a click on the centre, opens the pattern dialog for the count and the
-//! angle. The centre is taken from what it is clicked on:
+//! click on the shape, then a click on the centre, makes the pattern; its count and angle are
+//! then changed under "Eigenschaften". The centre is taken from what it is clicked on:
 //!
 //! - the middle of another shape (a hole, a hub): the copies follow that shape when it moves,
 //! - the crossing of a vertical and a horizontal construction line: they follow the lines,
@@ -43,8 +43,8 @@ impl App {
         (self.edit.snap_free(&self.doc.shapes, m).0, None)
     }
 
-    /// A click with the circular pattern tool: the shape first, then its centre (which opens the
-    /// dialog). Returns whether the click was taken.
+    /// A click with the circular pattern tool: the shape first, then its centre (which makes the
+    /// pattern and shows its values under "Eigenschaften"). Returns whether the click was taken.
     pub(super) fn circle_pattern_click(&mut self, m: Pt) -> bool {
         let Some(source) = self.circ_source else { return false };
         if !self.doc.shapes.iter().any(|s| s.id == source) {
@@ -54,7 +54,8 @@ impl App {
         let (center, around) = self.circle_center_at(m, source);
         self.circ_source = None;
         let circular = Circular { count: "6".into(), angle: "360".into(), center, around };
-        self.pattern_dialog = Some(PatternDialog { source, group: None, cols: "1".into(), rows: "1".into(), dist_x: "0".into(), dist_y: "0".into(), circular: Some(circular), error: None });
+        // made at once (6 round the full circle), its values then under "Eigenschaften"
+        self.apply_pattern_form(&PatternForm { source, group: None, cols: "1".into(), rows: "1".into(), dist_x: "0".into(), dist_y: "0".into(), circular: Some(circular), error: None });
         true
     }
 
@@ -147,12 +148,12 @@ impl App {
         // a click chooses the pattern, as on its other marker: Entf then takes it away
         if resp.clicked() {
             self.selected_constraint = Some(super::distance::LabelTarget::Pattern(group));
-            self.status = t!("Muster gewählt: Entf löscht die Kopien, die Form selbst bleibt · Doppelklick ändert es");
+            self.status = t!("Muster gewählt: Entf löscht die Kopien, die Form selbst bleibt · Doppelklick zeigt es unter „Eigenschaften“");
             return true;
         }
         if resp.double_clicked() {
             if let Some(source) = self.doc.patterns.iter().find(|p| p.group == group).map(|p| p.source) {
-                self.open_pattern_dialog(source);
+                self.show_pattern_form(source);
             }
             return true;
         }

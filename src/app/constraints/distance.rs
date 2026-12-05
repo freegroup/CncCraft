@@ -713,7 +713,7 @@ impl App {
             LabelTarget::Align(_) | LabelTarget::OnLine(_) | LabelTarget::Tangent(_) | LabelTarget::TextFit(_) | LabelTarget::Fix(_) => {}
             LabelTarget::Pattern(g) => {
                 if let Some(source) = self.doc.patterns.iter().find(|p| p.group == g).map(|p| p.source) {
-                    self.open_pattern_dialog(source);
+                    self.show_pattern_form(source);
                 }
             }
         }
