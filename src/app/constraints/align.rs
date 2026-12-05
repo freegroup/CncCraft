@@ -50,7 +50,7 @@ impl App {
         self.tool = DrawTool::Select;
         self.tool_form = None;
         self.align_mode = Some(AlignMode::new(self.tool));
-        self.status = "Waagrecht/Senkrecht: eine Linie wählen, oder zwei Punkte · H oder Esc beendet".into();
+        self.status = "Waagrecht/Senkrecht: eine Linie wählen, oder zwei Punkte · S oder Esc beendet".into();
     }
 
     /// Esc: take back the first point, then leave the mode. Returns whether it did anything.

@@ -581,9 +581,9 @@ impl App {
             if app.distance_edit.take().is_some() {
                 app.status = "dimension: the value was not taken".into();
             }
-            // the mode stays on after a dimension: D leaves it, visibly
+            // the mode stays on after a dimension: Esc leaves it, visibly (D again stays in it)
             if app.dim_mode.is_some() {
-                app.run_script_next(super::agent_script::Script::new().key(Key::D));
+                app.run_script_next(super::agent_script::Script::new().key(Key::Escape));
             }
         });
         self.run_script(script);

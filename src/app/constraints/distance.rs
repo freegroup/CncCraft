@@ -21,8 +21,8 @@ use shape_edit::{calc, Constrains, ConstraintView, Item, Pt};
 
 /// The dimension mode: the picks so far, and the tool to go back to when another is chosen.
 pub(super) struct DimMode {
-    first: Option<Anchor>,
-    second: Option<Anchor>,
+    pub(super) first: Option<Anchor>,
+    pub(super) second: Option<Anchor>,
     tool: DrawTool,
     hover: Option<Anchor>,
 }
@@ -161,7 +161,7 @@ impl App {
         self.tool = DrawTool::Select;
         self.tool_form = None;
         self.dim_mode = Some(DimMode { first: None, second: None, tool: self.tool, hover: None });
-        self.status = "Bemaßen: einen Punkt oder eine Linie wählen · D oder Esc beendet".into();
+        self.status = "Bemaßen: einen Punkt oder eine Linie wählen · S oder Esc beendet".into();
     }
 
     /// Esc: take back the picks, then leave the mode. Returns whether it did anything.

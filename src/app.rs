@@ -2575,10 +2575,12 @@ impl App {
                 self.fitted = false;
                 self.cam = Camera { perspective: self.cam.perspective, ..Camera::default() };
             }
-            Action::Dimension => self.toggle_dim_mode(),
-            Action::Align => self.toggle_align_mode(),
-            Action::OnLine => self.toggle_on_line_mode(),
-            Action::Tangent => self.toggle_tangent_mode(),
+            // WHY a key only goes in: pressed again it stays (as a tool key does); S or Esc leave
+            Action::Dimension if self.dim_mode.is_none() => self.toggle_dim_mode(),
+            Action::Align if self.align_mode.is_none() => self.toggle_align_mode(),
+            Action::OnLine if self.on_line_mode.is_none() => self.toggle_on_line_mode(),
+            Action::Tangent if self.tangent_mode.is_none() => self.toggle_tangent_mode(),
+            Action::Dimension | Action::Align | Action::OnLine | Action::Tangent => {}
             Action::Select => self.pick_tool(DrawTool::Select),
             Action::Line => self.pick_tool(DrawTool::Polyline),
             Action::SplineTool => self.pick_tool(DrawTool::Spline),
