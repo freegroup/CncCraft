@@ -27,11 +27,15 @@ pub struct History {
     /// How many steps are kept.
     limit: usize,
     listeners: Vec<Sender<Change>>,
+    /// What the last step's recording dropped: the steps to redo and the oldest step (when the
+    /// limit pushed it out). WHY: a step taken back right after (a press that moved nothing) must
+    /// leave the history as it was, so a stray press does not cost the redo.
+    dropped: Option<(Vec<Document>, Option<Document>)>,
 }
 
 impl History {
     pub fn new(limit: usize) -> History {
-        History { undo: vec![], redo: vec![], limit, listeners: vec![] }
+        History { undo: vec![], redo: vec![], limit, listeners: vec![], dropped: None }
     }
 
     /// Hear of every change from now on.
@@ -44,16 +48,15 @@ impl History {
     /// A change was made to the document; `before` is the document as it was before it.
     pub fn record(&mut self, before: Document) {
         self.undo.push(before);
-        if self.undo.len() > self.limit {
-            self.undo.remove(0);
-        }
-        self.redo.clear();
+        let oldest = (self.undo.len() > self.limit).then(|| self.undo.remove(0));
+        self.dropped = Some((std::mem::take(&mut self.redo), oldest));
         self.tell(Change::Done);
     }
 
     /// Take the last step back. Returns whether there was one.
     pub fn undo(&mut self, doc: &mut Document) -> bool {
         let Some(before) = self.undo.pop() else { return false };
+        self.dropped = None;
         self.redo.push(doc.state());
         doc.restore(before);
         self.tell(Change::Undone);
@@ -63,6 +66,7 @@ impl History {
     /// Do the step taken back last again. Returns whether there was one.
     pub fn redo(&mut self, doc: &mut Document) -> bool {
         let Some(after) = self.redo.pop() else { return false };
+        self.dropped = None;
         self.undo.push(doc.state());
         doc.restore(after);
         self.tell(Change::Redone);
@@ -73,6 +77,13 @@ impl History {
     /// was put back by whoever cancelled it.
     pub fn take_back(&mut self) {
         if self.undo.pop().is_some() {
+            // the history is as it was before that step was recorded
+            if let Some((redo, oldest)) = self.dropped.take() {
+                self.redo = redo;
+                if let Some(oldest) = oldest {
+                    self.undo.insert(0, oldest);
+                }
+            }
             self.tell(Change::TakenBack);
         }
     }
@@ -80,6 +91,7 @@ impl History {
     pub fn clear(&mut self) {
         self.undo.clear();
         self.redo.clear();
+        self.dropped = None;
         self.tell(Change::Cleared);
     }
 
@@ -182,5 +194,28 @@ mod tests {
         doc.job.width = 9.0;
         history.record(before);
         assert!(!history.can_redo());
+    }
+
+    #[test]
+    fn a_step_taken_back_leaves_the_history_as_it_was_redo_and_oldest_step_included() {
+        let (mut doc, _) = doc();
+        let mut history = History::new(2);
+        for x in [1.0, 2.0, 3.0] {
+            let before = doc.state();
+            doc.job.width = x;
+            history.record(before);
+        }
+        history.undo(&mut doc);
+        assert_eq!(doc.job.width, 2.0);
+        // a press that moved nothing: recorded, then taken back
+        history.record(doc.state());
+        history.take_back();
+        assert!(history.redo(&mut doc), "the redo is still there");
+        assert_eq!(doc.job.width, 3.0);
+        // at the limit: the step pushed out comes back too
+        history.record(doc.state());
+        history.take_back();
+        assert!(history.undo(&mut doc) && history.undo(&mut doc) && !history.undo(&mut doc), "both steps kept");
+        assert_eq!(doc.job.width, 1.0);
     }
 }
