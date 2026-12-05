@@ -19,8 +19,13 @@ impl App {
 
     /// A click with the connect tool: the first point, then the second, which makes the line.
     pub(super) fn connect_click(&mut self, m: Pt) {
-        let p = self.snap(m);
-        let Some(from) = self.vops.connect_from else {
+        let from_now = self.vops.connect_from;
+        // WHY: a line end in reach wins over snapping, so ends are hit even with snapping off
+        let p = match self.line_end_near(m, false, from_now) {
+            Some(e) => e,
+            None => self.snap(m),
+        };
+        let Some(from) = from_now else {
             self.vops.connect_from = Some(p);
             self.status = t!("Ersten Punkt gewählt – jetzt den zweiten anklicken (Esc bricht ab)");
             return;

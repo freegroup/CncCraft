@@ -18,8 +18,14 @@ impl App {
 
     /// A click with the blend tool: the first end, then where the curve goes.
     pub(super) fn blend_click(&mut self, m: Pt) {
-        let p = self.snap(m);
-        let Some(from) = self.vops.connect_from else {
+        let from_now = self.vops.connect_from;
+        // WHY: a line end in reach wins over snapping, so ends are hit even with snapping off
+        let p = match self.line_end_near(m, true, from_now) {
+            Some(e) => e,
+            None if from_now.is_none() => m,
+            None => self.snap(m),
+        };
+        let Some(from) = from_now else {
             if self.blend_end_at(p).is_none() {
                 self.status = t!("Übergang beginnt an einem offenen Ende: das Ende eines Linienzugs (ohne Rundungen) oder Splines anklicken");
                 return;

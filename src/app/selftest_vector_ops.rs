@@ -163,14 +163,17 @@ pub(super) fn blend_links_two_lines(app: &mut App) -> (Vec<Event>, Check) {
     app.add_shape(Path::new(vec![[120.0, 80.0], [160.0, 80.0]], false));
     app.tool = DrawTool::Blend;
     app.vops.connect_from = None;
-    let mut events = click(app, [80.0, 40.0]);
-    events.extend(click(app, [120.0, 80.0]));
-    let check: Check = Box::new(|app| {
+    // a few pixels beside each end: the end in reach is taken, whatever snapping is switched on
+    let px = 4.0 / app.zoom as f64;
+    let mut events = click(app, [80.0 + px, 40.0 - px]);
+    events.extend(click(app, [120.0 - px, 80.0 + px]));
+    let check: Check = Box::new(move |app| {
+        let near = app.line_end_near([160.0 + px, 80.0], true, None);
         let splines: Vec<_> = app.doc.shapes.iter().filter_map(|s| if let Shape::Spline(sp) = &s.shape { Some(sp.clone()) } else { None }).collect();
         let one = app.doc.shapes.len() == 1 && splines.len() == 1;
         let pos: Vec<Pt> = splines.first().map(|s| s.nodes.iter().map(|n| n.pos).collect()).unwrap_or_default();
         let smooth = splines.first().is_some_and(|s| s.nodes[1].cp_out[1] == 40.0 && s.nodes[1].cp_out[0] > 80.0 && s.nodes[2].cp_in[1] == 80.0 && s.nodes[2].cp_in[0] < 120.0);
-        result(one && pos == vec![[40.0, 40.0], [80.0, 40.0], [120.0, 80.0], [160.0, 80.0]] && smooth, format!("{} Formen, Knoten {pos:?}, ohne Knick: {smooth}, Status: {}", app.doc.shapes.len(), app.status))
+        result(one && pos == vec![[40.0, 40.0], [80.0, 40.0], [120.0, 80.0], [160.0, 80.0]] && smooth && near == Some([160.0, 80.0]), format!("{} Formen, Knoten {pos:?}, ohne Knick: {smooth}, Ende neben dem Zeiger: {near:?}, Status: {}", app.doc.shapes.len(), app.status))
     });
     (events, check)
 }

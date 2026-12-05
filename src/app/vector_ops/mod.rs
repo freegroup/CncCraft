@@ -127,6 +127,29 @@ impl App {
         best
     }
 
+    /// The open line end nearest to `m` within reach of the pointer, whatever the snap switches
+    /// say (Connect and Blend start and end at line ends); `blendable` keeps to the ends a blend
+    /// can start from, and `not` (the first point picked) is left out.
+    pub(super) fn line_end_near(&self, m: Pt, blendable: bool, not: Option<Pt>) -> Option<Pt> {
+        let tol = self.pick_tolerance();
+        let mut best: Option<(f64, Pt)> = None;
+        for s in self.doc.shapes.iter().filter(|s| !s.hidden && !s.frozen) {
+            let ends = match &s.shape {
+                _ if blendable => shape_edit::vector::blend::open_nodes(&s.shape).map(|n| [n[0].pos, n[n.len() - 1].pos]),
+                Shape::Path(p) if !p.closed && p.points.len() >= 2 => Some([p.points[0], p.points[p.points.len() - 1]]),
+                Shape::Spline(sp) if !sp.closed && sp.nodes.len() >= 2 => Some([sp.nodes[0].pos, sp.nodes[sp.nodes.len() - 1].pos]),
+                _ => None,
+            };
+            for e in ends.into_iter().flatten() {
+                let d = dist(e, m);
+                if d <= tol && not.is_none_or(|n| dist(n, e) > 1e-9) && best.is_none_or(|(bd, _)| d < bd) {
+                    best = Some((d, e));
+                }
+            }
+        }
+        best.map(|(_, e)| e)
+    }
+
     /// The corner nearest to `p` within reach: on its point, or on the arc of a changed corner.
     fn corner_at(&self, p: Pt) -> Option<CornerHit> {
         let tol = self.pick_tolerance();
@@ -350,31 +373,27 @@ impl App {
                     }
                 }
             }
-            DrawTool::Connect => {
-                if let Some(from) = self.vops.connect_from {
-                    let a = screen(from);
-                    painter.circle_filled(a, 4.0, SELECT);
-                    if let Some(m) = mouse {
-                        let b = screen(m);
-                        painter.add(egui::Shape::dashed_line(&[a, b], Stroke::new(1.5_f32, SELECT), 6.0, 4.0));
-                    }
-                }
-            }
-            DrawTool::Blend => {
-                if let Some(from) = self.vops.connect_from {
+            DrawTool::Connect | DrawTool::Blend => {
+                let blend = self.tool == DrawTool::Blend;
+                let from = self.vops.connect_from;
+                if let Some(from) = from {
                     painter.circle_filled(screen(from), 4.0, SELECT);
-                    if let Some(curve) = mouse.and_then(|m| self.blend_preview(from, self.edit.snap_free(&self.doc.shapes, m).0)) {
-                        let pts: Vec<Pos2> = curve.iter().map(|p| screen(*p)).collect();
-                        painter.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.5_f32, SELECT), 6.0, 4.0));
-                    }
-                } else if let Some(m) = mouse {
-                    // the end a blend would start from
-                    let tol = self.pick_tolerance() / 4.0;
-                    let p = self.edit.snap_free(&self.doc.shapes, m).0;
-                    if let Some(end) = self.doc.shapes.iter().filter(|s| !s.hidden && !s.frozen).find_map(|s| shape_edit::vector::blend::end_at(&s.shape, p, tol).map(|_| p)) {
-                        painter.circle_stroke(screen(end), 7.0, Stroke::new(2.0_f32, ACCENT));
-                    }
                 }
+                let Some(m) = mouse else { return };
+                // what the next click takes, ringed before every click: a line end in reach,
+                // else (for the second point, or any point of Connect) where the pointer snaps
+                let end = self.line_end_near(m, blend && from.is_none(), from);
+                let at = match end {
+                    Some(e) => e,
+                    None if blend && from.is_none() => return,
+                    None => self.edit.snap_free(&self.doc.shapes, m).0,
+                };
+                if end.is_some() {
+                    painter.circle_stroke(screen(at), 7.0, Stroke::new(2.0_f32, ACCENT));
+                }
+                let Some(from) = from else { return };
+                let line: Vec<Pos2> = if blend { self.blend_preview(from, at).map(|c| c.iter().map(|p| screen(*p)).collect()).unwrap_or_default() } else { vec![screen(from), screen(at)] };
+                painter.extend(egui::Shape::dashed_line(&line, Stroke::new(1.5_f32, SELECT), 6.0, 4.0));
             }
             DrawTool::FilletOuter | DrawTool::FilletInner | DrawTool::Chamfer => {
                 // corner under the pointer highlighted (the labels are drawn by draw_corners)
