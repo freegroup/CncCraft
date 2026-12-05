@@ -1,4 +1,4 @@
-//! The selection decoration of an open vector (a line or a polyline), as in Fusion 360: instead of
+//! The selection decoration of an open vector (a line, a polyline or an open spline), as in Fusion 360: instead of
 //! a box, a round handle sits on every node and each segment can be picked on its own. A picked or
 //! hovered segment is drawn thicker; the cursor tells what a drag would do — a node moves freely,
 //! a segment only across itself (parallel), the centre mark moves the whole. The shape class only
@@ -27,8 +27,8 @@ impl App {
         // the picked segment and the one under the pointer change colour only, never width: they
         // are drawn over the solid outline at its own width
         let draw_segment = |k: usize, colour: Color32| {
-            if let Some((_, _, a, b)) = ShapeEditor::<Item>::segment_ends(it, k) {
-                painter.line_segment([self.to_screen(a), self.to_screen(b)], Stroke::new(super::SELECTED_OUTLINE_WIDTH, colour));
+            if let Some(pts) = segment_line(it, k) {
+                painter.add(egui::Shape::line(pts.iter().map(|p| self.to_screen(*p)).collect(), Stroke::new(super::SELECTED_OUTLINE_WIDTH, colour)));
             }
         };
         if let Some((_, k)) = segment_hover.filter(|s| Some(*s) != self.edit.active_segment) {
@@ -75,6 +75,24 @@ impl App {
             "Linienzug ganz gewählt: ziehen bewegt alles · eine Linie anklicken wählt nur sie · Punkte ziehen frei".into()
         };
     }
+}
+
+/// Segment `k` of `it` as drawn: a straight piece, or a spline's curve between its two points.
+fn segment_line(it: &Item, k: usize) -> Option<Vec<Pt>> {
+    let (ia, ib, a, b) = ShapeEditor::<Item>::segment_ends(it, k)?;
+    let shape_edit::Shape::Spline(s) = &it.shape else { return Some(vec![a, b]) };
+    let (p, q) = (s.nodes.get(ia / 3)?, s.nodes.get(ib / 3)?);
+    let c = [p.pos, p.cp_out, q.cp_in, q.pos];
+    Some(
+        (0..=24)
+            .map(|i| {
+                let t = i as f64 / 24.0;
+                let u = 1.0 - t;
+                let w = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
+                [(0..4).map(|j| w[j] * c[j][0]).sum(), (0..4).map(|j| w[j] * c[j][1]).sum()]
+            })
+            .collect(),
+    )
 }
 
 /// The resize cursor whose arrows point across the segment a→b (the way it can be dragged), to the

@@ -388,7 +388,8 @@ impl<S: Editable> Editor<S> {
     /// The node handles of a selected open vector — one on every node: (shape, node index, place).
     pub fn node_handles(&self, shapes: &[S]) -> Vec<(Guid, usize, Pt)> {
         let Some(s) = self.polyline(shapes) else { return vec![] };
-        s.nodes().unwrap_or_default().into_iter().enumerate().map(|(i, at)| (s.id(), i, at)).collect()
+        // a spline's curve handles are pulled with the node tool only: here just its points
+        s.nodes().unwrap_or_default().into_iter().enumerate().filter(|(i, _)| s.is_point_node(*i)).map(|(i, at)| (s.id(), i, at)).collect()
     }
 
     /// The node handle of a selected open vector under `p`, if any.

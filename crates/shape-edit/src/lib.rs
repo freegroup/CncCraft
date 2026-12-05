@@ -169,6 +169,12 @@ pub trait Editable: Clone {
         SelectionStyle::Box
     }
 
+    /// Whether node `index` of [`Self::nodes`] is a point on the outline, not a curve handle: only
+    /// those get a handle when the shape is selected as an open vector.
+    fn is_point_node(&self, _index: usize) -> bool {
+        true
+    }
+
     /// The editable nodes in world coordinates, or `None` when the shape has no nodes.
     fn nodes(&self) -> Option<Vec<Pt>> {
         None

@@ -496,6 +496,11 @@ impl Editable for Item {
         out
     }
 
+    fn is_point_node(&self, index: usize) -> bool {
+        // a spline's nodes come as (handle in, point, handle out)
+        !matches!(self.shape, Shape::Spline(_)) || index % 3 == 1
+    }
+
     fn nodes(&self) -> Option<Vec<Pt>> {
         if let Shape::Spline(s) = &self.shape {
             let mut pts = Vec::with_capacity(s.nodes.len() * 3);
@@ -528,6 +533,9 @@ impl Editable for Item {
             Shape::Path(p) if !p.closed && p.points.len() >= 2 => crate::SelectionStyle::Polyline,
             // a slot is edited by its centre-line, exactly like an open polyline
             Shape::Slot(_) => crate::SelectionStyle::Polyline,
+            // an open spline too: its points drag (their curve handles go along), its curves
+            // move across themselves
+            Shape::Spline(s) if !s.closed && s.nodes.len() >= 2 => crate::SelectionStyle::Polyline,
             // a text keeps its proportions: it is pulled at its corners only
             Shape::Text(_) => crate::SelectionStyle::Corners,
             _ => crate::SelectionStyle::Box,
@@ -1105,6 +1113,39 @@ mod tests {
         ed.drag(&mut items, [centre[0] + 10.0, centre[1]], false);
         assert_eq!(ed.release(&items), Outcome::Moved);
         assert!(matches!(items[0].shape, Shape::Text(_)), "still a text after moving");
+    }
+
+    #[test]
+    fn an_open_spline_is_selected_like_a_polyline_its_points_drag_with_their_handles() {
+        use crate::{Outcome, SelectionStyle};
+        let s = Spline::from_points(&[[0.0, 0.0], [40.0, 20.0], [80.0, 0.0]], false);
+        let mut items = vec![Item::new(Guid::from(1), s)];
+        let mut ed = Editor::default();
+        ed.selection = vec![Guid::from(1)];
+        assert_eq!(ed.style(&items), SelectionStyle::Polyline);
+        assert!(ed.visible_handles(&items).is_empty(), "no box handles");
+        let handles: Vec<Pt> = ed.node_handles(&items).into_iter().map(|(_, _, at)| at).collect();
+        assert_eq!(handles, vec![[0.0, 0.0], [40.0, 20.0], [80.0, 0.0]], "a handle on every point, none on the curve handles");
+
+        // the middle point drags freely and takes its curve handles along
+        let before = if let Shape::Spline(s) = &items[0].shape { s.nodes[1] } else { unreachable!() };
+        assert_eq!(ed.press(&items, [40.0, 20.0], VIEW, Tool::Select, false), Started::Node);
+        ed.drag(&mut items, [45.0, 30.0], false);
+        assert_eq!(ed.release(&items), Outcome::NodeMoved);
+        let Shape::Spline(after) = &items[0].shape else { panic!("still a spline") };
+        assert_eq!(after.nodes[1].pos, [45.0, 30.0]);
+        assert_eq!(after.nodes[1].cp_in, [before.cp_in[0] + 5.0, before.cp_in[1] + 10.0], "the handle went along");
+
+        // a second click on the selected spline turns to rotating, as for every shape
+        ed.active_node = None;
+        let mut rotating = Editor::<Item>::default();
+        rotating.selection = vec![Guid::from(1)];
+        rotating.rotate_mode = true;
+        assert_eq!(rotating.style(&items), SelectionStyle::Box);
+
+        // a closed spline keeps the box
+        items[0] = Item::new(Guid::from(1), Spline::from_points(&[[0.0, 0.0], [40.0, 20.0], [80.0, 0.0]], true));
+        assert_eq!(ed.style(&items), SelectionStyle::Box);
     }
 
     #[test]
