@@ -181,6 +181,7 @@ const STAGES: &[Stage] = &[
     stage("Skriptfenster schließen: Titel, Untertext, Avatar und die virtuelle Maus verschwinden aus dem Hauptfenster", closing_script_window_clears_overlays),
     // last: a new job clears the document the stages before worked on
     stage("Neuer Job: alle Hilfslinien in den Linealen sind weg", new_job_clears_guides),
+    stage("Zwei Formen links und oben ausrichten: ihre Kanten liegen auf einer Linie", align_two_shapes),
 ];
 
 /// A fresh rectangle; a 3×2 pattern (centre distances 25 mm X, 15 mm Y, columns from a formula)
@@ -1860,6 +1861,24 @@ fn constraint_delete_undoes(app: &mut App) -> (Vec<Event>, Check) {
     let check: Check = Box::new(move |app| {
         let msg = format!("Waagrecht-Constraints {}, Wiederholen möglich: {}", aligns_on(app, id), app.history.can_redo());
         if aligns_on(app, id) == 1 && app.history.can_redo() { Ok(msg) } else { Err(msg) }
+    });
+    (vec![], check)
+}
+
+/// Two rectangles lined up left, then top, with the tool column's buttons: one undo step each.
+fn align_two_shapes(app: &mut App) -> (Vec<Event>, Check) {
+    let (a, b) = (app.new_id(), app.new_id());
+    app.doc.shapes.push(shape_edit::Item::new(a, shape_edit::Rect::new([20.0, 20.0], 30.0, 10.0)));
+    app.doc.shapes.push(shape_edit::Item::new(b, shape_edit::Rect::new([45.0, 60.0], 10.0, 25.0)));
+    app.edit.selection = vec![a, b];
+    app.column_click(super::icons::Icon::AlignLeft);
+    app.column_click(super::icons::Icon::AlignTop);
+    let check: Check = Box::new(move |app| {
+        let (la, ha) = bounds_of(app, a);
+        let (lb, hb) = bounds_of(app, b);
+        let msg = format!("links {:.1}/{:.1}, oben {:.1}/{:.1}", la[0], lb[0], ha[1], hb[1]);
+        // the leftmost left edge (5) and the topmost top edge (72.5) are where both go
+        if (la[0] - 5.0).abs() < 1e-9 && (lb[0] - 5.0).abs() < 1e-9 && (ha[1] - 72.5).abs() < 1e-9 && (hb[1] - 72.5).abs() < 1e-9 { Ok(msg) } else { Err(msg) }
     });
     (vec![], check)
 }

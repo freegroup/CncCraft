@@ -31,18 +31,19 @@ const GROUPS: [&[Icon]; GROUP_COUNT] = [
     &[Icon::Draw(DrawTool::Trim), Icon::Draw(DrawTool::Erase), Icon::Draw(DrawTool::Connect), Icon::Join, Icon::Draw(DrawTool::FilletOuter), Icon::Draw(DrawTool::FilletInner)],
     &[Icon::Union, Icon::Subtract, Icon::Intersect],
     &[Icon::Group, Icon::Ungroup],
+    &[Icon::AlignLeft, Icon::AlignRight, Icon::AlignTop, Icon::AlignBottom],
     &[Icon::InsertImage, Icon::Calibrate],
 ];
 
 /// How many groups the tool column has (one remembered choice each when folded).
-pub(in crate::app) const GROUP_COUNT: usize = 11;
+pub(in crate::app) const GROUP_COUNT: usize = 12;
 
 /// The groups after which a section ends: the mode | making shapes | changing one shape | paths |
-/// combining | grouping | pictures.
-const LINE_AFTER: [usize; 6] = [0, 3, 6, 7, 8, 9];
+/// combining | grouping and lining up | pictures.
+const LINE_AFTER: [usize; 6] = [0, 3, 6, 7, 8, 10];
 
 /// What each group is, for the folded column's tooltips.
-const GROUP_NAMES: [crate::lang::Tr; GROUP_COUNT] = [tr!("Modus"), tr!("Linien zeichnen"), tr!("Formen zeichnen"), tr!("Text"), tr!("Spiegeln"), tr!("Umwandeln"), tr!("Versatz und Vervielfältigen"), tr!("Vektoroperationen"), tr!("Boolesche Operationen"), tr!("Gruppieren"), tr!("Bildwerkzeuge")];
+const GROUP_NAMES: [crate::lang::Tr; GROUP_COUNT] = [tr!("Modus"), tr!("Linien zeichnen"), tr!("Formen zeichnen"), tr!("Text"), tr!("Spiegeln"), tr!("Umwandeln"), tr!("Versatz und Vervielfältigen"), tr!("Vektoroperationen"), tr!("Boolesche Operationen"), tr!("Gruppieren"), tr!("Ausrichten"), tr!("Bildwerkzeuge")];
 
 /// Icons per row in the expanded column, and the size of one icon cell.
 const ROW: usize = 5;
@@ -113,6 +114,10 @@ pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
         Icon::Subtract => Tip::new(t!("Abziehen"), t!("Die zuerst gewählte Form minus alle anderen.")).when_disabled(pick_two),
         Icon::Intersect => Tip::new(t!("Schnittmenge"), t!("Behält nur die Fläche, die alle gewählten Formen gemeinsam haben.")).when_disabled(pick_two),
         Icon::Group => Tip::new(t!("Gruppieren"), t!("Die Auswahl wird eine Gruppe: Ein Klick wählt dann alles. Gruppen lassen sich wieder gruppieren.")).shortcut(cmd("G")).when_disabled(pick_two),
+        Icon::AlignLeft => Tip::new(t!("Links ausrichten"), t!("Die gewählten Formen und Gruppen rücken mit ihrer linken Kante an die am weitesten links liegende.")).when_disabled(pick_two),
+        Icon::AlignRight => Tip::new(t!("Rechts ausrichten"), t!("Die gewählten Formen und Gruppen rücken mit ihrer rechten Kante an die am weitesten rechts liegende.")).when_disabled(pick_two),
+        Icon::AlignTop => Tip::new(t!("Oben ausrichten"), t!("Die gewählten Formen und Gruppen rücken mit ihrer oberen Kante an die oberste.")).when_disabled(pick_two),
+        Icon::AlignBottom => Tip::new(t!("Unten ausrichten"), t!("Die gewählten Formen und Gruppen rücken mit ihrer unteren Kante an die unterste.")).when_disabled(pick_two),
         Icon::Ungroup => Tip::new(t!("Gruppe auflösen"), t!("Eine Gruppe anklicken: Ihre äußerste Ebene wird aufgelöst, eine je Klick.")).shortcut(cmd("⇧G")),
         Icon::ImportDxf => Tip::new(t!("DXF importieren"), t!("Holt eine Zeichnung aus einer DXF-Datei (R12, R14 und neuer) als eine Gruppe. Unter „Eigenschaften“ lässt sie sich neu von der Platte laden.")),
         Icon::ImportSvg => Tip::new(t!("SVG importieren"), t!("Holt eine Zeichnung aus einer SVG-Datei (Inkscape, Illustrator …) als eine Gruppe; Text darin vorher in Pfade umwandeln. Unter „Eigenschaften“ lässt sie sich neu von der Platte laden.")),
@@ -308,6 +313,7 @@ impl App {
             Icon::Union | Icon::Subtract | Icon::Intersect => (false, self.edit.selection.len() >= 2),
             Icon::Join => (self.tool_form == Some(ToolForm::Join), self.edit.selection.len() >= 2),
             Icon::Group => (false, self.selection_can_group()),
+            Icon::AlignLeft | Icon::AlignRight | Icon::AlignTop | Icon::AlignBottom => (false, self.selection_can_group()),
             Icon::Ungroup => (self.tool == DrawTool::Ungroup, true),
             Icon::Job | Icon::ImportDxf | Icon::ImportSvg | Icon::InsertImage => (false, true),
             Icon::Calibrate => {
@@ -374,6 +380,10 @@ impl App {
             Icon::Subtract => self.subtract_selection(),
             Icon::Intersect => self.intersect_selection(),
             Icon::Group => self.group_selection(),
+            Icon::AlignLeft => self.align_selection(crate::app::arrange::Side::Left),
+            Icon::AlignRight => self.align_selection(crate::app::arrange::Side::Right),
+            Icon::AlignTop => self.align_selection(crate::app::arrange::Side::Top),
+            Icon::AlignBottom => self.align_selection(crate::app::arrange::Side::Bottom),
             Icon::Job => self.job_dialog = Some((self.doc.job.clone(), false)),
             Icon::ImportDxf => self.import_dialog("DXF"),
             Icon::ImportSvg => self.import_dialog("SVG"),

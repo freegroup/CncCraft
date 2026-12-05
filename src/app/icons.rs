@@ -74,6 +74,11 @@ icons! {
         RotateRight: arrange_rotate_right,
         /// The pattern tool: turn a shape into a rectangular grid of linked copies.
         Array: arrange_array,
+        /// Move the selected shapes so their left, right, top or bottom edges line up.
+        AlignLeft: arrange_align_left,
+        AlignRight: arrange_align_right,
+        AlignTop: arrange_align_top,
+        AlignBottom: arrange_align_bottom,
         /// Make the selection one group, and take the outermost group apart (under the boolean operations).
         Group: arrange_group,
         Ungroup: arrange_ungroup,
@@ -375,6 +380,24 @@ impl Pen<'_> {
 
     fn ghost_line(&self, pts: &[(f32, f32)]) {
         self.p.add(Shape::line(pts.iter().map(|&(x, y)| self.at(x, y)).collect(), self.ghost()));
+    }
+
+    /// Three bars lined up against an edge (left as drawn; `turn` maps each point for the other
+    /// sides): the middle one, the one that moved, blue, the others grey.
+    fn aligned(&self, turn: fn(f32, f32) -> (f32, f32)) {
+        let at = |x: f32, y: f32| {
+            let (x, y) = turn(x, y);
+            self.at(x, y)
+        };
+        for (i, (len, y)) in [(12.0_f32, -6.2_f32), (8.2, -0.2), (13.9, 5.8)].into_iter().enumerate() {
+            let (x0, x1, h) = (-4.9, -4.9 + len, 2.05);
+            let r = Rect::from_two_pos(at(x0, y - h), at(x1, y + h));
+            let pts = rounded_rect(r, 0.8);
+            let (fill, line) = if i == 1 { ((self.k.top, self.k.bottom), self.k.line) } else { ((GHOST_FILL, GHOST_FILL), GHOST) };
+            fill_gradient(self.p, &pts, fill.0, fill.1);
+            self.p.add(Shape::closed_line(pts, Stroke::new(self.w(1.2), line)));
+        }
+        self.p.line_segment([at(-8.7, -9.0), at(-8.7, 9.0)], self.stroke());
     }
 
     /// A quarter arc about (`cx`, `cy`) from angle `a0` (radians, y down) a quarter turn on.

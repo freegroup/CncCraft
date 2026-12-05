@@ -34,6 +34,7 @@ mod gcode_overlay;
 mod image_tools;
 mod input;
 mod grouping;
+mod arrange;
 pub(crate) mod icons;
 mod importing;
 mod layers_ui;
