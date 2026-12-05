@@ -9,7 +9,7 @@
 //! A moving centre takes the source along (and so the copies), the radius stays. Moving the
 //! source alone changes the radius for every copy, as the copies are always the source
 //! turned about the centre (see [`cnc_core::pattern::Circular`]). The rest — group, ghost copies,
-//! toolpaths, undo — is the rectangular pattern's (see `array`).
+//! toolpaths, undo — is every pattern's (see `pattern`).
 
 use super::*;
 use cnc_core::pattern::{CenterOn, Circular};

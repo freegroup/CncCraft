@@ -1,7 +1,16 @@
-//! Patterns: one shape, and copies that follow it — in a rectangular grid, or round a centre.
+//! Patterns: one shape, and copies that follow it. What all patterns share is here (the record,
+//! the copies' places, variables in their values); each kind has its own file:
+//!
+//! - [`rect`]: a rectangular grid,
+//! - [`circle`]: round a centre ([`Circular`]).
+
+mod circle;
+mod rect;
+
+pub use circle::{CenterOn, Circular};
 use shape_edit::Guid;
 
-/// A rectangular pattern: a parametric grid of copies ("children") of one source shape. The
+/// A pattern: a parametric set of copies ("children") of one source shape. The
 /// source and all its children share the group id `group`, so picking, moving and scaling treat
 /// them as one (a "PatternShape"). The counts and the centre-to-centre distances are held as
 /// text, so each takes a number, a variable or a formula like every other value field; the
@@ -25,67 +34,15 @@ pub struct Pattern {
     pub circular: Option<Circular>,
 }
 
-/// A circular pattern: `count` pieces (the source among them) turned about `center`, spread over
-/// `angle` degrees. Moving the source changes the radius for every copy; moving the centre takes
-/// them all along.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct Circular {
-    /// How many pieces, the source included (a number, variable or formula).
-    pub count: String,
-    /// The angle they are spread over, in degrees: 360 is a full circle (evenly round), less
-    /// puts the first and last piece at its two ends.
-    pub angle: String,
-    /// Where the centre is now (kept up to date from `around` while that exists).
-    pub center: shape_edit::Pt,
-    /// What the centre sits on, if it was picked on something: the copies then follow it when it
-    /// moves. A free centre has none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub around: Option<CenterOn>,
-}
-
-/// What a circular pattern's centre sits on.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub enum CenterOn {
-    /// The middle of a shape (a hole, a hub).
-    Shape(Guid),
-    /// The crossing of a vertical and a horizontal construction line (in that order).
-    Guides(Guid, Guid),
-}
-
-impl Circular {
-    /// The count (at least 1) and the turn between neighbouring pieces in degrees, worked out
-    /// from the texts; `None` if either can't be evaluated.
-    pub fn resolved(&self, vars: &dyn shape_edit::calc::Lookup) -> Option<(usize, f64)> {
-        let num = |t: &str| shape_edit::calc::eval(t.trim().trim_end_matches('=').trim(), vars).ok();
-        let count = num(&self.count)?.round().max(1.0) as usize;
-        let angle = num(&self.angle)?;
-        // a full circle shares it out evenly; a part spans it from the first piece to the last
-        let full = (angle.abs() - 360.0).abs() < 1e-9;
-        let step = if full || count < 2 { angle / count as f64 } else { angle / (count - 1) as f64 };
-        Some((count, step))
-    }
-}
-
 impl Pattern {
-    /// Columns and rows as whole numbers (at least 1) and the centre distances as millimetres,
-    /// worked out from the texts with the given variables; `None` if any text can't be evaluated.
-    pub fn resolved(&self, vars: &dyn shape_edit::calc::Lookup) -> Option<(usize, usize, f64, f64)> {
-        let num = |t: &str| shape_edit::calc::eval(t.trim().trim_end_matches('=').trim(), vars).ok();
-        let count = |t: &str| num(t).map(|v| v.round().max(1.0) as usize);
-        Some((count(&self.cols)?, count(&self.rows)?, num(&self.dist_x)?, num(&self.dist_y)?))
-    }
-
     /// The copies' places relative to the source: for a grid, the shift of each cell (reading
     /// order, the source's own cell left out); for a circle, the turn of each piece. With the
     /// centre where a circle's copies turn about. `None` if a text can't be evaluated.
     pub fn placements(&self, vars: &dyn shape_edit::calc::Lookup) -> Option<Vec<Placement>> {
-        if let Some(c) = &self.circular {
-            let (count, step) = c.resolved(vars)?;
-            return Some((1..count).map(|k| Placement::Turn { about: c.center, deg: step * k as f64 }).collect());
+        match &self.circular {
+            Some(c) => c.placements(vars),
+            None => self.grid_placements(vars),
         }
-        let (cols, rows, dist_x, dist_y) = self.resolved(vars)?;
-        // rows grow downward (−Y), columns to the right (+X), centre to centre
-        Some((0..rows).flat_map(|r| (0..cols).map(move |c| (c, r))).skip(1).map(|(c, r)| Placement::Shift([c as f64 * dist_x, -(r as f64) * dist_y])).collect())
     }
 
     /// The texts, to change all alike.

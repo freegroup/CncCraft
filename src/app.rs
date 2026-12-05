@@ -3,8 +3,6 @@
 
 mod agent;
 mod agent_script;
-mod array;
-mod array_circle;
 mod outlines;
 mod plugin_window;
 mod plugins;
@@ -28,6 +26,22 @@ mod fix;
 mod text_fit;
 #[path = "app/constraints/offset.rs"]
 mod offset;
+// Each design tool lives in its own file under `tools/`, again a direct child of `app` (via
+// `#[path]`) for the same reason.
+#[path = "app/tools/pattern.rs"]
+mod pattern;
+#[path = "app/tools/pattern_rect.rs"]
+mod pattern_rect;
+#[path = "app/tools/pattern_circle.rs"]
+mod pattern_circle;
+#[path = "app/tools/arrange.rs"]
+mod arrange;
+#[path = "app/tools/group.rs"]
+mod grouping;
+#[path = "app/tools/guides.rs"]
+mod guides;
+#[path = "app/tools/vector_ops/mod.rs"]
+mod vector_ops;
 #[path = "dialogs/mod.rs"]
 mod dialogs;
 use dialogs::{dialog_buttons, dialog_group};
@@ -36,8 +50,6 @@ mod gcode_highlight;
 mod gcode_overlay;
 mod image_tools;
 mod input;
-mod grouping;
-mod arrange;
 pub(crate) mod icons;
 mod importing;
 mod layers_ui;
@@ -57,14 +69,12 @@ mod spline_deco;
 mod polyline_selection;
 pub(crate) mod tooltip;
 mod variables;
-mod vector_ops;
 mod file_ask;
 mod object_ops;
 mod clipboard;
 mod preview;
 mod project_io;
 mod start_page;
-mod guides;
 
 pub(crate) use icons::Icon;
 use icons::{icon_button, icon_button_tip};

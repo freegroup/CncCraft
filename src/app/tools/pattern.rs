@@ -1,5 +1,5 @@
-//! The rectangular **pattern** tool ("Vervielfältigen"): a parametric grid of copies of one
-//! source shape. Unlike a plain duplicate, a pattern stays live:
+//! What every **pattern** shares (the rectangular one in `pattern_rect`, the circular one in
+//! `pattern_circle`): copies of one source shape that stay live, unlike a plain duplicate:
 //!
 //! - It is a [`Pattern`] record (source id, group id, counts and centre distances as text). The
 //!   source and its children share one group, so they pick, move and scale as one "PatternShape".
@@ -29,19 +29,6 @@ impl PatternForm {
 }
 
 impl App {
-    /// The pattern of shape `source`, shown under "Eigenschaften" (the panel opens): one it has
-    /// already, or else a new one made at once with sensible starting values (distance = size, so
-    /// the copies sit edge to edge) — the copies show while the values are changed.
-    pub(super) fn show_pattern_form(&mut self, source: Guid) {
-        if let Some(group) = self.doc.patterns.iter().find(|p| p.source == source).map(|p| p.group) {
-            self.choose_pattern(group);
-            return;
-        }
-        let (w, h) = self.doc.shapes.iter().find(|s| s.id == source).and_then(|s| s.bounds()).map(|(lo, hi)| (hi[0] - lo[0], hi[1] - lo[1])).unwrap_or((20.0, 20.0));
-        let form = PatternForm { source, group: None, cols: "3".into(), rows: "2".into(), dist_x: fmt_mm(w.max(1.0)), dist_y: fmt_mm(h.max(1.0)), circular: None, error: None };
-        self.apply_pattern_form(&form);
-    }
-
     /// Choose the pattern `group` (as a constraint is chosen) and show its values under
     /// "Eigenschaften", opening the panel.
     pub(super) fn choose_pattern(&mut self, group: Guid) {
@@ -328,7 +315,7 @@ impl App {
 }
 
 /// A millimetre value as short text for a field (no trailing zeros).
-fn fmt_mm(v: f64) -> String {
+pub(super) fn fmt_mm(v: f64) -> String {
     let s = format!("{v:.3}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     s.to_string()
