@@ -20,13 +20,17 @@ const CENTER_MARK: f32 = 7.0;
 
 impl App {
     /// Where a centre clicked at `m` would be and what it sits on: the crossing of two guides in
-    /// reach, else the middle of a shape in reach (not the source), else the snapped point itself.
+    /// reach, else the middle of a shape in reach (not the source), else the snapped point itself
+    /// (on a guide in reach, if there is one).
     pub(super) fn circle_center_at(&self, m: Pt, source: Guid) -> (Pt, Option<CenterOn>) {
         let tol = self.pick_tolerance();
+        // the guides in reach on each axis (only while they are shown)
+        let mut on_guide: [Option<(Guid, f64)>; 2] = [None, None];
         if self.rulers_shown() {
             use cnc_core::guides::GuideAxis;
             let near = |axis: GuideAxis, v: f64| self.doc.guides.iter().filter(|g| g.axis == axis).map(|g| (g.id, g.offset)).filter(|(_, o)| (o - v).abs() <= tol).min_by(|a, b| (a.1 - v).abs().total_cmp(&(b.1 - v).abs()));
-            if let (Some((vid, x)), Some((hid, y))) = (near(GuideAxis::Vertical, m[0]), near(GuideAxis::Horizontal, m[1])) {
+            on_guide = [near(GuideAxis::Vertical, m[0]), near(GuideAxis::Horizontal, m[1])];
+            if let [Some((vid, x)), Some((hid, y))] = on_guide {
                 return ([x, y], Some(CenterOn::Guides(vid, hid)));
             }
         }
@@ -41,7 +45,14 @@ impl App {
         if let Some((id, at)) = shape {
             return (at, Some(CenterOn::Shape(id)));
         }
-        (self.edit.snap_free(&self.doc.shapes, m).0, None)
+        // a free centre; next to one guide it sits on that line all the same (but stays free)
+        let mut at = self.edit.snap_free(&self.doc.shapes, m).0;
+        for (k, g) in on_guide.iter().enumerate() {
+            if let Some((_, v)) = g {
+                at[k] = *v;
+            }
+        }
+        (at, None)
     }
 
     /// A click with the circular pattern tool: the shape first, then its centre (which makes the
@@ -117,15 +128,18 @@ impl App {
         self.circ_center_marks = marks;
     }
 
-    /// A press on a circular pattern's centre marker drags the centre (it is free from then on);
-    /// the source goes along, so the whole pattern follows at the same radius. Returns whether the marker took the event.
+    /// A press on a circular pattern's centre marker drags the centre; it lands where a placed
+    /// centre would (two guides' crossing, a shape's middle, else free). The source goes along, so the whole pattern follows at the same radius. Returns whether the marker took the event.
     pub(super) fn circle_center_interact(&mut self, resp: &egui::Response) -> bool {
         if let Some(group) = self.circ_center_drag {
             if resp.dragged() {
                 if let Some(pos) = resp.interact_pointer_pos() {
-                    let at = self.edit.snap_free(&self.doc.shapes, self.to_mm(pos)).0;
+                    // it lands as a placed centre does: on two guides' crossing, a shape's middle,
+                    // else free (snapped as any point) — and then follows what it lands on
+                    let source = self.doc.patterns.iter().find(|p| p.group == group).map(|p| p.source).unwrap_or(group);
+                    let (at, around) = self.circle_center_at(self.to_mm(pos), source);
                     if let Some(c) = self.doc.patterns.iter_mut().find(|p| p.group == group).and_then(|p| p.circular.as_mut()) {
-                        c.around = None;
+                        c.around = around;
                     }
                     // the source goes along, so the whole pattern moves with its centre
                     self.doc.move_pattern_center(group, at);
