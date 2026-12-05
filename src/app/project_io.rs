@@ -184,6 +184,13 @@ impl App {
         let dialog = rfd::FileDialog::new().add_filter(label, &[&ext]).set_file_name(format!("{}.{ext}", self.export_stem()));
         let indices = indices.to_vec();
         self.ask_file(dialog, Ask::Save, move |app, file| {
+            // the window blocks the user, but a script may still have changed the toolpaths
+            // meanwhile: never write stale paths or reach for one that is gone
+            app.settle_document();
+            if app.recompute_pending() || app.output_indices() != indices {
+                app.status = t!("Werkzeugwege haben sich geändert – bitte erneut exportieren");
+                return;
+            }
             if let Err(e) = crate::safefile::write(&file, &app.export_bytes(&indices, per_tool, &file)) {
                 app.status = format!("Fehler: {e}");
             }

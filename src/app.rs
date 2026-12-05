@@ -2862,6 +2862,14 @@ impl eframe::App for App {
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        // WHY: the file window runs on a thread of its own (see `file_ask`), so it can't block the
+        // frame loop; it blocks the user instead: while it is open no click or key reaches the app,
+        // so nothing it answers for (e.g. the toolpaths being exported) can change underneath it
+        if self.file_ask.is_some() {
+            raw_input.events.retain(|e| matches!(e, egui::Event::WindowFocused(_)));
+            raw_input.dropped_files.clear();
+            raw_input.hovered_files.clear();
+        }
         self.selftest_input(raw_input);
         let mut hand = false;
         if raw_input.viewport_id == egui::ViewportId::ROOT {
