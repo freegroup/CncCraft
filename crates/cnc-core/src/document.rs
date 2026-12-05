@@ -319,6 +319,13 @@ mod tests {
         doc.settle();
         assert_eq!(doc.patterns[0].circular.as_ref().unwrap().center, [110.0, 100.0]);
         assert_eq!(centres(&doc), vec![[40.0, 100.0], [110.0, 30.0], [110.0, 170.0], [180.0, 100.0]], "the source went along: round (110, 100), radius still 70");
+
+        // the source also hangs on the horizontal line (snapped to it once): moving that line
+        // still moves the pattern once, not the source twice
+        doc.guides[1].attach(id, crate::guides::Side::Low);
+        doc.apply_guide_move(h, 110.0);
+        doc.settle();
+        assert_eq!(centres(&doc), vec![[40.0, 110.0], [110.0, 40.0], [110.0, 180.0], [180.0, 110.0]], "the whole pattern 10 up, radius still 70");
     }
 
     #[test]

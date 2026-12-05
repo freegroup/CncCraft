@@ -140,7 +140,16 @@ impl Document {
             return;
         }
         let (dx, dy) = if axis == GuideAxis::Vertical { (delta, 0.0) } else { (0.0, delta) };
-        for a in &attached {
+        // WHY: a circular pattern whose centre sits on this line takes its source along by the
+        // centre (see `move_pattern_center`); moved here as an attached shape too it would go
+        // twice as far and the radius would change instead of the pattern moving
+        let by_centre: Vec<Guid> = self
+            .patterns
+            .iter()
+            .filter(|p| p.circular.as_ref().is_some_and(|c| matches!(c.around, Some(crate::pattern::CenterOn::Guides(v, h)) if v == id || h == id)))
+            .map(|p| p.source)
+            .collect();
+        for a in attached.iter().filter(|a| !by_centre.contains(&a.shape)) {
             if let Some(item) = self.shapes.iter_mut().find(|s| s.id == a.shape) {
                 *item = item.translated(dx, dy);
             }
