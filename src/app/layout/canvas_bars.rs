@@ -141,12 +141,12 @@ impl App {
     /// the 3D view alike, and do what they ask for.
     pub(in crate::app) fn sheet_interact(&mut self, ctx: &egui::Context) {
         // the decorations are set aside while they read the view, which borrows the app
-        let mut sheet = std::mem::replace(&mut self.sheet, crate::sheet::Decorations::empty());
+        let mut sheet = std::mem::replace(&mut self.sheet, crate::decorations::sheet::Decorations::empty());
         let actions = sheet.interact(&self.sheet_view(self.canvas_rect), ctx);
         self.sheet = sheet;
         for action in actions {
             match action {
-                crate::sheet::SheetAction::ShowToolHelp => {
+                crate::decorations::sheet::SheetAction::ShowToolHelp => {
                     self.status = self.tool.tip();
                     self.shortcuts_open = true;
                 }

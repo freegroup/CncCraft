@@ -10,7 +10,7 @@ use shape_edit::Guid;
 use super::input::ConstraintInput;
 use super::App;
 use crate::guides::{Guide, GuideAxis, Side};
-use crate::sheet::rulers::RULER;
+use crate::decorations::sheet::rulers::RULER;
 use egui::{Color32, Pos2, Rect, Stroke};
 use shape_edit::Editable;
 

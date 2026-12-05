@@ -77,7 +77,7 @@ use crate::control;
 
 use crate::gcode;
 use crate::geom::{dist, Item, Pt};
-use crate::sheet;
+use crate::decorations::sheet;
 use crate::sim::{self, Camera, HeightMap};
 use crate::materials::{Material, MaterialLibrary};
 use crate::tools::{Tool, ToolKind, ToolLibrary};
@@ -553,7 +553,7 @@ pub struct App {
     /// A variable just added: its name field takes the cursor (with the name selected).
     new_var: Option<variables::NewVariable>,
     /// The decorations of the 3D view (the view cube).
-    view_decos: crate::viewdeco::ViewDecorations,
+    view_decos: crate::decorations::view3d::ViewDecorations,
     /// Show the dimension lines of the selection and of constrained shapes ("Maße anzeigen").
     show_dims: bool,
     /// The dimension mode (D), the value being typed, where the dimension values were drawn last
@@ -842,7 +842,7 @@ impl App {
             var_log: Vec::new(),
             vars_committed: Vec::new(),
             new_var: None,
-            view_decos: crate::viewdeco::ViewDecorations::default(),
+            view_decos: crate::decorations::view3d::ViewDecorations::default(),
             show_dims: cc.storage.and_then(|s| s.get_string("cnccraft_show_dims")).is_some_and(|v| v == "true"),
             dim_mode: None,
             align_mode: None,
@@ -2459,7 +2459,7 @@ impl App {
             let ti = *visible.get(k)?;
             Some((pos, &self.doc.toolpaths[ti].tool))
         });
-        let mut view = crate::viewdeco::View3dContext { area: rect, cam: &mut self.cam, proj: &proj, zero: crate::viewdeco::zero_point(&self.doc.job), arrow_length: crate::viewdeco::arrow_length(&self.doc.job), cutter, thickness: self.doc.job.thickness as f32, renderer: &self.gl3d };
+        let mut view = crate::decorations::view3d::View3dContext { area: rect, cam: &mut self.cam, proj: &proj, zero: crate::decorations::view3d::zero_point(&self.doc.job), arrow_length: crate::decorations::view3d::arrow_length(&self.doc.job), cutter, thickness: self.doc.job.thickness as f32, renderer: &self.gl3d };
         if let Some(message) = self.view_decos.show(ui, &mut view).pop() {
             self.status = message;
         }

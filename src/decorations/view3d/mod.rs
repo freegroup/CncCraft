@@ -1,5 +1,5 @@
 //! Decorations of the 3D view: everything drawn over the preview that isn't the preview itself
-//! (for now the view cube). Like the worksheet's decorations (see `sheet`), each one is its own
+//! (for now the view cube). Like the worksheet's decorations (see `super::sheet`), each one is its own
 //! component implementing [`ViewDecoration`]; a [`ViewDecorations`] list shows them in order,
 //! lets each switch be turned off, and can gain new ones while the program runs.
 

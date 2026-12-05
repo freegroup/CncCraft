@@ -34,11 +34,10 @@ mod props;
 mod quit;
 mod postprocs;
 mod safefile;
-mod sheet;
+mod decorations;
 mod sim;
 mod theme;
 mod view3d;
-mod viewdeco;
 mod widgets;
 mod zipfile;
 
