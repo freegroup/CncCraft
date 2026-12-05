@@ -2,11 +2,12 @@
 //! click on the shape, then a click on the centre, makes the pattern; its count and angle are
 //! then changed under "Eigenschaften". The centre is taken from what it is clicked on:
 //!
-//! - the middle of another shape (a hole, a hub): the copies follow that shape when it moves,
-//! - the crossing of a vertical and a horizontal construction line: they follow the lines,
+//! - the middle of another shape (a hole, a hub): the pattern follows that shape when it moves,
+//! - the crossing of a vertical and a horizontal construction line: it follows the lines,
 //! - anywhere else: a free centre, which its marker (a ring with a cross) drags.
 //!
-//! Moving the source changes the radius for every copy, as the copies are always the source
+//! A moving centre takes the source along (and so the copies), the radius stays. Moving the
+//! source alone changes the radius for every copy, as the copies are always the source
 //! turned about the centre (see [`cnc_core::pattern::Circular`]). The rest — group, ghost copies,
 //! toolpaths, undo — is the rectangular pattern's (see `array`).
 
@@ -117,16 +118,17 @@ impl App {
     }
 
     /// A press on a circular pattern's centre marker drags the centre (it is free from then on);
-    /// the copies follow. Returns whether the marker took the event.
+    /// the source goes along, so the whole pattern follows at the same radius. Returns whether the marker took the event.
     pub(super) fn circle_center_interact(&mut self, resp: &egui::Response) -> bool {
         if let Some(group) = self.circ_center_drag {
             if resp.dragged() {
                 if let Some(pos) = resp.interact_pointer_pos() {
                     let at = self.edit.snap_free(&self.doc.shapes, self.to_mm(pos)).0;
                     if let Some(c) = self.doc.patterns.iter_mut().find(|p| p.group == group).and_then(|p| p.circular.as_mut()) {
-                        c.center = at;
                         c.around = None;
                     }
+                    // the source goes along, so the whole pattern moves with its centre
+                    self.doc.move_pattern_center(group, at);
                     self.regenerate_pattern(group);
                 }
                 resp.ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
@@ -142,7 +144,7 @@ impl App {
         if resp.drag_started_by(egui::PointerButton::Primary) {
             self.push_undo();
             self.circ_center_drag = Some(group);
-            self.status = t!("Mittelpunkt verschieben: die Kopien folgen");
+            self.status = t!("Mittelpunkt verschieben: das ganze Muster folgt");
             return true;
         }
         // a click chooses the pattern, as on its other marker: Entf then takes it away

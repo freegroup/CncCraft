@@ -20,16 +20,35 @@ impl Document {
         }
     }
 
-    /// A circular pattern whose centre is a shape's middle takes the centre from where that shape
-    /// is now; once the shape is gone the centre stays where it last was.
+    /// A circular pattern whose centre sits on a shape or on two guides takes the centre from
+    /// where they are now (and the source along, see [`Self::move_pattern_center`]); once they are
+    /// gone the centre stays where it last was.
     fn follow_pattern_center(&mut self, group: Guid) {
         let Some(around) = self.patterns.iter().find(|p| p.group == group).and_then(|p| p.circular.as_ref()?.around) else { return };
-        let at = self.center_at(around);
-        if let Some(c) = self.patterns.iter_mut().find(|p| p.group == group).and_then(|p| p.circular.as_mut()) {
-            match at {
-                Some(at) => c.center = at,
-                None => c.around = None,
+        match self.center_at(around) {
+            Some(at) => self.move_pattern_center(group, at),
+            None => {
+                if let Some(c) = self.patterns.iter_mut().find(|p| p.group == group).and_then(|p| p.circular.as_mut()) {
+                    c.around = None;
+                }
             }
+        }
+    }
+
+    /// Put the centre of the circular pattern `group` at `to`. The source goes along by as much,
+    /// so the radius stays and the whole pattern moves; moving the source alone is what changes
+    /// the radius.
+    pub fn move_pattern_center(&mut self, group: Guid, to: shape_edit::Pt) {
+        let Some(p) = self.patterns.iter_mut().find(|p| p.group == group) else { return };
+        let source = p.source;
+        let Some(c) = p.circular.as_mut() else { return };
+        let (dx, dy) = (to[0] - c.center[0], to[1] - c.center[1]);
+        c.center = to;
+        if dx == 0.0 && dy == 0.0 {
+            return;
+        }
+        if let Some(src) = self.shapes.iter_mut().find(|s| s.id == source) {
+            *src = src.translated(dx, dy);
         }
     }
 

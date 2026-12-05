@@ -310,7 +310,7 @@ mod tests {
         doc.settle();
         assert_eq!(centres(&doc), vec![[30.0, 100.0], [100.0, 30.0], [100.0, 170.0], [170.0, 100.0]]);
 
-        // the centre sits on two crossing guides: moving one takes all along
+        // the centre sits on two crossing guides: moving one takes the source and so all along
         let (v, h) = (Guid::new(), Guid::new());
         doc.guides.push(Guide::new(v, GuideAxis::Vertical, 100.0));
         doc.guides.push(Guide::new(h, GuideAxis::Horizontal, 100.0));
@@ -318,7 +318,7 @@ mod tests {
         doc.guides[0].offset = 110.0;
         doc.settle();
         assert_eq!(doc.patterns[0].circular.as_ref().unwrap().center, [110.0, 100.0]);
-        assert_eq!(centres(&doc), vec![[50.0, 100.0], [110.0, 40.0], [110.0, 160.0], [170.0, 100.0]], "round (110, 100), radius 60 now");
+        assert_eq!(centres(&doc), vec![[40.0, 100.0], [110.0, 30.0], [110.0, 170.0], [180.0, 100.0]], "the source went along: round (110, 100), radius still 70");
     }
 
     #[test]
