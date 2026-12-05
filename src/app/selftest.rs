@@ -197,7 +197,7 @@ const STAGES: &[Stage] = &[
     feature("Kreismuster mit 4 Stück: die Kopien liegen gedreht rund um den Mittelpunkt", circle_pattern_made),
     prepared("Klick auf den Mittelpunkt des Kreismusters: das Muster ist gewählt", circle_pattern_of_four, circle_pattern_chosen),
     prepared("Entf mit gewähltem Muster: die Kopien sind weg, die Form bleibt", circle_pattern_chosen_prep, circle_pattern_deleted),
-    feature("Bemaßen: freier Kreismuster-Mittelpunkt mit y-Maß, dann Mittelpunkt und linke Plattenkante wählen", circle_centre_second_dimension),
+    feature("Bemaßen: freier Kreismuster-Mittelpunkt mit y-Maß, dazu x-Maß zur linken Plattenkante: beide halten, die Urform folgt", circle_centre_second_dimension),
 ];
 
 /// A fresh rectangle; a 3×2 pattern (centre distances 25 mm X, 15 mm Y, columns from a formula)
@@ -2167,16 +2167,26 @@ fn circle_centre_second_dimension(app: &mut App) -> (Vec<Event>, Check) {
     let click = |at: egui::Pos2| vec![Event::PointerMoved(at), Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }];
     let mut events = click(app.to_screen([260.0, 40.0]));
     events.extend(click(app.to_screen([0.0, 120.0])));
+    // placed between the two (a horizontal distance), then 50 typed
+    events.push(Event::PointerMoved(app.to_screen([130.0, 70.0])));
+    events.extend(click(app.to_screen([130.0, 70.0])));
+    events.push(Event::Text("50".into()));
+    events.push(key(egui::Key::Enter));
     let check: Check = Box::new(move |app| {
         let picks = app.dim_mode.as_ref().map(|m| (m.first, m.second));
+        let centre = app.doc.patterns.iter().find(|p| p.group == group).and_then(|p| p.circular.as_ref()).map(|c| c.center);
+        let source = app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()).map(|(lo, hi)| [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0]);
+        let to_centre = app.doc.cons.distances.iter().filter(|c| c.to.shape() == group || c.from.shape() == group).count();
         let items = app.with_plate();
         let at = shape_edit::constraints::pick(&items, [260.0, 40.0], 1.0);
         let centre_item = items.iter().find(|i| i.id == group).map(|i| (i.bounds(), i.hidden, i.frozen));
         let c = app.to_screen([260.0, 40.0]);
         let labels: Vec<bool> = app.distance_labels.iter().map(|(_, r)| r.contains(c)).collect();
         let lines: Vec<f32> = app.distance_lines.iter().map(|(_, [a, b])| (*a - c).length().min((*b - c).length())).collect();
-        let msg = format!("Label am Zentrum {labels:?}, Linienenden {lines:?}, pick am Zentrum {at:?}, Zentrum-Element {centre_item:?}, Wahl {picks:?}, Feld offen: {}, Status: {}", app.distance_edit.is_some(), app.status);
-        if picks.is_some_and(|(f, s)| f.is_some() && s.is_some()) { Ok(msg) } else { Err(msg) }
+        let msg = format!("Mittelpunkt {centre:?}, Urform-Mitte {source:?}, {to_centre} Maße am Mittelpunkt, Label am Zentrum {labels:?}, Linienenden {lines:?}, pick am Zentrum {at:?}, Zentrum-Element {centre_item:?}, Wahl {picks:?}, Feld offen: {}, Status: {}", app.distance_edit.is_some(), app.status);
+        // x now 50 (the new distance), y still 40 (the first), the source went along at its radius
+        let held = centre.is_some_and(|c| near(c[0], 50.0, 1e-6) && near(c[1], 40.0, 1e-6)) && source.is_some_and(|s| near(s[0], 90.0, 1e-6) && near(s[1], 40.0, 1e-6));
+        if to_centre == 2 && held && app.distance_edit.is_none() && picks.is_none_or(|(f, _)| f.is_none()) { Ok(msg) } else { Err(msg) }
     });
     (events, check)
 }
