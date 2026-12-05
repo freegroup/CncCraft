@@ -352,6 +352,19 @@ mod tests {
         let items = doc.with_plate();
         let centre = items.iter().find(|it| it.id == group).unwrap();
         assert!((0..6).all(|k| constraints::point_of(centre, k) == Some([80.0, 70.0])), "every point of the centre item is the centre");
+
+        // a centre on two guides can be measured too: the distance frees it and holds it
+        let (v, h) = (Guid::new(), Guid::new());
+        doc.guides.push(crate::guides::Guide::new(v, crate::guides::GuideAxis::Vertical, 80.0));
+        doc.guides.push(crate::guides::Guide::new(h, crate::guides::GuideAxis::Horizontal, 70.0));
+        doc.cons.distances.clear();
+        doc.patterns[0].circular.as_mut().unwrap().around = Some(crate::pattern::CenterOn::Guides(v, h));
+        doc.settle();
+        doc.cons.distances.push(Distance { from: Anchor::Edge(constraints::PLATE, 3), to: Anchor::Point(group, 0), axis: Axis::Aligned, expr: "60".into(), place: [0.0, 0.0], offset: None });
+        assert!(doc.cons.distances[0].check(&doc.with_plate()).is_ok(), "it can be picked");
+        doc.settle();
+        let c = doc.patterns[0].circular.as_ref().unwrap();
+        assert_eq!((c.center, c.around), ([60.0, 70.0], None));
     }
 
     #[test]

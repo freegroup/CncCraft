@@ -35,12 +35,12 @@ impl Document {
             };
             items.push(constraints::guide_item(g.id, a, b));
         }
-        // a circular pattern's centre, a point to measure from: a free one gives way to its
-        // distances (and takes the source along, see `apply_constraints`); one on a shape or on
-        // guides follows them instead
+        // a circular pattern's centre, a point to measure from. It gives way to its distances
+        // (and takes the source along, see `apply_constraints`), even one sitting on a shape or
+        // guides: a distance pulling at it frees it from them, as a person measuring it means
         for p in &self.patterns {
             if let Some(c) = &p.circular {
-                items.push(constraints::point_item(p.group, c.center, c.around.is_some()));
+                items.push(constraints::point_item(p.group, c.center, false));
             }
         }
         items
@@ -98,16 +98,20 @@ impl Document {
         let n = self.shapes.len();
         self.shapes.extend(references);
         self.cons.solve(&mut self.shapes, &value);
-        // a free pattern centre the solver moved: the pattern goes there (its source along)
+        // a pattern centre the solver moved: the pattern goes there (its source along), and a
+        // centre that sat on a shape or guides is free from then on (the distance holds it)
         let moved: Vec<(Guid, shape_edit::Pt)> = self.shapes[n..]
             .iter()
-            .filter(|it| self.patterns.iter().any(|p| p.group == it.id && p.circular.as_ref().is_some_and(|c| c.around.is_none())))
+            .filter(|it| self.patterns.iter().any(|p| p.group == it.id && p.circular.is_some()))
             .filter_map(|it| Some((it.id, constraints::point_of(it, 4)?)))
             .collect();
         self.shapes.truncate(n);
         for (group, at) in moved {
             let was = self.patterns.iter().find(|p| p.group == group).and_then(|p| p.circular.as_ref()).map(|c| c.center);
             if was.is_some_and(|w| (w[0] - at[0]).abs() > 1e-9 || (w[1] - at[1]).abs() > 1e-9) {
+                if let Some(c) = self.patterns.iter_mut().find(|p| p.group == group).and_then(|p| p.circular.as_mut()) {
+                    c.around = None;
+                }
                 self.move_pattern_center(group, at);
                 self.regenerate_pattern(group);
             }
