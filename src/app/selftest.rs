@@ -198,6 +198,7 @@ const STAGES: &[Stage] = &[
     prepared("Klick auf den Mittelpunkt des Kreismusters: das Muster ist gewählt", circle_pattern_of_four, circle_pattern_chosen),
     prepared("Entf mit gewähltem Muster: die Kopien sind weg, die Form bleibt", circle_pattern_chosen_prep, circle_pattern_deleted),
     feature("Bemaßen: freier Kreismuster-Mittelpunkt mit y-Maß, dazu x-Maß zur linken Plattenkante: beide halten, die Urform folgt", circle_centre_second_dimension),
+    feature("Bemaßen: x-Maß am Kreismuster-Mittelpunkt, dessen y-Maßlinie direkt daneben liegt", circle_centre_x_beside_its_y_line),
 ];
 
 /// A fresh rectangle; a 3×2 pattern (centre distances 25 mm X, 15 mm Y, columns from a formula)
@@ -2152,6 +2153,37 @@ fn circle_pattern_deleted(app: &mut App) -> (Vec<Event>, Check) {
 /// A circular pattern round a free centre at 260/40 whose height is already held by a distance from
 /// the plate's bottom: in the dimension mode a click on the centre and one on the plate's left
 /// edge give the second distance, its value field open.
+/// As in the field: the source chosen, six pieces, a y distance from the plate's top edge whose
+/// dimension line runs right beside the centre (its extension line starts on it). D, the centre,
+/// the left plate edge, 60: the centre goes to x 60 and stays at y 100.
+fn circle_centre_x_beside_its_y_line(app: &mut App) -> (Vec<Event>, Check) {
+    let id = app.add_shape(shape_edit::Rect::new([90.0, 110.0], 20.0, 20.0));
+    let circular = cnc_core::pattern::Circular { count: "6".into(), angle: "360".into(), center: [150.0, 100.0], around: None };
+    app.apply_pattern_form(&super::PatternForm { source: id, group: None, cols: "1".into(), rows: "1".into(), dist_x: "0".into(), dist_y: "0".into(), circular: Some(circular), error: None });
+    app.tool_form = None;
+    app.selected_constraint = None;
+    let Some(group) = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group) else { return (vec![], Box::new(|_| Err("kein Muster".into()))) };
+    app.doc.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Edge(shape_edit::constraints::PLATE, 2), to: shape_edit::Anchor::Point(group, 0), axis: shape_edit::Axis::Aligned, expr: "100".into(), place: [167.0, 150.0], offset: None });
+    app.apply_constraints();
+    app.recompute_all();
+    app.edit.selection = vec![id];
+    let click = |at: egui::Pos2| vec![Event::PointerMoved(at), Event::PointerMoved(at), Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }];
+    let mut events = vec![key(egui::Key::D)];
+    events.extend(click(app.to_screen([150.0, 100.0])));
+    events.extend(click(app.to_screen([0.0, 60.0])));
+    events.push(Event::PointerMoved(app.to_screen([75.0, 60.0])));
+    events.extend(click(app.to_screen([75.0, 60.0])));
+    events.push(Event::Text("60".into()));
+    events.push(key(egui::Key::Enter));
+    let check: Check = Box::new(move |app| {
+        let centre = app.doc.patterns.iter().find(|p| p.group == group).and_then(|p| p.circular.as_ref()).map(|c| c.center);
+        let ds: Vec<_> = app.doc.cons.distances.iter().map(|c| (c.from, c.to, c.expr.clone())).collect();
+        let msg = format!("Mittelpunkt {centre:?}, Maße {ds:?}, Wahl {:?}, gewähltes Constraint {:?}, Feld offen {}, Status: {}", app.dim_mode.as_ref().map(|m| (m.first, m.second)), app.selected_constraint.is_some(), app.distance_edit.is_some(), app.status);
+        if centre.is_some_and(|c| near(c[0], 60.0, 1e-6) && near(c[1], 100.0, 1e-6)) && ds.len() == 2 { Ok(msg) } else { Err(msg) }
+    });
+    (events, check)
+}
+
 fn circle_centre_second_dimension(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Rect::new([300.0, 40.0], 20.0, 10.0));
     let circular = cnc_core::pattern::Circular { count: "4".into(), angle: "360".into(), center: [260.0, 40.0], around: None };

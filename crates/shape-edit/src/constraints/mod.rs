@@ -247,9 +247,12 @@ pub fn length_of(items: &[Item], edge: Anchor, place: Pt) -> Option<Distance> {
 /// The point or line under `p` (world coordinates, `tol` world units): the nearest point first,
 /// else the nearest line.
 pub fn pick(items: &[Item], p: Pt, tol: f64) -> Option<Anchor> {
-    let mut best: Option<(f64, Anchor)> = None;
     // shapes on a hidden or locked layer take no part
     let items: Vec<&Item> = items.iter().filter(|i| !i.hidden && !i.frozen).collect();
+    // the nearest point; on the very same spot a point of something that can move wins over one of
+    // something fixed
+    // WHY: a pattern's centre right in the middle of the plate must be picked, not the plate's middle
+    let mut nearest: Option<(f64, bool, Anchor)> = None;
     for it in items.iter().copied() {
         // a construction line is a line only: its ends and middle are no points to measure from
         if it.guide {
@@ -258,15 +261,17 @@ pub fn pick(items: &[Item], p: Pt, tol: f64) -> Option<Anchor> {
         for k in 0..point_count(it) {
             if let Some(q) = point_of(it, k) {
                 let d = dist(p, q);
-                if d <= tol && best.is_none_or(|(b, _)| d < b) {
-                    best = Some((d, Anchor::Point(it.id, k)));
+                let better = nearest.is_none_or(|(b, fixed, _)| d < b - 1e-9 || (d <= b + 1e-9 && fixed && !it.fixed));
+                if d <= tol && better {
+                    nearest = Some((d, it.fixed, Anchor::Point(it.id, k)));
                 }
             }
         }
     }
-    if best.is_some() {
-        return best.map(|(_, a)| a);
+    if let Some((_, _, a)) = nearest {
+        return Some(a);
     }
+    let mut best: Option<(f64, Anchor)> = None;
     for it in items.iter().copied() {
         // a line or polyline (an open vector, or a slot's centre-line) offers only its real segments
         // as constraint candidates, never the four sides of its bounding box — those are not edges of
@@ -1006,6 +1011,15 @@ mod tests {
 
     fn item(id: Guid, cx: f64, cy: f64, w: f64, h: f64) -> Item {
         Item::new(id, Rect::new([cx, cy], w, h))
+    }
+
+    #[test]
+    fn a_point_on_the_plates_middle_is_picked_before_the_plate_middle() {
+        // the plate listed first: the pattern centre on its middle must still win the tie
+        let items = vec![plate_item(300.0, 200.0), point_item(Guid::from(9), [150.0, 100.0], false)];
+        assert_eq!(pick(&items, [150.0, 100.0], 1.0), Some(Anchor::Point(Guid::from(9), 0)));
+        // a nearer plate point still wins: only the same spot is a tie
+        assert_eq!(pick(&items, [0.2, 0.2], 1.0), Some(Anchor::Point(PLATE, 0)));
     }
 
     #[test]
