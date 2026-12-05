@@ -259,6 +259,21 @@ impl App {
         resp.clicked() || resp.drag_started_by(egui::PointerButton::Primary)
     }
 
+    /// What counts as chosen for showing constraints in full: the selection, and a pattern
+    /// (its id, which a circular pattern's centre is measured by) when it or any of its shapes is
+    /// chosen — a distance from the centre then shows its value as one from the shape would.
+    pub(super) fn constraint_selection(&self) -> Vec<Guid> {
+        let mut out = self.edit.selection.clone();
+        for p in &self.doc.patterns {
+            let shape_chosen = self.doc.shapes.iter().any(|s| s.groups.contains(&p.group) && self.edit.selection.contains(&s.id));
+            let marker_chosen = matches!(self.selected_constraint, Some(super::distance::LabelTarget::Pattern(g)) if g == p.group);
+            if shape_chosen || marker_chosen {
+                out.push(p.group);
+            }
+        }
+        out
+    }
+
     /// See [`cnc_core::document::Document::regenerate_pattern`].
     pub(super) fn regenerate_pattern(&mut self, group: Guid) {
         self.doc.regenerate_pattern(group)

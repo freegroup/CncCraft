@@ -140,6 +140,7 @@ impl App {
     /// The symbols of the point-on-line constraints, each beside its line and joined to it by a thin
     /// lead; also the pick marks of the mode.
     pub(super) fn draw_on_lines(&mut self, painter: &egui::Painter) {
+        let chosen = self.constraint_selection();
         self.on_line_labels.clear();
         let mode_on = self.on_line_mode.is_some();
         if self.doc.cons.on_lines.is_empty() && !mode_on {
@@ -150,7 +151,7 @@ impl App {
         let mut labels = Vec::new();
         for (i, ol) in self.doc.cons.on_lines.iter().enumerate() {
             // each constraint decides how much of it shows; while the mode is active all in full
-            let view = if mode_on { ConstraintView::Full } else { ol.view(self.show_dims, &self.edit.selection) };
+            let view = if mode_on { ConstraintView::Full } else { ol.view(self.show_dims, &chosen) };
             if view == ConstraintView::Hidden {
                 continue;
             }

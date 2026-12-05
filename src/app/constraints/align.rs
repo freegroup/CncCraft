@@ -132,6 +132,7 @@ impl App {
     /// The symbols of the level/upright constraints, each at its line and joined to it by a thin
     /// line; also the pick marks of the mode.
     pub(super) fn draw_aligns(&mut self, painter: &egui::Painter) {
+        let chosen = self.constraint_selection();
         self.align_labels.clear();
         let mode_on = self.align_mode.is_some();
         if self.doc.cons.aligns.is_empty() && !mode_on {
@@ -142,7 +143,7 @@ impl App {
         let mut labels = Vec::new();
         for (i, al) in self.doc.cons.aligns.iter().enumerate() {
             // each constraint decides how much of it shows; while the mode is active all in full
-            let view = if mode_on { ConstraintView::Full } else { al.view(self.show_dims, &self.edit.selection) };
+            let view = if mode_on { ConstraintView::Full } else { al.view(self.show_dims, &chosen) };
             if view == ConstraintView::Hidden {
                 continue;
             }

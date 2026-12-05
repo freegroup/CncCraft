@@ -97,6 +97,7 @@ impl App {
 
     /// The pins of the pinned points, and the mode's hover mark.
     pub(super) fn draw_fixes(&mut self, painter: &egui::Painter) {
+        let chosen = self.constraint_selection();
         self.fix_labels.clear();
         let mode_on = self.fix_mode.is_some();
         if self.doc.cons.fixes.is_empty() && !mode_on {
@@ -105,7 +106,7 @@ impl App {
         let items = self.doc.shapes.clone();
         let mut labels = Vec::new();
         for (i, f) in self.doc.cons.fixes.iter().enumerate() {
-            let view = if mode_on { ConstraintView::Full } else { f.view(self.show_dims, &self.edit.selection) };
+            let view = if mode_on { ConstraintView::Full } else { f.view(self.show_dims, &chosen) };
             if view == ConstraintView::Hidden {
                 continue;
             }

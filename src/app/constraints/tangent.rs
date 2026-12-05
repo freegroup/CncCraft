@@ -133,6 +133,7 @@ impl App {
 
     /// The symbols of the tangent constraints, each beside its line; also the pick marks of the mode.
     pub(super) fn draw_tangents(&mut self, painter: &egui::Painter) {
+        let chosen = self.constraint_selection();
         self.tangent_labels.clear();
         let mode_on = self.tangent_mode.is_some();
         if self.doc.cons.tangents.is_empty() && !mode_on {
@@ -142,7 +143,7 @@ impl App {
         items.push(constraints::plate_item(self.doc.job.width, self.doc.job.height));
         let mut labels = Vec::new();
         for (i, tg) in self.doc.cons.tangents.iter().enumerate() {
-            let view = if mode_on { ConstraintView::Full } else { tg.view(self.show_dims, &self.edit.selection) };
+            let view = if mode_on { ConstraintView::Full } else { tg.view(self.show_dims, &chosen) };
             if view == ConstraintView::Hidden {
                 continue;
             }

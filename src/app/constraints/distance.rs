@@ -768,6 +768,7 @@ impl App {
     /// the mode is active all of them show in full), the pick marks of the mode and the preview of
     /// the dimension being placed.
     pub(super) fn draw_distances(&mut self, painter: &egui::Painter, mouse: Option<Pos2>) {
+        let chosen = self.constraint_selection();
         self.distance_labels.clear();
         self.distance_lines.clear();
         let mode_on = self.dim_mode.is_some();
@@ -779,7 +780,8 @@ impl App {
             let mut labels = Vec::new();
             let mut lines = Vec::new();
             for (i, c) in self.doc.cons.distances.iter().enumerate() {
-                let view = if mode_on { ConstraintView::Full } else { c.view(self.show_dims, &self.edit.selection) };
+                // a distance chosen itself keeps its value shown, whatever else is selected
+                let view = if mode_on || matches!(self.selected_constraint, Some(LabelTarget::Distance(j)) if j == i) { ConstraintView::Full } else { c.view(self.show_dims, &chosen) };
                 if view == ConstraintView::Hidden {
                     continue;
                 }
