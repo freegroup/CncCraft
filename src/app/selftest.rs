@@ -102,6 +102,7 @@ const STAGES: &[Stage] = &[
     feature("Bemaßen (D): zwei Ecken wählen, platzieren, Abstand eintippen", distance_by_mouse),
     stage("Die bemaßte Form und die Maßlinie folgen, wenn die erste sich bewegt", distance_follows),
     stage("Ziehen am Wert verschiebt das Maß", distance_label_drag),
+    stage("Undo nach dem Verschieben: das Maß ist wieder am alten Platz", distance_label_drag_undoes),
     stage("Bemaßen mit der Kante der Platte als Bezug", distance_to_plate),
     stage("Zwei Punkte derselben Form bemaßen: die Form wird skaliert", distance_same_shape),
     stage("Eine Linie allein bemaßen: ihre Länge", distance_line_length),
@@ -895,6 +896,19 @@ fn distance_label_drag(app: &mut App) -> (Vec<Event>, Check) {
         }
     });
     (drag(at, Vec2::new(0.0, 40.0)), check)
+}
+
+/// After the drag above: one undo puts the dimension back, the shapes stay as they are.
+fn distance_label_drag_undoes(app: &mut App) -> (Vec<Event>, Check) {
+    let Some(dragged) = app.doc.cons.distances.first().map(|c| c.place) else { return (vec![], Box::new(|_| Err("kein Abstand".into()))) };
+    let shapes = app.doc.shapes.len();
+    app.do_undo();
+    let check: Check = Box::new(move |app| {
+        let Some(now) = app.doc.cons.distances.first().map(|c| c.place) else { return Err("Abstand fehlt nach dem Undo".into()) };
+        let msg = format!("Platz gezogen {:.1}/{:.1}, nach Undo {:.1}/{:.1}, Formen {shapes} → {}", dragged[0], dragged[1], now[0], now[1], app.doc.shapes.len());
+        if (now[1] - dragged[1]).abs() > 5.0 && app.doc.shapes.len() == shapes { Ok(msg) } else { Err(msg) }
+    });
+    (vec![], check)
 }
 
 /// With the switch on and no shape chosen the dimension shows as a faint line without its value;

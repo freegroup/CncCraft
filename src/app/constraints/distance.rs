@@ -395,6 +395,10 @@ impl App {
             let p = hover.unwrap_or(lp.last);
             if !lp.moved && p.distance(lp.start) > MOVE_PX {
                 lp.moved = true;
+                // the dimension is about to be moved: the whole drag is one undo step
+                if matches!(lp.target, LabelTarget::Distance(_) | LabelTarget::ShapeDim(..) | LabelTarget::Corner(..)) {
+                    self.push_undo();
+                }
             }
             if lp.moved {
                 if let LabelTarget::Distance(i) = lp.target {
