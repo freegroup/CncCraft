@@ -344,6 +344,14 @@ mod tests {
         assert_eq!(doc.cons.distances.len(), 1, "the distance holds");
         assert_eq!(doc.patterns[0].circular.as_ref().unwrap().center, [80.0, 100.0]);
         assert_eq!(centres(&doc), vec![[30.0, 100.0], [80.0, 50.0], [80.0, 150.0], [130.0, 100.0]], "the whole pattern 20 to the left");
+        // a second one, 70 from the bottom edge: both hold
+        doc.cons.distances.push(Distance { from: Anchor::Edge(constraints::PLATE, 0), to: Anchor::Point(group, 0), axis: Axis::Aligned, expr: "70".into(), place: [0.0, 0.0], offset: None });
+        doc.settle();
+        assert_eq!(doc.cons.distances.len(), 2, "both distances hold");
+        assert_eq!(doc.patterns[0].circular.as_ref().unwrap().center, [80.0, 70.0]);
+        let items = doc.with_plate();
+        let centre = items.iter().find(|it| it.id == group).unwrap();
+        assert!((0..6).all(|k| constraints::point_of(centre, k) == Some([80.0, 70.0])), "every point of the centre item is the centre");
     }
 
     #[test]

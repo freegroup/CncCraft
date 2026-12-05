@@ -2146,6 +2146,10 @@ impl App {
         // they pick points and lines, nothing is selected. Nothing moves while one is on either:
         // moving and resizing belong to the select tool (S), so a drag here does nothing at all
         if self.picking_mode() {
+            // WHY: these modes snap nothing; a snap mark left from the tool before (a centre
+            // caught while drawing or dragging) would stand there as a second point
+            self.snap_mark = None;
+            self.edit.last_snap = None;
             if self.edit.is_busy() {
                 // a gesture begun before the mode came on is taken back, not finished in it
                 self.edit.cancel(&mut self.doc.shapes);
