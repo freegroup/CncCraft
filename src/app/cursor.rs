@@ -27,6 +27,7 @@ pub(super) enum Badge {
     Erase,
     Connect,
     Fillet,
+    Chamfer,
     MirrorH,
     MirrorV,
     RotateLeft,
@@ -71,6 +72,7 @@ impl App {
             DrawTool::Erase => Some(Badge::Erase),
             DrawTool::Connect => Some(Badge::Connect),
             DrawTool::FilletOuter | DrawTool::FilletInner => Some(Badge::Fillet),
+            DrawTool::Chamfer => Some(Badge::Chamfer),
             DrawTool::MirrorH => Some(Badge::MirrorH),
             DrawTool::MirrorV => Some(Badge::MirrorV),
             DrawTool::RotateLeft => Some(Badge::RotateLeft),
@@ -189,6 +191,8 @@ fn badge_shapes(badge: Badge, c: Pos2) -> Vec<Part> {
             });
             vec![Part::Poly(std::iter::once(p(-5.0, -6.0)).chain(arc).chain(std::iter::once(p(6.0, 6.0))).collect(), false)]
         }
+        // a corner cut off straight
+        Badge::Chamfer => vec![Part::Poly(vec![p(-5.0, -6.0), p(-5.0, 1.0), p(0.0, 6.0), p(6.0, 6.0)], false)],
         // the axis, and an arrowhead either side of it
         Badge::MirrorH => vec![Part::Line(p(0.0, -6.5), p(0.0, 6.5)), Part::Poly(vec![p(-2.5, -4.0), p(-6.5, 0.0), p(-2.5, 4.0)], true), Part::Poly(vec![p(2.5, -4.0), p(6.5, 0.0), p(2.5, 4.0)], true)],
         Badge::MirrorV => vec![Part::Line(p(-6.5, 0.0), p(6.5, 0.0)), Part::Poly(vec![p(-4.0, -2.5), p(0.0, -6.5), p(4.0, -2.5)], true), Part::Poly(vec![p(-4.0, 2.5), p(0.0, 6.5), p(4.0, 2.5)], true)],

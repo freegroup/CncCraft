@@ -10,6 +10,7 @@
 //! stays, the outline round it is a true arc, and the radius can be changed or the rounding taken
 //! away again at any time.
 
+mod chamfer;
 mod connect;
 mod delete;
 mod fillet_inner;
@@ -190,6 +191,7 @@ impl App {
             DrawTool::Connect => self.connect_click(m),
             DrawTool::FilletOuter => self.fillet_outer_click(m),
             DrawTool::FilletInner => self.fillet_inner_click(m),
+            DrawTool::Chamfer => self.chamfer_click(m),
             _ => {}
         }
     }
@@ -209,7 +211,7 @@ impl App {
                 self.vops.picked = Some((id, hit.path, hit.node));
                 self.vops.picked_undo = false;
                 self.vops.radius_text = c.expr.clone().unwrap_or_else(|| super::fields::fmt(c.radius));
-                self.status = t!("Ecke gewählt: Radius links ändern oder die Rundung entfernen");
+                self.status = if kind == CornerKind::Chamfer { t!("Ecke gewählt: die Länge der Fase am Wert ändern oder die Fase entfernen") } else { t!("Ecke gewählt: Radius links ändern oder die Rundung entfernen") };
                 return;
             }
         }
@@ -356,7 +358,7 @@ impl App {
                     }
                 }
             }
-            DrawTool::FilletOuter | DrawTool::FilletInner => {
+            DrawTool::FilletOuter | DrawTool::FilletInner | DrawTool::Chamfer => {
                 // corner under the pointer highlighted (the labels are drawn by draw_corners)
                 if let Some(hit) = mouse.and_then(|m| self.corner_at(m)) {
                     painter.circle_stroke(screen(hit.at), 7.0, Stroke::new(2.0_f32, ACCENT));
@@ -386,10 +388,13 @@ impl App {
                     let off = c.label_offset.unwrap_or(default_offset);
                     let label_world = [at[0] + off[0], at[1] + off[1]];
                     let label_screen = self.to_screen(label_world);
+                    // a chamfer's length has its own letter, so it is not read as a radius
+                    // WHY: no t!: the key "F" is already "Fett" (bold) in the translations
+                    let letter = if c.kind == CornerKind::Chamfer { "F" } else { "R" };
                     let text = if let Some(expr) = &c.expr {
-                        format!("R ƒ{expr}")
+                        format!("{letter} ƒ{expr}")
                     } else {
-                        format!("R{}", super::fields::fmt(c.radius))
+                        format!("{letter}{}", super::fields::fmt(c.radius))
                     };
                     painter.line_segment([at_screen, label_screen], egui::Stroke::new(1.0_f32, tone.gamma_multiply(0.5)));
                     painter.circle_stroke(at_screen, 3.0, egui::Stroke::new(1.2_f32, tone));

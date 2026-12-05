@@ -17,6 +17,9 @@ pub enum CornerKind {
     /// An "ear": a circle round the corner point; the edges end where they meet it, and the
     /// outline runs round the outside of the circle from one edge to the other.
     Ear,
+    /// A chamfer: a straight cut from one edge to the other, `radius` back from the corner
+    /// along each edge.
+    Chamfer,
 }
 
 /// One changed corner of a path: which node, how, and how big. The corner point itself stays
@@ -125,6 +128,15 @@ pub fn corner_arc(prev: Pt, v: Pt, next: Pt, kind: CornerKind, radius: f64) -> O
             let sweep = if ccw(a0, inside) < s { s - 2.0 * PI } else { s };
             Some(Arc { from, to, center: v, radius: r, sweep })
         }
+        CornerKind::Chamfer => {
+            // WHY: kept as an `Arc` of no sweep (its chord) so picking and the corner code share
+            // one shape; `pieces` turns it into a straight line
+            let r = radius.min(room);
+            let from = [v[0] + a[0] * r, v[1] + a[1] * r];
+            let to = [v[0] + b[0] * r, v[1] + b[1] * r];
+            let center = [(from[0] + to[0]) / 2.0, (from[1] + to[1]) / 2.0];
+            Some(Arc { from, to, center, radius: dist(from, to) / 2.0, sweep: 0.0 })
+        }
     }
 }
 
@@ -158,7 +170,7 @@ pub fn pieces(points: &[Pt], closed: bool, corners: &[Corner]) -> Vec<Piece> {
     for i in 0..segs {
         let j = (i + 1) % n;
         if let (true, Some(a)) = (closed || i > 0, arcs[i]) {
-            out.push(Piece::Arc(a));
+            out.push(if a.sweep == 0.0 { Piece::Line { from: a.from, to: a.to } } else { Piece::Arc(a) });
         }
         let (from, to) = (start_of(i), end_at(j));
         if dist(from, to) > 1e-9 {
@@ -242,5 +254,18 @@ mod tests {
         assert!(pts.contains(&[0.0, 0.0]) && pts.contains(&[20.0, 20.0]) && !pts.contains(&[20.0, 0.0]));
         // the ends of an open path have no corner
         assert_eq!(outline(&SQUARE, false, &[corner(0, CornerKind::Round, 2.0)]), SQUARE.to_vec());
+    }
+
+    #[test]
+    fn a_chamfer_cuts_the_corner_straight_and_keeps_its_point() {
+        let a = corner_arc(SQUARE[0], SQUARE[1], SQUARE[2], CornerKind::Chamfer, 3.0).unwrap();
+        assert_eq!((a.from, a.to), ([17.0, 0.0], [20.0, 3.0]));
+        let ps = pieces(&SQUARE, true, &[corner(1, CornerKind::Chamfer, 3.0)]);
+        assert!(ps.contains(&Piece::Line { from: [17.0, 0.0], to: [20.0, 3.0] }), "{ps:?}");
+        assert!(!ps.iter().any(|p| matches!(p, Piece::Arc(_))), "no arc for a chamfer");
+        assert_eq!(outline(&SQUARE, true, &[corner(1, CornerKind::Chamfer, 3.0)]).len(), 5);
+        // never more than half of the shorter edge
+        let big = corner_arc(SQUARE[0], SQUARE[1], SQUARE[2], CornerKind::Chamfer, 50.0).unwrap();
+        assert_eq!(big.from, [10.0, 0.0]);
     }
 }

@@ -1,0 +1,7 @@
+//! The icon of the drawing tool `DrawTool::Chamfer`.
+
+use super::*;
+
+pub(super) fn draw(pen: &Pen) {
+    pen.corner_icon(shape_edit::CornerKind::Chamfer);
+}

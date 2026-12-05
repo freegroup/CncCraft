@@ -3,5 +3,5 @@
 use super::*;
 
 pub(super) fn draw(pen: &Pen) {
-    pen.corner_icon(false);
+    pen.corner_icon(shape_edit::CornerKind::Round);
 }

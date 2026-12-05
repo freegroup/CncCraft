@@ -138,6 +138,21 @@ pub(super) fn fillet_click_picks_the_corner(app: &mut App) -> (Vec<Event>, Check
     (events, check)
 }
 
+/// Fase: the third corner is cut off straight; the rounded corner and the ear stay.
+pub(super) fn chamfer_cuts_the_corner(app: &mut App) -> (Vec<Event>, Check) {
+    app.tool = DrawTool::Chamfer;
+    app.vops.radius_text = "4".into();
+    let events = click(app, [100.0, 160.0]);
+    let check: Check = Box::new(|app| {
+        let p = paths(app);
+        let tri = p.iter().find(|p| p.closed);
+        let kinds: Vec<_> = (0..3).map(|n| tri.and_then(|t| t.corner(n)).map(|c| (c.kind, c.radius))).collect();
+        let straight = tri.is_some_and(|t| t.pieces().iter().all(|p| !matches!(p, shape_edit::vector::Piece::Arc(a) if a.sweep == 0.0)));
+        result(kinds[0] == Some((CornerKind::Chamfer, 4.0)) && kinds[1].is_some() && kinds[2].is_some() && straight, format!("Ecken: {kinds:?}, Fase gerade: {straight}"))
+    });
+    (events, check)
+}
+
 /// Zusammenfügen (Join): two separate lines whose inner ends are closer than the set distance weld
 /// into one open polyline; the shared end sits in the middle of the two.
 pub(super) fn join_welds_loose_ends(app: &mut App) -> (Vec<Event>, Check) {

@@ -53,6 +53,7 @@ icons! {
         Connect: vector_connect,
         FilletOuter: vector_fillet_outer,
         FilletInner: vector_fillet_inner,
+        Chamfer: vector_chamfer,
     }
     icons {
         // vector_: working on the lines of a vector
@@ -517,11 +518,15 @@ impl Pen<'_> {
     /// A corner of two edges with its arc: the edges end where the arc starts, the corner they
     /// left behind shows faintly, the arc stands out in red. Rounded off (the arc cuts the corner)
     /// or an ear (a circle round the corner point, open towards the edges).
-    fn corner_icon(&self, ear: bool) {
+    fn corner_icon(&self, kind: shape_edit::CornerKind) {
         let v = (-9.0_f32, 0.0_f32);
         let (u1, u2) = ((0.9138_f32, -0.4061_f32), (0.9138_f32, 0.4061_f32));
         let along = |u: (f32, f32), t: f32| (v.0 + u.0 * t, v.1 + u.1 * t);
-        let (reach, arc): (f32, Vec<(f32, f32)>) = if ear {
+        let (reach, arc): (f32, Vec<(f32, f32)>) = if kind == shape_edit::CornerKind::Chamfer {
+            // one straight cut across the corner
+            let t = 8.0;
+            (t, vec![along(u2, t), along(u1, t)])
+        } else if kind == shape_edit::CornerKind::Ear {
             // a circle about the corner: from one edge round the outside to the other
             let r = 6.0;
             let a0 = u2.1.atan2(u2.0);

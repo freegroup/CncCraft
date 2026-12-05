@@ -510,7 +510,7 @@ impl App {
         let offset_labels = &self.offset_labels;
         let over_offset = |p: Pos2| offset_labels.iter().find(|(_, r)| r.contains(p)).map(|(i, _)| *i);
         let corner_labels = &self.corner_labels;
-        let fillet_active = matches!(self.tool, DrawTool::FilletInner | DrawTool::FilletOuter);
+        let fillet_active = matches!(self.tool, DrawTool::FilletInner | DrawTool::FilletOuter | DrawTool::Chamfer);
         let over_corner = |p: Pos2| {
             if fillet_active { return None; }
             corner_labels.iter().find(|(_, _, _, r)| r.contains(p)).map(|(id, pi, ni, _)| (*id, *pi, *ni))

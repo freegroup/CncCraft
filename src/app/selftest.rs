@@ -154,6 +154,7 @@ const STAGES: &[Stage] = &[
     stage("Abrunden: die Ecke wird mit dem Radius aus dem Formular gerundet, der Eckpunkt bleibt", super::selftest_vector_ops::fillet_inner_rounds_the_corner),
     stage("Ohr: eine andere Ecke bekommt ein Ohr, die gerundete bleibt", super::selftest_vector_ops::fillet_outer_gives_an_ear),
     stage("Abrunden: Klick auf die gerundete Ecke wählt sie für ihren Radius", super::selftest_vector_ops::fillet_click_picks_the_corner),
+    stage("Fase: die dritte Ecke wird gerade abgeschnitten, Rundung und Ohr bleiben", super::selftest_vector_ops::chamfer_cuts_the_corner),
     stage("Zusammenfügen: zwei Linien mit nahen Enden verschmelzen zu einem Linienzug, die Naht liegt in der Mitte", super::selftest_vector_ops::join_welds_loose_ends),
     stage("Werkzeugweg-Dialog: die ComboBox ist immer über dem Dialog", combobox_above_dialog),
     stage("Tooltip: über dem Raster-Knopf erscheinen Überschrift, Text und links das Icon", tooltip_with_icon),

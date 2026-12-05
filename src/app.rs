@@ -123,6 +123,7 @@ pub enum DrawTool {
     Connect,
     FilletOuter,
     FilletInner,
+    Chamfer,
     /// Tools that work on the object clicked (see `object_ops`).
     MirrorH,
     MirrorV,
@@ -137,7 +138,7 @@ pub enum DrawTool {
 impl DrawTool {
     /// One of the vector operations (they work on vectors by clicking, see `vector_ops`).
     fn is_vector_op(self) -> bool {
-        matches!(self, DrawTool::Trim | DrawTool::Erase | DrawTool::Connect | DrawTool::FilletOuter | DrawTool::FilletInner)
+        matches!(self, DrawTool::Trim | DrawTool::Erase | DrawTool::Connect | DrawTool::FilletOuter | DrawTool::FilletInner | DrawTool::Chamfer)
     }
 
     fn tip(&self) -> String {
@@ -159,6 +160,7 @@ impl DrawTool {
             DrawTool::Connect => t!("Verbinden: zwei Punkte nacheinander anklicken, sie werden mit einer Linie verbunden"),
             DrawTool::FilletOuter => t!("Ohr: eine Ecke anklicken, sie bekommt einen Kreis um den Eckpunkt (Radius links, jederzeit änderbar)"),
             DrawTool::FilletInner => t!("Abrunden: eine Ecke anklicken, sie wird abgerundet (Radius links, jederzeit änderbar)"),
+            DrawTool::Chamfer => t!("Fase: eine Ecke anklicken, sie wird gerade abgeschnitten (Länge jederzeit änderbar)"),
             DrawTool::MirrorH => t!("Waagrecht spiegeln: eine Form anklicken"),
             DrawTool::MirrorV => t!("Senkrecht spiegeln: eine Form anklicken"),
             DrawTool::RotateLeft => t!("90° nach links drehen: eine Form anklicken"),
