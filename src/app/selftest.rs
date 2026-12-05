@@ -33,20 +33,25 @@ struct Stage {
     held: Modifiers,
     /// The workspace this stage starts from (see [`Reset`]).
     reset: Reset,
+    /// Builds the stage's own state right after the reset, before the frames that draw it: for
+    /// gestures aimed at something only known once drawn (a value's label, a constraint's mark).
+    prep: Option<fn(&mut App)>,
 }
 
-const fn stage(name: &'static str, run: fn(&mut App) -> (Vec<Event>, Check)) -> Stage {
-    Stage { name, run, held: Modifiers::NONE, reset: Reset::Keep }
+/// A stage on an empty workspace whose own state (built by `prep`) is drawn before its setup aims
+/// the gesture.
+const fn prepared(name: &'static str, prep: fn(&mut App), run: fn(&mut App) -> (Vec<Event>, Check)) -> Stage {
+    Stage { name, run, held: Modifiers::NONE, reset: Reset::Empty, prep: Some(prep) }
 }
 
 /// A feature-opening stage on an empty workspace (builds its own geometry, runs isolated).
 const fn feature(name: &'static str, run: fn(&mut App) -> (Vec<Event>, Check)) -> Stage {
-    Stage { name, run, held: Modifiers::NONE, reset: Reset::Empty }
+    Stage { name, run, held: Modifiers::NONE, reset: Reset::Empty, prep: None }
 }
 
 /// A feature-opening stage on the example drawing.
 const fn feature_on_example(name: &'static str, run: fn(&mut App) -> (Vec<Event>, Check)) -> Stage {
-    Stage { name, run, held: Modifiers::NONE, reset: Reset::Example }
+    Stage { name, run, held: Modifiers::NONE, reset: Reset::Example, prep: None }
 }
 
 
@@ -70,126 +75,129 @@ pub(super) struct SelfTest {
 }
 
 const STAGES: &[Stage] = &[
-    stage("Größe über den linken Anfasser ändern", resize_left),
-    stage("Kreis: der rechte Anfasser vergrößert", resize_corner),
-    stage("Form verschieben", move_shape),
-    stage("Rahmen aufziehen und auswählen", band_select),
-    stage("Knoten ziehen", drag_node),
-    stage("Rechteck an der Ecke einer anderen Form einrasten", draw_snapped_rect),
-    stage("Breite als Formel eintippen", type_width),
-    stage("Tab ins Höhenfeld, Klick in die Arbeitsfläche übernimmt", tab_then_click),
-    stage("Drehmodus mit Waagrecht-Constraint: der Dreh-Anfasser dreht nichts", rotate_held_by_constraint),
-    stage("Waagrecht-Constraint gewählt und Entf: er ist weg", constraint_delete),
-    stage("Undo nach dem Löschen: der Waagrecht-Constraint ist wieder da", constraint_delete_undoes),
-    stage("Gewählte Form erneut anklicken: Drehmodus", reclick_rotates),
-    stage("Dreh-Anfasser über der Mitte: eine Vierteldrehung zeigt 90 °, die getippte Breite bleibt", rotate_by_handle),
-    stage("Eckenradius am eigenen Griff ziehen", corner_radius_grip),
-    stage("Taste N: Knotenmodus", node_key),
-    Stage { name: "Mit ⌃ ziehen: Kopie", run: ctrl_copy, held: Modifiers::CTRL, reset: Reset::Keep },
-    stage("Variablen mit Vervollständigung in Breite und Höhe", vars_typed),
-    stage("Variable ändern: die Form folgt, untere linke Ecke bleibt", vars_changed),
-    stage("Unbekannte Variable: das Feld bleibt offen", vars_invalid_stays_open),
-    stage("Esc schließt das Feld, nichts wurde übernommen", vars_escape),
-    stage("Gebundene Breite und Höhe lassen sich nicht ziehen", vars_locked_drag),
-    stage("Variable umbenennen: Verwender ziehen nach, neuer Wert wirkt", vars_renamed),
-    stage("Variable löschen: gebundene Größe wird zur Zahl", vars_deleted),
-    stage("Maße anzeigen: die Werte der Auswahl werden gezeichnet", dims_shown),
-    stage("Kurzer Klick auf einen Wert ohne Constraint wählt nichts", dims_label_quick_click),
-    stage("Gedrückt halten auf dem Wert öffnet ihn zum Ändern", dims_label_click),
-    stage("Eingetippte Größe ist ein Abstands-Constraint wie mit D", typed_size_is_a_constraint),
-    stage("Constraint anklicken und Entf: der Wert bleibt, die Bindung fällt weg", delete_length_constraint),
-    stage("Werte unverändert übernehmen ist kein Constraint", accept_untouched_values),
+    feature_on_example("Größe über den linken Anfasser ändern", resize_left),
+    feature_on_example("Kreis: der rechte Anfasser vergrößert", resize_corner),
+    feature_on_example("Form verschieben", move_shape),
+    feature("Rahmen aufziehen und auswählen", band_select),
+    feature_on_example("Knoten ziehen", drag_node),
+    feature("Rechteck an der Ecke einer anderen Form einrasten", draw_snapped_rect),
+    feature_on_example("Breite als Formel eintippen", type_width),
+    feature_on_example("Tab ins Höhenfeld, Klick in die Arbeitsfläche übernimmt", tab_then_click),
+    feature_on_example("Drehmodus mit Waagrecht-Constraint: der Dreh-Anfasser dreht nichts", rotate_held_by_constraint),
+    feature_on_example("Waagrecht-Constraint gewählt und Entf: er ist weg", constraint_delete),
+    feature_on_example("Undo nach dem Löschen: der Waagrecht-Constraint ist wieder da", constraint_delete_undoes),
+    feature_on_example("Gewählte Form erneut anklicken: Drehmodus", reclick_rotates),
+    feature_on_example("Dreh-Anfasser über der Mitte: eine Vierteldrehung zeigt 90 °, die getippte Breite bleibt", rotate_by_handle),
+    feature_on_example("Eckenradius am eigenen Griff ziehen", corner_radius_grip),
+    feature_on_example("Taste N: Knotenmodus", node_key),
+    Stage { name: "Mit ⌃ ziehen: Kopie", run: ctrl_copy, held: Modifiers::CTRL, reset: Reset::Example, prep: None },
+    feature("Variablen mit Vervollständigung in Breite und Höhe", vars_typed),
+    feature_on_example("Variable ändern: die Form folgt, untere linke Ecke bleibt", vars_changed),
+    feature_on_example("Unbekannte Variable: das Feld bleibt offen", vars_invalid_stays_open),
+    feature_on_example("Esc schließt das Feld, nichts wurde übernommen", vars_escape),
+    feature_on_example("Gebundene Breite und Höhe lassen sich nicht ziehen", vars_locked_drag),
+    feature_on_example("Variable umbenennen: Verwender ziehen nach, neuer Wert wirkt", vars_renamed),
+    feature_on_example("Variable löschen: gebundene Größe wird zur Zahl", vars_deleted),
+    feature("Maße anzeigen: die Werte der Auswahl werden gezeichnet", dims_shown),
+    prepared("Kurzer Klick auf einen Wert ohne Constraint wählt nichts", rect_with_dims, dims_label_quick_click),
+    prepared("Gedrückt halten auf dem Wert öffnet ihn zum Ändern", rect_with_dims, dims_label_click),
+    prepared("Eingetippte Größe ist ein Abstands-Constraint wie mit D", rect_with_dims, typed_size_is_a_constraint),
+    prepared("Constraint anklicken und Entf: der Wert bleibt, die Bindung fällt weg", rect_with_typed_width, delete_length_constraint),
+    feature("Werte unverändert übernehmen ist kein Constraint", accept_untouched_values),
     feature("Bemaßen (D): zwei Ecken wählen, platzieren, Abstand eintippen", distance_by_mouse),
-    stage("Die bemaßte Form und die Maßlinie folgen, wenn die erste sich bewegt", distance_follows),
-    stage("Ziehen am Wert verschiebt das Maß", distance_label_drag),
-    stage("Undo nach dem Verschieben: das Maß ist wieder am alten Platz", distance_label_drag_undoes),
-    stage("Bemaßen mit der Kante der Platte als Bezug", distance_to_plate),
-    stage("Zwei Punkte derselben Form bemaßen: die Form wird skaliert", distance_same_shape),
-    stage("Eine Linie allein bemaßen: ihre Länge", distance_line_length),
-    stage("D beendet das Bemaßen", distance_mode_off),
+    prepared("Die bemaßte Form und die Maßlinie folgen, wenn die erste sich bewegt", dimensioned_pair, distance_follows),
+    prepared("Ziehen am Wert verschiebt das Maß", dimensioned_pair, distance_label_drag),
+    prepared("Undo nach dem Verschieben: das Maß ist wieder am alten Platz", dimensioned_pair, distance_label_drag_undoes),
+    prepared("Bemaßen mit der Kante der Platte als Bezug", dimensioned_pair, distance_to_plate),
+    feature("Zwei Punkte derselben Form bemaßen: die Form wird skaliert", distance_same_shape),
+    feature("Eine Linie allein bemaßen: ihre Länge", distance_line_length),
+    feature("D noch einmal: das Bemaßen bleibt an", distance_mode_stays),
+    feature("Esc beendet das Bemaßen", distance_mode_off),
     feature("H: eine schräge Vektorlinie anklicken, sie wird waagrecht", align_line),
-    stage("Symbol anklicken und Entf: die Linie bleibt, das Constraint ist weg", align_delete),
-    stage("Zwei Punkte zweier Formen: waagrecht, die zweite Form folgt", align_two_points),
-    stage("H beendet das Werkzeug", align_mode_off),
+    prepared("Symbol anklicken und Entf: die Linie bleibt, das Constraint ist weg", aligned_line, align_delete),
+    feature("Zwei Punkte zweier Formen: waagrecht, die zweite Form folgt", align_two_points),
+    feature("H noch einmal: das Werkzeug bleibt an", align_mode_stays),
+    feature("Esc beendet das Werkzeug Waagrecht/Senkrecht", align_mode_off),
     feature("K: Punkt einer Form auf die Kante einer anderen, die Form rückt auf die Linie", on_line_two_shapes),
     feature("Tangente + Segment löschen: der Kreis bleibt, die Tangente geht weg, Undo bringt beides zurück", tangent_segment_delete_and_undo),
-    stage("Undo nach dem Löschen: die Tangente ist wieder da", tangent_delete_undo_restores),
+    feature("Undo nach dem Löschen: die Tangente ist wieder da", tangent_delete_undo_restores),
     feature_on_example("Werkzeugweg-Liste: per Ziehen am Griff an eine andere Stelle", toolpath_list_drag),
     feature_on_example("Cutout hinzufügen, während gleich wieder neu gerechnet wird: er bleibt in der Liste und bekommt seine Bahnen", cutout_added_during_recompute),
     feature("Text in Form + Versatz-Geist: V-Carving auf dem Text und Cutout auf dem Geist werden beide berechnet", poured_text_with_offset_cutout),
-    stage("… die Form vergrößern: beide Werkzeugwege sind in kurzer Zeit neu berechnet, der Cutout bleibt", poured_text_outline_resized),
-    stage("Tasten L, C, R wählen Linie, Kreis, Rechteck", tool_keys),
-    stage("Taste S wählt den Selektionsmodus", tool_keys_back),
-    stage("Abstand zur Plattenkante: senkrecht verschieben bleibt frei", plate_constraint_drag_vertical),
-    stage("Abstand zur Plattenkante: die Höhe lässt sich ziehen", plate_constraint_resize_height),
-    Stage { name: "Großes S (mit Umschalt) im Bemaßen-Modus wählt ebenfalls Auswählen", run: capital_s_leaves_dimension_mode, held: Modifiers::SHIFT, reset: Reset::Keep },
-    stage("Neue Variable: Dialog mit markiertem Namen, OK legt sie an", new_variable_focus),
-    stage("Neue Variable: der Ausdruck vervollständigt vorhandene Variablen", new_variable_autocomplete),
-    stage("Abstands-Constraint: der Wert vervollständigt Variablen (Enter, Tab)", distance_value_autocomplete),
+    prepared("… die Form vergrößern: beide Werkzeugwege sind in kurzer Zeit neu berechnet, der Cutout bleibt", poured_text_prep, poured_text_outline_resized),
+    feature("Tasten L, C, R wählen Linie, Kreis, Rechteck", tool_keys),
+    feature("Taste S wählt den Selektionsmodus", tool_keys_back),
+    prepared("Abstand zur Plattenkante: senkrecht verschieben bleibt frei", plate_held_rect, plate_constraint_drag_vertical),
+    prepared("Abstand zur Plattenkante: die Höhe lässt sich ziehen", plate_held_rect, plate_constraint_resize_height),
+    Stage { name: "Großes S (mit Umschalt) im Bemaßen-Modus wählt ebenfalls Auswählen", run: capital_s_leaves_dimension_mode, held: Modifiers::SHIFT, reset: Reset::Empty, prep: None },
+    feature("Neue Variable: Dialog mit markiertem Namen, OK legt sie an", new_variable_focus),
+    feature("Neue Variable: der Ausdruck vervollständigt vorhandene Variablen", new_variable_autocomplete),
+    feature("Abstands-Constraint: der Wert vervollständigt Variablen (Enter, Tab)", distance_value_autocomplete),
     feature_on_example("Ebene ausblenden: Form nicht wählbar, nicht gefräst, nicht exportiert", layer_hidden),
-    stage("Ebene wieder einblenden: Form wählbar und im Werkzeugweg", layer_shown),
-    stage("Ebene sperren: Form bleibt sichtbar, ist aber nicht anklickbar", layer_locked),
-    stage("Ebene entsperren: Form lässt sich wieder anklicken", layer_unlocked),
-    stage("Auswählen (S): am Mittelpunkt der gewählten Form ziehen verschiebt sie", move_by_centre),
-    stage("Auswählen (S): am Mittelpunkt einer nicht gewählten Form ziehen verschiebt sie", move_unselected_by_centre),
-    stage("Vorschau und Export: ausgewählter, sichtbare und alle Werkzeugwege", scopes),
-    stage("Werkzeugwechsel: Eintrag in der Liste und Frage beim Speichern", tool_changes),
-    stage("Ungespeicherte Änderungen: Warnung vor dem Ersetzen und Schließen", unsaved_warning),
-    stage("Kopieren und Einfügen: Werkzeugweg und eigene Constraints kommen mit, Bezüge zu anderem nicht", copy_paste),
+    feature_on_example("Ebene wieder einblenden: Form wählbar und im Werkzeugweg", layer_shown),
+    feature_on_example("Ebene sperren: Form bleibt sichtbar, ist aber nicht anklickbar", layer_locked),
+    feature_on_example("Ebene entsperren: Form lässt sich wieder anklicken", layer_unlocked),
+    feature_on_example("Auswählen (S): am Mittelpunkt der gewählten Form ziehen verschiebt sie", move_by_centre),
+    feature_on_example("Auswählen (S): am Mittelpunkt einer nicht gewählten Form ziehen verschiebt sie", move_unselected_by_centre),
+    feature_on_example("Vorschau und Export: ausgewählter, sichtbare und alle Werkzeugwege", scopes),
+    feature_on_example("Werkzeugwechsel: Eintrag in der Liste und Frage beim Speichern", tool_changes),
+    feature("Ungespeicherte Änderungen: Warnung vor dem Ersetzen und Schließen", unsaved_warning),
+    feature_on_example("Kopieren und Einfügen: Werkzeugweg und eigene Constraints kommen mit, Bezüge zu anderem nicht", copy_paste),
     feature_on_example("Einfügen, Rückgängig, Wiederholen: die Kopie samt ihrem Werkzeugweg ist wieder da", paste_undo_redo_keeps_toolpath),
-    stage("⌘C und ⌘V (am Mac als Kopieren-/Einfügen-Ereignis) kopieren und fügen ein", cmd_c_cmd_v),
-    stage("Nullpunkt-Schalter: Achsenkreuz im Blatt und in 3D zugleich aus und wieder an", origin_toggle),
-    stage("DXF-Datei importieren: eine Gruppe, ein Klick wählt alle, Auflösen ist möglich", dxf_import_is_a_group),
-    stage("Gruppe auflösen: die Formen sind wieder einzeln, Gruppieren ist wieder möglich", dxf_ungroup),
-    stage("Nach dem Auflösen: ein Klick auf den Kreis wählt nur den Kreis", dxf_click_one_after_ungroup),
-    stage("DXF mit nur einer Form: eine Gruppe aus einem Mitglied, Auflösen ist möglich", dxf_single_shape),
-    stage("Form gewählt: genau die Werkzeugwege, die sie fräsen, leuchten in der Liste", toolpaths_of_selected_shape),
-    stage("Ziehen an der Linie (ohne Wert, Form nicht gewählt) verschiebt das Maß", distance_line_drag),
-    stage("Gewählte Form: ihre Maßlinie lässt sich an der Linie und am Wert herausziehen", shape_dim_line_drag),
-    stage("Simulation: in der Mitte des Reglers läuft sie in Echtzeit", simulation_in_real_time),
-    stage("Trennen: eine gekreuzte Linie zerfällt an der Kreuzung in zwei Stücke", super::selftest_vector_ops::trim_splits_at_crossing),
-    stage("Löschen: der angeklickte Vektor ist weg", super::selftest_vector_ops::erase_deletes_the_vector_clicked),
-    stage("Verbinden: vom Ende eines Linienzugs zu einem freien Punkt verlängert ihn", super::selftest_vector_ops::connect_grows_the_polyline),
-    stage("Verbinden: zwischen beiden Enden schließt den Linienzug", super::selftest_vector_ops::connect_closes_the_polyline),
-    stage("Abrunden: die Ecke wird mit dem Radius aus dem Formular gerundet, der Eckpunkt bleibt", super::selftest_vector_ops::fillet_inner_rounds_the_corner),
-    stage("Ohr: eine andere Ecke bekommt ein Ohr, die gerundete bleibt", super::selftest_vector_ops::fillet_outer_gives_an_ear),
-    stage("Abrunden: Klick auf die gerundete Ecke wählt sie für ihren Radius", super::selftest_vector_ops::fillet_click_picks_the_corner),
-    stage("Fase: die dritte Ecke wird gerade abgeschnitten, Rundung und Ohr bleiben", super::selftest_vector_ops::chamfer_cuts_the_corner),
-    stage("Zusammenfügen: zwei Linien mit nahen Enden verschmelzen zu einem Linienzug, die Naht liegt in der Mitte", super::selftest_vector_ops::join_welds_loose_ends),
-    stage("Übergang: Ende der einen, Anfang der anderen Linie: ein Spline ohne Knick", super::selftest_vector_ops::blend_links_two_lines),
-    stage("Werkzeugweg-Dialog: die ComboBox ist immer über dem Dialog", combobox_above_dialog),
-    stage("Tooltip: über dem Raster-Knopf erscheinen Überschrift, Text und links das Icon", tooltip_with_icon),
-    stage("Tooltip: ein ausgegrautes Werkzeug zeigt seinen Tooltip und darunter den Grund", tooltip_on_disabled_tool),
-    stage("Vervielfältigen: 3×2 Gitter, das Original bleibt, die Werte als Formel", array_grid),
-    stage("Muster: die Urform verschieben nimmt die Kinder mit", pattern_source_moves),
-    stage("Muster: die Urform größer machen macht alle Kinder größer, Kind-IDs bleiben", pattern_source_resized),
-    stage("Muster: die Urform löschen löscht die Kinder", pattern_source_deleted),
-    stage("Muster auflösen: die Kinder stehen für sich und bekommen den Werkzeugweg kopiert", pattern_ungroup),
-    stage("Muster: die Kinder sind eingefroren (nur die Urform ist editierbar)", pattern_children_frozen),
-    stage("Muster: speichern und wieder laden bringt die Kinder zurück", pattern_round_trip),
-    stage("Muster: den Urkreis am Griff größer ziehen macht die Kinder mit groß", pattern_circle_grip),
-    stage("Muster: den Durchmesser des Urkreises eintippen macht die Kinder mit groß", pattern_circle_typed),
-    stage("D an: Ziehen bewegt nichts – weder ein Rechteck noch eine Linie (bewegt wird nur mit S)", dimension_mode_moves_nothing),
-    stage("Skriptbefehl dimension: die virtuelle Maus bemaßt Kante zu Kante, die zweite Form rückt nach", dimension_command_edges),
-    stage("Skriptbefehl dimension: Ecke zur Platte senkrecht, die Platte bleibt der Bezug", dimension_command_plate),
-    stage("Skriptbefehle decoration und snap: die virtuelle Maus klickt die Schalter, nur wenn nötig", toolbar_switches_by_script),
-    stage("Versatz (O): einen Kreis anklicken, Wert tippen – ein Geist entsteht, gebunden an die Form", offset_makes_a_ghost),
-    stage("Versatz: die Urform verschieben, der Geist folgt; er lässt sich nicht größer ziehen", offset_ghost_follows_and_is_driven),
-    stage("Versatz löschen: der Wert und das Geist-Shape verschwinden beide", offset_delete_removes_ghost),
-    stage("Teleprompter: das Skript zeigt den Sprechtext und wartet auf die Leertaste", teleprompter_waits),
-    stage("Teleprompter: während das Skript wartet, bedient die Person selbst, die virtuelle Maus folgt ihr", teleprompter_hand_while_waiting),
-    stage("Teleprompter: die Leertaste gibt frei, das zweite teleprompt hält auf „Weiter“", teleprompter_second_holds),
-    stage("Teleprompter: „Weiter“ zeigt den zweiten Text, das Skript läuft zu Ende und räumt auf", teleprompter_released),
-    stage("Skriptfenster schließen: Titel, Untertext, Avatar und die virtuelle Maus verschwinden aus dem Hauptfenster", closing_script_window_clears_overlays),
+    feature_on_example("⌘C und ⌘V (am Mac als Kopieren-/Einfügen-Ereignis) kopieren und fügen ein", cmd_c_cmd_v),
+    feature("Nullpunkt-Schalter: Achsenkreuz im Blatt und in 3D zugleich aus und wieder an", origin_toggle),
+    feature("DXF-Datei importieren: eine Gruppe, ein Klick wählt alle, Auflösen ist möglich", dxf_import_is_a_group),
+    prepared("Gruppe auflösen: die Formen sind wieder einzeln, Gruppieren ist wieder möglich", imported_group_chosen, dxf_ungroup),
+    prepared("Nach dem Auflösen: ein Klick auf den Kreis wählt nur den Kreis", imported_and_ungrouped, dxf_click_one_after_ungroup),
+    feature("DXF mit nur einer Form: eine Gruppe aus einem Mitglied, Auflösen ist möglich", dxf_single_shape),
+    feature_on_example("Form gewählt: genau die Werkzeugwege, die sie fräsen, leuchten in der Liste", toolpaths_of_selected_shape),
+    prepared("Ziehen an der Linie (ohne Wert, Form nicht gewählt) verschiebt das Maß", dimensioned_pair_unchosen, distance_line_drag),
+    feature("Gewählte Form: ihre Maßlinie lässt sich an der Linie und am Wert herausziehen", shape_dim_line_drag),
+    feature_on_example("Simulation: in der Mitte des Reglers läuft sie in Echtzeit", simulation_in_real_time),
+    feature("Trennen: eine gekreuzte Linie zerfällt an der Kreuzung in zwei Stücke", super::selftest_vector_ops::trim_splits_at_crossing),
+    feature("Löschen: der angeklickte Vektor ist weg", super::selftest_vector_ops::erase_deletes_the_vector_clicked),
+    feature("Verbinden: vom Ende eines Linienzugs zu einem freien Punkt verlängert ihn", super::selftest_vector_ops::connect_grows_the_polyline),
+    feature("Verbinden: zwischen beiden Enden schließt den Linienzug", super::selftest_vector_ops::connect_closes_the_polyline),
+    feature("Abrunden: die Ecke wird mit dem Radius aus dem Formular gerundet, der Eckpunkt bleibt", super::selftest_vector_ops::fillet_inner_rounds_the_corner),
+    feature("Ohr: eine andere Ecke bekommt ein Ohr, die gerundete bleibt", super::selftest_vector_ops::fillet_outer_gives_an_ear),
+    feature("Abrunden: Klick auf die gerundete Ecke wählt sie für ihren Radius", super::selftest_vector_ops::fillet_click_picks_the_corner),
+    feature("Fase: die dritte Ecke wird gerade abgeschnitten, Rundung und Ohr bleiben", super::selftest_vector_ops::chamfer_cuts_the_corner),
+    feature("Zusammenfügen: zwei Linien mit nahen Enden verschmelzen zu einem Linienzug, die Naht liegt in der Mitte", super::selftest_vector_ops::join_welds_loose_ends),
+    feature("Übergang: Ende der einen, Anfang der anderen Linie: ein Spline ohne Knick", super::selftest_vector_ops::blend_links_two_lines),
+    feature("Werkzeugweg-Dialog: die ComboBox ist immer über dem Dialog", combobox_above_dialog),
+    feature("Tooltip: über dem Raster-Knopf erscheinen Überschrift, Text und links das Icon", tooltip_with_icon),
+    feature("Tooltip: ein ausgegrautes Werkzeug zeigt seinen Tooltip und darunter den Grund", tooltip_on_disabled_tool),
+    feature("Vervielfältigen: 3×2 Gitter, das Original bleibt, die Werte als Formel", array_grid),
+    feature("Muster: die Urform verschieben nimmt die Kinder mit", pattern_source_moves),
+    feature("Muster: die Urform größer machen macht alle Kinder größer, Kind-IDs bleiben", pattern_source_resized),
+    feature("Muster: die Urform löschen löscht die Kinder", pattern_source_deleted),
+    feature("Muster auflösen: die Kinder stehen für sich und bekommen den Werkzeugweg kopiert", pattern_ungroup),
+    feature("Muster: die Kinder sind eingefroren (nur die Urform ist editierbar)", pattern_children_frozen),
+    feature("Muster: speichern und wieder laden bringt die Kinder zurück", pattern_round_trip),
+    feature("Muster: den Urkreis am Griff größer ziehen macht die Kinder mit groß", pattern_circle_grip),
+    feature("Muster: den Durchmesser des Urkreises eintippen macht die Kinder mit groß", pattern_circle_typed),
+    feature("D an: Ziehen bewegt nichts – weder ein Rechteck noch eine Linie (bewegt wird nur mit S)", dimension_mode_moves_nothing),
+    prepared("Skriptbefehl dimension: die virtuelle Maus bemaßt Kante zu Kante, die zweite Form rückt nach", script_pair, dimension_command_edges),
+    prepared("Skriptbefehl dimension: Ecke zur Platte senkrecht, die Platte bleibt der Bezug", script_pair, dimension_command_plate),
+    feature("Skriptbefehle decoration und snap: die virtuelle Maus klickt die Schalter, nur wenn nötig", toolbar_switches_by_script),
+    feature("Versatz (O): einen Kreis anklicken, Wert tippen – ein Geist entsteht, gebunden an die Form", offset_makes_a_ghost),
+    prepared("Versatz: die Urform verschieben, der Geist folgt; er lässt sich nicht größer ziehen", offset_circle, offset_ghost_follows_and_is_driven),
+    prepared("Versatz löschen: der Wert und das Geist-Shape verschwinden beide", offset_circle, offset_delete_removes_ghost),
+    prepared("Teleprompter: das Skript zeigt den Sprechtext und wartet auf die Leertaste", teleprompter_started, teleprompter_waits),
+    prepared("Teleprompter: während das Skript wartet, bedient die Person selbst, die virtuelle Maus folgt ihr", teleprompter_started, teleprompter_hand_while_waiting),
+    prepared("Teleprompter: die Leertaste gibt frei, das zweite teleprompt hält auf „Weiter“", teleprompter_started, teleprompter_second_holds),
+    prepared("Teleprompter: „Weiter“ zeigt den zweiten Text, das Skript läuft zu Ende und räumt auf", teleprompter_holding, teleprompter_released),
+    feature("Skriptfenster schließen: Titel, Untertext, Avatar und die virtuelle Maus verschwinden aus dem Hauptfenster", closing_script_window_clears_overlays),
     // last: a new job clears the document the stages before worked on
-    stage("Neuer Job: alle Hilfslinien in den Linealen sind weg", new_job_clears_guides),
-    stage("Zwei Formen links und oben ausrichten: ihre Kanten liegen auf einer Linie", align_two_shapes),
-    stage("Fixieren: ein Klick auf die Ecke heftet sie an", fix_by_click),
-    stage("Die fixierte Form wegziehen: sie bleibt, wo sie ist", fixed_shape_stays),
-    stage("Kreismuster: Form anklicken, dann den Mittelpunkt: das Muster steht mit diesem Mittelpunkt unter Eigenschaften", circle_pattern_picks_centre),
-    stage("Kreismuster mit 4 Stück: die Kopien liegen gedreht rund um den Mittelpunkt", circle_pattern_made),
-    stage("Klick auf den Mittelpunkt des Kreismusters: das Muster ist gewählt", circle_pattern_chosen),
-    stage("Entf mit gewähltem Muster: die Kopien sind weg, die Form bleibt", circle_pattern_deleted),
+    feature("Neuer Job: alle Hilfslinien in den Linealen sind weg", new_job_clears_guides),
+    feature("Zwei Formen links und oben ausrichten: ihre Kanten liegen auf einer Linie", align_two_shapes),
+    feature("Fixieren: ein Klick auf die Ecke heftet sie an", fix_by_click),
+    prepared("Die fixierte Form wegziehen: sie bleibt, wo sie ist", fixed_rect, fixed_shape_stays),
+    feature("Kreismuster: Form anklicken, dann den Mittelpunkt: das Muster steht mit diesem Mittelpunkt unter Eigenschaften", circle_pattern_picks_centre),
+    feature("Kreismuster mit 4 Stück: die Kopien liegen gedreht rund um den Mittelpunkt", circle_pattern_made),
+    prepared("Klick auf den Mittelpunkt des Kreismusters: das Muster ist gewählt", circle_pattern_of_four, circle_pattern_chosen),
+    prepared("Entf mit gewähltem Muster: die Kopien sind weg, die Form bleibt", circle_pattern_chosen_prep, circle_pattern_deleted),
+    feature("Bemaßen: freier Kreismuster-Mittelpunkt mit y-Maß, dann Mittelpunkt und linke Plattenkante wählen", circle_centre_second_dimension),
 ];
 
 /// A fresh rectangle; a 3×2 pattern (centre distances 25 mm X, 15 mm Y, columns from a formula)
@@ -510,16 +518,32 @@ fn write_dxf(name: &str, entities: &str) -> std::path::PathBuf {
 /// A DXF file (four loose lines that make a rectangle, a circle, one more line) is written to disk
 /// and imported. It comes in as one group: a click on the circle picks all three shapes, "Gruppe
 /// auflösen" is offered and "Gruppieren" is not (it is one group already).
-fn dxf_import_is_a_group(app: &mut App) -> (Vec<Event>, Check) {
+/// A DXF with a rectangle, a circle and a line imported (as one group); returns their ids.
+fn import_test_dxf(app: &mut App) -> Vec<Guid> {
     let entities = format!("{}  0\nCIRCLE\n  8\n0\n 10\n40\n 20\n100\n 30\n0.0\n 40\n10\n{}", dxf_rectangle([20.0, 150.0], [60.0, 170.0]), dxf_line([100.0, 160.0], [140.0, 160.0]));
     let path = write_dxf("gruppe", &entities);
-
     app.tool = DrawTool::Select;
     app.mode = super::ViewMode::TwoD;
     let before = app.doc.shapes.len();
     app.import_file(&path);
     let _ = std::fs::remove_file(&path);
-    let ids: Vec<Guid> = app.doc.shapes.iter().skip(before).map(|s| s.id).collect();
+    app.doc.shapes.iter().skip(before).map(|s| s.id).collect()
+}
+
+/// The test DXF imported, its group chosen.
+fn imported_group_chosen(app: &mut App) {
+    app.edit.selection = import_test_dxf(app);
+}
+
+/// The test DXF imported, chosen and its group dissolved.
+fn imported_and_ungrouped(app: &mut App) {
+    imported_group_chosen(app);
+    app.ungroup_selection();
+}
+
+fn dxf_import_is_a_group(app: &mut App) -> (Vec<Event>, Check) {
+    let before = app.doc.shapes.len();
+    let ids = import_test_dxf(app);
     app.edit.selection.clear();
     // on the circle's left edge, where the import put it (into the middle of the view)
     let circle = app.doc.shapes.iter().skip(before).find(|s| matches!(s.shape, shape_edit::Shape::Circle(_))).and_then(|s| s.bounds());
@@ -549,7 +573,9 @@ fn dxf_import_is_a_group(app: &mut App) -> (Vec<Event>, Check) {
 /// of the selected shapes) picks the circle alone, so each shape can be worked on by itself.
 fn dxf_click_one_after_ungroup(app: &mut App) -> (Vec<Event>, Check) {
     let circle = app.edit.selection.iter().copied().find(|id| app.doc.shapes.iter().any(|s| s.id == *id && matches!(s.shape, Shape::Circle(_)))).expect("the import has a circle");
-    let at = app.to_screen([30.0, 100.0]);
+    // on the circle's left edge, where the import put it (into the middle of the view)
+    let (lo, hi) = app.doc.shapes.iter().find(|s| s.id == circle).and_then(|s| s.bounds()).expect("a circle has bounds");
+    let at = app.to_screen([lo[0], (lo[1] + hi[1]) / 2.0]);
     let click = vec![
         Event::PointerMoved(at),
         Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() },
@@ -596,7 +622,8 @@ fn dxf_ungroup(app: &mut App) -> (Vec<Event>, Check) {
         let loose = ids.iter().all(|id| app.doc.shapes.iter().find(|s| s.id == *id).is_some_and(|s| s.groups.is_empty()));
         let (group_on, ungroup_on) = (app.icon_state(super::Icon::Group).1, app.icon_state(super::Icon::Ungroup).1);
         let msg = format!("{} Formen gewählt, alle ohne Gruppe: {loose}, Gruppieren aktiv: {group_on}, Gruppe auflösen aktiv: {ungroup_on}", app.edit.selection.len());
-        if ids.len() == 3 && loose && app.edit.selection.len() == 3 && group_on && !ungroup_on {
+        // WHY: "Gruppe auflösen" is a click tool now (a group is clicked), so it is always on
+        if ids.len() == 3 && loose && app.edit.selection.len() == 3 && group_on {
             Ok(msg)
         } else {
             Err(msg)
@@ -608,7 +635,7 @@ fn dxf_ungroup(app: &mut App) -> (Vec<Event>, Check) {
 /// The rectangle with both sizes tied to variables: dragging its right and top handles does
 /// nothing (a constraint), while the shape stays selected.
 fn vars_locked_drag(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("made earlier");
+    let id = rect_sized_by_vars(app, &[("hoehe", "50"), ("breite", "hoehe*2")], "breite", "hoehe");
     app.tool = DrawTool::Select;
     app.edit.selection = vec![id];
     app.edit.rotate_mode = false;
@@ -675,7 +702,7 @@ fn vars_typed(app: &mut App) -> (Vec<Event>, Check) {
 /// `hoehe` becomes 50 and `breite` a formula of it: the bound rectangle follows both, and its
 /// lower-left corner does not move.
 fn vars_changed(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("the previous stage made it");
+    let id = rect_sized_by_vars(app, &[("breite", "60"), ("hoehe", "25")], "breite", "hoehe");
     app.doc.vars.set("hoehe", "50");
     app.doc.vars.set("breite", "hoehe*2");
     app.vars_dirty = true;
@@ -695,7 +722,7 @@ fn vars_changed(app: &mut App) -> (Vec<Event>, Check) {
 /// Open the fields again and type a name that doesn't exist, then Enter: nothing is taken and the
 /// fields stay open.
 fn vars_invalid_stays_open(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("made earlier");
+    let id = rect_sized_by_vars(app, &[("hoehe", "50"), ("breite", "hoehe*2")], "breite", "hoehe");
     app.edit.selection = vec![id];
     app.open_dims(id);
     let check: Check = Box::new(move |app| {
@@ -716,8 +743,8 @@ fn vars_invalid_stays_open(app: &mut App) -> (Vec<Event>, Check) {
 /// binding and the variable `breite` that used it now say `h`, and a new value for `h` still
 /// reaches the shape.
 fn vars_renamed(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("made earlier");
-    let i = app.doc.vars.list.iter().position(|v| v.name == "hoehe").expect("made earlier");
+    let id = rect_sized_by_vars(app, &[("hoehe", "50"), ("breite", "hoehe*2")], "breite", "hoehe");
+    let i = app.doc.vars.list.iter().position(|v| v.name == "hoehe").expect("made above");
     app.doc.vars.list[i].name = "h".into();
     app.vars_committed = app.doc.vars.list.iter().map(|v| v.name.clone()).collect();
     app.var_events.push(shape_edit::VarEvent::Renamed { from: "hoehe".into(), to: "h".into() });
@@ -741,8 +768,8 @@ let exprs: Vec<String> = own_distances(app, id).iter().map(|c| c.expr.clone()).c
 
 /// Deleting `h` releases the sizes bound to it: they keep their value but are plain numbers.
 fn vars_deleted(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("made earlier");
-    let i = app.doc.vars.list.iter().position(|v| v.name == "h").expect("made earlier");
+    let id = rect_sized_by_vars(app, &[("h", "40"), ("breite", "h*2")], "breite", "h");
+    let i = app.doc.vars.list.iter().position(|v| v.name == "h").expect("made above");
     app.doc.vars.list.remove(i);
     app.var_events.push(shape_edit::VarEvent::Removed(app.vars_committed.remove(i)));
     app.vars_dirty = true;
@@ -762,6 +789,24 @@ let heights = own_distances(app, id).iter().filter(|c| shape_edit::constraints::
 }
 
 /// "Maße anzeigen" on, a fresh rectangle selected: its two values are drawn as clickable labels.
+/// A 30×20 rectangle, chosen, with its values shown: what the value-label stages aim at.
+fn rect_with_dims(app: &mut App) {
+    let id = app.add_shape(shape_edit::Rect::new([150.0, 60.0], 30.0, 20.0));
+    app.selftest_rect = Some(id);
+    app.tool = DrawTool::Select;
+    app.edit.selection = vec![id];
+    app.show_dims = true;
+    app.recompute_all();
+}
+
+/// As [`rect_with_dims`], its width typed as 45 (a length constraint, as made with D).
+fn rect_with_typed_width(app: &mut App) {
+    rect_with_dims(app);
+    let idx = app.doc.shapes.len() - 1;
+    app.set_dimension(idx, Dim::Width, 45.0, Some("45".into()));
+    app.recompute_all();
+}
+
 fn dims_shown(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Rect::new([150.0, 60.0], 30.0, 20.0));
     app.selftest_rect = Some(id);
@@ -782,7 +827,7 @@ fn dims_shown(app: &mut App) -> (Vec<Event>, Check) {
 
 /// Hold on the drawn width: the fields open with the cursor in it, the typed value is taken by Enter.
 fn dims_label_click(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("made earlier");
+    let id = app.selftest_rect.expect("made by rect_with_dims");
     let Some((_, _, r)) = app.dim_labels.iter().find(|(i, d, _)| *i == id && *d == Dim::Width).cloned() else { return (vec![], Box::new(|_| Err("kein Wertfeld gezeichnet".into()))) };
     let at = r.center();
     let check: Check = Box::new(move |app| {
@@ -804,7 +849,7 @@ fn dims_label_click(app: &mut App) -> (Vec<Event>, Check) {
 
 /// A quick click on the drawn width opens nothing: a value is only changed by holding on it.
 fn dims_label_quick_click(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("made earlier");
+    let id = app.selftest_rect.expect("made by rect_with_dims");
     let Some((_, _, r)) = app.dim_labels.iter().find(|(i, d, _)| *i == id && *d == Dim::Width).cloned() else { return (vec![], Box::new(|_| Err("kein Wertfeld gezeichnet".into()))) };
     let at = r.center();
     let check: Check = Box::new(|app| {
@@ -825,7 +870,9 @@ fn dims_label_quick_click(app: &mut App) -> (Vec<Event>, Check) {
 
 /// The width typed in the previous stage is now a constraint of that edge (bound as text "45").
 fn typed_size_is_a_constraint(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("made earlier");
+    let id = app.selftest_rect.expect("made by rect_with_dims");
+    // the width typed on its label, with the gesture of `dims_label_click`
+    let (events, _) = dims_label_click(app);
     let check: Check = Box::new(move |app| {
         let Some(it) = app.doc.shapes.iter().find(|s| s.id == id) else { return Err("Rechteck fehlt".into()) };
         let own: Vec<(Option<Dim>, String)> = own_distances(app, id).iter().map(|c| (shape_edit::constraints::size_dim(it, c), c.expr.clone())).collect();
@@ -838,13 +885,13 @@ fn typed_size_is_a_constraint(app: &mut App) -> (Vec<Event>, Check) {
             Err(msg)
         }
     });
-    (vec![], check)
+    (events, check)
 }
 
 /// Click the shown width (it is a distance constraint now) and press Delete: the constraint goes, the
 /// width stays.
 fn delete_length_constraint(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("made earlier");
+    let id = app.selftest_rect.expect("made by rect_with_dims");
     let Some(it) = app.doc.shapes.iter().find(|s| s.id == id) else { return (vec![], Box::new(|_| Err("Rechteck fehlt".into()))) };
     let index = app.doc.cons.distances.iter().position(|c| shape_edit::constraints::size_dim(it, c) == Some(Dim::Width));
     let Some((_, r)) = index.and_then(|i| app.distance_labels.iter().find(|(n, _)| *n == i).cloned()) else { return (vec![], Box::new(|_| Err("kein Wertfeld gezeichnet".into()))) };
@@ -909,15 +956,18 @@ fn distance_label_drag(app: &mut App) -> (Vec<Event>, Check) {
 
 /// After the drag above: one undo puts the dimension back, the shapes stay as they are.
 fn distance_label_drag_undoes(app: &mut App) -> (Vec<Event>, Check) {
-    let Some(dragged) = app.doc.cons.distances.first().map(|c| c.place) else { return (vec![], Box::new(|_| Err("kein Abstand".into()))) };
+    let Some((_, r)) = app.distance_labels.first().cloned() else { return (vec![], Box::new(|_| Err("kein Abstand gezeichnet".into()))) };
+    let Some(before) = app.doc.cons.distances.first().map(|c| c.place) else { return (vec![], Box::new(|_| Err("kein Abstand".into()))) };
     let shapes = app.doc.shapes.len();
-    app.do_undo();
+    // the value dragged 40 points down, then ⌘Z
+    let mut events = drag(r.center(), Vec2::new(0.0, 40.0));
+    events.push(Event::Key { key: egui::Key::Z, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND });
     let check: Check = Box::new(move |app| {
         let Some(now) = app.doc.cons.distances.first().map(|c| c.place) else { return Err("Abstand fehlt nach dem Undo".into()) };
-        let msg = format!("Platz gezogen {:.1}/{:.1}, nach Undo {:.1}/{:.1}, Formen {shapes} → {}", dragged[0], dragged[1], now[0], now[1], app.doc.shapes.len());
-        if (now[1] - dragged[1]).abs() > 5.0 && app.doc.shapes.len() == shapes { Ok(msg) } else { Err(msg) }
+        let msg = format!("Platz vorher {:.1}/{:.1}, nach Ziehen und Undo {:.1}/{:.1}, Formen {shapes} → {}", before[0], before[1], now[0], now[1], app.doc.shapes.len());
+        if near(now[0], before[0], 1e-6) && near(now[1], before[1], 1e-6) && app.doc.shapes.len() == shapes { Ok(msg) } else { Err(msg) }
     });
-    (vec![], check)
+    (events, check)
 }
 
 /// With the switch on and no shape chosen the dimension shows as a faint line without its value;
@@ -1053,8 +1103,33 @@ fn distance_by_mouse(app: &mut App) -> (Vec<Event>, Check) {
 }
 
 /// The first rectangle is moved by 10: the second keeps its 25 to it.
+/// Two 20×20 squares 25 apart (A lower-left 220/140, B 265/140), held by a horizontal distance
+/// from A's upper-right to B's lower-left corner as D would make it; values shown, A chosen.
+fn dimensioned_pair(app: &mut App) {
+    app.tool = DrawTool::Select;
+    app.show_dims = true;
+    let a = app.add_shape(shape_edit::Rect::new([230.0, 150.0], 20.0, 20.0));
+    let b = app.add_shape(shape_edit::Rect::new([275.0, 150.0], 20.0, 20.0));
+    app.selftest_pair = Some((a, b));
+    // A chosen: its distance is drawn in full (value and all), as the stages aim at it
+    app.edit.selection = vec![a];
+    let mut items = app.doc.shapes.clone();
+    items.push(shape_edit::constraints::plate_item(app.doc.job.width, app.doc.job.height));
+    let from = shape_edit::constraints::pick(&items, [240.0, 160.0], 0.5).expect("A's upper-right corner");
+    let to = shape_edit::constraints::pick(&items, [265.0, 140.0], 0.5).expect("B's lower-left corner");
+    app.doc.cons.distances.push(shape_edit::Distance { from, to, axis: shape_edit::Axis::Horizontal, expr: "25".into(), place: [252.5, 185.0], offset: None });
+    app.apply_constraints();
+    app.recompute_all();
+}
+
+/// As [`dimensioned_pair`], with nothing chosen: the dimension shows slim, without its value.
+fn dimensioned_pair_unchosen(app: &mut App) {
+    dimensioned_pair(app);
+    app.edit.selection.clear();
+}
+
 fn distance_follows(app: &mut App) -> (Vec<Event>, Check) {
-    let (a, b) = app.selftest_pair.expect("made earlier");
+    let (a, b) = app.selftest_pair.expect("made by dimensioned_pair");
     // where the dimension line of the A-to-B distance is now, in the world
     let world_place = move |app: &App| {
         let mut items = app.doc.shapes.clone();
@@ -1087,13 +1162,13 @@ fn distance_follows(app: &mut App) -> (Vec<Event>, Check) {
 /// The first rectangle's lower-left corner and the plate's left edge: 200 from the plate (the plate
 /// is the reference however the two are picked).
 fn distance_to_plate(app: &mut App) -> (Vec<Event>, Check) {
-    let (a, _) = app.selftest_pair.expect("made earlier");
+    let (a, _) = app.selftest_pair.expect("made by dimensioned_pair");
     let click = |p: Pos2| {
         [Event::PointerMoved(p), Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }]
     };
-    // a's lower-left corner (it was moved by 10 before); the plate's left edge: x 0, y 100
-    let mut events = Vec::new();
-    events.extend(click(app.to_screen([230.0, 140.0])));
+    // D, then A's lower-left corner; the plate's left edge: x 0, y 100
+    let mut events = vec![key(egui::Key::D)];
+    events.extend(click(app.to_screen([220.0, 140.0])));
     events.extend(click(app.to_screen([0.0, 100.0])));
     events.push(Event::PointerMoved(app.to_screen([100.0, 160.0])));
     events.extend(click(app.to_screen([100.0, 160.0])));
@@ -1145,10 +1220,11 @@ fn tool_keys_back(_app: &mut App) -> (Vec<Event>, Check) {
 fn distance_same_shape(app: &mut App) -> (Vec<Event>, Check) {
     let id = app.add_shape(shape_edit::Rect::new([150.0, 30.0], 20.0, 10.0));
     app.selftest_rect = Some(id);
+    app.recompute_all();
     let click = |p: Pos2| {
         [Event::PointerMoved(p), Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }]
     };
-    let mut events = Vec::new();
+    let mut events = vec![key(egui::Key::D)];
     events.extend(click(app.to_screen([140.0, 25.0])));
     events.extend(click(app.to_screen([160.0, 25.0])));
     events.push(Event::PointerMoved(app.to_screen([150.0, 50.0])));
@@ -1169,11 +1245,13 @@ fn distance_same_shape(app: &mut App) -> (Vec<Event>, Check) {
 
 /// The same rectangle's bottom side, then an empty place: that side's length, 60 typed.
 fn distance_line_length(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("made earlier");
+    // a 20×10 rectangle; D, then its bottom edge alone
+    let id = app.add_shape(shape_edit::Rect::new([150.0, 30.0], 20.0, 10.0));
+    app.recompute_all();
     let click = |p: Pos2| {
         [Event::PointerMoved(p), Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }]
     };
-    let mut events = Vec::new();
+    let mut events = vec![key(egui::Key::D)];
     events.extend(click(app.to_screen([150.0, 25.0])));
     // an empty place above the prompt bar at the bottom edge (which would catch the click)
     let mut items = app.doc.shapes.clone();
@@ -1201,17 +1279,20 @@ fn distance_line_length(app: &mut App) -> (Vec<Event>, Check) {
 
 /// A rectangle 260 from the plate's left edge (the edge and its lower-left corner): dragging it up
 /// by 20 mm must work, only the distance sideways is held.
-fn plate_constraint_drag_vertical(app: &mut App) -> (Vec<Event>, Check) {
-    // moving belongs to the select tool (S): with the dimension mode on nothing moves (see
-    // `dimension_mode_moves_nothing`), so the drag runs with the mode off
-    app.dim_mode = None;
-    app.distance_edit = None;
+/// A 20×20 rectangle held 260 from the plate's left edge (the edge to its lower-left corner).
+fn plate_held_rect(app: &mut App) {
     app.tool = DrawTool::Select;
     app.show_dims = false;
     let id = app.add_shape(shape_edit::Rect::new([270.0, 60.0], 20.0, 20.0));
     app.selftest_rect = Some(id);
     app.edit.selection.clear();
     app.doc.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Edge(shape_edit::constraints::PLATE, 3), to: shape_edit::Anchor::Point(id, 0), axis: shape_edit::Axis::Aligned, expr: "260".into(), place: [130.0, 30.0], offset: None });
+    app.apply_constraints();
+    app.recompute_all();
+}
+
+fn plate_constraint_drag_vertical(app: &mut App) -> (Vec<Event>, Check) {
+    let id = app.selftest_rect.expect("made by plate_held_rect");
     let top = app.to_screen([270.0, 70.0]);
     let check: Check = Box::new(move |app| {
         let Some((lo, hi)) = app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()) else { return Err("Rechteck fehlt".into()) };
@@ -1227,7 +1308,7 @@ fn plate_constraint_drag_vertical(app: &mut App) -> (Vec<Event>, Check) {
 
 /// The same rectangle: its top handle pulled up by 10 mm makes it taller.
 fn plate_constraint_resize_height(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("made earlier");
+    let id = app.selftest_rect.expect("made by plate_held_rect");
     app.edit.selection = vec![id];
     let top = handle_screen(app, id, Handle::Top);
     let check: Check = Box::new(move |app| {
@@ -1373,8 +1454,20 @@ fn align_line(app: &mut App) -> (Vec<Event>, Check) {
 }
 
 /// Click the symbol (it is chosen) and press Delete: the constraint goes, the segment stays level.
+/// A polyline whose first segment is held horizontal (as H makes it), chosen (so its mark shows).
+fn aligned_line(app: &mut App) {
+    use shape_edit::constraints::{Align, Anchor, Orient};
+    app.tool = DrawTool::Select;
+    let id = app.add_shape(shape_edit::Path::new(vec![[100.0, 160.0], [160.0, 160.0], [160.0, 176.0]], false));
+    app.edit.selection = vec![id];
+    app.selftest_rect = Some(id);
+    app.doc.cons.aligns.push(Align { a: Anchor::Point(id, 0), b: Anchor::Point(id, 1), orient: Orient::Horizontal });
+    app.apply_constraints();
+    app.recompute_all();
+}
+
 fn align_delete(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("made earlier");
+    let id = app.selftest_rect.expect("made by aligned_line");
     let Some((_, r)) = app.align_labels.first().cloned() else { return (vec![], Box::new(|_| Err("kein Symbol gezeichnet".into()))) };
     let at = r.center();
     let check: Check = Box::new(move |app| {
@@ -1405,7 +1498,8 @@ fn align_two_points(app: &mut App) -> (Vec<Event>, Check) {
     let click = |p: Pos2| {
         [Event::PointerMoved(p), Event::PointerMoved(p), Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }]
     };
-    let mut events = Vec::new();
+    app.recompute_all();
+    let mut events = vec![key(egui::Key::H)];
     events.extend(click(app.to_screen([30.0, 120.0])));
     events.extend(click(app.to_screen([80.0, 130.0])));
     let check: Check = Box::new(move |app| {
@@ -1425,7 +1519,9 @@ fn align_two_points(app: &mut App) -> (Vec<Event>, Check) {
 /// The person's document (picture-215/217): a text poured into a closed outline, an offset ghost 5 mm
 /// around the outline, a V-carve on the text and a cut-out on the ghost. Both toolpaths must be
 /// worked out — the cut-out hangs on a shape that is rebuilt every frame, not stored.
-fn poured_text_with_offset_cutout(app: &mut App) -> (Vec<Event>, Check) {
+/// A text poured into an outline, the outline's offset ghost cut out and the text V-carved:
+/// what the poured-text stages start from. Returns the outline and its ghost.
+fn poured_text_setup(app: &mut App) -> (Guid, Guid) {
     let text = app.add_shape(shape_edit::Text::new([150.0, 110.0], "CncCraft", 30.0));
     let outline = app.add_shape(shape_edit::Path::new(vec![[20.0, 95.0], [150.0, 85.0], [280.0, 95.0], [280.0, 125.0], [150.0, 135.0], [20.0, 125.0]], true));
     app.doc.cons.text_fits.push(shape_edit::vector::envelope::TextFit { text, outline });
@@ -1440,6 +1536,15 @@ fn poured_text_with_offset_cutout(app: &mut App) -> (Vec<Event>, Check) {
     app.selftest_pair = Some((outline, ghost));
     // the way a project is opened: the toolpaths are asked for before the ghost exists
     app.recompute_all();
+    (outline, ghost)
+}
+
+fn poured_text_prep(app: &mut App) {
+    poured_text_setup(app);
+}
+
+fn poured_text_with_offset_cutout(app: &mut App) -> (Vec<Event>, Check) {
+    let (_, ghost) = poured_text_setup(app);
     let check: Check = Box::new(move |app| {
         let moves = |name: &str| app.doc.toolpaths.iter().find(|t| t.name == name).map(|t| t.moves.len());
         let (v, c) = (moves("Selbsttest-V-Carving"), moves("Selbsttest-Cutout"));
@@ -1456,7 +1561,7 @@ fn poured_text_with_offset_cutout(app: &mut App) -> (Vec<Event>, Check) {
 /// The outline is made 20 % wider (as a finished resize gesture leaves it): the poured text and the
 /// ghost follow, and within a second both toolpaths carry the new geometry.
 fn poured_text_outline_resized(app: &mut App) -> (Vec<Event>, Check) {
-    let (outline, _ghost) = app.selftest_pair.expect("made by the stage before");
+    let (outline, _ghost) = app.selftest_pair.expect("made by poured_text_prep");
     let x_extent = |app: &App, name: &str| -> Option<f64> {
         let tp = app.doc.toolpaths.iter().find(|t| t.name == name)?;
         let (lo, hi) = tp.moves.iter().filter(|m| !m.rapid).map(|m| m.to[0]).fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x), hi.max(x)));
@@ -1535,16 +1640,20 @@ fn toolpath_list_drag(app: &mut App) -> (Vec<Event>, Check) {
 }
 
 /// H again: the mode is over.
+fn align_mode_stays(_app: &mut App) -> (Vec<Event>, Check) {
+    let check: Check = Box::new(|app| {
+        let msg = format!("Modus an: {}", app.align_mode.is_some());
+        if app.align_mode.is_some() { Ok(msg) } else { Err(msg) }
+    });
+    (vec![key(egui::Key::H), key(egui::Key::H)], check)
+}
+
 fn align_mode_off(_app: &mut App) -> (Vec<Event>, Check) {
     let check: Check = Box::new(|app| {
         let msg = format!("Modus an: {}", app.align_mode.is_some());
-        if app.align_mode.is_none() {
-            Ok(msg)
-        } else {
-            Err(msg)
-        }
+        if app.align_mode.is_none() { Ok(msg) } else { Err(msg) }
     });
-    (vec![key(egui::Key::H)], check)
+    (vec![key(egui::Key::H), key(egui::Key::Escape)], check)
 }
 
 /// K (Punkt auf Linie / Coincident): click a corner of one shape, then a side of another; the
@@ -1611,36 +1720,43 @@ fn tangent_segment_delete_and_undo(app: &mut App) -> (Vec<Event>, Check) {
 
 /// After the delete above: an undo brings the tangent and the full polyline back.
 fn tangent_delete_undo_restores(app: &mut App) -> (Vec<Event>, Check) {
-    app.tool = DrawTool::Select;
-    let before = app.doc.cons.tangents.len();
-    app.do_undo();
+    // the segment with the tangent erased (as in `tangent_segment_delete_and_undo`), then ⌘Z
+    let (mut events, _) = tangent_segment_delete_and_undo(app);
+    events.push(Event::Key { key: egui::Key::Z, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND });
     let check: Check = Box::new(move |app| {
-        let msg = format!("Tangenten vorher {before}, nach Undo {}", app.doc.cons.tangents.len());
-        if before == 0 && app.doc.cons.tangents.len() == 1 {
+        let msg = format!("Tangenten nach Löschen und Undo: {}", app.doc.cons.tangents.len());
+        if app.doc.cons.tangents.len() == 1 {
             Ok(msg)
         } else {
             Err(msg)
         }
     });
-    (vec![], check)
+    (events, check)
 }
 
 /// D again: the mode is over and clicks select once more.
-fn distance_mode_off(app: &mut App) -> (Vec<Event>, Check) {
+fn distance_mode_stays(_app: &mut App) -> (Vec<Event>, Check) {
     let check: Check = Box::new(|app| {
         let msg = format!("Modus an: {}", app.dim_mode.is_some());
-        if app.dim_mode.is_none() {
-            Ok(msg)
-        } else {
-            Err(msg)
-        }
+        if app.dim_mode.is_some() { Ok(msg) } else { Err(msg) }
     });
-    let _ = app;
-    (vec![key(egui::Key::D)], check)
+    (vec![key(egui::Key::D), key(egui::Key::D)], check)
+}
+
+fn distance_mode_off(_app: &mut App) -> (Vec<Event>, Check) {
+    let check: Check = Box::new(|app| {
+        let msg = format!("Modus an: {}", app.dim_mode.is_some());
+        if app.dim_mode.is_none() { Ok(msg) } else { Err(msg) }
+    });
+    (vec![key(egui::Key::D), key(egui::Key::Escape)], check)
 }
 
 fn vars_escape(app: &mut App) -> (Vec<Event>, Check) {
-    let id = app.selftest_rect.expect("made earlier");
+    // the size fields open with a word typed that is no variable, then Esc
+    let id = rect_sized_by_vars(app, &[("hoehe", "50"), ("breite", "hoehe*2")], "breite", "hoehe");
+    app.edit.selection = vec![id];
+    app.open_dims(id);
+    let idle = app.to_screen([app.doc.job.width / 2.0, -20.0]);
     let check: Check = Box::new(move |app| {
         let Some(it) = app.doc.shapes.iter().find(|s| s.id == id) else { return Err("Rechteck fehlt".into()) };
         let (lo, hi) = it.bounds().unwrap_or_default();
@@ -1651,12 +1767,12 @@ fn vars_escape(app: &mut App) -> (Vec<Event>, Check) {
             Err(msg)
         }
     });
-    (vec![key(egui::Key::Escape)], check)
+    (vec![Event::PointerMoved(idle), Event::PointerMoved(idle), Event::Text("nope".into()), key(egui::Key::Enter), key(egui::Key::Escape)], check)
 }
 
 /// Drag the rectangle's corner-radius grip (its "selected decoration") towards its middle.
 fn corner_radius_grip(app: &mut App) -> (Vec<Event>, Check) {
-    let Some((id, r)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
+    let (id, r) = fresh_rect(app);
     app.tool = DrawTool::Select;
     app.edit.selection = vec![id];
     app.edit.rotate_mode = false;
@@ -1739,6 +1855,39 @@ fn key(k: egui::Key) -> Event {
     Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::default() }
 }
 
+/// A fresh rectangle (40 × 20 mm round 120/100) on the empty sheet of an isolated stage, nothing
+/// selected: what a stage about one rectangle starts from.
+fn fresh_rect(app: &mut App) -> (Guid, shape_edit::Rect) {
+    let r = shape_edit::Rect::new([120.0, 100.0], 40.0, 20.0);
+    let id = app.add_shape(r.clone());
+    app.edit.selection.clear();
+    app.recompute_all();
+    (id, r)
+}
+
+/// The variables `vars` (name, formula) and a rectangle with its lower-left corner at 90/95 whose
+/// width is typed as `w` and height as `h` (both formulas): what the variable stages start from.
+fn rect_sized_by_vars(app: &mut App, vars: &[(&str, &str)], w: &str, h: &str) -> Guid {
+    app.tool = DrawTool::Select;
+    app.mode = super::ViewMode::TwoD;
+    for (name, expr) in vars {
+        app.doc.vars.set(name, expr);
+    }
+    app.vars_dirty = true;
+    app.refresh_vars();
+    app.vars_committed = app.doc.vars.list.iter().map(|v| v.name.clone()).collect();
+    let id = app.add_shape(shape_edit::Rect::new([100.0, 100.0], 20.0, 10.0));
+    let idx = app.doc.shapes.len() - 1;
+    let value = |app: &App, e: &str| shape_edit::calc::eval(e, &app.doc.derived.vars_resolved).unwrap_or(1.0);
+    let (wv, hv) = (value(app, w), value(app, h));
+    app.set_dimension(idx, Dim::Width, wv, Some(w.into()));
+    app.set_dimension(idx, Dim::Height, hv, Some(h.into()));
+    app.recompute_all();
+    app.edit.selection.clear();
+    app.selftest_rect = Some(id);
+    id
+}
+
 fn new_rect(app: &App) -> Option<(Guid, shape_edit::Rect)> {
     app.doc.shapes.iter().rev().find_map(|s| match &s.shape {
         Shape::Rect(r) if r.corner_radius == 0.0 => Some((s.id, r.clone())),
@@ -1746,8 +1895,13 @@ fn new_rect(app: &App) -> Option<(Guid, shape_edit::Rect)> {
     })
 }
 
-/// The width field of the rectangle just drawn has the cursor: type a formula and press Enter.
-fn type_width(_app: &mut App) -> (Vec<Event>, Check) {
+/// A rectangle drawn: its width field has the cursor, a formula is typed and Enter pressed.
+fn type_width(app: &mut App) -> (Vec<Event>, Check) {
+    // a rectangle drawn: its width field has the cursor when the drag ends
+    app.tool = DrawTool::Rect;
+    app.edit.selection.clear();
+    let (from, to) = (app.to_screen([50.0, 50.0]), app.to_screen([90.0, 80.0]));
+    let mut events = drag(from, to - from);
     let check: Check = Box::new(|app| {
         let Some((_, r)) = new_rect(app) else { return Err("kein Rechteck".into()) };
         let msg = format!("Breite {:.2} mm, Höhe {:.2} mm", r.width, r.height);
@@ -1757,14 +1911,15 @@ fn type_width(_app: &mut App) -> (Vec<Event>, Check) {
             Err(msg)
         }
     });
-    (vec![Event::Text("150/2".into()), key(egui::Key::Enter)], check)
+    events.extend([Event::Text("150/2".into()), key(egui::Key::Enter)]);
+    (events, check)
 }
 
 /// Open the rectangle's size fields again: typing replaces the selected width, Tab goes to the
 /// height with its value selected, and a click beside the shape takes both, like Enter, without
 /// changing the selection.
 fn tab_then_click(app: &mut App) -> (Vec<Event>, Check) {
-    let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
+    let (id, _) = fresh_rect(app);
     app.tool = DrawTool::Select;
     app.edit.selection = vec![id];
     app.open_dims(id);
@@ -1793,9 +1948,7 @@ fn tab_then_click(app: &mut App) -> (Vec<Event>, Check) {
 /// Clicking the selected rectangle once more used to start the rotate mode; rotating shapes is not
 /// possible for now (it comes back later as an angle constraint), so nothing turns.
 fn reclick_rotates(app: &mut App) -> (Vec<Event>, Check) {
-    let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
-    // the level line of the stage before goes again
-    app.doc.cons.aligns.retain(|c| c.a.shape() != id && c.b.shape() != id);
+    let (id, _) = fresh_rect(app);
     app.tool = DrawTool::Select;
     app.edit.selection = vec![id];
     app.edit.rotate_mode = false;
@@ -1822,7 +1975,7 @@ fn reclick_rotates(app: &mut App) -> (Vec<Event>, Check) {
 
 /// Its bottom edge kept level (a horizontal line constraint): that holds the angle.
 fn rotate_held_by_constraint(app: &mut App) -> (Vec<Event>, Check) {
-    let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
+    let (id, _) = fresh_rect(app);
     app.tool = DrawTool::Select;
     app.edit.selection = vec![id];
     app.edit.rotate_mode = true;
@@ -1849,10 +2002,12 @@ fn aligns_on(app: &App, id: Guid) -> usize {
     app.doc.cons.aligns.iter().filter(|c| c.a.shape() == id).count()
 }
 
-/// The level-line constraint of the stage before, picked and deleted with Entf.
+/// A level-line constraint on a fresh rectangle, picked and deleted with Entf.
 fn constraint_delete(app: &mut App) -> (Vec<Event>, Check) {
-    let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
-    let Some(i) = app.doc.cons.aligns.iter().position(|c| c.a.shape() == id) else { return (vec![], Box::new(|_| Err("kein Waagrecht-Constraint".into()))) };
+    let (id, _) = fresh_rect(app);
+    use shape_edit::constraints::{Align, Anchor, Orient};
+    app.doc.cons.aligns.push(Align { a: Anchor::Point(id, 0), b: Anchor::Point(id, 1), orient: Orient::Horizontal });
+    let i = app.doc.cons.aligns.len() - 1;
     app.tool = DrawTool::Select;
     app.selected_constraint = Some(super::distance::LabelTarget::Align(i));
     let check: Check = Box::new(move |app| {
@@ -1864,7 +2019,11 @@ fn constraint_delete(app: &mut App) -> (Vec<Event>, Check) {
 
 /// After the delete above: an undo brings the constraint back, and redo can delete it again.
 fn constraint_delete_undoes(app: &mut App) -> (Vec<Event>, Check) {
-    let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
+    let (id, _) = fresh_rect(app);
+    use shape_edit::constraints::{Align, Anchor, Orient};
+    app.doc.cons.aligns.push(Align { a: Anchor::Point(id, 0), b: Anchor::Point(id, 1), orient: Orient::Horizontal });
+    app.selected_constraint = Some(super::distance::LabelTarget::Align(app.doc.cons.aligns.len() - 1));
+    app.delete_selected_constraint();
     app.do_undo();
     let check: Check = Box::new(move |app| {
         let msg = format!("Waagrecht-Constraints {}, Wiederholen möglich: {}", aligns_on(app, id), app.history.can_redo());
@@ -1927,16 +2086,34 @@ fn circle_pattern_picks_centre(app: &mut App) -> (Vec<Event>, Check) {
     (events, check)
 }
 
-/// The dialog of the stage before with 4 pieces: three copies, turned a quarter each round the centre.
-fn circle_pattern_made(app: &mut App) -> (Vec<Event>, Check) {
-    let Some(mut d) = app.pattern_form.take() else { return (vec![], Box::new(|_| Err("kein Dialog".into()))) };
-    if let Some(c) = d.circular.as_mut() {
-        c.count = "4".into();
-        c.center = [200.0, 60.0];
-    }
-    let source = d.source;
-    app.apply_pattern_form(&d);
+/// A 20×10 rectangle at 250/60 turned 4 times round a free centre at 200/60 (as the circular
+/// pattern tool makes it); returns the rectangle.
+fn make_circle_pattern(app: &mut App) -> Guid {
     app.tool = DrawTool::Select;
+    app.edit.selection.clear();
+    let source = app.add_shape(shape_edit::Rect::new([250.0, 60.0], 20.0, 10.0));
+    let circular = cnc_core::pattern::Circular { count: "4".into(), angle: "360".into(), center: [200.0, 60.0], around: None };
+    app.apply_pattern_form(&super::PatternForm { source, group: None, cols: "1".into(), rows: "1".into(), dist_x: "0".into(), dist_y: "0".into(), circular: Some(circular), error: None });
+    app.pattern_form = None;
+    app.recompute_all();
+    source
+}
+
+/// The circular pattern of [`make_circle_pattern`], nothing chosen.
+fn circle_pattern_of_four(app: &mut App) {
+    make_circle_pattern(app);
+    app.selected_constraint = None;
+}
+
+/// The circular pattern of [`make_circle_pattern`], the pattern itself chosen (its centre clicked).
+fn circle_pattern_chosen_prep(app: &mut App) {
+    make_circle_pattern(app);
+    app.selected_constraint = app.doc.patterns.iter().find(|p| p.circular.is_some()).map(|p| super::distance::LabelTarget::Pattern(p.group));
+}
+
+/// The pattern made with 4 pieces: three copies, turned a quarter each round the centre.
+fn circle_pattern_made(app: &mut App) -> (Vec<Event>, Check) {
+    let source = make_circle_pattern(app);
     let check: Check = Box::new(move |app| {
         let Some(p) = app.doc.patterns.iter().find(|p| p.source == source) else { return Err("kein Muster".into()) };
         let mut mids: Vec<[i64; 2]> = app.doc.shapes.iter().filter(|s| s.id != source && s.groups.contains(&p.group)).filter_map(|s| s.bounds()).map(|(lo, hi)| [((lo[0] + hi[0]) / 2.0).round() as i64, ((lo[1] + hi[1]) / 2.0).round() as i64]).collect();
@@ -1951,8 +2128,6 @@ fn circle_pattern_made(app: &mut App) -> (Vec<Event>, Check) {
 /// constraint's symbol.
 fn circle_pattern_chosen(app: &mut App) -> (Vec<Event>, Check) {
     let Some(group) = app.doc.patterns.iter().find(|p| p.circular.is_some()).map(|p| p.group) else { return (vec![], Box::new(|_| Err("kein Kreismuster".into()))) };
-    app.tool = DrawTool::Select;
-    app.selected_constraint = None;
     let at = app.to_screen([200.0, 60.0]);
     let events = vec![Event::PointerMoved(at), Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }];
     let check: Check = Box::new(move |app| {
@@ -1974,11 +2149,54 @@ fn circle_pattern_deleted(app: &mut App) -> (Vec<Event>, Check) {
     (vec![key(egui::Key::Delete)], check)
 }
 
+/// A circular pattern round a free centre at 260/40 whose height is already held by a distance from
+/// the plate's bottom: in the dimension mode a click on the centre and one on the plate's left
+/// edge give the second distance, its value field open.
+fn circle_centre_second_dimension(app: &mut App) -> (Vec<Event>, Check) {
+    let id = app.add_shape(shape_edit::Rect::new([300.0, 40.0], 20.0, 10.0));
+    let circular = cnc_core::pattern::Circular { count: "4".into(), angle: "360".into(), center: [260.0, 40.0], around: None };
+    app.apply_pattern_form(&super::PatternForm { source: id, group: None, cols: "1".into(), rows: "1".into(), dist_x: "0".into(), dist_y: "0".into(), circular: Some(circular), error: None });
+    app.tool_form = None;
+    app.selected_constraint = None;
+    let Some(group) = app.doc.patterns.iter().find(|p| p.source == id).map(|p| p.group) else { return (vec![], Box::new(|_| Err("kein Muster".into()))) };
+    app.doc.cons.distances.push(shape_edit::Distance { from: shape_edit::Anchor::Edge(shape_edit::constraints::PLATE, 0), to: shape_edit::Anchor::Point(group, 0), axis: shape_edit::Axis::Aligned, expr: "40".into(), place: [240.0, 20.0], offset: None });
+    app.recompute_all();
+    app.edit.selection.clear();
+    app.dim_mode = None;
+    app.toggle_dim_mode();
+    let click = |at: egui::Pos2| vec![Event::PointerMoved(at), Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }];
+    let mut events = click(app.to_screen([260.0, 40.0]));
+    events.extend(click(app.to_screen([0.0, 120.0])));
+    let check: Check = Box::new(move |app| {
+        let picks = app.dim_mode.as_ref().map(|m| (m.first, m.second));
+        let items = app.with_plate();
+        let at = shape_edit::constraints::pick(&items, [260.0, 40.0], 1.0);
+        let centre_item = items.iter().find(|i| i.id == group).map(|i| (i.bounds(), i.hidden, i.frozen));
+        let c = app.to_screen([260.0, 40.0]);
+        let labels: Vec<bool> = app.distance_labels.iter().map(|(_, r)| r.contains(c)).collect();
+        let lines: Vec<f32> = app.distance_lines.iter().map(|(_, [a, b])| (*a - c).length().min((*b - c).length())).collect();
+        let msg = format!("Label am Zentrum {labels:?}, Linienenden {lines:?}, pick am Zentrum {at:?}, Zentrum-Element {centre_item:?}, Wahl {picks:?}, Feld offen: {}, Status: {}", app.distance_edit.is_some(), app.status);
+        if picks.is_some_and(|(f, s)| f.is_some() && s.is_some()) { Ok(msg) } else { Err(msg) }
+    });
+    (events, check)
+}
+
 /// The pinned rectangle dragged 30 mm to the right with the select tool: it does not move.
+/// A 40×20 rectangle at 150/100 with its lower-left corner (130/90) pinned, as F makes it.
+fn fixed_rect(app: &mut App) {
+    app.tool = DrawTool::Select;
+    app.edit.selection.clear();
+    app.add_shape(shape_edit::Rect::new([150.0, 100.0], 40.0, 20.0));
+    let mut items = app.doc.shapes.clone();
+    items.push(shape_edit::constraints::plate_item(app.doc.job.width, app.doc.job.height));
+    let corner = shape_edit::constraints::pick(&items, [130.0, 90.0], 0.5).expect("the lower-left corner");
+    app.doc.cons.fixes.push(shape_edit::constraints::Fix::here(&items, corner).expect("a corner is a point"));
+    app.apply_constraints();
+    app.recompute_all();
+}
+
 fn fixed_shape_stays(app: &mut App) -> (Vec<Event>, Check) {
     let Some(id) = app.doc.cons.fixes.last().map(|f| f.point.shape()) else { return (vec![], Box::new(|_| Err("keine Fixierung".into()))) };
-    app.fix_mode = None;
-    app.tool = DrawTool::Select;
     let from = app.to_screen([150.0, 100.0]);
     let by = app.to_screen([180.0, 100.0]) - from;
     let check: Check = Box::new(move |app| {
@@ -2002,11 +2220,15 @@ fn handle_quarter_turn(app: &App, id: Guid) -> (Vec<Event>, usize) {
 }
 
 fn rotate_by_handle(app: &mut App) -> (Vec<Event>, Check) {
-    let Some((id, _)) = new_rect(app) else { return (vec![], Box::new(|_| Err("kein Rechteck".into()))) };
+    let (id, _) = fresh_rect(app);
+    // its width typed in (as in the size field): that is no reason not to turn
+    if let Some(idx) = app.doc.shapes.iter().position(|s| s.id == id) {
+        app.set_dimension(idx, Dim::Width, 75.0, Some("150/2".into()));
+        app.recompute_all();
+    }
     app.tool = DrawTool::Select;
     app.edit.selection = vec![id];
     app.edit.rotate_mode = true;
-    // its width was typed in (an earlier stage): that is no reason not to turn
     let typed = app.doc.cons.distances.iter().any(|c| c.from.shape() == id && c.to.shape() == id);
     let width = match app.doc.shapes.iter().find(|s| s.id == id).map(|s| &s.shape) { Some(Shape::Rect(r)) => r.width, _ => 0.0 };
     let (events, handles) = handle_quarter_turn(app, id);
@@ -2027,7 +2249,7 @@ fn rotate_by_handle(app: &mut App) -> (Vec<Event>, Check) {
 fn draw_snapped_rect(app: &mut App) -> (Vec<Event>, Check) {
     app.tool = DrawTool::Rect;
     app.edit.selection.clear();
-    // an earlier stage switches snapping off for a clean move; this stage needs it on again
+    // snapping is a setting of the app, not of the drawing: this stage needs it on
     app.snap_to_geometry = true;
     app.snap_to_center = true;
     app.snap_to_gap = true;
@@ -2159,7 +2381,7 @@ fn band_select(app: &mut App) -> (Vec<Event>, Check) {
     let holes: Vec<Guid> = app.doc.shapes.iter().filter(|s| matches!(s.shape, Shape::Circle(_))).map(|s| s.id).collect();
     // a box around the three drill holes on the right, starting on empty material
     let from = app.to_screen([235.0, 175.0]);
-    // far enough right for the hole an earlier stage enlarged (by pixels, so it depends on zoom)
+    // far enough right for the right-hand holes of the example (by pixels, so it depends on zoom)
     let to = app.to_screen([285.0, 25.0]);
     let check: Check = Box::new(move |app| {
         let mut sel = app.edit.selection.clone();
@@ -2219,6 +2441,12 @@ impl App {
                 raw.modifiers = STAGES[t.stage - 1].held;
             }
             if let Some(e) = t.queue.pop_front() {
+                // WHY: a key with modifiers (⌘Z) is only seen as such when they are held this frame
+                if let Event::Key { modifiers, .. } = &e {
+                    if !modifiers.is_none() {
+                        raw.modifiers = *modifiers;
+                    }
+                }
                 raw.events.push(e);
             } else if let Some(check) = t.check.take() {
                 // the background work this stage set off must have landed first (at most 15 s)
@@ -2253,15 +2481,36 @@ impl App {
                         Reset::Example => self.load_example(),
                         Reset::Keep => {}
                     }
+                    // WHY: a script the stage before left playing (or holding at a teleprompt)
+                    // would act on this stage; it ends with the reset, as when its window closes
+                    self.script_drop();
+                    self.script_open = false;
                     // an identical, stable layout: no transient tool-form panel, selecting tool
                     self.tool_form = None;
                     self.tool = DrawTool::Select;
+                    if let Some(prep) = STAGES[t.stage].prep {
+                        prep(self);
+                    }
                     t.resetting = true;
                     t.stable = 0;
                     t.last_view = None;
+                } else if (self.recalc.busy() || self.recalc.unpublished() || (self.script_playing() && self.presenter.waiting.is_none())) && t.busy_since.get_or_insert_with(std::time::Instant::now).elapsed().as_secs_f64() <= 15.0 {
+                    // WHY: the reset (and `prep`) set off toolpath work, or a script `prep` played
+                    // is still working through its lines; the setup must see them done (or the
+                    // script waiting for the presenter), as a person would before acting
                 } else {
+                    t.busy_since = None;
                     t.resetting = false;
-                    let (events, check) = (STAGES[t.stage].run)(self);
+                    // a stage that panics in its setup fails alone; the run goes on with the next
+                    let run = STAGES[t.stage].run;
+                    let set_up = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self)));
+                    let (events, check): (Vec<Event>, Check) = match set_up {
+                        Ok(stage) => stage,
+                        Err(why) => {
+                            let why = why.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| why.downcast_ref::<String>().cloned()).unwrap_or_default();
+                            (vec![], Box::new(move |_| Err(format!("Aufbau abgestürzt: {why}"))))
+                        }
+                    };
                     t.queue.extend(events);
                     t.check = Some(check);
                     t.stage += 1;
@@ -2745,7 +2994,7 @@ fn dimension_mode_moves_nothing(app: &mut App) -> (Vec<Event>, Check) {
     // the rectangle's left side, and the polyline's level segment, each dragged well away
     events.extend(drag(app.to_screen([45.0, 150.0]), Vec2::new(60.0, -40.0)));
     events.extend(drag(app.to_screen([150.0, 140.0]), Vec2::new(30.0, -50.0)));
-    events.push(key(egui::Key::D));
+    events.push(key(egui::Key::Escape));
     let check: Check = Box::new(move |app| {
         let now: Vec<Option<(Pt, Pt)>> = [rect, line].iter().map(|id| app.doc.shapes.iter().find(|s| s.id == *id).and_then(|s| s.bounds())).collect();
         let msg = format!("vorher {before:?}, nachher {now:?}, D noch an: {}", app.dim_mode.is_some());
@@ -2817,8 +3066,20 @@ fn offset_makes_a_ghost(app: &mut App) -> (Vec<Event>, Check) {
 
 /// The source circle is moved by 20 mm: the ghost follows (sync_offsets rebuilds it around the
 /// moved source), keeping its size and its driven (not-resizable) state.
+/// A circle Ø 50 at 120/90 with an offset ghost 8 outside it (as O makes it).
+fn offset_circle(app: &mut App) {
+    app.tool = DrawTool::Select;
+    app.edit.selection.clear();
+    let c = app.add_shape(shape_edit::Circle::new([120.0, 90.0], 25.0));
+    app.selftest_offset_source = Some(c);
+    let ghost = app.new_id();
+    app.doc.cons.offsets.push(shape_edit::Offset { source: c, ghost, dist: 8.0, expr: "8".into() });
+    app.sync_offsets();
+    app.recompute_all();
+}
+
 fn offset_ghost_follows_and_is_driven(app: &mut App) -> (Vec<Event>, Check) {
-    let c = app.selftest_offset_source.expect("made earlier");
+    let c = app.selftest_offset_source.expect("made by offset_circle");
     if let Some(it) = app.doc.shapes.iter_mut().find(|s| s.id == c) {
         *it = it.translated(20.0, 0.0);
     }
@@ -2843,7 +3104,7 @@ fn offset_ghost_follows_and_is_driven(app: &mut App) -> (Vec<Event>, Check) {
 /// Deleting the offset relation (as the value-label delete does) takes the ghost shape away too —
 /// no orphan is left in the drawing.
 fn offset_delete_removes_ghost(app: &mut App) -> (Vec<Event>, Check) {
-    let c = app.selftest_offset_source.expect("made earlier");
+    let c = app.selftest_offset_source.expect("made by offset_circle");
     let ghost = app.doc.cons.offsets.iter().find(|o| o.source == c).map(|o| o.ghost);
     let index = app.doc.cons.offsets.iter().position(|o| o.source == c);
     let had_ghost = ghost.is_some_and(|g| app.doc.shapes.iter().any(|s| s.id == g));
@@ -2863,11 +3124,18 @@ fn offset_delete_removes_ghost(app: &mut App) -> (Vec<Event>, Check) {
     (idle_frames(5), check)
 }
 
-fn dimension_command_edges(app: &mut App) -> (Vec<Event>, Check) {
+/// Two rectangles for the dimension script command: A 20×20 at 60/60, B 20×16 at 110/70.
+fn script_pair(app: &mut App) {
+    app.tool = DrawTool::Select;
     app.edit.selection.clear();
     let a = app.add_shape(shape_edit::Rect::new([60.0, 60.0], 20.0, 20.0));
     let b = app.add_shape(shape_edit::Rect::new([110.0, 70.0], 20.0, 16.0));
     app.selftest_pair = Some((a, b));
+    app.recompute_all();
+}
+
+fn dimension_command_edges(app: &mut App) -> (Vec<Event>, Check) {
+    let (a, b) = app.selftest_pair.expect("made by script_pair");
     let (sa, sb) = (a.to_string(), b.to_string());
     // refused before anything plays
     let refused = [
@@ -2907,7 +3175,7 @@ fn dimension_command_edges(app: &mut App) -> (Vec<Event>, Check) {
 /// `dimension` with the plate as the second shape: the ends swap (the plate never moves), and with
 /// axis=vertical the lower-left corner of B ends up 20 above the plate's, its x untouched.
 fn dimension_command_plate(app: &mut App) -> (Vec<Event>, Check) {
-    let (_, b) = app.selftest_pair.expect("made earlier");
+    let (_, b) = app.selftest_pair.expect("made by script_pair");
     let x_before = app.doc.shapes.iter().find(|s| s.id == b).and_then(|s| s.bounds()).map(|(lo, _)| lo[0]);
     let result = app.agent_dimension(&b.to_string(), "bottom_left", "plate", "bottom_left", Some("20".into()), Some("vertical"));
     let check: Check = Box::new(move |app| {
@@ -2951,12 +3219,24 @@ fn toolbar_switches_by_script(app: &mut App) -> (Vec<Event>, Check) {
 
 /// A script with `teleprompt` and `wait key=space` is played through the real script engine: the
 /// teleprompter shows the text and the script holds, however many frames pass.
-fn teleprompter_waits(app: &mut App) -> (Vec<Event>, Check) {
+/// The teleprompter script played from the script window, as a person does: it is open, and is
+/// put beside the main one. The runner waits until it holds at its first text.
+fn teleprompter_started(app: &mut App) {
     app.edit.selection.clear();
-    // played from the script window, as a person does: it is open, and is put beside the main one
     app.script_open = true;
     app.script_play(TELEPROMPTER_SCRIPT);
-    let events = let_frames_pass(app, 150);
+}
+
+/// A rectangle chosen, and a script holding at its second `teleprompt` for "Weiter" (line 3).
+fn teleprompter_holding(app: &mut App) {
+    let id = app.add_shape(shape_edit::Rect::new([150.0, 100.0], 40.0, 20.0));
+    app.edit.selection = vec![id];
+    app.script_open = true;
+    app.script_play("teleprompt text=\"Hallo, das ist der Teleprompter\"\nwait time=0.1\nteleprompt text=\"Weiter geht's\"\nwait time=0.5\n");
+}
+
+fn teleprompter_waits(app: &mut App) -> (Vec<Event>, Check) {
+    let events = let_frames_pass(app, 30);
     (
         events,
         Box::new(|app: &App| {
@@ -3037,7 +3317,6 @@ fn teleprompter_second_holds(app: &mut App) -> (Vec<Event>, Check) {
 fn teleprompter_released(app: &mut App) -> (Vec<Event>, Check) {
     // something is selected: a click of the person's on the empty drawing would take it away — but
     // from "Weiter" on the script has the window again, and their click is held back
-    app.edit.selection = app.doc.shapes.iter().find(|s| !s.hidden && !s.frozen).map(|s| vec![s.id]).unwrap_or_default();
     let selection = app.edit.selection.clone();
     // the "Weiter" button of the teleprompter window (its rect is not registered for a synthetic
     // click, so the self-test releases through the same path the button takes)

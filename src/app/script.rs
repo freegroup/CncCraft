@@ -43,6 +43,16 @@ impl App {
         }
     }
 
+    /// Stop the running script and forget it at once, with everything it put on the main window:
+    /// what follows must not see its lines still coming in (the self-test's reset between stages).
+    pub(super) fn script_drop(&mut self) {
+        if self.script.run.is_some() {
+            self.script_stop();
+            self.end_script_session(true);
+            self.script.run = None;
+        }
+    }
+
     /// Whether the running script was stopped and is only winding down: its commands still in flight
     /// must not act any more.
     pub(super) fn script_stopping(&self) -> bool {

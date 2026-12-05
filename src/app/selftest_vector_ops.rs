@@ -1,5 +1,6 @@
 //! Self-test stages for the vector operations: each clicks in the drawing as a person would and
-//! checks what became of the vectors. They run last and start from an empty drawing.
+//! checks what became of the vectors. Each starts from an empty drawing and lays out its own
+//! vectors (see [`vectors`]), so none depends on what another left behind.
 
 use super::selftest::Check;
 use super::{App, DrawTool};
@@ -24,6 +25,34 @@ fn paths(app: &App) -> Vec<Path> {
     }).collect()
 }
 
+/// The drawing holds just `paths` (2D, nothing chosen) for the tool `tool`.
+fn vectors(app: &mut App, paths: Vec<Path>, tool: DrawTool) {
+    app.mode = super::ViewMode::TwoD;
+    app.sim = None;
+    app.doc.shapes.clear();
+    app.doc.toolpaths.clear();
+    app.edit.selection.clear();
+    for p in paths {
+        app.add_shape(p);
+    }
+    app.tool = tool;
+    app.recompute_all();
+}
+
+/// The vertical line every stage's drawing has beside its pieces (from the trim stage).
+fn upright() -> Path {
+    Path::new(vec![[150.0, 50.0], [150.0, 150.0]], false)
+}
+
+/// The triangle 100/160 – 100/100 – 150/100 with the given corners (node, kind, radius).
+fn triangle(corners: &[(usize, CornerKind, f64)]) -> Path {
+    let mut t = Path::new(vec![[100.0, 160.0], [100.0, 100.0], [150.0, 100.0]], true);
+    for (node, kind, radius) in corners {
+        t.set_corner(*node, Some((*kind, *radius, None)));
+    }
+    t
+}
+
 fn result(ok: bool, msg: String) -> Result<String, String> {
     if ok {
         Ok(msg)
@@ -34,7 +63,7 @@ fn result(ok: bool, msg: String) -> Result<String, String> {
 
 /// Trennen: a line crossed by another falls apart into two pieces at the crossing.
 pub(super) fn trim_splits_at_crossing(app: &mut App) -> (Vec<Event>, Check) {
-    // the stage before leaves the 3D preview open: the vector tools work in the 2D drawing
+    // the vector tools work in the 2D drawing
     app.mode = super::ViewMode::TwoD;
     app.sim = None;
     app.doc.shapes.clear();
@@ -56,7 +85,8 @@ pub(super) fn trim_splits_at_crossing(app: &mut App) -> (Vec<Event>, Check) {
 
 /// Löschen: the piece clicked is gone, the others stay.
 pub(super) fn erase_deletes_the_vector_clicked(app: &mut App) -> (Vec<Event>, Check) {
-    app.tool = DrawTool::Erase;
+    // the crossed line after trimming: two pieces and the upright
+    vectors(app, vec![Path::new(vec![[100.0, 100.0], [150.0, 100.0]], false), Path::new(vec![[150.0, 100.0], [200.0, 100.0]], false), upright()], DrawTool::Erase);
     let events = click(app, [180.0, 100.0]);
     let check: Check = Box::new(|app| {
         let p = paths(app);
@@ -68,7 +98,7 @@ pub(super) fn erase_deletes_the_vector_clicked(app: &mut App) -> (Vec<Event>, Ch
 
 /// Verbinden: a line from the end of a polyline to a free point grows the polyline.
 pub(super) fn connect_grows_the_polyline(app: &mut App) -> (Vec<Event>, Check) {
-    app.tool = DrawTool::Connect;
+    vectors(app, vec![Path::new(vec![[100.0, 100.0], [150.0, 100.0]], false), upright()], DrawTool::Connect);
     let mut events = click(app, [100.0, 100.0]);
     events.extend(click(app, [100.0, 160.0]));
     let check: Check = Box::new(|app| {
@@ -83,7 +113,7 @@ pub(super) fn connect_grows_the_polyline(app: &mut App) -> (Vec<Event>, Check) {
 
 /// Verbinden: a line between the two ends of one polyline closes it.
 pub(super) fn connect_closes_the_polyline(app: &mut App) -> (Vec<Event>, Check) {
-    app.tool = DrawTool::Connect;
+    vectors(app, vec![Path::new(vec![[100.0, 160.0], [100.0, 100.0], [150.0, 100.0]], false), upright()], DrawTool::Connect);
     let mut events = click(app, [100.0, 160.0]);
     events.extend(click(app, [150.0, 100.0]));
     let check: Check = Box::new(|app| {
@@ -96,7 +126,7 @@ pub(super) fn connect_closes_the_polyline(app: &mut App) -> (Vec<Event>, Check) 
 
 /// Abrunden: the corner clicked gets a rounded corner with the form's radius; its point stays.
 pub(super) fn fillet_inner_rounds_the_corner(app: &mut App) -> (Vec<Event>, Check) {
-    app.tool = DrawTool::FilletInner;
+    vectors(app, vec![triangle(&[]), upright()], DrawTool::FilletInner);
     app.vops.radius_text = "5".into();
     let events = click(app, [100.0, 100.0]);
     let check: Check = Box::new(|app| {
@@ -111,7 +141,7 @@ pub(super) fn fillet_inner_rounds_the_corner(app: &mut App) -> (Vec<Event>, Chec
 
 /// Ohr: another corner gets an ear, the rounded one stays.
 pub(super) fn fillet_outer_gives_an_ear(app: &mut App) -> (Vec<Event>, Check) {
-    app.tool = DrawTool::FilletOuter;
+    vectors(app, vec![triangle(&[(1, CornerKind::Round, 5.0)]), upright()], DrawTool::FilletOuter);
     app.vops.radius_text = "3".into();
     let events = click(app, [150.0, 100.0]);
     let check: Check = Box::new(|app| {
@@ -126,7 +156,7 @@ pub(super) fn fillet_outer_gives_an_ear(app: &mut App) -> (Vec<Event>, Check) {
 
 /// Abrunden: a click on the rounded corner picks it, so the form shows and changes its radius.
 pub(super) fn fillet_click_picks_the_corner(app: &mut App) -> (Vec<Event>, Check) {
-    app.tool = DrawTool::FilletInner;
+    vectors(app, vec![triangle(&[(1, CornerKind::Round, 5.0), (2, CornerKind::Ear, 3.0)]), upright()], DrawTool::FilletInner);
     app.vops.radius_text = "1".into();
     let events = click(app, [100.0, 100.0]);
     let check: Check = Box::new(|app| {
@@ -140,7 +170,7 @@ pub(super) fn fillet_click_picks_the_corner(app: &mut App) -> (Vec<Event>, Check
 
 /// Fase: the third corner is cut off straight; the rounded corner and the ear stay.
 pub(super) fn chamfer_cuts_the_corner(app: &mut App) -> (Vec<Event>, Check) {
-    app.tool = DrawTool::Chamfer;
+    vectors(app, vec![triangle(&[(1, CornerKind::Round, 5.0), (2, CornerKind::Ear, 3.0)]), upright()], DrawTool::Chamfer);
     app.vops.radius_text = "4".into();
     let events = click(app, [100.0, 160.0]);
     let check: Check = Box::new(|app| {
