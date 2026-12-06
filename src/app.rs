@@ -4,6 +4,7 @@
 mod agent;
 mod agent_script;
 mod outlines;
+mod plugin_gallery;
 mod plugin_window;
 mod plugins;
 mod recalc;

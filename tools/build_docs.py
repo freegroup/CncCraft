@@ -239,6 +239,8 @@ def write_plugin_assets(folder):
     template = (crate / "plugins" / "template.js").read_text(encoding="utf-8")
     data = {"categories": GALLERY_CATEGORIES, "plugins": plugins, "template": template}
     (folder / "gallery.js").write_text("window.PLUGIN_GALLERY = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8")
+    # the same for the program: its plugin window imports from the gallery live, by this address
+    (folder / "gallery.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
 
 def write_seo_files(order):

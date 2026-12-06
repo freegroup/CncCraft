@@ -46,6 +46,8 @@ pub(super) struct PluginWindow {
     /// The little window on writing plugins with an AI assistant, and when its guide was copied.
     guide_open: bool,
     guide_copied: Option<f64>,
+    /// Importing a plugin from the gallery on the website.
+    import: super::plugin_gallery::Import,
 }
 
 /// What waits for the answer about unsaved changes.
@@ -62,7 +64,7 @@ impl PluginWindow {
         // a folder that can't be written leaves the first plugins usable all the same
         let dir = dir.filter(|d| library::place_first(d).is_ok());
         let files = dir.as_deref().map_or_else(library::first, library::read);
-        PluginWindow { open: false, dir, files, looked: Instant::now(), key: None, drafts: BTreeMap::new(), text: String::new(), code: Code::default(), values: Values::new(), plugin: None, drawn: vec![], problem: None, stale: None, checking: None, doomed: None, message: String::new(), asking: None, guide_open: false, guide_copied: None }
+        PluginWindow { open: false, dir, files, looked: Instant::now(), key: None, drafts: BTreeMap::new(), text: String::new(), code: Code::default(), values: Values::new(), plugin: None, drawn: vec![], problem: None, stale: None, checking: None, doomed: None, message: String::new(), asking: None, guide_open: false, guide_copied: None, import: Default::default() }
     }
 
     /// The plugins that load.
@@ -378,6 +380,10 @@ impl App {
             self.save_plugins();
         }
         self.plugin_window.guide_ui(ui.ctx());
+        let have: Vec<String> = self.plugin_window.files.iter().map(|f| f.source.clone()).collect();
+        if let Some(source) = self.plugin_window.import.ui(ui.ctx(), &have) {
+            self.plugin_window.start(source);
+        }
         // first, so it runs under everything else
         egui::TopBottomPanel::bottom("plugins_bar").frame(egui::Frame::none()).show_separator_line(false).show_inside(ui, |ui| self.plugin_bar(ui));
         egui::SidePanel::left("plugins_list").resizable(true).default_width(280.0).width_range(200.0..=420.0).frame(egui::Frame::none().inner_margin(egui::Margin { right: 8.0, ..Default::default() })).show_inside(ui, |ui| self.plugin_list(ui));
@@ -452,11 +458,27 @@ impl App {
             if resp.clicked() {
                 wish = Some((String::new(), Wish::New));
             }
+            // the gallery on the website, to take a plugin over from
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::click());
+            let resp = resp.tip(&Tip::new(t!("Plugin importieren"), t!("Zeigt die Plugins der Galerie auf der Website; ein Klick übernimmt eines als neues Plugin.")));
+            let color = if resp.hovered() { ink() } else { muted() };
+            paint_row(ui, rect, false, resp.hovered());
+            let c = Pos2::new(rect.left() + ICON_X, rect.center().y);
+            let stroke = Stroke::new(1.6_f32, color);
+            // an arrow down into a tray
+            for (a, b) in [((0.0, -7.0), (0.0, 3.0)), ((-4.0, -1.0), (0.0, 3.0)), ((4.0, -1.0), (0.0, 3.0)), ((-7.0, 2.0), (-7.0, 7.0)), ((-7.0, 7.0), (7.0, 7.0)), ((7.0, 7.0), (7.0, 2.0))] {
+                ui.painter().line_segment([c + Vec2::new(a.0, a.1), c + Vec2::new(b.0, b.1)], stroke);
+            }
+            ui.painter().text(Pos2::new(rect.left() + TEXT_X, rect.center().y), egui::Align2::LEFT_CENTER, t!("Plugin importieren…"), FontId::proportional(14.0), color);
+            if resp.clicked() {
+                wish = Some((String::new(), Wish::Import));
+            }
         });
         let w = &mut self.plugin_window;
         match wish {
             Some((key, Wish::Show)) => w.show(&key),
             Some((_, Wish::New)) => w.start(library::TEMPLATE.to_string()),
+            Some((_, Wish::Import)) => w.import.open(ui.ctx()),
             Some((key, Wish::Copy)) => w.copy(&key),
             Some((key, Wish::Ask)) => w.doomed = Some(key),
             Some((_, Wish::Spare)) => w.doomed = None,
@@ -625,6 +647,8 @@ impl App {
 enum Wish {
     Show,
     New,
+    /// Take one over from the gallery on the website.
+    Import,
     Copy,
     /// Delete it, once that is confirmed in the row; and the two answers.
     Ask,
