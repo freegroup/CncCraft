@@ -12,6 +12,7 @@ GALLERY_CATEGORIES = [
     {"id": "muster", "title": "Muster", "title_en": "Patterns"},
     {"id": "mechanik", "title": "Mechanik", "title_en": "Mechanics"},
     {"id": "motor", "title": "Motor Mount", "title_en": "Motor Mount"},
+    {"id": "aluprofil", "title": "Aluprofil", "title_en": "Aluminium extrusion"},
     {"id": "elektronik", "title": "Elektronik", "title_en": "Electronics"},
     {"id": "kisten", "title": "Kisten", "title_en": "Boxes"},
     # what lies in crates/cnc-plugins/gallery/ without an entry below lands here by itself
@@ -57,6 +58,7 @@ GALLERY = [
     ("nema23", "motor", "NEMA 23", "Screw holes and the opening for the centring collar of a NEMA 23 stepper motor, only the openings, with clearance and, if you like, as slots to tension a belt."),
     ("nema24", "motor", "NEMA 24", "Screw holes and the opening for the centring collar of a NEMA 24 stepper motor, only the openings, with clearance and, if you like, as slots to tension a belt."),
     ("nema34", "motor", "NEMA 34", "Screw holes and the opening for the centring collar of a NEMA 34 stepper motor, only the openings, with clearance and, if you like, as slots to tension a belt."),
+    ("profil_2020", "aluprofil", "Extrusion 2020", "The end face of a 20 × 20 aluminium extrusion with a 6 mm slot, to engrave or as a template. Inside sizes are typical: check them against your own extrusion."),
     ("raspberry_pi", "elektronik", "Raspberry Pi", "The mounting holes of a Raspberry Pi, with its outline and a base plate if you like."),
     ("arduino", "elektronik", "Arduino", "The mounting holes of an Arduino UNO or Mega 2560, with outline and base plate."),
     ("kiste", "kisten", "Box", "A box of butt-jointed boards, laid out flat to cut."),
