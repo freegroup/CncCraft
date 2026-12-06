@@ -38,6 +38,7 @@ GALLERY = [
     ("dieter_dots", "muster", "Dieter Dots", "Holes in rings around a middle hole, all equally far apart, like the Braun speakers by Dieter Rams. Give the outer diameter and the hole size; rings and spacing are worked out."),
     ("dieter_strip", "muster", "Dieter Strip", "Horizontal slots in a circle, split down the middle, like the Braun speakers by Dieter Rams. Give the outer diameter and the least slot width; rows, slot width and lengths are worked out to the proportions of the original."),
     ("dieter_spiral", "muster", "Dieter Spiral", "Holes along a spiral, small inside and growing outwards, in the style of Dieter Rams. Give outer and inner diameter and the big and small hole."),
+    ("sonnenblume", "muster", "Sunflower", "Holes like the seeds of a sunflower, set at the golden angle: big in the middle, smaller towards the edge."),
     ("rosette", "muster", "Rose", "A rose curve with any number of petals, to engrave."),
     ("schneeflocke", "muster", "Snowflake", "The Koch snowflake: every step makes the edge finer."),
     ("zahnrad", "mechanik", "Spur gear (involute)", "A spur gear with involute teeth, a bore and a keyway."),
