@@ -6,10 +6,12 @@
 //   Braun grilles, and is then stretched a little so the outer ring's holes touch the outer
 //   diameter exactly;
 // - ring k lies k spacings from the middle, so neighbouring rings are one spacing apart;
-// - on a ring, two neighbours span the angle 360° / n, and the straight line between them
-//   (the chord) is 2 · radius · sin(180° / n). We take the most holes n for which that chord
-//   is still one spacing: 6, 12, 18, ... holes, so every hole's nearest neighbour is
-//   1 to 1.05 spacings away.
+// - every ring starts at 0° and, from the second ring on, holds a multiple of 4 holes: then a hole
+//   lies on the horizontal and on the vertical axis of every ring, and the holes form a straight
+//   cross through the middle, as in the original. The multiple of 4 is the one nearest to the
+//   ring's circumference in spacings (2π · k), so neighbours on a ring stay 0.94 to 1.05 spacings
+//   apart: 6, 12, 20, 24, 32, 36, 44, ... holes. The first ring has 6 (4 would leave gaps, 8 would
+//   crowd), so it has holes on the horizontal axis only, as in the original.
 
 export default {
   name: "Dieter Rams",
@@ -27,7 +29,7 @@ export default {
       pen.solid(pen.disc(5 * Math.cos(angle), 5 * Math.sin(angle), 1.5));
     }
     for (let i = 0; i < 12; i++) {
-      const angle = (i + 0.5) * Math.PI / 6;
+      const angle = i * Math.PI / 6;
       pen.solid(pen.disc(10 * Math.cos(angle), 10 * Math.sin(angle), 1.5));
     }
   },
@@ -52,14 +54,11 @@ export default {
 
     for (let ring = 1; ring <= rings; ring++) {
       const ringRadius = ring * spacing;
-      // The most holes whose chord is still one spacing (the tiny extra keeps 6 on the
-      // first ring, where the chord is exactly one spacing).
-      const count = Math.floor(Math.PI / Math.asin(1 / (2 * ring)) + 1e-9);
+      // WHY: a multiple of 4 keeps a hole on both axes (the cross); the first ring is the exception.
+      const count = ring === 1 ? 6 : 4 * Math.round(2 * Math.PI * ring / 4);
       const step = 2 * Math.PI / count;
-      // Every second ring turns by half a step, so the holes don't line up in spokes.
-      const start = (ring % 2) * step / 2;
       for (let i = 0; i < count; i++) {
-        const angle = start + i * step;
+        const angle = i * step;
         cad.circle("hole " + ring + "-" + (i + 1), ringRadius * Math.cos(angle), ringRadius * Math.sin(angle), radius);
       }
     }
