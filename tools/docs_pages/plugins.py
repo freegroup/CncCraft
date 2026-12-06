@@ -36,7 +36,7 @@ GALLERY = [
     ("waben_flaeche", "muster", "Honeycomb area", "An area full of honeycomb cells with a set web; the cells are cut off at the border."),
     ("lueftungsgitter", "muster", "Vent", "Parallel slots with round ends in a plate with round corners."),
     ("dieter_dots", "muster", "Dieter Dots", "Holes in rings around a middle hole, all equally far apart, like the Braun speakers by Dieter Rams. Give the outer diameter and the hole size; rings and spacing are worked out."),
-    ("dieter_strip", "muster", "Dieter Strip", "Horizontal slots in a circle, split down the middle, like the Braun speakers by Dieter Rams. Give the outer diameter and the slot width; rows and lengths are worked out."),
+    ("dieter_strip", "muster", "Dieter Strip", "Horizontal slots in a circle, split down the middle, like the Braun speakers by Dieter Rams. Give the outer diameter and the least slot width; rows, slot width and lengths are worked out to the proportions of the original."),
     ("rosette", "muster", "Rose", "A rose curve with any number of petals, to engrave."),
     ("schneeflocke", "muster", "Snowflake", "The Koch snowflake: every step makes the edge finer."),
     ("zahnrad", "mechanik", "Spur gear (involute)", "A spur gear with involute teeth, a bore and a keyway."),
