@@ -1,3 +1,10 @@
+# [2.15.0](https://github.com/freegroup/CncCraft/compare/v2.14.0...v2.15.0) (2026-12-06)
+
+
+### Features
+
+* import plugins from the online gallery in the plugin window ([d68daa1](https://github.com/freegroup/CncCraft/commit/d68daa1698fb81498c5ccc298ee105b4f35e39de))
+
 # [2.14.0](https://github.com/freegroup/CncCraft/compare/v2.13.0...v2.14.0) (2026-12-06)
 
 
