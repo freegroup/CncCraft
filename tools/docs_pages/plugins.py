@@ -11,6 +11,7 @@ GALLERY_CATEGORIES = [
     {"id": "grundlagen", "title": "Grundlagen", "title_en": "Basics"},
     {"id": "muster", "title": "Muster", "title_en": "Patterns"},
     {"id": "mechanik", "title": "Mechanik", "title_en": "Mechanics"},
+    {"id": "motor", "title": "Motor Mount", "title_en": "Motor Mount"},
     {"id": "elektronik", "title": "Elektronik", "title_en": "Electronics"},
     {"id": "kisten", "title": "Kisten", "title_en": "Boxes"},
     # what lies in crates/cnc-plugins/gallery/ without an entry below lands here by itself
@@ -51,6 +52,7 @@ GALLERY = [
     ("zahnrad", "mechanik", "Spur gear (involute)", "A spur gear with involute teeth, a bore and a keyway."),
     ("zahnstange", "mechanik", "Gear rack", "A rack that meshes with an involute gear of the same module."),
     ("ziffernblatt", "mechanik", "Clock face", "A clock face with hour and minute marks and a hole for the movement."),
+    ("nema", "motor", "NEMA motor", "Screw holes and the opening for the centring collar of a NEMA 14, 17, 23, 24 or 34 stepper motor, with clearance and, if you like, as slots to tension a belt."),
     ("raspberry_pi", "elektronik", "Raspberry Pi", "The mounting holes of a Raspberry Pi, with its outline and a base plate if you like."),
     ("arduino", "elektronik", "Arduino", "The mounting holes of an Arduino UNO or Mega 2560, with outline and base plate."),
     ("kiste", "kisten", "Box", "A box of butt-jointed boards, laid out flat to cut."),
