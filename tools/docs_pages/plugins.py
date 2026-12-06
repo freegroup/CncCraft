@@ -32,7 +32,6 @@ GALLERY = [
     ("spirale", "grundlagen", "Spiral", "An Archimedean spiral as an open line, to engrave."),
     ("welle", "grundlagen", "Wave", "A sine wave as an open line, for a decorative edge for example."),
     ("herz", "grundlagen", "Heart", "A heart made of Bezier curves."),
-    ("langloch", "grundlagen", "Slot", "A slot with round ends, for an adjustable screw for example."),
     ("schild", "grundlagen", "Sign", "A plate with round or chamfered corners and screw holes."),
     ("waben", "muster", "Honeycomb", "Hexagonal holes in a honeycomb, for a vent for example."),
     ("waben_flaeche", "muster", "Honeycomb area", "An area full of honeycomb cells with a set web; the cells are cut off at the border."),
