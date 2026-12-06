@@ -1,4 +1,4 @@
-// Dieter Rams
+// Dieter Dots
 //
 // Holes in rings around a middle hole, like the speakers Dieter Rams designed for Braun.
 // You give the outer diameter and the hole size; the rest is worked out:
@@ -14,7 +14,7 @@
 //   crowd), so it has holes on the horizontal axis only, as in the original.
 
 export default {
-  name: "Dieter Rams",
+  name: "Dieter Dots",
   help: "Bohrungen in Ringen um eine Mitte, alle im gleichen Abstand – wie bei den Braun-Lautsprechern von Dieter Rams. Ringe und Abstand ergeben sich aus Durchmesser und Bohrung.",
 
   params: {
