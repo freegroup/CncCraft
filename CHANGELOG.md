@@ -1,3 +1,17 @@
+# [2.14.0](https://github.com/freegroup/CncCraft/compare/v2.13.0...v2.14.0) (2026-12-06)
+
+
+### Bug Fixes
+
+* drop the 2020 cross-section from the plugin gallery, it suits 3D printing rather than milling ([c7a297e](https://github.com/freegroup/CncCraft/commit/c7a297e65325fbf7b86f3359ecc9d2bb7a3d8ad8))
+* gallery slots use cad.slot with exact round ends, Claudia's X gets exact round arm ends ([f3e2425](https://github.com/freegroup/CncCraft/commit/f3e24259434f204c615105dbef5d9665b2ca2da1))
+
+
+### Features
+
+* Aluprofil category in the plugin gallery, with the end face of a 2020 extrusion ([637eaba](https://github.com/freegroup/CncCraft/commit/637eabac1e6e320b32ef42b709df9cc62f934277))
+* Stirnplatte in the plugin gallery, an end plate with M5 holes on the 20 mm core grid ([0f6350a](https://github.com/freegroup/CncCraft/commit/0f6350a22430b181af9862e310ef17777446f987))
+
 # [2.13.0](https://github.com/freegroup/CncCraft/compare/v2.12.0...v2.13.0) (2026-12-06)
 
 
