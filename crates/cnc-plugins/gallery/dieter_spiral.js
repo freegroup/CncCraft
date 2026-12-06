@@ -23,7 +23,7 @@ export default {
     innerDiameter: { label: "Innen-Ø",       type: "length", default: 30,  min: 0,  help: "die freie Mitte" },
     bigHole:       { label: "Großes Loch",   type: "length", default: 8,   min: 3 },
     smallHole:     { label: "Kleines Loch",  type: "length", default: 3,   min: 0.1, help: "das kleinste Loch: nicht kleiner als der Fräser" },
-    spacing:       { label: "Abstand",       type: "length", default: 1.5, min: 0,  help: "mindestens, von Lochrand zu Lochrand" },
+    spacing:       { label: "Abstand",       type: "length", default: 3,   min: 0,  help: "mindestens, von Lochrand zu Lochrand" },
   },
 
   icon(pen) {
