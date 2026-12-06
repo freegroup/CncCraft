@@ -11,18 +11,19 @@
 //   fit between their neighbours (at 5.5 u from the middle, in the original about a third of the
 //   way out), and stay big from there on;
 // - a hole is never bigger than its neighbours allow: between its edge and the nearest hole's
-//   edge there is always at least the spacing.
+//   edge there is always at least the spacing. A hole that would come out smaller than the small
+//   hole is left out, so no hole is ever smaller than the cutter the small hole is meant for.
 
 export default {
   name: "Dieter Spiral",
   help: "Bohrungen auf einer Spirale, innen klein und nach außen wachsend – im Stil von Dieter Rams.",
 
   params: {
-    diameter:      { label: "Durchmesser",   type: "length", default: 100, min: 30, max: 500, help: "außen, über die Ränder der äußeren Bohrungen" },
-    innerDiameter: { label: "Innen-Ø",       type: "length", default: 20,  min: 0,  help: "die freie Mitte" },
-    bigHole:       { label: "Großes Loch",   type: "length", default: 4,   min: 1 },
-    smallHole:     { label: "Kleines Loch",  type: "length", default: 0.5, min: 0.1 },
-    spacing:       { label: "Abstand",       type: "length", default: 0.5, min: 0,  help: "mindestens, von Lochrand zu Lochrand" },
+    diameter:      { label: "Durchmesser",   type: "length", default: 150, min: 60, max: 500, help: "außen, über die Ränder der äußeren Bohrungen" },
+    innerDiameter: { label: "Innen-Ø",       type: "length", default: 30,  min: 0,  help: "die freie Mitte" },
+    bigHole:       { label: "Großes Loch",   type: "length", default: 8,   min: 3 },
+    smallHole:     { label: "Kleines Loch",  type: "length", default: 3,   min: 0.1, help: "das kleinste Loch: nicht kleiner als der Fräser" },
+    spacing:       { label: "Abstand",       type: "length", default: 1.5, min: 0,  help: "mindestens, von Lochrand zu Lochrand" },
   },
 
   icon(pen) {
@@ -75,7 +76,9 @@ export default {
       // WHY: a diameter of at most (distance - spacing) is a radius of half that, so the two radii
       // of neighbours add up to at most (distance - spacing): their edges stay the spacing apart.
       const size = Math.min(hole.size, nearest - spacing);
-      if (size > 0) {
+      // WHY: a hole squeezed below the small hole would be smaller than the cutter it was sized
+      // for; it is left out instead.
+      if (size >= smallHole - 1e-9) {
         cad.circle("hole " + (n + 1), hole.x, hole.y, size / 2);
       }
     });
