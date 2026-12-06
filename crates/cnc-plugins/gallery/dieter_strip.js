@@ -4,7 +4,10 @@
 // Dieter Rams. You give the outer diameter and the slot width; the rest follows the original
 // (measured on it):
 // - the rows are two slot widths apart, so slot and web are equally wide;
-// - the gap down the middle is 1.4 slot widths;
+// - the gap down the middle is at least 1.4 slot widths;
+// - the shortest pair, at the top and the bottom, is 6.8 slot widths long (over its round ends).
+//   Rows whose slots would be shorter are left out, and the gap grows until the shortest
+//   remaining pair is exactly that long, so no stubby slots appear;
 // - the middle of every slot's outer round end lies on one circle, so the outer ends draw the
 //   circle; the outer diameter runs over the edges of those round ends.
 
@@ -13,7 +16,7 @@ export default {
   help: "Waagrechte Schlitze in einem Kreis, in der Mitte geteilt – wie bei den Braun-Lautsprechern von Dieter Rams. Reihen und Längen ergeben sich aus Durchmesser und Schlitzbreite.",
 
   params: {
-    diameter:  { label: "Durchmesser",  type: "length", default: 150, min: 20, max: 1000, help: "außen, über die runden Enden" },
+    diameter:  { label: "Durchmesser",  type: "length", default: 153, min: 50, max: 1000, help: "außen, über die runden Enden" },
     slotWidth: { label: "Schlitzbreite", type: "length", default: 3,   min: 0.5 },
   },
 
@@ -28,11 +31,15 @@ export default {
   draw({ diameter, slotWidth }, cad) {
     const r = slotWidth / 2;
     const pitch = 2 * slotWidth;
-    const gap = 1.4 * slotWidth;
     // The circle the middles of the outer round ends lie on.
     const reach = (diameter - slotWidth) / 2;
-    // The middle of the inner round end, the same in every row.
-    const inner = gap / 2 + r;
+    // The distance between the round-end middles of the shortest slot (6.8 widths over its ends).
+    const shortest = 6.8 * slotWidth - slotWidth;
+    // The middle of the inner round end with the narrowest gap (1.4 widths).
+    const narrowest = 0.7 * slotWidth + r;
+
+    // Where the outer round end of a row lies.
+    const outerAt = (row) => Math.sqrt(Math.max(0, reach * reach - (row * pitch) ** 2));
 
     // One slot from the round-end middle a to b (a < b) at height y.
     function slot(a, b, y) {
@@ -46,21 +53,22 @@ export default {
       ];
     }
 
-    const rows = Math.floor(reach / pitch);
-    let drawn = 0;
+    // The most rows above (and below) the middle whose slots still reach the shortest length.
+    let rows = Math.floor(reach / pitch);
+    while (rows >= 0 && outerAt(rows) - narrowest < shortest) {
+      rows--;
+    }
+    if (rows < 0) {
+      throw new Error("Der Durchmesser ist zu klein für diese Schlitzbreite");
+    }
+    // WHY: the gap grows until the outermost pair is exactly the shortest length, as in the original.
+    const inner = outerAt(rows) - shortest;
+
     for (let row = -rows; row <= rows; row++) {
       const y = row * pitch;
-      const outer = Math.sqrt(reach * reach - y * y);
-      // WHY: near the top and bottom the circle may leave no room between gap and circle.
-      if (outer <= inner) {
-        continue;
-      }
+      const outer = outerAt(row);
       cad.polygon("slot " + row + " left", slot(-outer, -inner, y));
       cad.polygon("slot " + row + " right", slot(inner, outer, y));
-      drawn += 2;
-    }
-    if (drawn === 0) {
-      throw new Error("Die Schlitze sind zu breit für diesen Durchmesser");
     }
   },
 };
