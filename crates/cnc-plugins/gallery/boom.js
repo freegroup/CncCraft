@@ -1,4 +1,4 @@
-// Blossom
+// Boom
 //
 // Holes in rings around an empty middle, big inside and shrinking towards the edge, with a
 // six-fold symmetry. Measured on the original:
@@ -13,7 +13,7 @@
 // stretched a little so the outer ring touches the diameter.
 
 export default {
-  name: "Blüte",
+  name: "Boom",
   help: "Bohrungen in Ringen mit sechsfacher Symmetrie, innen groß und zum Rand hin kleiner; der äußere Ring liegt genau auf dem Durchmesser.",
 
   params: {
