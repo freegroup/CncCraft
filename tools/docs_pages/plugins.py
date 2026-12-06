@@ -35,7 +35,7 @@ GALLERY = [
     ("waben", "muster", "Honeycomb", "Hexagonal holes in a honeycomb, for a vent for example."),
     ("waben_flaeche", "muster", "Honeycomb area", "An area full of honeycomb cells with a set web; the cells are cut off at the border."),
     ("lueftungsgitter", "muster", "Vent", "Parallel slots with round ends in a plate with round corners."),
-    ("lautsprechergitter", "muster", "Speaker grille", "Holes in rings around a middle hole, all equally far apart, like the speakers Dieter Rams designed."),
+    ("dieter_rams", "muster", "Dieter Rams", "Hole patterns in the style of the Braun speakers by Dieter Rams: rings, offset or grid, every hole equally far apart."),
     ("rosette", "muster", "Rose", "A rose curve with any number of petals, to engrave."),
     ("schneeflocke", "muster", "Snowflake", "The Koch snowflake: every step makes the edge finer."),
     ("zahnrad", "mechanik", "Spur gear (involute)", "A spur gear with involute teeth, a bore and a keyway."),
