@@ -373,7 +373,7 @@ steuert es.</p>
 </table>
 <p><em>Returns:</em> JSON {"mode": "2d"|"3d", "changed": true|false}.</p>
 <h3 id="cmd-decoration"><code>decoration</code></h3>
-<p>Show or hide a decoration of the drawing with the visible mouse, as the "Dekoration" buttons in the toolbar do: origin (the axis cross, in 2D and 3D), grid (snap to the grid), dimensions ("Maße anzeigen": the sizes and constraint values), rulers (the rulers at the edge, with the construction lines). The mouse clicks the button only when the switch is not already as asked. Returns {"name", "on", "changed"}.</p>
+<p>Show or hide a decoration of the drawing with the visible mouse, as the "Dekoration" buttons in the toolbar do: origin (the axis cross, in 2D and 3D), grid (shows the grid lines only; snapping to them is `snap name=grid`), dimensions ("Maße anzeigen": the sizes and constraint values), rulers (the rulers at the edge, with the construction lines). The mouse clicks the button only when the switch is not already as asked. Returns {"name", "on", "changed"}.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
 <tr><td><code>name</code></td><td>string</td><td>yes</td><td>origin, grid, dimensions, rulers</td><td>Which decoration: origin, grid, dimensions or rulers.</td></tr>
@@ -381,10 +381,10 @@ steuert es.</p>
 </table>
 <p><em>Returns:</em> JSON {"name", "on", "changed"} — the switch, how it is now, and whether the mouse had to click it.</p>
 <h3 id="cmd-snap"><code>snap</code></h3>
-<p>Turn a snap of the toolbar's "Einrasten" group on or off with the visible mouse: geometry (a shape snaps with its outline box to edges, corners and nodes of others), center (its centre to another's centre), gap (to an equal gap to a neighbour). The mouse clicks the button only when the switch is not already as asked. Returns {"name", "on", "changed"}.</p>
+<p>Turn a snap of the toolbar's "Einrasten" group on or off with the visible mouse: geometry (a shape snaps with its outline box to edges, corners and nodes of others), center (its centre to another's centre), gap (to an equal gap to a neighbour), grid (points to the nearest grid crossing, whether the grid is shown or not). The mouse clicks the button only when the switch is not already as asked. Returns {"name", "on", "changed"}.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
-<tr><td><code>name</code></td><td>string</td><td>yes</td><td>geometry, center, gap</td><td>Which snap: geometry, center or gap.</td></tr>
+<tr><td><code>name</code></td><td>string</td><td>yes</td><td>geometry, center, gap, grid</td><td>Which snap: geometry, center, gap or grid.</td></tr>
 <tr><td><code>on</code></td><td>boolean</td><td>no</td><td></td><td>true (default) turns it on, false turns it off.</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"name", "on", "changed"} — the switch, how it is now, and whether the mouse had to click it.</p>
@@ -667,10 +667,11 @@ steuert es.</p>
 </table>
 <p><em>Returns:</em> Text "teleprompter shows the text", "teleprompter waits for Weiter, then shows the text" (a later one), or "teleprompter cleared".</p>
 <h3 id="cmd-avatar"><code>avatar</code></h3>
-<p>Show the presenter's camera picture, round and mirrored, in a corner of the window, over everything (the virtual mouse included) — so it is in the recording. show=&lt;position&gt; shows it, or moves it there while the camera keeps running; camera=&lt;n&gt; picks the camera (0 the first, default). hide takes it away; a recording goes on. When a script that showed it ends, it goes too. In a script: `avatar show=bottom_right`, `avatar hide`.</p>
+<p>Show the presenter's camera picture, round and mirrored, in a corner of the window, over everything (the virtual mouse included) — so it is in the recording. show=&lt;position&gt; shows it, or moves it there while the camera keeps running; camera=&lt;n&gt; picks the camera (0 the first, default); diameter=&lt;points&gt; sets how wide it is drawn (default: a share of the window height). In a screen recording (recording_start area=screen) the avatar is laid over the whole screen at the same spot, so a dialog or browser can't hide it. hide takes it away; a recording goes on. When a script that showed it ends, it goes too. In a script: `avatar show=bottom_right`, `avatar show=top_left diameter=240`, `avatar hide`.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
 <tr><td><code>camera</code></td><td>number</td><td>no</td><td></td><td>Which camera: 0 is the first (the built-in one on a laptop), 1 the next …; default 0.</td></tr>
+<tr><td><code>diameter</code></td><td>number</td><td>no</td><td></td><td>How wide the round picture is drawn, in points; default is a share of the window height. Goes with show.</td></tr>
 <tr><td><code>hide</code></td><td>boolean</td><td>no</td><td></td><td>Take the avatar away (in a script just: avatar hide).</td></tr>
 <tr><td><code>show</code></td><td>string</td><td>no</td><td>bottom_right, bottom_left, top_left, top_right</td><td>Where: bottom_right, bottom_left, top_left or top_right.</td></tr>
 </table>
@@ -715,14 +716,15 @@ steuert es.</p>
 <p><em>No parameters.</em></p>
 <p><em>Returns:</em> JSON {"cleared": true}.</p>
 <h3 id="cmd-recording_start"><code>recording_start</code></h3>
-<p>Start recording the window to an .mp4 video (H.264, encoded inside the app). Everything shown is captured, including the virtual mouse, the avatar and captions. The sound comes from the avatar: if the avatar is shown (avatar show=…) its microphone is recorded into the video's audio track, lip-synced to the picture; with no avatar the video has no sound. So show the avatar before (or during) recording to get a voice-over. Stop it with recording_stop. Set the window size with window first, since the video keeps the size it starts with.</p>
+<p>Start recording to an .mp4 video (H.264, encoded inside the app). area=window (the default) records only CncCraft's own window — a dialog in its own window (the plugins window) or a web browser over it are not in it. area=screen records the whole screen's visible area (without the menu bar and the Dock), so other windows, the plugins dialog and a browser are captured too; on screen the avatar is laid over everything so it is never hidden, and the desktop icons are hidden for the recording and put back (where they were) when it stops. area=screen is macOS only and needs the system's Screen Recording permission (System Settings › Privacy &amp; Security › Screen Recording). The sound comes from the avatar: if the avatar is shown (avatar show=…) its microphone is recorded, lip-synced; with no avatar the video is silent. Stop it with recording_stop. For area=window set the window size with window first, since the video keeps the size it starts with.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
 <tr><td><code>file</code></td><td>string</td><td>yes</td><td></td><td>Absolute path of the .mp4 file to write.</td></tr>
+<tr><td><code>area</code></td><td>string</td><td>no</td><td>window, screen</td><td>What to capture: window (CncCraft's window, the default) or screen (the whole screen, macOS only).</td></tr>
 <tr><td><code>fps</code></td><td>number</td><td>no</td><td></td><td>Frames per second (default 30, 1 to 60).</td></tr>
-<tr><td><code>max_side</code></td><td>number</td><td>no</td><td></td><td>Largest side of the video in pixels (default 3840, so a Retina window keeps its full sharpness). A bigger window is shrunk just enough, keeping its proportions; the video never exceeds 4K (3840 × 2160, or 2160 × 3840 upright), the most the encoder takes.</td></tr>
+<tr><td><code>max_side</code></td><td>number</td><td>no</td><td></td><td>Largest side of the video in pixels (default 3840, so a Retina window keeps its full sharpness). A bigger picture is shrunk just enough, keeping its proportions; the video never exceeds 4K (3840 × 2160, or 2160 × 3840 upright), the most the encoder takes.</td></tr>
 </table>
-<p><em>Returns:</em> JSON {"recording": path, "fps": N, "sound": bool}.</p>
+<p><em>Returns:</em> JSON {"recording": path, "fps": N, "sound": bool, "area": "window"|"screen"}.</p>
 <h3 id="cmd-recording_stop"><code>recording_stop</code></h3>
 <p>Stop the video recording and close the .mp4 file. Returns where it was written and how long it is.</p>
 <p><em>No parameters.</em></p>
