@@ -26,6 +26,12 @@ pub(crate) fn checked(mut outlines: Vec<Outline>) -> Result<Vec<Outline>, Proble
         if o.points.len() < least {
             return Err(Problem::new(t!("„%{name}“ braucht mindestens %{n} Punkte", name = o.name, n = least)));
         }
+        if let Some(r) = o.radius {
+            // WHY: a slot's line is its centre line, which the app keeps as plain straight points
+            if o.closed || !(r.is_finite() && r > 0.0) || o.points.iter().any(|v| v.tension != 0.0 || v.into.is_some() || v.out.is_some()) {
+                return Err(Problem::new(t!("„%{name}“ ist kein gültiges Langloch", name = o.name)));
+            }
+        }
         if let Some(v) = o.points.iter().find(|v| !(0.0..=1.0).contains(&v.tension)) {
             return Err(Problem::new(t!("„%{name}“: die Spannung %{v} liegt nicht zwischen 0 und 1", name = o.name, v = v.tension)));
         }

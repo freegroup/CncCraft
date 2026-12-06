@@ -282,8 +282,30 @@
     return { into: [v.pos[0] + into[0], v.pos[1] + into[1]], out: [v.pos[0] + out[0], v.pos[1] + out[1]] };
   }
 
+  // The outline of a slot (the program's own form): two straight sides and two half circles round
+  // the middles of its ends, each half circle as two quarters.
+  function slotPieces(outline) {
+    const r = outline.radius;
+    const [a, b] = [outline.points[0].pos, outline.points[outline.points.length - 1].pos];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const d = length > 1e-12 ? [(b[0] - a[0]) / length, (b[1] - a[1]) / length] : [1, 0];
+    const n = [-d[1], d[0]];
+    const at = (p, u, v) => [p[0] + d[0] * u + n[0] * v, p[1] + d[1] * u + n[1] * v];
+    const k = r * 0.5522847498;
+    const line = (p, q) => [p, p, q, q];
+    return [
+      line(at(a, 0, -r), at(b, 0, -r)),
+      [at(b, 0, -r), at(b, k, -r), at(b, r, -k), at(b, r, 0)],
+      [at(b, r, 0), at(b, r, k), at(b, k, r), at(b, 0, r)],
+      line(at(b, 0, r), at(a, 0, r)),
+      [at(a, 0, r), at(a, -k, r), at(a, -r, k), at(a, -r, 0)],
+      [at(a, -r, 0), at(a, -r, -k), at(a, -k, -r), at(a, 0, -r)],
+    ];
+  }
+
   // The pieces of an outline: [from, handle out, handle in, to] for every curve.
   function pieces(outline) {
+    if (outline.radius) return slotPieces(outline);
     const points = outline.points;
     const n = points.length;
     const h = points.map((_, i) => handles(outline, i));
@@ -325,11 +347,11 @@
   function pathData(outline) {
     const f = (p) => p[0].toFixed(3) + " " + (-p[1]).toFixed(3);
     const parts = pieces(outline);
-    let d = "M " + f(outline.points[0].pos);
+    let d = "M " + f(parts[0][0]);
     for (const [, b, c, to] of parts) {
       d += " C " + f(b) + " " + f(c) + " " + f(to);
     }
-    return outline.closed ? d + " Z" : d;
+    return outline.closed || outline.radius ? d + " Z" : d;
   }
 
   // An <svg> showing `outlines` on a millimetre grid, fitted into its box. With `origin` the zero
@@ -387,7 +409,7 @@
     for (const outline of outlines) {
       const path = document.createElementNS(ns, "path");
       path.setAttribute("d", pathData(outline));
-      path.setAttribute("class", outline.closed ? "plugin-outline closed" : "plugin-outline open");
+      path.setAttribute("class", outline.closed || outline.radius ? "plugin-outline closed" : "plugin-outline open");
       if (settings.names) {
         const title = document.createElementNS(ns, "title");
         title.textContent = outline.name;

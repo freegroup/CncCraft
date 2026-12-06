@@ -114,6 +114,9 @@ finds its outline again by its name. Use names that say what the outline is: `"o
   repeat the first point at the end.
 - `cad.polyline(name, points)`: an open line (for engraving or a groove). At least 2 points.
 - `cad.circle(name, x, y, r)`: a circle around `[x, y]` with radius `r` (r above 0).
+- `cad.slot(name, x0, y0, x1, y1, r)`: a slot with round ends, the program's own slot shape. `[x0, y0]`
+  and `[x1, y1]` are the middles of its two round ends, `r` their radius (half the slot's width).
+  Use it for every slot: its ends are exact half circles.
 
 A polygon needs at least 3 points, a polyline at least 2. All outlines of one drawing together may
 have at most 100000 points.
@@ -133,9 +136,9 @@ A point is either `[x, y]`, a sharp corner, or an object:
   each other on one straight line give a smooth point; in different directions a sharp one. A handle
   that is left out comes from `tension` (none, that is sharp on that side, when the tension is 0).
 
-Draw a true circle with `cad.circle`, a smooth bend with `tension`, and exact curves (an arc, a
-round end) with `in`/`out`: a quarter circle of radius `r` has handles of length `r * 0.5523` along
-its tangents. Do not approximate curves with hundreds of short straight segments: they mill worse
+Draw a true circle with `cad.circle`, a slot with `cad.slot`, a smooth bend with `tension`, and
+exact curves (an arc, a round end) with `in`/`out`: a quarter circle of radius `r` has handles of
+length `r * 0.5523` along its tangents. Do not approximate curves with hundreds of short straight segments: they mill worse
 and cannot be edited as nicely.
 
 ### Holes and parts

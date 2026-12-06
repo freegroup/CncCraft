@@ -175,6 +175,13 @@ mod tests {
     }
 
     #[test]
+    fn a_slot_is_the_programs_own_slot() {
+        let o = drawn(r#"cad.slot("a", 0, 0, 10, 0, 2);"#).unwrap();
+        let Shape::Slot(s) = shape(&o[0]) else { panic!("a slot") };
+        assert!(s.radius == 2.0 && s.line.points == [[0.0, 0.0], [10.0, 0.0]]);
+    }
+
+    #[test]
     fn what_can_not_be_drawn_is_refused() {
         for draw in [
             r#"cad.polygon("a", [[0, 0], [1, 1]])"#,
@@ -186,6 +193,8 @@ mod tests {
             r#"cad.polyline("", [[0, 0], [1, 1]])"#,
             r#"cad.polyline("a", [[0, 0], [1, 1]]); cad.polyline("a", [[0, 0], [1, 1]])"#,
             r#"cad.polyline("a", Array(200000).fill([0, 0]))"#,
+            r#"cad.slot("a", 0, 0, 10, 0, 0)"#,
+            r#"cad.slot("a", 0, 0, 10, 0, 1 / 0)"#,
         ] {
             assert!(drawn(draw).is_err(), "{draw}");
         }

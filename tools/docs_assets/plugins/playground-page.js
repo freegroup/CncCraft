@@ -492,6 +492,7 @@
       ["polygon", 'polygon("${1:name}", [${2:[0, 0], [10, 0], [10, 10]}])', say("Ein geschlossener Umriss. Punkte: [x, y], { x, y, tension } oder { x, y, in, out }.", "A closed outline. Points: [x, y], { x, y, tension } or { x, y, in, out }.")],
       ["polyline", 'polyline("${1:name}", [${2:[0, 0], [10, 0]}])', say("Eine offene Linie.", "An open line.")],
       ["circle", 'circle("${1:name}", ${2:0}, ${3:0}, ${4:10})', say("Ein Kreis: Name, Mitte x und y, Radius.", "A circle: name, middle x and y, radius.")],
+      ["slot", 'slot("${1:name}", ${2:0}, ${3:0}, ${4:20}, ${5:0}, ${6:3})', say("Ein Langloch: Name, die Mitten der beiden runden Enden (x0, y0, x1, y1), Radius.", "A slot: name, the middles of its two round ends (x0, y0, x1, y1), radius.")],
     ],
     pen: [
       ["solid", "solid(${1:points})", say("Gefüllt, mit Umriss.", "Filled, with its outline.")],

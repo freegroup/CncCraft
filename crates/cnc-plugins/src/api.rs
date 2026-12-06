@@ -18,6 +18,7 @@ pub const CAD: &[Entry] = &[
     e("polygon", "(name, points)", "Ein geschlossener Umriss"),
     e("polyline", "(name, points)", "Ein offener Linienzug"),
     e("circle", "(name, x, y, r)", "Ein Kreis"),
+    e("slot", "(name, x0, y0, x1, y1, r)", "Ein Langloch von Mitte zu Mitte der runden Enden"),
 ];
 
 /// The commands of `pen`, which `icon` is given: a grid of 24 points around the middle.

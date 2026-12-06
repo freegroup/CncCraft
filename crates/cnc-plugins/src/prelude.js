@@ -21,7 +21,7 @@ if (typeof globalThis.console === "undefined") {
 
 globalThis.__draw = (values) => {
   const outlines = [];
-  const add = (name, closed, points) => {
+  const add = (name, closed, points, radius) => {
     if (typeof name !== "string" || name === "") throw new TypeError("the first argument is the outline's name");
     if (!Array.isArray(points)) throw new TypeError(`"${name}": the points are a list`);
     const number = (v, what) => {
@@ -46,6 +46,7 @@ globalThis.__draw = (values) => {
           out: p.out === undefined ? null : pair(p.out, `${what} out`),
         };
       }),
+      ...(radius === undefined ? {} : { radius }),
     });
   };
   const cad = Object.freeze({
@@ -61,6 +62,11 @@ globalThis.__draw = (values) => {
         { x: x - r, y, in: [0, k], out: [0, -k] },
         { x, y: y - r, in: [-k, 0], out: [k, 0] },
       ]);
+    },
+    // the program's own slot: the line between the middles of its round ends, and their radius
+    slot: (name, x0, y0, x1, y1, r) => {
+      if (!(r > 0 && Number.isFinite(r))) throw new TypeError(`"${name}": the radius is not above zero (${r})`);
+      add(name, false, [[x0, y0], [x1, y1]], r);
     },
   });
   __plugin.draw(values, cad);

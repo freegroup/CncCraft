@@ -32,17 +32,11 @@ export default {
 
     // An opening of diameter d round (x, y): a circle, or a slot `slot` long along x.
     function opening(name, x, y, d) {
-      const r = d / 2;
       if (slot <= 0) {
-        cad.circle(name, x, y, r);
-        return;
+        cad.circle(name, x, y, d / 2);
+      } else {
+        cad.slot(name, x - slot / 2, y, x + slot / 2, y, d / 2);
       }
-      const x0 = x - slot / 2;
-      const x1 = x + slot / 2;
-      cad.polygon(name, [
-        [x0, y - r], [x1, y - r], { x: x1 + r, y: y, tension: 0.5 },
-        [x1, y + r], [x0, y + r], { x: x0 - r, y: y, tension: 0.5 },
-      ]);
     }
 
     opening("pilot", 0, 0, PILOT + clearance);

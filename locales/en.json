@@ -246,6 +246,8 @@
  "Löschen fehlgeschlagen: %{e}": "Deleting failed: %{e}",
  "Ein geschlossener Umriss": "A closed outline",
  "Ein offener Linienzug": "An open line",
+ "Ein Langloch von Mitte zu Mitte der runden Enden": "A slot from the middle of one round end to the other",
+ "„%{name}“ ist kein gültiges Langloch": "“%{name}” is not a valid slot",
  "Gefüllte Fläche mit Rand": "A filled area with its edge",
  "Helle Fläche mit Rand": "A light area with its edge",
  "Nur der Rand": "Just the edge",

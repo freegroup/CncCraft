@@ -1,4 +1,4 @@
-use super::{flip_point, rotate, scale_point, Compound, DimLine, Flip, Form, Path, Shape, Spline, SplineNode};
+use super::{flip_point, rotate, scale_point, Compound, DimLine, Flip, Form, Path, Shape, Slot, Spline, SplineNode};
 use crate::geometry::{dist, dist_to_segment, point_in_ring, signed_area, Contour};
 use crate::{Pt, Value, Values};
 use serde::{Deserialize, Serialize};
@@ -33,6 +33,9 @@ pub struct Outline {
     /// A closed polygon, or an open polyline.
     pub closed: bool,
     pub points: Vec<Vertex>,
+    /// A slot: the open line is its centre line, swept round by this radius.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius: Option<f64>,
 }
 
 /// One corner. Hard, unless it has a tension or handles of its own.
@@ -130,6 +133,9 @@ impl Generated {
 
 impl Outline {
     fn shape(&self, place: &dyn Fn(Pt) -> Pt) -> Shape {
+        if let Some(radius) = self.radius {
+            return Slot::new(self.points.iter().map(|v| place(v.pos)).collect(), radius).into();
+        }
         if self.points.iter().all(Vertex::is_hard) {
             return Path::new(self.points.iter().map(|v| place(v.pos)).collect(), self.closed).into();
         }
@@ -218,7 +224,7 @@ mod tests {
 
     fn l_shape() -> Generated {
         let points = [[0.0, 0.0], [20.0, 0.0], [20.0, 5.0], [5.0, 5.0], [5.0, 30.0], [0.0, 30.0]].map(|pos| Vertex { pos, tension: if pos == [20.0, 5.0] { 0.3 } else { 0.0 }, into: None, out: None });
-        Generated { plugin: "l".into(), values: Values::new(), drawn: Values::new(), outlines: vec![Outline { name: "l".into(), closed: true, points: points.to_vec() }], origin: [40.0, 50.0], rotation: 0.0, mirrored: false }
+        Generated { plugin: "l".into(), values: Values::new(), drawn: Values::new(), outlines: vec![Outline { name: "l".into(), closed: true, points: points.to_vec(), radius: None }], origin: [40.0, 50.0], rotation: 0.0, mirrored: false }
     }
 
     fn same(a: &Shape, b: &Shape) -> bool {
@@ -243,7 +249,7 @@ mod tests {
         let shape: Shape = l_shape().into();
         assert!(matches!(shape.to_curves(), Shape::Spline(_)) && same(&shape.to_curves(), &shape));
         let mut two = l_shape();
-        two.outlines.push(Outline { name: "line".into(), closed: false, points: vec![Vertex { pos: [1.0, 1.0], tension: 0.0, into: None, out: None }, Vertex { pos: [3.0, 1.0], tension: 0.0, into: None, out: None }] });
+        two.outlines.push(Outline { name: "line".into(), closed: false, points: vec![Vertex { pos: [1.0, 1.0], tension: 0.0, into: None, out: None }, Vertex { pos: [3.0, 1.0], tension: 0.0, into: None, out: None }], radius: None });
         let shape: Shape = two.into();
         assert!(matches!(shape.to_curves(), Shape::Compound(_)) && same(&shape.to_curves(), &shape));
     }
@@ -258,7 +264,7 @@ mod tests {
 
     #[test]
     fn a_click_means_the_outline_under_it() {
-        let square = |name: &str, x: f64, r: f64, closed: bool| Outline { name: name.into(), closed, points: [[x - r, -r], [x + r, -r], [x + r, r], [x - r, r]].map(|pos| Vertex { pos, tension: 0.0, into: None, out: None }).to_vec() };
+        let square = |name: &str, x: f64, r: f64, closed: bool| Outline { name: name.into(), closed, points: [[x - r, -r], [x + r, -r], [x + r, r], [x - r, r]].map(|pos| Vertex { pos, tension: 0.0, into: None, out: None }).to_vec(), radius: None };
         let g = Generated { outlines: vec![square("plate", 0.0, 50.0, true), square("left", -20.0, 5.0, true), square("right", 20.0, 5.0, true), square("core", 20.0, 2.0, true), square("line", 0.0, 30.0, false)], origin: [100.0, 100.0], ..l_shape() };
         let at = |x: f64, y: f64| g.outline_at([100.0 + x, 100.0 + y], 1.0);
         assert_eq!(at(49.5, 0.0), Some("plate"), "on its line");
@@ -267,6 +273,15 @@ mod tests {
         assert_eq!((at(0.0, 5.0), at(80.0, 0.0)), (None, None), "inside the outermost is the whole shape, outside is nothing");
         let turned = Generated { rotation: 90.0, mirrored: true, ..g.clone() };
         assert_eq!(turned.outline_at([100.0, 100.0 + 20.0], 1.0), Some("left"), "where it lies, not where it was drawn");
+    }
+
+    #[test]
+    fn a_slot_comes_out_as_a_slot_where_it_lies() {
+        let line = [[0.0, 0.0], [10.0, 0.0]].map(|pos| Vertex { pos, tension: 0.0, into: None, out: None }).to_vec();
+        let g = Generated { outlines: vec![Outline { name: "slot".into(), closed: false, points: line, radius: Some(2.0) }], rotation: 90.0, ..l_shape() };
+        let Shape::Slot(slot) = &g.shapes()[0] else { panic!("not a slot") };
+        assert_eq!(slot.radius, 2.0);
+        assert!(dist(slot.line.points[0], [40.0, 50.0]) < 1e-9 && dist(slot.line.points[1], [40.0, 60.0]) < 1e-9, "turned with the shape");
     }
 
     #[test]
