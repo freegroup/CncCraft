@@ -42,6 +42,7 @@ GALLERY = [
     ("donut", "muster", "Donut", "A ring of holes on a grid, like a halftone picture: big in the middle of the ring, smaller towards its inner and outer edge."),
     ("morse", "muster", "Morse", "Slanted rows of slots in a circle, broken at random like Morse code. The seed picks the pattern, the angle the slant."),
     ("calculus", "muster", "Calculus", "A rectangular field of columns of horizontal slots, every web equally wide."),
+    ("claudia", "muster", "Claudia", "A fixed motif of dots, slanted slots and an X, scaled as a whole so the X grows with it."),
     ("rosette", "muster", "Rose", "A rose curve with any number of petals, to engrave."),
     ("schneeflocke", "muster", "Snowflake", "The Koch snowflake: every step makes the edge finer."),
     ("zahnrad", "mechanik", "Spur gear (involute)", "A spur gear with involute teeth, a bore and a keyway."),
