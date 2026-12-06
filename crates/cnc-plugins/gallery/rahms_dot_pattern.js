@@ -1,7 +1,10 @@
 // Dieter Rams
 //
 // Holes in rings around a middle hole, like the speakers Dieter Rams designed for Braun.
-// Every hole keeps the same distance to its neighbours:
+// You give the outer diameter and the hole size; the rest is worked out:
+// - the spacing (hole middle to hole middle) comes out near 2.5 hole diameters, the look of the
+//   Braun grilles, and is then stretched a little so the outer ring's holes touch the outer
+//   diameter exactly;
 // - ring k lies k spacings from the middle, so neighbouring rings are one spacing apart;
 // - on a ring, two neighbours span the angle 360° / n, and the straight line between them
 //   (the chord) is 2 · radius · sin(180° / n). We take the most holes n for which that chord
@@ -10,12 +13,11 @@
 
 export default {
   name: "Dieter Rams",
-  help: "Bohrungen in Ringen um eine Mitte, alle im gleichen Abstand – wie bei den Braun-Lautsprechern von Dieter Rams.",
+  help: "Bohrungen in Ringen um eine Mitte, alle im gleichen Abstand – wie bei den Braun-Lautsprechern von Dieter Rams. Ringe und Abstand ergeben sich aus Durchmesser und Bohrung.",
 
   params: {
-    rings:        { label: "Ringe",     type: "int",    default: 8,   min: 1,   max: 30 },
-    spacing:      { label: "Abstand",   type: "length", default: 5.5, min: 1,   help: "von Bohrungsmitte zu Bohrungsmitte" },
-    holeDiameter: { label: "Bohrung-Ø", type: "length", default: 3,   min: 0.5 },
+    diameter:     { label: "Durchmesser", type: "length", default: 100, min: 10, max: 1000, help: "außen, über die Ränder der äußersten Bohrungen" },
+    holeDiameter: { label: "Bohrung-Ø",   type: "length", default: 3,   min: 0.5 },
   },
 
   icon(pen) {
@@ -30,10 +32,24 @@ export default {
     }
   },
 
-  draw({ rings, spacing, holeDiameter }, cad) {
+  draw({ diameter, holeDiameter }, cad) {
     const radius = holeDiameter / 2;
+    if (holeDiameter > diameter) {
+      throw new Error("Die Bohrung ist größer als der Durchmesser");
+    }
+
+    // From the middle hole's middle to the outer ring's middle.
+    const reach = diameter / 2 - radius;
+    // As many rings as fit at about 2.5 hole diameters apart (at most 60, so a huge field with
+    // tiny holes stays a pattern you can mill and not hundreds of thousands of holes).
+    const rings = Math.min(60, Math.round(reach / (2.5 * holeDiameter)));
 
     cad.circle("hole 0", 0, 0, radius);
+    if (rings < 1) {
+      return; // only room for the middle hole
+    }
+    const spacing = reach / rings;
+
     for (let ring = 1; ring <= rings; ring++) {
       const ringRadius = ring * spacing;
       // The most holes whose chord is still one spacing (the tiny extra keeps 6 on the
