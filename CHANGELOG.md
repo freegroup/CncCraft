@@ -1,3 +1,24 @@
+# [2.11.0](https://github.com/freegroup/CncCraft/compare/v2.10.1...v2.11.0) (2026-12-06)
+
+
+### Bug Fixes
+
+* the Dieter Rams pattern keeps the straight cross through the middle ([dc4a866](https://github.com/freegroup/CncCraft/commit/dc4a86615eafb8950fca6e8238dc425695a1c593))
+* the Dieter Rams plugin file is called rahms_dot_pattern.js ([b6114bf](https://github.com/freegroup/CncCraft/commit/b6114bfbe67e5c89c68302e2ac7bbfecd3ba8ee2))
+* the Dieter Rams plugin is called Dieter Dots (dieter_dots.js) ([87cfd87](https://github.com/freegroup/CncCraft/commit/87cfd879237702c12672899f1729c36d9620ec67))
+* the help of Dieter Strip says the slot width is the least width ([53b93d8](https://github.com/freegroup/CncCraft/commit/53b93d8dacbb7016f59346efbd2ec3ea8f485018))
+
+
+### Features
+
+* a speaker grille in the plugin gallery, holes in rings all equally far apart ([52b88d8](https://github.com/freegroup/CncCraft/commit/52b88d887f62832d16f9b7d7fa5d3ca423e20324))
+* Dieter Strip fits slot width and rows to the diameter, keeping the original's proportions ([f5d0277](https://github.com/freegroup/CncCraft/commit/f5d02774149a7e473aa616272f828a92f31c415d))
+* Dieter Strip in the plugin gallery, horizontal slots in a circle split down the middle ([9d8c6b7](https://github.com/freegroup/CncCraft/commit/9d8c6b7538198e510ec80fc67477a8284ebc7c8a))
+* Dieter Strip keeps the shortest pair 6.8 slot widths long, as in the original ([ce91463](https://github.com/freegroup/CncCraft/commit/ce91463cbb11115353fbb9281bc1f2a6e26e9842))
+* the Dieter Rams plugin draws only its rings of holes: rings, spacing and hole size ([eb803f1](https://github.com/freegroup/CncCraft/commit/eb803f1d46c7299bd35b410edb3e9469af8eb8b0))
+* the Dieter Rams plugin works out rings and spacing from the outer diameter and the hole size ([69cbbad](https://github.com/freegroup/CncCraft/commit/69cbbade1591159fb7baf49bb3d4d41b6a1c4a4a))
+* the speaker grille becomes the Dieter Rams plugin, with rings, offset or grid ([9c7a515](https://github.com/freegroup/CncCraft/commit/9c7a515bbc78f6678bb404a7292819011c7da095))
+
 ## [2.10.1](https://github.com/freegroup/CncCraft/compare/v2.10.0...v2.10.1) (2026-12-06)
 
 
