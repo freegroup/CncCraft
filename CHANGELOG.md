@@ -1,3 +1,21 @@
+# [2.13.0](https://github.com/freegroup/CncCraft/compare/v2.12.0...v2.13.0) (2026-12-06)
+
+
+### Bug Fixes
+
+* NEMA mounts default to 3 mm slots ([e55d327](https://github.com/freegroup/CncCraft/commit/e55d327c1f43f1ec9f1c817984187d2077e5daca))
+* NEMA mounts draw only the openings, without motor outline or plate ([1e67134](https://github.com/freegroup/CncCraft/commit/1e671344990e9ab2874268b158423095d0830e58))
+* Windrad groups its holes as pluses with four pinwheel slots each, as in the original ([ac03435](https://github.com/freegroup/CncCraft/commit/ac0343551f9eb6fc2441893c791d60e31c2fe7dd))
+
+
+### Features
+
+* Bone in the plugin gallery, interlocking bones of two round ends and a slim waist ([769ab98](https://github.com/freegroup/CncCraft/commit/769ab98c95f6f9f71f82849e2004e1161ab9f2ee))
+* cad.slot lets plugins draw the program's own slot, used by the NEMA mounts ([4c2013e](https://github.com/freegroup/CncCraft/commit/4c2013e499151d70200cf4b68f43de9e4a875b3a))
+* Motor Mount category in the plugin gallery, with a NEMA stepper mount with clearance and tension slots ([86f3040](https://github.com/freegroup/CncCraft/commit/86f3040b90172a0386c63ae34c5dbaf4559def51))
+* one plugin per NEMA motor size in the Motor Mount category ([ab94ba2](https://github.com/freegroup/CncCraft/commit/ab94ba28e6cdd7316b1fd9496d69758629efb459))
+* Windrad in the plugin gallery, slots laid like a pinwheel around round holes ([da1d213](https://github.com/freegroup/CncCraft/commit/da1d2136f825f7b953a005d9f267d00726e628ea))
+
 # [2.12.0](https://github.com/freegroup/CncCraft/compare/v2.11.0...v2.12.0) (2026-12-06)
 
 
