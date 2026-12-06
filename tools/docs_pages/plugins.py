@@ -59,6 +59,7 @@ GALLERY = [
     ("nema24", "motor", "NEMA 24", "Screw holes and the opening for the centring collar of a NEMA 24 stepper motor, only the openings, with clearance and, if you like, as slots to tension a belt."),
     ("nema34", "motor", "NEMA 34", "Screw holes and the opening for the centring collar of a NEMA 34 stepper motor, only the openings, with clearance and, if you like, as slots to tension a belt."),
     ("profil_2020", "aluprofil", "Extrusion 2020", "The end face of a 20 × 20 aluminium extrusion with a 6 mm slot, to engrave or as a template. Inside sizes are typical: check them against your own extrusion."),
+    ("stirnplatte", "aluprofil", "End plate", "A plate for the end of a 20-series aluminium extrusion (2020, 2040, 4040 …): M5 holes on the 20 mm grid of the core bores."),
     ("raspberry_pi", "elektronik", "Raspberry Pi", "The mounting holes of a Raspberry Pi, with its outline and a base plate if you like."),
     ("arduino", "elektronik", "Arduino", "The mounting holes of an Arduino UNO or Mega 2560, with outline and base plate."),
     ("kiste", "kisten", "Box", "A box of butt-jointed boards, laid out flat to cut."),
