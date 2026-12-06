@@ -86,7 +86,7 @@ impl Import {
     }
 
     /// The import in place of the plugin window's contents, so it moves and resizes with the
-    /// window; returns the source of the plugin chosen. "Back" (or Esc) shows the window as it was.
+    /// window; returns the source of the plugin chosen. "Back" at the bottom (or Esc) shows the window as it was.
     pub(super) fn ui(&mut self, ui: &mut egui::Ui, have: &[String]) -> Option<String> {
         if let State::Loading(rx) = &self.state {
             match rx.try_recv() {
@@ -101,13 +101,15 @@ impl Import {
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
             self.open = false;
         }
-        ui.horizontal(|ui| {
-            if ui.button(t!("← Zurück")).clicked() {
-                self.open = false;
-            }
-            ui.add_space(8.0);
-            ui.label(egui::RichText::new(t!("Plugin importieren")).size(16.0).strong().color(ink()));
+        // the buttons at the bottom right, as in every dialog
+        egui::TopBottomPanel::bottom("plugin_import_bar").frame(egui::Frame::none()).show_separator_line(false).show_inside(ui, |ui| {
+            dialogs::dialog_buttons(ui, |ui| {
+                if ui.add(egui::Button::new(t!("Zurück")).min_size(Vec2::new(110.0, 28.0)).rounding(4.0)).clicked() {
+                    self.open = false;
+                }
+            });
         });
+        ui.label(egui::RichText::new(t!("Plugin importieren")).size(16.0).strong().color(ink()));
         ui.add_space(6.0);
         match &self.state {
             State::Unasked | State::Loading(_) => {
