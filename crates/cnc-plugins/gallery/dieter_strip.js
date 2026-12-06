@@ -14,7 +14,7 @@
 
 export default {
   name: "Dieter Strip",
-  help: "Waagrechte Schlitze in einem Kreis, in der Mitte geteilt – wie bei den Braun-Lautsprechern von Dieter Rams. Reihen und Längen ergeben sich aus Durchmesser und Schlitzbreite.",
+  help: "Waagrechte Schlitze in einem Kreis, in der Mitte geteilt – wie bei den Braun-Lautsprechern von Dieter Rams. Reihen, Breite und Längen ergeben sich aus Durchmesser und Mindest-Schlitzbreite, in den Verhältnissen des Originals.",
 
   params: {
     diameter:  { label: "Durchmesser",  type: "length", default: 150, min: 50, max: 1000, help: "außen, über die runden Enden" },
