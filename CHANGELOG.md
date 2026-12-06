@@ -1,3 +1,26 @@
+# [2.12.0](https://github.com/freegroup/CncCraft/compare/v2.11.0...v2.12.0) (2026-12-06)
+
+
+### Bug Fixes
+
+* Dieter Spiral starts at 30 mm, so the default inner diameter always leaves room ([ec21076](https://github.com/freegroup/CncCraft/commit/ec21076f520e8aeaf08ab8164d6c7526d082fa42))
+* Dieter Spiral's default spacing is 3 mm, a web a 3 mm cutter leaves standing ([02535a8](https://github.com/freegroup/CncCraft/commit/02535a8a37617c4016f54c8551b85fe9e20dd73f))
+* Dieter Spiral's defaults suit a 3 mm cutter, and no hole comes out below the small hole ([f1988dc](https://github.com/freegroup/CncCraft/commit/f1988dc9dda4ea15971739c3389da788abccf7fa))
+* the six-fold ring pattern is called Boom, after the boom box ([3ea8c7d](https://github.com/freegroup/CncCraft/commit/3ea8c7d9d45d3aa5f5cfd57f0ba2c016f800c40b))
+
+
+### Features
+
+* a sunflower in the plugin gallery, holes at the golden angle shrinking towards the edge ([57a6986](https://github.com/freegroup/CncCraft/commit/57a6986dadc1466e3161f7bdcc127429da055aed))
+* Calculus in the plugin gallery, a rectangular field of columns of horizontal slots ([b123f4a](https://github.com/freegroup/CncCraft/commit/b123f4ad799b6ff773699f67e790ee0636c3bec2))
+* Claudia in the plugin gallery, a fixed motif of dots, slanted slots and an X ([83fda0d](https://github.com/freegroup/CncCraft/commit/83fda0d8c3706d8f771a51a769442ec8e7c2b9bf))
+* Dense in the plugin gallery, diagonal bars growing from thin to thick ([92a3ba7](https://github.com/freegroup/CncCraft/commit/92a3ba799ce75eeade59cec2867adc5227aa6e63))
+* Dieter Spiral in the plugin gallery, holes on a spiral growing from small to big ([1bc4640](https://github.com/freegroup/CncCraft/commit/1bc4640222ae89dee988050279b2e05d4c31ccd0))
+* Dieter Spiral takes a spacing, the least distance from hole edge to hole edge ([a131829](https://github.com/freegroup/CncCraft/commit/a1318295f8af8920ff26df09a32a2bbd09668f0b))
+* Donut in the plugin gallery, a halftone ring of holes on a square grid ([9da081b](https://github.com/freegroup/CncCraft/commit/9da081ba9c5fa932fa980914c70729903f60672f))
+* Morse in the plugin gallery, slanted rows of slots broken at random ([0b9a738](https://github.com/freegroup/CncCraft/commit/0b9a738fa451fe0e5b0c48d66cf9f099e20df688))
+* the sunflower gives way to Blüte, holes in rings with a six-fold symmetry ([246d05b](https://github.com/freegroup/CncCraft/commit/246d05bac40189f9b0c0d2c547506e014dbe0b40))
+
 # [2.11.0](https://github.com/freegroup/CncCraft/compare/v2.10.1...v2.11.0) (2026-12-06)
 
 
