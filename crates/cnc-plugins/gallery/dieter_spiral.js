@@ -4,12 +4,14 @@
 // The proportions are measured on the original:
 // - from one hole to the next the angle turns by 3 · 360° / 37 (37 holes on 3 turns): the holes
 //   of every third turn line up again a little later, and that draws the spiral arms;
-// - from one hole to the next the radius grows by 0.0469 big holes;
+// - the layout is measured in a unit u = (big hole + spacing) / 1.09: in the original the big
+//   holes are 1.09 big holes apart from middle to middle where they first reach their full size;
+// - from one hole to the next the radius grows by 0.0469 u;
 // - the holes grow evenly from the small to the big size over the inner part, until the big ones
-//   fit between their neighbours (in the original at 5.5 big holes from the middle, about a third
-//   of the way out), and stay big from there on;
-// - a hole is never bigger than its neighbours allow: at most 1 / 1.09 of the distance to the
-//   nearest one, so holes never touch.
+//   fit between their neighbours (at 5.5 u from the middle, in the original about a third of the
+//   way out), and stay big from there on;
+// - a hole is never bigger than its neighbours allow: between its edge and the nearest hole's
+//   edge there is always at least the spacing.
 
 export default {
   name: "Dieter Spiral",
@@ -20,6 +22,7 @@ export default {
     innerDiameter: { label: "Innen-Ø",       type: "length", default: 20,  min: 0,  help: "die freie Mitte" },
     bigHole:       { label: "Großes Loch",   type: "length", default: 4,   min: 1 },
     smallHole:     { label: "Kleines Loch",  type: "length", default: 0.5, min: 0.1 },
+    spacing:       { label: "Abstand",       type: "length", default: 0.5, min: 0,  help: "mindestens, von Lochrand zu Lochrand" },
   },
 
   icon(pen) {
@@ -31,12 +34,13 @@ export default {
     }
   },
 
-  draw({ diameter, innerDiameter, bigHole, smallHole }, cad) {
+  draw({ diameter, innerDiameter, bigHole, smallHole, spacing }, cad) {
     if (smallHole > bigHole) {
       throw new Error("Das kleine Loch ist größer als das große");
     }
     const step = 3 * 2 * Math.PI / 37;
-    const radialStep = 0.0469 * bigHole;
+    const unit = (bigHole + spacing) / 1.09;
+    const radialStep = 0.0469 * unit;
     // The radii of the innermost and outermost hole middles.
     const first = innerDiameter / 2 + smallHole / 2;
     const last = diameter / 2 - bigHole / 2;
@@ -49,7 +53,7 @@ export default {
     }
 
     // Where the holes reach their full size.
-    const full = Math.min(last, Math.max(5.5 * bigHole, first + (last - first) / 3));
+    const full = Math.min(last, Math.max(5.5 * unit, first + (last - first) / 3));
 
     const holes = [];
     for (let n = 0; n < count; n++) {
@@ -68,8 +72,12 @@ export default {
           nearest = Math.min(nearest, Math.hypot(holes[k].x - hole.x, holes[k].y - hole.y));
         }
       }
-      const size = Math.min(hole.size, nearest / 1.09);
-      cad.circle("hole " + (n + 1), hole.x, hole.y, size / 2);
+      // WHY: a diameter of at most (distance - spacing) is a radius of half that, so the two radii
+      // of neighbours add up to at most (distance - spacing): their edges stay the spacing apart.
+      const size = Math.min(hole.size, nearest - spacing);
+      if (size > 0) {
+        cad.circle("hole " + (n + 1), hole.x, hole.y, size / 2);
+      }
     });
   },
 };
