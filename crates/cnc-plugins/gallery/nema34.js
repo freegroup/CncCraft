@@ -17,7 +17,7 @@ export default {
 
   params: {
     clearance: { label: "Spiel",       type: "length", default: 0.4, min: 0, max: 3, help: "so viel größer wird jede Öffnung im Durchmesser, damit Bund und Schrauben hineingehen" },
-    slot:      { label: "Langloch",    type: "length", default: 0,   min: 0, max: 30, help: "so weit lässt sich der Motor in x verschieben, zum Spannen eines Riemens; 0 = runde Löcher" },
+    slot:      { label: "Langloch",    type: "length", default: 3,   min: 0, max: 30, help: "so weit lässt sich der Motor in x verschieben, zum Spannen eines Riemens; 0 = runde Löcher" },
   },
 
   icon(pen) {
