@@ -586,7 +586,7 @@ impl App {
     fn plugin_bar(&mut self, ui: &mut egui::Ui) {
         let main = |text: String| egui::Button::new(egui::RichText::new(text).strong().color(INK)).fill(ACCENT).min_size(Vec2::new(110.0, 28.0)).rounding(4.0);
         let plain = |text: String| egui::Button::new(text).min_size(Vec2::new(110.0, 28.0)).rounding(4.0);
-        let (can_save, unsaved) = (self.plugin_window.dir.is_some(), self.plugin_window.unsaved());
+        let can_save = self.plugin_window.dir.is_some();
         let mut answered = None;
         dialogs::dialog_buttons(ui, |ui| match self.plugin_window.asking {
             Some(asking) => {
@@ -603,19 +603,12 @@ impl App {
                 ui.label(egui::RichText::new(t!("Es gibt ungespeicherte Änderungen.")).color(crate::theme::warning()));
             }
             None => {
-                // WHY: with nothing changed there is nothing to save or throw away, only to close
-                if unsaved {
-                    // the button saves and closes, as in every dialog; ⌘S saves and keeps the window open
-                    let tip = Tip::new(t!("Speichern"), t!("Speichert alle Änderungen und schließt das Fenster")).shortcut("⌘S");
-                    if ui.add_enabled(can_save, main(t!("Speichern"))).tip(&tip).clicked() && self.save_plugins() {
-                        self.plugin_window.open = false;
-                    }
-                    if ui.add(plain(t!("Verwerfen"))).tip(&Tip::new(t!("Verwerfen"), t!("Nimmt alle ungespeicherten Änderungen zurück; das Fenster bleibt offen"))).clicked() {
-                        self.plugin_window.discard();
-                    }
+                // Save saves and closes; Close only closes, what was typed stays for the next time
+                if ui.add_enabled(can_save, main(t!("Speichern"))).tip(&Tip::new(t!("Speichern"), t!("Speichert alle Änderungen und schließt das Fenster")).shortcut("⌘S")).clicked() && self.save_plugins() {
+                    self.plugin_window.open = false;
                 }
-                if ui.add(plain(t!("Schließen"))).tip(&Tip::new(t!("Schließen"), t!("Schließt das Fenster; bei ungespeicherten Änderungen wird vorher gefragt"))).clicked() {
-                    self.close_plugins();
+                if ui.add(plain(t!("Schließen"))).tip(&Tip::new(t!("Schließen"), "")).clicked() {
+                    self.plugin_window.open = false;
                 }
                 // on the left: writing a plugin with an AI assistant, and where to see what plugins can do
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
