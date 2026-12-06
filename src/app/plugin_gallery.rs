@@ -1,6 +1,7 @@
 //! Importing a plugin from the gallery on the website: the plugin window fetches the gallery live
-//! (the file `make docs` writes next to it), shows its plugins by topic, and a click takes one over
-//! as a new plugin that is not saved yet, so nothing that is there already is written over.
+//! (the file `make docs` writes next to it) and shows its plugins by topic in place of its own
+//! contents; a click takes one over as a new plugin that is not saved yet, so nothing that is there
+//! already is written over.
 
 use super::*;
 use crate::theme::{ink, muted};
@@ -57,7 +58,7 @@ pub(super) enum State {
     Failed(String),
 }
 
-/// The import dialog: whether it is open, and what it shows.
+/// The import: whether it is shown, and what it shows.
 #[derive(Default)]
 pub(super) struct Import {
     pub(super) open: bool,
@@ -65,7 +66,7 @@ pub(super) struct Import {
 }
 
 impl Import {
-    /// Open the dialog; the gallery is fetched the first time, and again after it failed.
+    /// Show the import; the gallery is fetched the first time, and again after it failed.
     pub(super) fn open(&mut self, ctx: &egui::Context) {
         self.open = true;
         if matches!(self.state, State::Unasked | State::Failed(_)) {
@@ -84,8 +85,9 @@ impl Import {
         self.state = State::Loading(rx);
     }
 
-    /// The dialog; returns the source of the plugin chosen.
-    pub(super) fn ui(&mut self, ctx: &egui::Context, have: &[String]) -> Option<String> {
+    /// The import in place of the plugin window's contents, so it moves and resizes with the
+    /// window; returns the source of the plugin chosen. "Back" (or Esc) shows the window as it was.
+    pub(super) fn ui(&mut self, ui: &mut egui::Ui, have: &[String]) -> Option<String> {
         if let State::Loading(rx) = &self.state {
             match rx.try_recv() {
                 Ok(Ok(gallery)) => self.state = State::Ready(gallery),
@@ -94,49 +96,51 @@ impl Import {
                 Err(mpsc::TryRecvError::Empty) => {}
             }
         }
-        if !self.open {
-            return None;
-        }
         let mut chosen = None;
         let mut again = false;
-        dialogs::window("plugin_import", ctx).anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO).order(egui::Order::Foreground).show(ctx, |ui| {
-            ui.set_width(640.0);
-            if dialogs::header(ui, &t!("Plugin importieren")) {
+        if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            self.open = false;
+        }
+        ui.horizontal(|ui| {
+            if ui.button(t!("← Zurück")).clicked() {
                 self.open = false;
             }
-            match &self.state {
-                State::Unasked | State::Loading(_) => {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(egui::RichText::new(t!("Die Galerie wird geladen …")).color(muted()));
-                    });
-                }
-                State::Failed(e) => {
-                    ui.label(egui::RichText::new(t!("Die Galerie ließ sich nicht laden: %{e}", e = e)).color(crate::theme::warning()));
-                    ui.add_space(6.0);
-                    again = ui.button(t!("Erneut versuchen")).clicked();
-                }
-                State::Ready(gallery) => {
-                    ui.label(egui::RichText::new(t!("Ein Klick übernimmt das Plugin als neues; gespeichert wird es mit „Speichern“.")).color(muted()));
-                    ui.add_space(6.0);
-                    egui::ScrollArea::vertical().max_height(560.0).auto_shrink([false, true]).show(ui, |ui| {
-                        for (topic, offers) in gallery {
-                            ui.add_space(8.0);
-                            ui.label(egui::RichText::new(topic).strong().color(ink()));
-                            ui.add_space(4.0);
-                            for offer in offers {
-                                if card(ui, offer, have.contains(&offer.source)) {
-                                    chosen = Some(offer.source.clone());
-                                }
-                                ui.add_space(GAP);
-                            }
-                        }
-                    });
-                }
-            }
+            ui.add_space(8.0);
+            ui.label(egui::RichText::new(t!("Plugin importieren")).size(16.0).strong().color(ink()));
         });
+        ui.add_space(6.0);
+        match &self.state {
+            State::Unasked | State::Loading(_) => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(egui::RichText::new(t!("Die Galerie wird geladen …")).color(muted()));
+                });
+            }
+            State::Failed(e) => {
+                ui.label(egui::RichText::new(t!("Die Galerie ließ sich nicht laden: %{e}", e = e)).color(crate::theme::warning()));
+                ui.add_space(6.0);
+                again = ui.button(t!("Erneut versuchen")).clicked();
+            }
+            State::Ready(gallery) => {
+                ui.label(egui::RichText::new(t!("Ein Klick übernimmt das Plugin als neues; gespeichert wird es mit „Speichern“.")).color(muted()));
+                ui.add_space(6.0);
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    for (topic, offers) in gallery {
+                        ui.add_space(8.0);
+                        ui.label(egui::RichText::new(topic).strong().color(ink()));
+                        ui.add_space(4.0);
+                        for offer in offers {
+                            if card(ui, offer, have.contains(&offer.source)) {
+                                chosen = Some(offer.source.clone());
+                            }
+                            ui.add_space(GAP);
+                        }
+                    }
+                });
+            }
+        }
         if again {
-            self.fetch(ctx);
+            self.fetch(ui.ctx());
         }
         if chosen.is_some() {
             self.open = false;

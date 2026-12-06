@@ -380,9 +380,14 @@ impl App {
             self.save_plugins();
         }
         self.plugin_window.guide_ui(ui.ctx());
-        let have: Vec<String> = self.plugin_window.files.iter().map(|f| f.source.clone()).collect();
-        if let Some(source) = self.plugin_window.import.ui(ui.ctx(), &have) {
-            self.plugin_window.start(source);
+        // WHY: the import takes the window's place rather than opening a dialog of its own, so it
+        // moves and resizes with the window
+        if self.plugin_window.import.open {
+            let have: Vec<String> = self.plugin_window.files.iter().map(|f| f.source.clone()).collect();
+            if let Some(source) = self.plugin_window.import.ui(ui, &have) {
+                self.plugin_window.start(source);
+            }
+            return;
         }
         // first, so it runs under everything else
         egui::TopBottomPanel::bottom("plugins_bar").frame(egui::Frame::none()).show_separator_line(false).show_inside(ui, |ui| self.plugin_bar(ui));

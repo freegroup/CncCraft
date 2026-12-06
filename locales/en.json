@@ -246,6 +246,7 @@
  "Löschen fehlgeschlagen: %{e}": "Deleting failed: %{e}",
  "Ein geschlossener Umriss": "A closed outline",
  "Ein offener Linienzug": "An open line",
+ "← Zurück": "← Back",
  "Plugin importieren": "Import plugin",
  "Plugin importieren…": "Import plugin…",
  "Zeigt die Plugins der Galerie auf der Website; ein Klick übernimmt eines als neues Plugin.": "Shows the plugins of the gallery on the website; a click takes one over as a new plugin.",
