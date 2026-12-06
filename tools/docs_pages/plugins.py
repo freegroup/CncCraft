@@ -39,6 +39,7 @@ GALLERY = [
     ("dieter_strip", "muster", "Dieter Strip", "Horizontal slots in a circle, split down the middle, like the Braun speakers by Dieter Rams. Give the outer diameter and the least slot width; rows, slot width and lengths are worked out to the proportions of the original."),
     ("dieter_spiral", "muster", "Dieter Spiral", "Holes along a spiral, small inside and growing outwards, in the style of Dieter Rams. Give outer and inner diameter and the big and small hole."),
     ("boom", "muster", "Boom", "Holes in rings with a six-fold symmetry, big inside and smaller towards the edge; the outer ring lies exactly on the diameter."),
+    ("donut", "muster", "Donut", "A ring of holes on a grid, like a halftone picture: big in the middle of the ring, smaller towards its inner and outer edge."),
     ("rosette", "muster", "Rose", "A rose curve with any number of petals, to engrave."),
     ("schneeflocke", "muster", "Snowflake", "The Koch snowflake: every step makes the edge finer."),
     ("zahnrad", "mechanik", "Spur gear (involute)", "A spur gear with involute teeth, a bore and a keyway."),
