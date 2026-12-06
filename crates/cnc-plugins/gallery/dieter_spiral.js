@@ -16,7 +16,7 @@ export default {
   help: "Bohrungen auf einer Spirale, innen klein und nach außen wachsend – im Stil von Dieter Rams.",
 
   params: {
-    diameter:      { label: "Durchmesser",   type: "length", default: 100, min: 10, max: 500, help: "außen, über die Ränder der äußeren Bohrungen" },
+    diameter:      { label: "Durchmesser",   type: "length", default: 100, min: 30, max: 500, help: "außen, über die Ränder der äußeren Bohrungen" },
     innerDiameter: { label: "Innen-Ø",       type: "length", default: 20,  min: 0,  help: "die freie Mitte" },
     bigHole:       { label: "Großes Loch",   type: "length", default: 4,   min: 1 },
     smallHole:     { label: "Kleines Loch",  type: "length", default: 0.5, min: 0.1 },
