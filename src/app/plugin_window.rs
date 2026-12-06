@@ -273,6 +273,28 @@ impl PluginWindow {
         self.start(text);
     }
 
+    /// Take a plugin over from the gallery: saved at once under a key of its own, then shown.
+    /// Returns its key. Where there is no folder it is a new text, not saved.
+    fn import(&mut self, text: String) -> Option<String> {
+        let Some(dir) = self.dir.clone() else {
+            self.start(text);
+            return None;
+        };
+        self.keep();
+        let name = Plugin::load(&text).map(|p| p.name).unwrap_or_default();
+        let key = library::key_for(&name, &|k| library::file(&dir, k).exists());
+        let file = library::file(&dir, &key);
+        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| crate::safefile::write(&file, text.as_bytes())) {
+            self.message = t!("Importieren fehlgeschlagen: %{e}", e = e);
+            return None;
+        }
+        self.files = library::read(&dir);
+        self.key = None;
+        self.show(&key);
+        self.message = t!("Importiert: %{file}", file = file.display());
+        Some(key)
+    }
+
     /// A new plugin with this text, not saved yet.
     fn start(&mut self, text: String) {
         self.keep();
@@ -385,7 +407,9 @@ impl App {
         if self.plugin_window.import.open {
             let have: Vec<String> = self.plugin_window.files.iter().map(|f| f.source.clone()).collect();
             if let Some(source) = self.plugin_window.import.ui(ui, &have) {
-                self.plugin_window.start(source);
+                if let Some(key) = self.plugin_window.import(source) {
+                    self.plugins_changed(&[key]);
+                }
             }
             return;
         }
@@ -465,7 +489,7 @@ impl App {
             }
             // the gallery on the website, to take a plugin over from
             let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::click());
-            let resp = resp.tip(&Tip::new(t!("Plugin importieren"), t!("Zeigt die Plugins der Galerie auf der Website; ein Klick übernimmt eines als neues Plugin.")));
+            let resp = resp.tip(&Tip::new(t!("Plugin importieren"), t!("Zeigt die Plugins der Galerie auf der Website; ein Klick übernimmt eines in Ihre Plugins.")));
             let color = if resp.hovered() { ink() } else { muted() };
             paint_row(ui, rect, false, resp.hovered());
             let c = Pos2::new(rect.left() + ICON_X, rect.center().y);
@@ -895,6 +919,15 @@ mod tests {
         assert!(lines.iter().any(|(text, _)| *text == t!("Nein")), "{lines:?}");
         assert!(lines.iter().all(|(_, rows)| *rows == 1), "{lines:?}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_import_is_saved_at_once_under_a_name_of_its_own() {
+        let (mut w, dir) = window("import");
+        let key = w.import(A.to_string()).expect("saved");
+        assert!(library::file(&dir, &key).exists() && !w.unsaved() && w.key.as_deref() == Some(key.as_str()));
+        let again = w.import(A.to_string()).expect("saved");
+        assert_ne!(key, again, "a second import does not write over the first");
     }
 
     #[test]

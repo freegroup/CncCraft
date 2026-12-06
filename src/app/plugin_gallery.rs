@@ -1,7 +1,7 @@
 //! Importing a plugin from the gallery on the website: the plugin window fetches the gallery live
 //! (the file `make docs` writes next to it) and shows its plugins by topic in place of its own
-//! contents; a click takes one over as a new plugin that is not saved yet, so nothing that is there
-//! already is written over.
+//! contents; a click saves one into the plugin folder under a name of its own, so nothing that is
+//! there already is written over.
 
 use super::*;
 use crate::theme::{ink, muted};
@@ -124,7 +124,7 @@ impl Import {
                 again = ui.button(t!("Erneut versuchen")).clicked();
             }
             State::Ready(gallery) => {
-                ui.label(egui::RichText::new(t!("Ein Klick übernimmt das Plugin als neues; gespeichert wird es mit „Speichern“.")).color(muted()));
+                ui.label(egui::RichText::new(t!("Ein Klick übernimmt das Plugin in Ihre Plugins.")).color(muted()));
                 ui.add_space(6.0);
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     for (topic, offers) in gallery {
