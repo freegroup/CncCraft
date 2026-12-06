@@ -179,6 +179,8 @@ mod tests {
         let o = drawn(r#"cad.slot("a", 0, 0, 10, 0, 2);"#).unwrap();
         let Shape::Slot(s) = shape(&o[0]) else { panic!("a slot") };
         assert!(s.radius == 2.0 && s.line.points == [[0.0, 0.0], [10.0, 0.0]]);
+        let o = drawn(r#"cad.slot("a", 3, 4, 3, 4, 2);"#).unwrap();
+        assert!(matches!(shape(&o[0]), Shape::Spline(_)), "without a length it is a round hole");
     }
 
     #[test]

@@ -77,12 +77,7 @@ export default {
           if (!inside(x0, y0, x1, y1)) {
             return;
           }
-          const flat = y0 === y1;
-          cad.polygon(name + " slot " + (k + 1), flat
-            ? [[x0, y0 - r], [x1, y0 - r], { x: x1 + r, y: y0, tension: 0.5 },
-               [x1, y0 + r], [x0, y0 + r], { x: x0 - r, y: y0, tension: 0.5 }]
-            : [[x0 + r, y0], [x0 + r, y1], { x: x0, y: y1 + r, tension: 0.5 },
-               [x0 - r, y1], [x0 - r, y0], { x: x0, y: y0 - r, tension: 0.5 }]);
+          cad.slot(name + " slot " + (k + 1), x0, y0, x1, y1, r);
           drawn++;
         });
       }

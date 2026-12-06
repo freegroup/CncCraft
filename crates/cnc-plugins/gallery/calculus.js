@@ -51,14 +51,7 @@ export default {
       for (let row = 0; row < rows; row++) {
         // A single row sits in the middle.
         const y = rows > 1 ? height / 2 - r - row * pitch : 0;
-        cad.polygon("slot " + (column + 1) + "-" + (row + 1), [
-          [left, y - r],
-          [right, y - r],
-          { x: right + r, y: y, tension: 0.5 },
-          [right, y + r],
-          [left, y + r],
-          { x: left - r, y: y, tension: 0.5 },
-        ]);
+        cad.slot("slot " + (column + 1) + "-" + (row + 1), left, y, right, y, r);
       }
     }
   },

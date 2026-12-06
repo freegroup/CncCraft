@@ -56,21 +56,11 @@ export default {
 
     // A point along the row (u) and across it (v), turned by the angle.
     const at = (u, v) => [u * cos - v * sin, u * sin + v * cos];
-    const round = (u, v) => {
-      const [x, y] = at(u, v);
-      return { x: x, y: y, tension: 0.5 };
-    };
-
     // One slot between the round-end middles a and b (a <= b) on the row at v.
     function slot(name, a, b, v) {
-      cad.polygon(name, [
-        at(a, v - r),
-        at(b, v - r),
-        round(b + r, v),
-        at(b, v + r),
-        at(a, v + r),
-        round(a - r, v),
-      ]);
+      const [x0, y0] = at(a, v);
+      const [x1, y1] = at(b, v);
+      cad.slot(name, x0, y0, x1, y1, r);
     }
 
     // Between round-end middles: 0.5 to 7 slot widths (1.5 to 8 widths over the ends).

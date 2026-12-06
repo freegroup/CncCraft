@@ -85,20 +85,9 @@ export default {
 
     // A slot with round ends between the points p and q, w wide.
     SLOTS.forEach(([c0, r0, c1, r1, w], k) => {
-      const p = at(c0, r0);
-      const q = at(c1, r1);
-      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      const d = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
-      const n = [-d[1], d[0]];
-      const h = w * step / 2;
-      cad.polygon("slot " + (k + 1), [
-        [p[0] + n[0] * h, p[1] + n[1] * h],
-        [q[0] + n[0] * h, q[1] + n[1] * h],
-        { x: q[0] + d[0] * h, y: q[1] + d[1] * h, tension: 0.5 },
-        [q[0] - n[0] * h, q[1] - n[1] * h],
-        [p[0] - n[0] * h, p[1] - n[1] * h],
-        { x: p[0] - d[0] * h, y: p[1] - d[1] * h, tension: 0.5 },
-      ]);
+      const [px, py] = at(c0, r0);
+      const [qx, qy] = at(c1, r1);
+      cad.slot("slot " + (k + 1), px, py, qx, qy, w * step / 2);
     });
 
     // WHY: the X is one outline, not two crossing slots, so it is milled as one hole.
@@ -111,9 +100,11 @@ export default {
       const a = Math.PI / 4 + k * Math.PI / 2;
       const d = [Math.cos(a), Math.sin(a)];
       const n = [-d[1], d[0]];
-      outline.push([mx + d[0] * arm - n[0] * h, my + d[1] * arm - n[1] * h]);
-      outline.push({ x: mx + d[0] * (arm + h), y: my + d[1] * (arm + h), tension: 0.5 });
-      outline.push([mx + d[0] * arm + n[0] * h, my + d[1] * arm + n[1] * h]);
+      // The round end: two quarter circles, with the handles of an exact circle.
+      const g = h * 0.5522847498;
+      outline.push({ x: mx + d[0] * arm - n[0] * h, y: my + d[1] * arm - n[1] * h, out: [d[0] * g, d[1] * g] });
+      outline.push({ x: mx + d[0] * (arm + h), y: my + d[1] * (arm + h), in: [-n[0] * g, -n[1] * g], out: [n[0] * g, n[1] * g] });
+      outline.push({ x: mx + d[0] * arm + n[0] * h, y: my + d[1] * arm + n[1] * h, in: [d[0] * g, d[1] * g] });
       // The inner corner between this arm and the next.
       outline.push([mx + (d[0] + n[0]) * h, my + (d[1] + n[1]) * h]);
     }

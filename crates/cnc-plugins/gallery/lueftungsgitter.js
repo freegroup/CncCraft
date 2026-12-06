@@ -25,23 +25,16 @@ export default {
     const radius = slotWidth / 2;
     const halfStraight = Math.max(0, slotLength / 2 - radius);
 
-    // One slot around the height y: straight sides, round ends.
-    function slot(y) {
-      return [
-        [-halfStraight, y - radius],
-        [halfStraight, y - radius],
-        { x: halfStraight + radius, y: y, tension: 0.5 },
-        [halfStraight, y + radius],
-        [-halfStraight, y + radius],
-        { x: -halfStraight - radius, y: y, tension: 0.5 },
-      ];
+    // One slot around the height y: the line between the middles of its round ends.
+    function slot(name, y) {
+      cad.slot(name, -halfStraight, y, halfStraight, y, radius);
     }
 
     // The slots, centred on the zero point.
     const pitch = slotWidth + web;
     const firstY = -((slots - 1) * pitch) / 2;
     for (let i = 0; i < slots; i++) {
-      cad.polygon("slot " + (i + 1), slot(firstY + i * pitch));
+      slot("slot " + (i + 1), firstY + i * pitch);
     }
 
     // The plate around them.

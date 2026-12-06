@@ -48,23 +48,11 @@ export default {
     const reach = (diameter - w) / 2;
     const inner = 0.7 * w + r;
 
-    // One slot from the round-end middle a to b (a < b) at height y.
-    function slot(a, b, y) {
-      return [
-        [a, y - r],
-        [b, y - r],
-        { x: b + r, y: y, tension: 0.5 },
-        [b, y + r],
-        [a, y + r],
-        { x: a - r, y: y, tension: 0.5 },
-      ];
-    }
-
     for (let row = -rows; row <= rows; row++) {
       const y = row * pitch;
       const outer = Math.sqrt(reach * reach - y * y);
-      cad.polygon("slot " + row + " left", slot(-outer, -inner, y));
-      cad.polygon("slot " + row + " right", slot(inner, outer, y));
+      cad.slot("slot " + row + " left", -outer, y, -inner, y, r);
+      cad.slot("slot " + row + " right", inner, y, outer, y, r);
     }
   },
 };

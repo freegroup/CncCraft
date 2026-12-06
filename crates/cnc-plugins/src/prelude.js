@@ -66,6 +66,8 @@ globalThis.__draw = (values) => {
     // the program's own slot: the line between the middles of its round ends, and their radius
     slot: (name, x0, y0, x1, y1, r) => {
       if (!(r > 0 && Number.isFinite(r))) throw new TypeError(`"${name}": the radius is not above zero (${r})`);
+      // a slot no longer than it is wide has no line to sweep along: it is a round hole
+      if (x0 === x1 && y0 === y1) return cad.circle(name, x0, y0, r);
       add(name, false, [[x0, y0], [x1, y1]], r);
     },
   });
