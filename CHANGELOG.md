@@ -1,3 +1,10 @@
+## [2.10.1](https://github.com/freegroup/CncCraft/compare/v2.10.0...v2.10.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* the plate offers only its four edges for a dimension, no corners or middle ([142bcf5](https://github.com/freegroup/CncCraft/commit/142bcf508ce38d6c9cee5be1abb68d2fb92b8a9e))
+
 # [2.10.0](https://github.com/freegroup/CncCraft/compare/v2.9.0...v2.10.0) (2026-12-05)
 
 
