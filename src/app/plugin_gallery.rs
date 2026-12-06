@@ -3,7 +3,6 @@
 //! as a new plugin that is not saved yet, so nothing that is there already is written over.
 
 use super::*;
-use crate::app::tooltip::{Tip, WithTip};
 use crate::theme::{ink, muted};
 use cnc_plugins::Plugin;
 use serde::Deserialize;
@@ -41,6 +40,8 @@ pub(super) struct Offer {
     help: String,
     source: String,
     icon: Option<Vec<cnc_plugins::icon::Stroke>>,
+    /// What it draws with its defaults; empty when it can't draw without the program's variables.
+    drawn: Vec<cnc_plugins::Outline>,
 }
 
 /// The gallery by topic, each topic with its title.
@@ -99,7 +100,7 @@ impl Import {
         let mut chosen = None;
         let mut again = false;
         dialogs::window("plugin_import", ctx).anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO).order(egui::Order::Foreground).show(ctx, |ui| {
-            ui.set_width(520.0);
+            ui.set_width(640.0);
             if dialogs::header(ui, &t!("Plugin importieren")) {
                 self.open = false;
             }
@@ -118,14 +119,16 @@ impl Import {
                 State::Ready(gallery) => {
                     ui.label(egui::RichText::new(t!("Ein Klick übernimmt das Plugin als neues; gespeichert wird es mit „Speichern“.")).color(muted()));
                     ui.add_space(6.0);
-                    egui::ScrollArea::vertical().max_height(480.0).auto_shrink([false, true]).show(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(560.0).auto_shrink([false, true]).show(ui, |ui| {
                         for (topic, offers) in gallery {
-                            ui.add_space(6.0);
+                            ui.add_space(8.0);
                             ui.label(egui::RichText::new(topic).strong().color(ink()));
+                            ui.add_space(4.0);
                             for offer in offers {
-                                if offer_row(ui, offer, have.contains(&offer.source)) {
+                                if card(ui, offer, have.contains(&offer.source)) {
                                     chosen = Some(offer.source.clone());
                                 }
+                                ui.add_space(GAP);
                             }
                         }
                     });
@@ -142,28 +145,39 @@ impl Import {
     }
 }
 
-/// One plugin of the gallery: its icon, name and help; returns whether it was clicked.
-fn offer_row(ui: &mut egui::Ui, offer: &Offer, there: bool) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::click());
+/// The size of a card's picture, and the room between cards.
+const CARD: f32 = 200.0;
+const GAP: f32 = 8.0;
+
+/// One plugin of the gallery as a card over the whole width: on the left what it draws with its
+/// defaults (its icon where it draws nothing without the program), on the right its name and help;
+/// returns whether it was clicked.
+fn card(ui: &mut egui::Ui, offer: &Offer, there: bool) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), CARD), Sense::click());
     if resp.hovered() {
-        ui.painter().rect_filled(rect, 4.0, crate::theme::hover());
+        ui.painter().rect_filled(rect, 6.0, crate::theme::hover());
     }
-    if let Some(icon) = &offer.icon {
-        icons::paint_plugin_icon(ui.painter(), Pos2::new(rect.left() + 20.0, rect.center().y), icon, 24.0);
+    let picture = Rect::from_min_size(rect.min, Vec2::splat(CARD));
+    ui.painter().rect_filled(picture, 6.0, crate::theme::field_bg());
+    if resp.hovered() {
+        ui.painter().rect_stroke(picture, 6.0, Stroke::new(1.5_f32, ACCENT));
     }
-    let left = rect.left() + 42.0;
-    let room = rect.right() - left - if there { 90.0 } else { 8.0 };
-    let line = |text: &str, size: f32, color: egui::Color32| {
-        let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), FontId::proportional(size), color);
-        job.wrap = egui::text::TextWrapping::truncate_at_width(room.max(10.0));
-        ui.fonts(|f| f.layout_job(job))
-    };
-    ui.painter().galley(Pos2::new(left, rect.top() + 5.0), line(&offer.title, 14.0, ink()), ink());
-    ui.painter().galley(Pos2::new(left, rect.top() + 24.0), line(&offer.help, 12.0, muted()), muted());
+    if !offer.drawn.is_empty() {
+        super::plugin_window::paint_outlines(&ui.painter().with_clip_rect(picture), picture.shrink(14.0), &offer.drawn, false);
+    } else if let Some(icon) = &offer.icon {
+        icons::paint_plugin_icon(ui.painter(), picture.center(), icon, 80.0);
+    }
+    // the text in a place of its own beside the picture, wrapped to its width
+    let text = Rect::from_min_max(Pos2::new(picture.right() + 14.0, rect.top() + 6.0), Pos2::new(rect.right() - 8.0, rect.bottom() - 6.0));
+    let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(text).id_salt(&offer.title));
+    ui.add(egui::Label::new(egui::RichText::new(&offer.title).size(15.0).strong().color(ink())).selectable(false));
+    ui.add_space(4.0);
+    ui.add(egui::Label::new(egui::RichText::new(&offer.help).color(muted())).wrap().selectable(false));
     if there {
-        ui.painter().text(Pos2::new(rect.right() - 8.0, rect.center().y), egui::Align2::RIGHT_CENTER, t!("✓ vorhanden"), FontId::proportional(12.0), muted());
+        ui.add_space(6.0);
+        ui.add(egui::Label::new(egui::RichText::new(t!("✓ vorhanden")).small().color(muted())).selectable(false));
     }
-    resp.tip(&Tip::new(offer.title.clone(), offer.help.clone())).clicked()
+    resp.clicked()
 }
 
 /// Fetch the gallery from the website.
@@ -192,6 +206,7 @@ fn read(body: &str, english: bool) -> Result<Gallery, String> {
                 help: if english { p.help_en.clone() } else { p.help.clone() },
                 source: p.source.clone(),
                 icon: Plugin::load(&p.source).ok().map(|p| p.icon),
+                drawn: Plugin::load(&p.source).and_then(|p| p.draw(&cnc_plugins::Values::new())).unwrap_or_default(),
             })
             .collect();
         if !offers.is_empty() {
@@ -218,6 +233,7 @@ mod tests {
         assert_eq!(de.len(), 1, "a topic without plugins is left out");
         assert_eq!((de[0].0.as_str(), de[0].1[0].title.as_str()), ("Grundlagen", "Ring"));
         assert!(de[0].1[0].icon.is_some() && de[0].1[0].source == source);
+        assert_eq!(de[0].1[0].drawn.len(), 1, "drawn with its defaults, for the preview");
         let en = read(&body, true).unwrap();
         assert_eq!((en[0].0.as_str(), en[0].1[0].title.as_str(), en[0].1[0].help.as_str()), ("Basics", "Ring EN", "A ring."));
         assert!(read("not json", false).is_err());
@@ -229,5 +245,7 @@ mod tests {
         let Ok(body) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/assets/plugins/gallery.json")) else { return };
         let gallery = read(&body, false).unwrap();
         assert!(gallery.iter().flat_map(|(_, o)| o).all(|o| o.icon.is_some()), "every plugin loads");
+        let blank: Vec<&str> = gallery.iter().flat_map(|(_, o)| o).filter(|o| o.drawn.is_empty()).map(|o| o.title.as_str()).collect();
+        assert!(blank.len() <= 3, "only those that need the program's variables draw nothing here: {blank:?}");
     }
 }

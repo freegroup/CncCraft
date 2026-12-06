@@ -492,7 +492,7 @@ impl App {
         let size = Vec2::new(ui.available_width(), (ui.available_height() * 0.45).min(ui.available_width()));
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         ui.painter().rect(rect, 4.0, crate::theme::field_bg(), Stroke::new(1.0_f32, crate::theme::separator()));
-        paint_outlines(&ui.painter().with_clip_rect(rect), rect.shrink(14.0), &w.drawn);
+        paint_outlines(&ui.painter().with_clip_rect(rect), rect.shrink(14.0), &w.drawn, true);
         ui.add_space(6.0);
         let Some(plugin) = w.plugin.clone() else { return };
         ui.horizontal(|ui| {
@@ -719,7 +719,8 @@ fn preview_field(ui: &mut egui::Ui, p: &Param, values: &mut Values, vars: &shape
 }
 
 /// The outlines as large as fits, with their corners.
-fn paint_outlines(painter: &egui::Painter, rect: Rect, outlines: &[Outline]) {
+/// What a plugin draws, fitted into `rect`; with `nodes` its points marked as well.
+pub(super) fn paint_outlines(painter: &egui::Painter, rect: Rect, outlines: &[Outline], nodes: bool) {
     let g = shape_edit::Generated { plugin: String::new(), values: Values::new(), drawn: Values::new(), outlines: outlines.to_vec(), origin: [0.0, 0.0], rotation: 0.0, mirrored: false };
     let Some((lo, hi)) = Shape::from(g.clone()).bounds() else { return };
     let (w, h) = ((hi[0] - lo[0]).max(1e-6) as f32, (hi[1] - lo[1]).max(1e-6) as f32);
@@ -734,7 +735,7 @@ fn paint_outlines(painter: &egui::Painter, rect: Rect, outlines: &[Outline]) {
             }
             painter.add(egui::Shape::line(pts, Stroke::new(1.5_f32, crate::theme::icon_line())));
         }
-        for v in outline.points.iter().take(400) {
+        for v in outline.points.iter().take(if nodes { 400 } else { 0 }) {
             painter.circle_filled(at(v.pos), 2.0, crate::theme::icon_line());
         }
     }
