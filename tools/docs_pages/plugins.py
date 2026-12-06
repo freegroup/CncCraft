@@ -44,6 +44,7 @@ GALLERY = [
     ("calculus", "muster", "Calculus", "A rectangular field of columns of horizontal slots, every web equally wide."),
     ("claudia", "muster", "Claudia", "A fixed motif of dots, slanted slots and an X, scaled as a whole so the X grows with it."),
     ("dense", "muster", "Dense", "A square of diagonal bars growing from thin at the top right to thick at the bottom left."),
+    ("windrad", "muster", "Pinwheel", "Horizontal and vertical slots laid like a pinwheel around round holes, like a perforated sheet."),
     ("rosette", "muster", "Rose", "A rose curve with any number of petals, to engrave."),
     ("schneeflocke", "muster", "Snowflake", "The Koch snowflake: every step makes the edge finer."),
     ("zahnrad", "mechanik", "Spur gear (involute)", "A spur gear with involute teeth, a bore and a keyway."),
