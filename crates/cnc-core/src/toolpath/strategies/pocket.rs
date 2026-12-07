@@ -11,6 +11,7 @@
 use super::{pocket_offset, pocket_raster, pocket_spiral};
 use crate::geom::{dist, Pt, Region, Ring};
 use crate::toolpath::{ring_dir, stays_inside, CutContext, Links, Out, ToolpathKind};
+use crate::tools::ToolKind;
 
 /// How a pocket is cleared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -186,9 +187,21 @@ impl ToolpathKind for PocketTool {
 
     fn cut(&self, out: &mut Out, cx: &CutContext) -> Option<String> {
         let region = Region::from_contours(cx.contours);
+        let depths = cx.depths();
+        if cx.tool.kind == ToolKind::VBit {
+            return self.cut_with_v_bit(out, cx, &region, &depths);
+        }
         let inset = region.offset(-cx.radius());
         let warning = (inset.is_empty() && !cx.contours.is_empty()).then(|| t!("Werkzeug zu groß für diese Tasche"));
-        let depths = cx.depths();
+        self.clear(out, cx, &inset, &depths, cx.tool.stepover);
+        warning
+    }
+}
+
+impl PocketTool {
+    /// Clear `inset` (where the cutter's centre may go) at every depth of `depths`.
+    /// `step` is the way between neighbouring passes.
+    fn clear(&self, out: &mut Out, cx: &CutContext, inset: &Region, depths: &[f64], step: f64) {
         // each separate piece cleared completely, every depth, then on to the nearest one left
         // (piece, its outer edge — what "nearest" is measured to)
         let mut pieces: Vec<(Region, Vec<Pt>)> = inset
@@ -206,16 +219,89 @@ impl ToolpathKind for PocketTool {
             let pocket = Pocket {
                 reach: inset.offset(EDGE_TOLERANCE),
                 inset,
-                step: cx.tool.stepover.max(0.05),
+                step: step.max(0.05),
                 climb: self.climb,
                 max_link: cx.tool.diameter.max(cx.tool.stepover),
             };
             match self.clearing {
-                Clearing::Offset => pocket_offset::cut(out, cx, &pocket, &depths),
-                Clearing::Raster => pocket_raster::cut(out, cx, &pocket, &depths, self.raster_angle),
-                Clearing::Spiral => pocket_spiral::cut(out, cx, &pocket, &depths),
+                Clearing::Offset => pocket_offset::cut(out, cx, &pocket, depths),
+                Clearing::Raster => pocket_raster::cut(out, cx, &pocket, depths, self.raster_angle),
+                Clearing::Spiral => pocket_spiral::cut(out, cx, &pocket, depths),
             }
         }
-        warning
+    }
+
+    /// WHY: a V-bit is only as wide as the cone at the depth it cuts, not its full diameter. Each
+    /// pass keeps its centre that cone's half width (depth below the material top × tan of half the
+    /// tip angle) away from the outline: the floor is flat at every pass, the walls come out
+    /// sloped at the tip angle, and the rim is the outline. Insetting by the full radius instead
+    /// left nothing of strokes narrower than the cutter. Where a stroke is too narrow for a flat
+    /// floor at a depth, that pass leaves it — V-carving follows such strokes at their own depth.
+    fn cut_with_v_bit(&self, out: &mut Out, cx: &CutContext, region: &Region, depths: &[f64]) -> Option<String> {
+        let tan = (cx.tool.angle.max(10.0) / 2.0).to_radians().tan();
+        let surface = -cx.start_depth;
+        let mut cut_any = false;
+        for i in 0..depths.len() {
+            let z = depths[i];
+            let reach = ((surface - z) * tan).min(cx.radius());
+            let inset = region.offset(-reach);
+            if inset.is_empty() {
+                continue;
+            }
+            cut_any = true;
+            // the stepover is the same share of the cone's width here as of the cutter's diameter:
+            // passes the full stepover apart left strips standing between them
+            let share = if cx.tool.diameter > 0.0 { cx.tool.stepover / cx.tool.diameter } else { 0.4 };
+            let step = cx.tool.stepover.min(2.0 * reach * share);
+            // one pass on its own: the material stands as high as the pass before left it
+            let pass = CutContext { tool: cx.tool, start_depth: -cx.top_of(depths, i), cut_depth: -z, contours: cx.contours };
+            self.clear(out, &pass, &inset, &[z], step);
+        }
+        (!cut_any && !cx.contours.is_empty()).then(|| t!("Werkzeug zu groß für diese Tasche"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::vcarve::tests::{cuts, vbit};
+    use crate::toolpath::{default_toolpath, Job};
+    use crate::tools::ToolLibrary;
+    use shape_edit::{Guid, Item, Rect};
+
+    #[test]
+    fn a_v_bit_pocket_clears_a_stroke_narrower_than_the_cutter_with_sloped_walls() {
+        // a 4 mm stroke, 1 mm deep, with a 12 mm 90° V-bit: at 1 mm the cone is 2 mm wide, so the
+        // flat floor runs 1 mm in from each edge — the full radius (6 mm) left nothing at all
+        let job = Job::default();
+        let mut tp = default_toolpath("pocket", &ToolLibrary::load(), &job, vec![Guid::from(1)]);
+        tp.tool = vbit();
+        tp.start_depth = 0.0;
+        tp.cut_depth = 1.0;
+        tp.compute(&job, &[Item::new(Guid::from(1), Rect::new([50.0, 50.0], 40.0, 4.0))]);
+        let c = cuts(&tp);
+        assert!(!c.is_empty(), "the stroke is cut: {:?}", tp.warning);
+        let floor: Vec<_> = c.iter().filter(|p| (p[2] + 1.0).abs() < 1e-6).collect();
+        assert!(!floor.is_empty(), "down to the full depth");
+        assert!(c.iter().all(|p| p[1] > 49.0 - 1e-3 && p[1] < 51.0 + 1e-3), "the cone never cuts past the outline");
+        assert!(floor.iter().any(|p| (p[1] - 49.0).abs() < 1e-3) && floor.iter().any(|p| (p[1] - 51.0).abs() < 1e-3), "the floor reaches out to the walls");
+    }
+
+    #[test]
+    fn a_v_bit_pocket_clears_a_wide_area_without_strips_between_the_passes() {
+        // 20 mm square, 1 mm deep, a 12 mm V-bit with 40 % stepover (4.8 mm): the cone is only
+        // 2 mm wide at 1 mm, so the passes must lie closer than that or strips stay standing
+        let job = Job::default();
+        let mut tp = default_toolpath("pocket", &ToolLibrary::load(), &job, vec![Guid::from(1)]);
+        tp.tool = vbit();
+        tp.tool.stepover = 4.8;
+        tp.start_depth = 0.0;
+        tp.cut_depth = 1.0;
+        tp.compute(&job, &[Item::new(Guid::from(1), Rect::new([50.0, 50.0], 20.0, 20.0))]);
+        let floor: Vec<_> = cuts(&tp).into_iter().filter(|p| (p[2] + 1.0).abs() < 1e-6).collect();
+        // along the middle line x = 50 every y the cone reaches must be cut by some pass
+        let mut ys: Vec<f64> = floor.iter().filter(|p| (p[0] - 50.0).abs() < 1.0).map(|p| p[1]).collect();
+        ys.sort_by(f64::total_cmp);
+        assert!(ys.len() > 2, "rings cross the middle: {ys:?}");
+        assert!(ys.windows(2).all(|w| w[1] - w[0] < 2.0), "no strip wider than the cone between passes: {ys:?}");
     }
 }
