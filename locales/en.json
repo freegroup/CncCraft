@@ -822,6 +822,8 @@
  "Rechteck": "Rectangle",
  "Werkzeugpfade exportieren": "Export toolpaths",
  "Exportieren…": "Export…",
+ "G-Code…": "G-Code…",
+ "Speichert die Werkzeugwege als G-Code für die Maschine": "Saves the toolpaths as G-code for the machine",
  "Die gewählte Ausgabe unterstützt keinen Werkzeugwechsel: bitte in separate Dateien speichern.": "The chosen output does not support tool changes: please save to separate files.",
  "Je Werkzeug eine Datei (zusammen in einer ZIP-Datei)": "One file per tool (together in a ZIP file)",
  "Exportformat": "Export format",

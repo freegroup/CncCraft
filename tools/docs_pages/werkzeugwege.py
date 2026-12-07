@@ -333,7 +333,7 @@ PAGES = [
         "lead": "Die Vorschau spielt die Werkzeugwege am Werkstück ab und zeigt, was die Fräse abtragen wird.",
         "lead_en": "The preview plays the toolpaths on the workpiece and shows what the router will remove.",
         "body_en": """
-<p>The <strong>Simulation &amp; Export</strong> area at the bottom right has two buttons: <em>Preview</em> and <em>Save</em>. Preview starts the simulation; CncCraft switches to the [[ansicht-3d|3D view]] for it.</p>
+<p>The <strong>Simulation &amp; Export</strong> area at the bottom right has two buttons: <em>Preview</em> and <em>G-Code…</em>. Preview starts the simulation; CncCraft switches to the [[ansicht-3d|3D view]] for it.</p>
 {{img:ansicht-3d.png|The 3D preview}}
 <table>
 <tr><th>Control</th><th>Effect</th></tr>
@@ -356,7 +356,7 @@ PAGES = [
 <p>The list gives an estimated milling time per toolpath and, below it, the total time of the visible toolpaths ([[werkzeugwegliste]]). The estimate uses the set feeds and a flat rapid speed; the real time depends on your machine.</p>
 """,
         "body": """
-<p>Der Bereich <strong>Simulation & Export</strong> rechts unten hat zwei Knöpfe: <em>Vorschau</em> und <em>Speichern</em>. Mit der Vorschau starten Sie die Simulation; CncCraft schaltet dazu in die [[ansicht-3d|3D-Ansicht]].</p>
+<p>Der Bereich <strong>Simulation & Export</strong> rechts unten hat zwei Knöpfe: <em>Vorschau</em> und <em>G-Code…</em>. Mit der Vorschau starten Sie die Simulation; CncCraft schaltet dazu in die [[ansicht-3d|3D-Ansicht]].</p>
 {{img:ansicht-3d.png|Die 3D-Vorschau}}
 <table>
 <tr><th>Bedienelement</th><th>Wirkung</th></tr>
@@ -385,7 +385,7 @@ PAGES = [
         "lead": "Für die Fräse speichern Sie die Werkzeugwege als G-Code-Datei.",
         "lead_en": "For the router you save the toolpaths as a G-code file.",
         "body_en": """
-<p>Click <em>Save</em> in the <strong>Simulation &amp; Export</strong> area at the bottom right – or choose <em>File ▸ Save toolpaths …</em>.</p>
+<p>Click <em>G-Code…</em> in the <strong>Simulation &amp; Export</strong> area at the bottom right – or choose <em>File ▸ Save toolpaths …</em>.</p>
 <h2>What gets saved</h2>
 <ul>
 <li><strong>Selected toolpath:</strong> only the one clicked in the list.</li>
@@ -414,7 +414,7 @@ PAGES = [
 <div class="achtung"><p>Check every new file in the [[vorschau-werkzeugwege|preview]] and run it first without material or in scrap. Make sure the origin and safe height ([[neuer-job]]) match your machine.</p></div>
 """,
         "body": """
-<p>Klicken Sie rechts unten im Bereich <strong>Simulation & Export</strong> auf den Knopf <em>Speichern</em> – oder wählen Sie <em>Datei ▸ Werkzeugwege speichern …</em>.</p>
+<p>Klicken Sie rechts unten im Bereich <strong>Simulation & Export</strong> auf den Knopf <em>G-Code…</em> – oder wählen Sie <em>Datei ▸ Werkzeugwege speichern …</em>.</p>
 <h2>Was gespeichert wird</h2>
 <ul>
 <li><strong>Ausgewählter Werkzeugweg:</strong> nur der in der Liste angeklickte.</li>

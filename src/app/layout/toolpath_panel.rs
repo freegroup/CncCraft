@@ -178,7 +178,7 @@ impl App {
             if preview.clicked() {
                 self.start_preview(false);
             }
-            let export = ui.add(egui::Button::new(t!("Exportieren…")).min_size(size)).tip(&Tip::new(t!("Exportieren…"), t!("Werkzeugpfade exportieren")));
+            let export = ui.add(egui::Button::new(t!("G-Code…")).min_size(size)).tip(&Tip::new(t!("G-Code…"), t!("Speichert die Werkzeugwege als G-Code für die Maschine")));
             self.control_rects.insert("milling.export", export.rect);
             if export.clicked() {
                 self.export_dialog = true;
