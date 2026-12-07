@@ -17,6 +17,11 @@ impl App {
             self.editor_layer = None;
             return;
         }
+        // WHY: with the form open a click in the drawing takes a shape in or out, which is what
+        // the select tool (S) does; a drawing tool or a picking mode left on would only confuse
+        if self.tool != DrawTool::Select || self.picking_mode() {
+            self.pick_tool(DrawTool::Select);
+        }
         let screen = ctx.screen_rect();
         // a title like every dialog's: new or edited, and which kind of toolpath
         let title = self.editor.as_ref().map(|ed| {
@@ -30,12 +35,7 @@ impl App {
             .show(ctx, |ui| {
                 // the width first, so the header's line ends where the contents do
                 ui.set_width(EDITOR_WIDTH);
-                // the header shows the operation's own icon, not the app icon
-                let strategy = self.editor.as_ref().map(|ed| ed.tp.strategy.clone());
-                close = match &strategy {
-                    Some(s) => dialogs::header_with_strategy(ui, &title, s),
-                    None => dialogs::header(ui, &title),
-                };
+                close = self.editor_header(ui, &title);
                 self.editor_ui(ui);
             });
         // the cross does what "Schließen" does: the window goes, nothing is computed
@@ -46,6 +46,16 @@ impl App {
         if let Some(shown) = shown {
             self.editor_layer = Some(shown.response.layer_id);
             ctx.move_to_top(shown.response.layer_id);
+        }
+    }
+
+    /// The header of the form: its title with the operation's own icon (not the app icon), and the
+    /// cross; true when it was clicked or Esc closed it.
+    fn editor_header(&mut self, ui: &mut egui::Ui, title: &str) -> bool {
+        let strategy = self.editor.as_ref().map(|ed| ed.tp.strategy.clone());
+        match &strategy {
+            Some(s) => dialogs::header_with_strategy(ui, title, s),
+            None => dialogs::header(ui, title),
         }
     }
 
