@@ -37,7 +37,7 @@ impl App {
                 ui.close_menu();
             }
             if ui.button(t!("Hilfe")).clicked() {
-                ui.ctx().open_url(egui::OpenUrl::new_tab("https://freegroup.github.io/CncCraft/hilfe/Help/page/home/index.html"));
+                ui.ctx().open_url(egui::OpenUrl::new_tab(crate::lang::Lang::current().site_url("hilfe/Help/page/home/index.html")));
                 ui.close_menu();
             }
             ui.separator();

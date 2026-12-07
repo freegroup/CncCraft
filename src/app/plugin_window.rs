@@ -617,7 +617,8 @@ impl App {
                         self.plugin_window.guide_open = true;
                     }
                     ui.add_space(8.0);
-                    ui.hyperlink_to(t!("Galerie, Beispiele und Hilfe zu Plugins ↗"), GALLERY_URL).tip(&Tip::new(t!("Plugin-Galerie"), GALLERY_URL));
+                    let url = gallery_url();
+                    ui.hyperlink_to(t!("Galerie, Beispiele und Hilfe zu Plugins ↗"), &url).tip(&Tip::new(t!("Plugin-Galerie"), &url));
                 });
             }
         });
@@ -690,8 +691,11 @@ const ROW_HEIGHT: f32 = 38.0;
 const ICON_X: f32 = 22.0;
 const TEXT_X: f32 = 44.0;
 
-/// The plugin gallery on the website: many examples, live, with the help on writing plugins.
-const GALLERY_URL: &str = "https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-galerie/index.html";
+/// The plugin gallery on the website, in the language of the interface: many examples, live,
+/// with the help on writing plugins.
+fn gallery_url() -> String {
+    crate::lang::Lang::current().site_url("hilfe/Help/page/plugin-galerie/index.html")
+}
 /// The playground on the website: a plugin's code, its fields and a live picture, in the browser.
 const PLAYGROUND_URL: &str = "https://freegroup.github.io/CncCraft/playground/index.html";
 

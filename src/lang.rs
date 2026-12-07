@@ -36,6 +36,22 @@ impl Lang {
         sys_locale::get_locale().and_then(|c| Lang::from_code(&c)).unwrap_or(Lang::De)
     }
 
+    /// The language the interface is shown in right now.
+    pub fn current() -> Lang {
+        Lang::from_code(&rust_i18n::locale()).unwrap_or(Lang::De)
+    }
+
+    /// The address of a page of the website in this language; `path` is the page's place in the
+    /// English site, e.g. `hilfe/Help/page/home/index.html`.
+    pub fn site_url(self, path: &str) -> String {
+        // WHY: the English site is the root, the German one is the same tree under `de/`
+        let prefix = match self {
+            Lang::De => "de/",
+            Lang::En => "",
+        };
+        format!("https://freegroup.github.io/CncCraft/{prefix}{path}")
+    }
+
     pub fn apply(self) {
         rust_i18n::set_locale(self.code());
     }
@@ -89,5 +105,17 @@ pub fn calc_message(e: &shape_edit::calc::CalcError) -> String {
         CalcError::MissingBrace => t!("Fehlende '}' nach dem Namen der Variablen"),
         CalcError::Cycle(n) => t!("„%{name}“ hängt von sich selbst ab", name = n),
         CalcError::NotFinite => t!("kein endliches Ergebnis"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_help_opens_in_the_language_of_the_interface() {
+        let page = "hilfe/Help/page/home/index.html";
+        assert_eq!(Lang::De.site_url(page), "https://freegroup.github.io/CncCraft/de/hilfe/Help/page/home/index.html");
+        assert_eq!(Lang::En.site_url(page), "https://freegroup.github.io/CncCraft/hilfe/Help/page/home/index.html");
     }
 }
