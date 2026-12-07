@@ -67,6 +67,12 @@ pub struct Palette {
     pub sim_rapid: Color32,
     pub sim_plunge: Color32,
 
+    // --- toolpath under the pointer (in the list) -----------------------------
+    /// The outlines it cuts, drawn over the 2D drawing and the 3D preview.
+    pub path_hover: Color32,
+    /// The halo under those lines, so they stay readable on the sheet and on any wood.
+    pub path_hover_halo: Color32,
+
     // --- egui visuals (theme-specific overrides for `apply`) ------------------
     pub extreme_bg: Color32,
     pub selection_bg: Color32,

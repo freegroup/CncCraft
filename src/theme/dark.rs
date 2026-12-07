@@ -57,6 +57,8 @@ pub fn palette() -> Palette {
 
         sim_rapid:  Color32::from_rgba_premultiplied(0x00, 0xbb, 0xcc, 0xa0),
         sim_plunge: Color32::from_rgb(0xe8, 0xc0, 0x30),
+        path_hover: super::ACCENT,
+        path_hover_halo: Color32::from_black_alpha(150),
 
         extreme_bg:      Color32::from_rgb(0x1a, 0x1b, 0x1f),
         selection_bg:    Color32::from_rgb(0x6b, 0x55, 0x10),

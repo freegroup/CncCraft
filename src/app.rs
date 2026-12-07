@@ -1886,6 +1886,7 @@ impl App {
         }
 
         self.draw_chosen_parts(&painter);
+        self.paint_hovered_outlines_2d(&painter);
 
         // the selection, as the selected shape's class shows it: a box with eight handles, a ring
         // with four, or an open vector's own nodes and segments
@@ -2502,18 +2503,29 @@ impl App {
     /// The outlines the toolpath under the pointer (in the list) cuts, drawn on the material's top,
     /// so the 3D preview can be checked against the drawing.
     fn paint_hovered_outlines(&self, painter: &egui::Painter, proj: &sim::Projection) {
+        self.paint_hovered_outlines_by(painter, |p| proj.to_screen([p[0] as f32, p[1] as f32, 0.0]));
+    }
+
+    /// The outlines the toolpath under the pointer (in the list) cuts, in the 2D drawing too: which
+    /// shapes belong to which toolpath shows at a glance.
+    fn paint_hovered_outlines_2d(&self, painter: &egui::Painter) {
+        self.paint_hovered_outlines_by(painter, |p| self.to_screen(p));
+    }
+
+    /// The hovered toolpath's outlines, each point put on screen by `to_screen`.
+    fn paint_hovered_outlines_by(&self, painter: &egui::Painter, to_screen: impl Fn(Pt) -> Pos2) {
         let Some(tp) = self.tp_hovered.and_then(|i| self.doc.toolpaths.get(i)) else { return };
         let (contours, _) = tp.chosen_outlines(&self.doc.shapes);
         for c in contours {
-            let mut pts: Vec<Pos2> = c.pts.iter().map(|p| proj.to_screen([p[0] as f32, p[1] as f32, 0.0])).collect();
+            let mut pts: Vec<Pos2> = c.pts.iter().map(|p| to_screen(*p)).collect();
             if c.closed {
                 if let Some(&first) = pts.first() {
                     pts.push(first);
                 }
             }
             // WHY: a dark halo under the line, so it stays readable on light and dark wood alike
-            painter.add(egui::Shape::line(pts.clone(), Stroke::new(3.5_f32, Color32::from_black_alpha(150))));
-            painter.add(egui::Shape::line(pts, Stroke::new(1.6_f32, ACCENT)));
+            painter.add(egui::Shape::line(pts.clone(), Stroke::new(3.5_f32, crate::theme::path_hover_halo())));
+            painter.add(egui::Shape::line(pts, Stroke::new(1.6_f32, crate::theme::path_hover())));
         }
     }
 

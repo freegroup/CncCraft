@@ -108,6 +108,8 @@ pub fn gcode_placeholder() -> Color32 { with(|p| p.gcode_placeholder) }
 pub fn gcode_text()        -> Color32 { with(|p| p.gcode_text) }
 pub fn sim_rapid()     -> Color32 { with(|p| p.sim_rapid) }
 pub fn sim_plunge()    -> Color32 { with(|p| p.sim_plunge) }
+pub fn path_hover()    -> Color32 { with(|p| p.path_hover) }
+pub fn path_hover_halo() -> Color32 { with(|p| p.path_hover_halo) }
 pub fn board_desk()    -> Color32 { with(|p| p.board_desk) }
 /// The red construction lines dragged off the rulers.
 pub fn guide()         -> Color32 { with(|p| p.guide) }
