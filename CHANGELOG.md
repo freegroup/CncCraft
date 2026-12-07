@@ -1,3 +1,20 @@
+# [2.16.0](https://github.com/freegroup/CncCraft/compare/v2.15.0...v2.16.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* an imported plugin is saved at once under its own name ([1ce64d2](https://github.com/freegroup/CncCraft/commit/1ce64d211b6ff2349424c886d3997cf917e1c22e))
+* drop the Slot plugin from the gallery, the program has slots of its own ([6f842e9](https://github.com/freegroup/CncCraft/commit/6f842e945caafcce9633c63d2c0e9beffdcb6e80))
+* the plugin import takes the place of the plugin window's contents, so it moves and resizes with it ([f891a87](https://github.com/freegroup/CncCraft/commit/f891a87d82e8085310e966dcb1b690023430ed86))
+* the plugin import's Back button sits at the bottom right like in every dialog, without the missing arrow glyph ([f5e8962](https://github.com/freegroup/CncCraft/commit/f5e8962b0745fc3dffd2c339f074e36552845c22))
+* the plugin window has just Close and Save, Save saves and closes ([33b70d2](https://github.com/freegroup/CncCraft/commit/33b70d208420b19e6bd13773b6f0affc3f28e554))
+* the plugin window offers only Close when nothing changed, and Save closes it ([98c0024](https://github.com/freegroup/CncCraft/commit/98c0024db937a545924a4c5acbd37ebd4df6f45a))
+
+
+### Features
+
+* the plugin import shows a large preview of each plugin beside its name and help ([0cae123](https://github.com/freegroup/CncCraft/commit/0cae123cf61735af68250b62f745d2cfffb431ab))
+
 # [2.15.0](https://github.com/freegroup/CncCraft/compare/v2.14.0...v2.15.0) (2026-12-06)
 
 
