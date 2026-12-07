@@ -45,7 +45,10 @@ impl App {
         }
         if let Some(shown) = shown {
             self.editor_layer = Some(shown.response.layer_id);
-            ctx.move_to_top(shown.response.layer_id);
+            // WHY: only while it is the top dialog; a tool manager opened from it must stay in front
+            if dialogs::is_top(ctx, shown.response.layer_id.id) {
+                ctx.move_to_top(shown.response.layer_id);
+            }
         }
     }
 

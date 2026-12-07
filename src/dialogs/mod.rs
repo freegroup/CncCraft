@@ -91,6 +91,11 @@ pub(in crate::app) fn any_open(ctx: &egui::Context) -> bool {
     ctx.data(|d| d.get_temp::<OpenDialogs>(open_dialogs_id()).is_some_and(|o| !o.stack.is_empty()))
 }
 
+/// The dialog with this id is the top one of the stack (nothing was opened over it).
+pub(in crate::app) fn is_top(ctx: &egui::Context, id: Id) -> bool {
+    ctx.data(|d| d.get_temp::<OpenDialogs>(open_dialogs_id()).and_then(|o| o.stack.last().copied())) == Some(id)
+}
+
 /// Esc was pressed for the dialog this `ui` belongs to: it is the top one and no pop-up list is
 /// open in it (Esc closes that list first). The key is used up, so the dialog below stays.
 fn esc_closes(ui: &egui::Ui) -> bool {
