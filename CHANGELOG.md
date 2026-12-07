@@ -1,3 +1,33 @@
+# [2.18.0](https://github.com/freegroup/CncCraft/compare/v2.17.0...v2.18.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* a drill shows no stepover and no feed rate, its pass depth is the depth per peck ([f805ea8](https://github.com/freegroup/CncCraft/commit/f805ea8df5b6949d5937aacf7550d8cfcfedcfb1))
+* a pocket with a V-bit clears the whole area out to the outline ([4c64fdc](https://github.com/freegroup/CncCraft/commit/4c64fdc62fa79a62e1f7f9e33625e890022e81c6)), closes [#26](https://github.com/freegroup/CncCraft/issues/26)
+* Cmd+V pastes again when the system clipboard holds no text ([01c6230](https://github.com/freegroup/CncCraft/commit/01c62303a2f537c23f8144ec2b52b695af91071a))
+* CncCraft no longer names Vectric Spark in the app, the help pages or the code ([7e3a242](https://github.com/freegroup/CncCraft/commit/7e3a24229e65eff393e06674cd0042467db73e60))
+* Detach from plugin works on a shape of several outlines held by a pattern, offset or dimension ([528a006](https://github.com/freegroup/CncCraft/commit/528a00615fe83de3140010860718b2aa0c04102c))
+* drilled holes show as discs of the drill diameter in the 2D G-code motion view ([3dd42c9](https://github.com/freegroup/CncCraft/commit/3dd42c924713143fb3adde23078b6f9acf20cbe2))
+* drilling drills the centres of circles only ([e54806d](https://github.com/freegroup/CncCraft/commit/e54806d5b75bc3aff9c01b1d78d5761f2cfef1fa)), closes [#25](https://github.com/freegroup/CncCraft/issues/25)
+* Help ▸ About CncCraft opens the About window, which no menu reached before ([bd69b3a](https://github.com/freegroup/CncCraft/commit/bd69b3ac6f27e94288fadaa4e40c7057902f5830)), closes [#74](https://github.com/freegroup/CncCraft/issues/74)
+* no key reaches the drawing while a dialog is open, and Esc closes the dialog on top ([55ca266](https://github.com/freegroup/CncCraft/commit/55ca2669360add1b7a41ae938935abaa0bacf91f)), closes [#81](https://github.com/freegroup/CncCraft/issues/81) [#12](https://github.com/freegroup/CncCraft/issues/12)
+* only a project that no longer exists leaves the recent list, and a window says why opening failed ([b430b2e](https://github.com/freegroup/CncCraft/commit/b430b2e0b2eb4901a75272312f621c47a9652f94)), closes [#64](https://github.com/freegroup/CncCraft/issues/64)
+* only the top dialog of a stack can be used, the ones below are greyed out ([63a559d](https://github.com/freegroup/CncCraft/commit/63a559d910c1a99ace08eda96f1489138e0a4ff0))
+* reloading an import keeps a turned or mirrored shape turned or mirrored instead of stretching it ([d6cf3a0](https://github.com/freegroup/CncCraft/commit/d6cf3a0958dd4bd3192a1fab8106e680befaac85)), closes [#60](https://github.com/freegroup/CncCraft/issues/60)
+* T picks the trim tool, as its tooltip and the shortcut help promise ([8435877](https://github.com/freegroup/CncCraft/commit/843587797bc73eb0b1badbb283e9596770069ef2)), closes [#72](https://github.com/freegroup/CncCraft/issues/72)
+* the drawing stays clickable behind the toolpath form, which picks the select tool ([2e2a96c](https://github.com/freegroup/CncCraft/commit/2e2a96c37e2d66ac9354547604d284e6889837e7))
+* the tool manager opened from a toolpath form stays in front of it ([437447c](https://github.com/freegroup/CncCraft/commit/437447c62ba1604a2eb5fcb296675310920693d0))
+* the toolpath panel's export button is called G-Code… so it is no longer confused with the drawing export ([7b44dea](https://github.com/freegroup/CncCraft/commit/7b44dea119dfc5a96f8c47eb3411cf8c0bc47a05)), closes [#77](https://github.com/freegroup/CncCraft/issues/77)
+* with a start depth the first pass no longer rapids into uncut material ([d68e758](https://github.com/freegroup/CncCraft/commit/d68e758bdaed955793db2ab90f02ed31db7cf3ad)), closes [#28](https://github.com/freegroup/CncCraft/issues/28)
+
+
+### Features
+
+* hovering a toolpath in the list also highlights its outlines in the 2D drawing ([5951a8b](https://github.com/freegroup/CncCraft/commit/5951a8bc938aba1ad038b0f4fd2bd4574984f4a3))
+* hovering a toolpath in the list draws the outlines it cuts on the 3D preview ([b35d849](https://github.com/freegroup/CncCraft/commit/b35d84933ba351a1a2a41d92453a10f25b334c14))
+* with a toolpath form open a click in the drawing takes a shape in or out ([2c9c45d](https://github.com/freegroup/CncCraft/commit/2c9c45d02442ca42e6db02573d995935f28814a6))
+
 # [2.17.0](https://github.com/freegroup/CncCraft/compare/v2.16.0...v2.17.0) (2026-12-07)
 
 
