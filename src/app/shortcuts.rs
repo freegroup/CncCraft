@@ -52,6 +52,8 @@ pub(super) enum Action {
     Circle,
     /// O: the offset tool.
     Offset,
+    /// T: the trim tool (split a vector at its crossings).
+    Trim,
 }
 
 /// One key combination.
@@ -84,6 +86,7 @@ pub(super) const SHORTCUTS: &[Shortcut] = &[
     sc(Action::Rectangle, Key::R, false, false, tr!("Rechteck zeichnen"), tr!("gewünscht (wie in Fusion 360)")),
     sc(Action::Circle, Key::C, false, false, tr!("Kreis zeichnen"), tr!("gewünscht (wie in Fusion 360)")),
     sc(Action::Offset, Key::O, false, false, tr!("Vektoren versetzen"), tr!("gewünscht (wie in Fusion 360)")),
+    sc(Action::Trim, Key::T, false, false, tr!("Vektoren an Kreuzungen trennen"), tr!("gewünscht (wie in Fusion 360)")),
     sc(Action::Cancel, Key::Escape, false, false, tr!("Abbrechen · Transformationsmodus verlassen"), HINT),
     sc(Action::Apply, Key::Enter, false, false, tr!("Übernehmen · Linie beenden"), HINT),
     sc(Action::ClosePolyline, Key::Tab, false, false, tr!("Linie schließen"), HINT),
@@ -195,6 +198,18 @@ mod tests {
         for (i, a) in SHORTCUTS.iter().enumerate() {
             for b in &SHORTCUTS[i + 1..] {
                 assert!(!(a.key == b.key && a.command == b.command && a.shift == b.shift), "{:?} and {:?}", a.action, b.action);
+            }
+        }
+    }
+
+    #[test]
+    fn every_key_a_tooltip_shows_is_in_the_table() {
+        // the single letters the tool buttons name in their tooltips (`.shortcut("T")`)
+        for src in [include_str!("layout/tool_column.rs"), include_str!("layout/canvas_bars.rs")] {
+            for part in src.split(".shortcut(\"").skip(1) {
+                let key = &part[..part.find('"').unwrap()];
+                let found = SHORTCUTS.iter().any(|s| !s.command && !s.shift && s.key.name() == key);
+                assert!(found, "the tooltip shows {key}, but no shortcut has it");
             }
         }
     }

@@ -475,6 +475,7 @@
  "Gruppieren": "Group",
  "Objekte transformieren (Lage und Größe eingeben)": "Transform objects (enter position and size)",
  "Vektoren versetzen": "Offset vectors",
+ "Vektoren an Kreuzungen trennen": "Trim vectors at crossings",
  "Waagrecht spiegeln": "Mirror horizontally",
  "Senkrecht spiegeln": "Mirror vertically",
  "90° nach links drehen": "Rotate 90° left",

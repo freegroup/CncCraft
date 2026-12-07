@@ -2595,6 +2595,7 @@ impl App {
             Action::Rectangle => self.pick_tool(DrawTool::Rect),
             Action::Circle => self.pick_tool(DrawTool::Circle),
             Action::Offset => self.column_click(Icon::Offset),
+            Action::Trim => self.pick_tool(DrawTool::Trim),
             Action::Shortcuts => self.shortcuts_open = !self.shortcuts_open,
         }
     }
