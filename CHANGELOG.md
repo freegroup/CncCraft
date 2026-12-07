@@ -1,3 +1,10 @@
+# [2.17.0](https://github.com/freegroup/CncCraft/compare/v2.16.0...v2.17.0) (2026-12-07)
+
+
+### Features
+
+* the update check at start-up can be turned off in the update window ([54b4756](https://github.com/freegroup/CncCraft/commit/54b47566457fd31674a7c6c2430d66d55af9ebd8)), closes [#137](https://github.com/freegroup/CncCraft/issues/137)
+
 # [2.16.0](https://github.com/freegroup/CncCraft/compare/v2.15.0...v2.16.0) (2026-12-07)
 
 
