@@ -1654,6 +1654,45 @@ impl App {
         ids.iter().copied().filter(|id| self.doc.shapes.iter().find(|s| s.id == *id).is_some_and(|s| tp.takes(s))).collect()
     }
 
+    /// The open toolpath form takes the selection as its vectors: pattern children stand for
+    /// their source, shapes it can't work on (drilling: no circle) drop out of the selection too.
+    fn editor_takes_selection(&mut self) {
+        let Some(ed) = &self.editor else { return };
+        let mut ids: Vec<Guid> = Vec::new();
+        for id in self.edit.selection.clone() {
+            let bind = self.pattern_source_of(id).unwrap_or(id);
+            if !ids.contains(&bind) {
+                ids.push(bind);
+            }
+        }
+        let taken = self.taken_by(&ed.tp, &ids);
+        let parts: Vec<_> = self.chosen_parts().into_iter().filter(|p| taken.contains(&p.shape)).collect();
+        self.edit.selection = taken.clone();
+        if let Some(ed) = &mut self.editor {
+            ed.tp.shape_ids = taken;
+            ed.tp.parts = parts;
+        }
+    }
+
+    /// A click at `p` while the toolpath form is open: the shape there goes into the selection, or
+    /// out of it when it was in (as a Shift-click does); a click beside every shape changes nothing.
+    fn click_into_toolpath(&mut self, p: Pt) {
+        let view = self.view();
+        let before = self.edit.selection.clone();
+        self.edit.press(&self.doc.shapes, p, view, shape_edit::Tool::Select, true);
+        self.edit.release(&self.doc.shapes);
+        self.click_outline(p, view.tolerance, true, &before);
+        // a ghost child of a pattern (frozen, the editor passes it by) stands for its source
+        if self.edit.selection == before {
+            if let Some(src) = self.pattern_child_source_at(p, view) {
+                match self.edit.selection.iter().position(|id| *id == src) {
+                    Some(i) => drop(self.edit.selection.remove(i)),
+                    None => self.edit.selection.push(src),
+                }
+            }
+        }
+    }
+
     fn open_editor(&mut self, kind: &'static str) {
         // a toolpath binds to pattern sources, never to children: a child in the selection is
         // replaced by its source, and duplicates are dropped, so one toolpath covers the grid
@@ -1667,6 +1706,9 @@ impl App {
         let mut tp = default_toolpath(kind, &self.lib, &self.doc.job, ids);
         tp.shape_ids = self.taken_by(&tp, &tp.shape_ids);
         tp.parts = self.chosen_parts().into_iter().filter(|p| tp.shape_ids.contains(&p.shape)).collect();
+        // the selection shows what the toolpath cuts (a rectangle left out of a drilling is
+        // unselected)
+        self.edit.selection = tp.shape_ids.clone();
         self.editor = Some(Editor::new(tp, None, kind));
         if self.edit.selection.is_empty() {
             self.status = "Tipp: zuerst Vektoren auswählen, dann den Werkzeugweg berechnen".into();
@@ -1979,7 +2021,13 @@ impl App {
                 self.swallow_press = false;
             }
         } else {
+            let before = (self.edit.selection.clone(), self.parts.clone());
             self.canvas_input(&resp, mouse);
+            // WHY: while a toolpath form is open the selection is what the toolpath cuts: a click
+            // took a shape in or out, so the toolpath follows at once (no "use selection" step)
+            if self.editor.is_some() && (&self.edit.selection, &self.parts) != (&before.0, &before.1) {
+                self.editor_takes_selection();
+            }
         }
 
         // a shape dragged just now stands where the pointer put it, not where its constraints want it:
@@ -2161,6 +2209,19 @@ impl App {
     }
 
     fn canvas_input(&mut self, resp: &Response, mouse: Option<Pt>) {
+        // WHY: an open dialog is modal. The toolpath form alone takes plain clicks, each one a
+        // shape in or out of the toolpath; nothing is drawn, moved or deleted behind any dialog
+        if self.editor.is_some() {
+            if resp.clicked() {
+                if let Some(p) = mouse {
+                    self.click_into_toolpath(p);
+                }
+            }
+            return;
+        }
+        if dialogs::any_open(&resp.ctx) {
+            return;
+        }
         // construction lines: grabbed and moved only on the ruler, never in the drawing. A ruler
         // interaction takes precedence over everything else.
         if self.guide_ruler_interact(resp) {

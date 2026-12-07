@@ -42,6 +42,10 @@ impl App {
     pub(in crate::app) fn toolpath_panel(&mut self, ctx: &egui::Context) {
         if !self.paths_open {
             egui::SidePanel::right("toolpaths_folded").exact_width(30.0).resizable(false).frame(egui::Frame::none().fill(crate::theme::surface()).inner_margin(4.0).stroke(Stroke::new(1.0_f32, hairline()))).show(ctx, |ui| {
+                // WHY: an open dialog is modal: nothing behind it may change the drawing
+                if crate::app::dialogs::any_open(ui.ctx()) {
+                    ui.disable();
+                }
                 let unfold = ui.button("‹").tip(&Tip::new(t!("Werkzeugpfade zeigen"), ""));
                 // where it is, for the panel commands that click it with the visible mouse
                 self.control_rects.insert("panel.milling", unfold.rect);
@@ -52,6 +56,10 @@ impl App {
             return;
         }
         egui::SidePanel::right("toolpaths").exact_width(360.0).resizable(false).frame(egui::Frame::none().fill(crate::theme::panel()).inner_margin(egui::Margin::symmetric(10.0, 8.0)).stroke(Stroke::new(1.0_f32, crate::theme::separator()))).show(ctx, |ui| {
+            // WHY: an open dialog is modal: nothing behind it may change the drawing
+            if crate::app::dialogs::any_open(ui.ctx()) {
+                ui.disable();
+            }
             // the bottom container is laid out first, so it keeps its place; the top container
             // takes the room that is left
             egui::TopBottomPanel::bottom("toolpath_bottom").frame(egui::Frame::none().inner_margin(egui::Margin { left: 0.0, right: 0.0, top: 8.0, bottom: 0.0 })).show_separator_line(false).show_inside(ui, |ui| {

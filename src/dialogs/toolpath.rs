@@ -51,7 +51,6 @@ impl App {
 
     pub(in crate::app) fn editor_ui(&mut self, ui: &mut egui::Ui) {
         let mut close = false;
-        let mut apply = false;
         let mut open_tool_dlg = false;
         // where the Anwenden button is drawn this frame, so add_toolpath can click it by its rect
         // (never a guessed position) — set inside the button row below, applied after
@@ -60,9 +59,6 @@ impl App {
         // add_toolpath can type into them through the UI
         let mut cut_depth_rect: Option<egui::Rect> = None;
         let mut stepdown_rect: Option<egui::Rect> = None;
-        // what "Auswahl übernehmen" would take: drilling only the shapes with a circle
-        let taken = self.editor.as_ref().map(|ed| self.taken_by(&ed.tp, &self.edit.selection)).unwrap_or_default();
-        let sel_count = taken.len();
         let tools: Vec<Tool> = self.lib.tools_for(&self.doc.job.material).into_iter().cloned().collect();
         // the job's material: the cutting values are checked against its limits
         let material = self.materials.get(&self.doc.job.material).cloned();
@@ -121,10 +117,8 @@ impl App {
                                 let names: Vec<&str> = tp.parts.iter().map(|p| p.outline.as_str()).collect();
                                 ui.label(t!("(%{n} Umrisse)", n = names.len())).tip(&Tip::new(t!("Umrisse"), names.join(", ")));
                             }
-                            let take_tip = Tip::new(t!("Auswahl übernehmen"), t!("Der Werkzeugweg bearbeitet dann die ausgewählten Vektoren.")).when_disabled(if matches!(tp.strategy, Strategy::Drill) { t!("Keine Kreise ausgewählt: gebohrt wird nur in der Mitte von Kreisen.") } else { t!("Erst Vektoren auswählen.") });
-                            if ui.add_enabled(sel_count > 0, egui::Button::new(t!("Auswahl übernehmen (%{n})", n = sel_count))).tip(&take_tip).clicked() {
-                                apply = true;
-                            }
+                            let tip = Tip::new(t!("Vektoren"), t!("Solange dieses Fenster offen ist, nimmt ein Klick in der Zeichnung eine Form in den Werkzeugweg auf oder wieder heraus. Ausgewählt ist, was er fräst."));
+                            ui.label(egui::RichText::new(t!("Klick in der Zeichnung: hinein / heraus")).small().color(muted())).tip(&tip);
                         });
                         ui.end_row();
                     });
@@ -379,13 +373,6 @@ impl App {
             self.field_changed(ui.ctx(), before);
             self.recompute_all();
         }
-        if apply {
-            let parts: Vec<_> = self.chosen_parts().into_iter().filter(|p| taken.contains(&p.shape)).collect();
-            if let Some(ed) = &mut self.editor {
-                ed.tp.shape_ids = taken.clone();
-                ed.tp.parts = parts;
-            }
-        }
         if let Some(ed) = &self.editor {
             if ed.kind.is_empty() {
                 self.editor = None;
@@ -394,12 +381,7 @@ impl App {
         }
         if close {
             let ed = self.editor.take().unwrap();
-            let mut tp = ed.tp;
-            if tp.shape_ids.is_empty() {
-                tp.shape_ids = taken.clone();
-                tp.parts = self.chosen_parts().into_iter().filter(|p| taken.contains(&p.shape)).collect();
-            }
-            self.compute_in_background(tp, ed.index, ui.ctx());
+            self.compute_in_background(ed.tp, ed.index, ui.ctx());
         }
         if open_tool_dlg && self.tool_dialog.is_none() {
             let mat = self.doc.job.material.clone();

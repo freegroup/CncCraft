@@ -18,6 +18,10 @@ impl App {
             if !self.start_page {
                 // the usual menu bar, every menu at the top level
                 ui.horizontal_centered(|ui| {
+                    // WHY: an open dialog is modal: nothing behind it may change the drawing
+                    if crate::app::dialogs::any_open(ui.ctx()) {
+                        ui.disable();
+                    }
                     ui.label(egui::RichText::new("⚡").color(ACCENT).size(16.0));
                     egui::menu::bar(ui, |ui| self.menus(ui));
                 });

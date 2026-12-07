@@ -23,6 +23,7 @@ PAGES = [
 <ol>
 <li>Select the vectors to be machined.</li>
 <li>Click the button of the kind you want on the right. A form opens.</li>
+<li>While the form is open, a click on a shape in the drawing takes it into the toolpath or out again; what is selected is what the toolpath cuts. Nothing else can be changed in the drawing meanwhile.</li>
 <li>Pick the tool and enter the depths ([[werkzeugauswahl]]). If a value exceeds what the [[materialien|material]] allows, a warning appears under the field.</li>
 <li>Click <strong>Apply</strong>. The toolpath appears in the list and as coloured lines in the drawing.</li>
 </ol>
@@ -46,6 +47,7 @@ PAGES = [
 <ol>
 <li>Wählen Sie die Vektoren aus, die bearbeitet werden sollen.</li>
 <li>Klicken Sie rechts auf den Knopf der gewünschten Art. Ein Formular öffnet sich.</li>
+<li>Solange das Formular offen ist, nimmt ein Klick auf eine Form in der Zeichnung sie in den Werkzeugweg auf oder wieder heraus; was ausgewählt ist, fräst der Werkzeugweg. Sonst lässt sich in der Zeichnung so lange nichts ändern.</li>
 <li>Wählen Sie das Werkzeug und tragen Sie die Tiefen ein ([[werkzeugauswahl]]). Geht ein Wert über das, was das [[materialien|Material]] verträgt, steht eine Warnung unter dem Feld.</li>
 <li>Klicken Sie auf <strong>Anwenden</strong>. Der Werkzeugweg erscheint in der Liste und als farbige Linien in der Zeichnung.</li>
 </ol>

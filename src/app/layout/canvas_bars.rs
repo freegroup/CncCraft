@@ -20,6 +20,10 @@ impl App {
     /// The toolbar over the drawing area: snapping and grid on the left; 2D/3D and zoom at the
     /// right end, as in the original.
     pub(in crate::app) fn canvas_toolbar(&mut self, ui: &mut egui::Ui) {
+        // WHY: an open dialog is modal: nothing behind it may change the drawing
+        if crate::app::dialogs::any_open(ui.ctx()) {
+            ui.disable();
+        }
         let (bar, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 68.0), Sense::hover());
         ui.painter().rect_filled(bar, 0.0, crate::theme::panel());
         ui.painter().line_segment([bar.left_bottom(), bar.right_bottom()], Stroke::new(1.0_f32, hairline()));

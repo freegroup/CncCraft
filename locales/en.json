@@ -151,7 +151,6 @@
  "Tiefenbegrenzung": "Depth limit",
  "0 = nur durch den Fräserdurchmesser begrenzt": "0 = limited only by the cutter diameter",
  "Vektoren: %{n}": "Vectors: %{n}",
- "Auswahl übernehmen (%{n})": "Use selection (%{n})",
  "Schließen": "Close",
  "Willkommen bei CncCraft": "Welcome to CncCraft",
  "Das komplette Werkzeugset für CNC-Einsteiger": "The complete toolset for CNC beginners",
@@ -1225,8 +1224,6 @@
  "%{n} Objekt(e) aus CncCraft": "%{n} object(s) from CncCraft",
  "%{n} Umriss(e) werden nicht gebohrt: gebohrt werden nur Kreise": "%{n} outline(s) not drilled: only circles are drilled",
  "Bohren braucht Kreise": "Drilling needs circles",
- "Auswahl übernehmen": "Use selection",
- "Der Werkzeugweg bearbeitet dann die ausgewählten Vektoren.": "The toolpath then works on the selected vectors.",
- "Keine Kreise ausgewählt: gebohrt wird nur in der Mitte von Kreisen.": "No circles selected: drilling only drills in the centre of circles.",
- "Erst Vektoren auswählen.": "Select vectors first."
+ "Solange dieses Fenster offen ist, nimmt ein Klick in der Zeichnung eine Form in den Werkzeugweg auf oder wieder heraus. Ausgewählt ist, was er fräst.": "While this window is open, a click in the drawing takes a shape into the toolpath or out again. What is selected is what it cuts.",
+ "Klick in der Zeichnung: hinein / heraus": "Click in the drawing: in / out"
 }

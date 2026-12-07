@@ -157,6 +157,10 @@ impl App {
             .resizable(false)
             .frame(egui::Frame::none().fill(crate::theme::panel()).inner_margin(egui::Margin { left: 6.0, right: 6.0, top: 6.0, bottom: 6.0 }).stroke(Stroke::new(1.0_f32, crate::theme::separator())))
             .show(ctx, |ui| {
+                // WHY: an open dialog is modal: nothing behind it may change the drawing
+                if crate::app::dialogs::any_open(ui.ctx()) {
+                    ui.disable();
+                }
                 ui.spacing_mut().item_spacing = Vec2::splat(GAP);
                 let chevron = if self.tools_open { "‹" } else { "›" };
                 let hint = if self.tools_open { t!("Werkzeugleiste verkleinern") } else { t!("Werkzeugleiste erweitern") };
@@ -404,6 +408,10 @@ impl App {
     pub(in crate::app) fn tool_form_panel(&mut self, ctx: &egui::Context) {
         let Some(form) = self.tool_form.filter(|f| *f != ToolForm::Corner) else { return };
         egui::SidePanel::left("tool_form").exact_width(250.0).resizable(false).frame(egui::Frame::none().fill(crate::theme::panel()).inner_margin(10.0).stroke(Stroke::new(1.0_f32, crate::theme::separator()))).show(ctx, |ui| {
+            // WHY: an open dialog is modal: nothing behind it may change the drawing
+            if crate::app::dialogs::any_open(ui.ctx()) {
+                ui.disable();
+            }
             ui.horizontal(|ui| {
                 let title = match form {
                     ToolForm::Transform => t!("Eigenschaften"),
