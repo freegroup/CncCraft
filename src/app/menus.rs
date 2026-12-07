@@ -40,6 +40,11 @@ impl App {
                 ui.ctx().open_url(egui::OpenUrl::new_tab("https://freegroup.github.io/CncCraft/hilfe/Help/page/home/index.html"));
                 ui.close_menu();
             }
+            ui.separator();
+            if ui.button(t!("Über CncCraft")).clicked() {
+                self.about = true;
+                ui.close_menu();
+            }
         });
         self.menu_button_rects.insert("Hilfe".into(), b.response.rect);
     }
