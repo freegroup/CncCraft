@@ -537,6 +537,8 @@ pub struct App {
     paths_in_3d: bool,
     /// The toolpath clicked in the list (what "selected" means for preview and export).
     tp_selected: Option<usize>,
+    /// The toolpath whose row the pointer is over: the 3D view shows the outlines it cuts.
+    tp_hovered: Option<usize>,
     preview_scope: PreviewScope,
     output_scope: OutputScope,
     /// What was copied with ⌘C: shapes, their own constraints and the toolpaths that cut them.
@@ -844,6 +846,7 @@ impl App {
             layer_drag: None,
             opacity_before_drag: None,
             tp_selected: None,
+            tp_hovered: None,
             preview_scope: cc.storage.and_then(|s| s.get_string("cnccraft_preview_scope")).map_or(PreviewScope::Visible, |v| match v.as_str() {
                 "All" => PreviewScope::All,
                 _ => PreviewScope::Visible,
@@ -2428,6 +2431,24 @@ impl App {
         }
     }
 
+    /// The outlines the toolpath under the pointer (in the list) cuts, drawn on the material's top,
+    /// so the 3D preview can be checked against the drawing.
+    fn paint_hovered_outlines(&self, painter: &egui::Painter, proj: &sim::Projection) {
+        let Some(tp) = self.tp_hovered.and_then(|i| self.doc.toolpaths.get(i)) else { return };
+        let (contours, _) = tp.chosen_outlines(&self.doc.shapes);
+        for c in contours {
+            let mut pts: Vec<Pos2> = c.pts.iter().map(|p| proj.to_screen([p[0] as f32, p[1] as f32, 0.0])).collect();
+            if c.closed {
+                if let Some(&first) = pts.first() {
+                    pts.push(first);
+                }
+            }
+            // WHY: a dark halo under the line, so it stays readable on light and dark wood alike
+            painter.add(egui::Shape::line(pts.clone(), Stroke::new(3.5_f32, Color32::from_black_alpha(150))));
+            painter.add(egui::Shape::line(pts, Stroke::new(1.6_f32, ACCENT)));
+        }
+    }
+
     fn view3d(&mut self, ui: &mut egui::Ui) {
         let (resp, painter) = ui.allocate_painter(ui.available_size(), Sense::click_and_drag());
         let rect = resp.rect;
@@ -2480,6 +2501,7 @@ impl App {
             if overlay {
                 self.paint_gcode_overlay(&painter, &proj);
             }
+            self.paint_hovered_outlines(&painter, &proj);
         }
         painter.text(rect.left_bottom() + Vec2::new(12.0, -12.0), Align2::LEFT_BOTTOM, t!("Ziehen: drehen · Rechtsklick ziehen: verschieben · Scrollen: zoomen · Würfel: Ansicht wählen"), FontId::proportional(12.0), MUTED);
         // the decorations of the 3D view (the view cube: turn the view, pick a side, home, perspective)
@@ -3073,6 +3095,8 @@ impl eframe::App for App {
             self.status_bar(ctx);
             self.tool_column(ctx);
             self.tool_form_panel(ctx);
+            // the list sets it again while the pointer is over one of its rows
+            self.tp_hovered = None;
             self.toolpath_panel(ctx);
         }
         // a tooltip with an icon and one without, held on screen to review their look

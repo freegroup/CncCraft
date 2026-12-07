@@ -303,6 +303,7 @@ impl App {
         let mut select_shapes: Option<(Vec<Guid>, Vec<cnc_core::toolpath::Part>)> = None;
         let mut pick_row: Option<usize> = None;
         let mut rows: Vec<Rect> = Vec::new();
+        let mut hovered_row = None;
         let mut grips: Vec<Rect> = Vec::new();
         let mut drag_started = None;
         let dragging = self.tp_drag;
@@ -420,11 +421,15 @@ impl App {
                 }
             });
             rows.push(row.response.rect);
+            if ui.rect_contains_pointer(row.response.rect) {
+                hovered_row = Some(i);
+            }
             if related && selection_changed && !scrolled && !ui.is_rect_visible(row.response.rect) {
                 ui.scroll_to_rect(row.response.rect, Some(egui::Align::Center));
                 scrolled = true;
             }
         }
+        self.tp_hovered = hovered_row;
         if let Some(i) = eye_clicked {
             self.change(|doc| doc.toolpaths[i].visible = !doc.toolpaths[i].visible);
         }

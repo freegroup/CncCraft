@@ -351,6 +351,7 @@ PAGES = [
 <li>In the <strong>3D preview</strong> it overlays the machine's moves as the post-processor writes them: rapid moves dashed, plunges yellow.</li>
 </ul>
 {{img:gcode-fahrt-2d.png|The cutter paths as bands in the 2D view}}</div>
+<p>Move the pointer over a toolpath in the list and the 3D preview draws the outlines it cuts on the top of the material, in yellow. That way you can check whether the cut edges sit exactly on the drawing – handy for V-bit pockets on lettering.</p>
 <div class="neu-box"><p>The <strong>Detail</strong> slider (0–100 %) lets you choose between a fast rough view and a fine one. In the 3D view the view cube and the origin axis cross also help you keep your bearings.</p></div>
 <h2>Milling time</h2>
 <p>The list gives an estimated milling time per toolpath and, below it, the total time of the visible toolpaths ([[werkzeugwegliste]]). The estimate uses the set feeds and a flat rapid speed; the real time depends on your machine.</p>
@@ -374,6 +375,7 @@ PAGES = [
 <li>In der <strong>3D-Vorschau</strong> werden die Fahrten der Maschine so eingeblendet, wie der Postprozessor sie schreibt: Eilgang gestrichelt, Eintauchen gelb.</li>
 </ul>
 {{img:gcode-fahrt-2d.png|Die Fräserbahnen als Bänder in der 2D-Ansicht}}</div>
+<p>Fahren Sie mit dem Zeiger über einen Werkzeugweg in der Liste, zeichnet die 3D-Vorschau die Umrisse, die er fräst, gelb auf die Oberseite des Materials. So sehen Sie, ob die Fräskanten genau auf der Zeichnung liegen – praktisch bei V-Fräser-Taschen für Schriften.</p>
 <div class="neu-box"><p>Der Regler <strong>Darstellung</strong> (0–100 %) lässt Sie zwischen einer schnellen Grobansicht und einer feinen Darstellung wählen. In der 3D-Ansicht helfen außerdem der Ansichtswürfel und das Achsenkreuz des Nullpunkts bei der Orientierung.</p></div>
 <h2>Fräszeit</h2>
 <p>Die Liste nennt je Werkzeugweg eine geschätzte Fräszeit und darunter die Gesamtzeit der sichtbaren Werkzeugwege ([[werkzeugwegliste]]). Die Schätzung rechnet mit den eingestellten Vorschüben und einer pauschalen Eilganggeschwindigkeit; die echte Zeit hängt von Ihrer Maschine ab.</p>

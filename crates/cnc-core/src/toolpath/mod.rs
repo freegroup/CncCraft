@@ -263,8 +263,9 @@ impl Toolpath {
         }
     }
 
-    pub fn compute(&mut self, job: &Job, shapes: &[Item]) {
-        self.warning = None;
+    /// The outlines this toolpath cuts: every outline of its shapes, or just the chosen ones of a
+    /// plugin's shape; and the names of chosen outlines the shape no longer has.
+    pub fn chosen_outlines(&self, shapes: &[Item]) -> (Vec<Contour>, Vec<&str>) {
         let mut missing: Vec<&str> = vec![];
         let mut contours: Vec<Contour> = vec![];
         for s in shapes.iter().filter(|s| !s.hidden && self.shape_ids.contains(&s.id)) {
@@ -285,6 +286,13 @@ impl Toolpath {
                 contours.extend(found);
             }
         }
+        (contours, missing)
+    }
+
+    pub fn compute(&mut self, job: &Job, shapes: &[Item]) {
+        self.warning = None;
+        let (contours, missing) = self.chosen_outlines(shapes);
+        let missing: Vec<String> = missing.into_iter().map(str::to_string).collect();
         let missing = (!missing.is_empty()).then(|| t!("Diese Umrisse gibt es nicht mehr: %{names}", names = missing.join(", ")));
         // A toolpath starts at its first cut and ends over its last one, lifted to safe_z. It never
         // visits home or 0/0: the way from home to the first toolpath, and from one toolpath to the
