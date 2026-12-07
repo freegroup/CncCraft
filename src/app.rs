@@ -480,6 +480,9 @@ pub struct App {
     about: bool,
     /// The "Check for updates" status dialog (GridCraft-style): shown while and after a check.
     update_dialog: bool,
+    /// Whether the app looks for a newer release by itself at start-up (the switch in the update
+    /// dialog; on unless turned off there).
+    update_on_start: bool,
     /// The document as last saved, opened or created (as project text): what the changes are measured against.
     saved_text: String,
     /// "Don't save" was chosen: closing may go on.
@@ -798,6 +801,7 @@ impl App {
             desktop_icons: None,
             about: false,
             update_dialog: false,
+            update_on_start: cc.storage.and_then(|s| s.get_string("cnccraft_update_on_start")).is_none_or(|v| v != "false"),
             saved_text: String::new(),
             discard: false,
             unsaved: None,
@@ -1112,8 +1116,9 @@ impl App {
             }
         }
         app.mark_clean();
-        // look for a newer release in the background (not in the screenshot or self-test runs)
-        if app.shot.is_none() && app.selftest.is_none() {
+        // look for a newer release in the background (not in the screenshot or self-test runs,
+        // and not when the user turned it off in the update dialog)
+        if update::checks_at_start(app.update_on_start, app.shot.is_some(), app.selftest.is_some()) {
             app.update.check();
         }
         // find the installed fonts in the background, so the font list opens at once and a project's
@@ -2918,6 +2923,7 @@ impl eframe::App for App {
         storage.set_string("cnccraft_preview_scope", format!("{:?}", self.preview_scope));
         storage.set_string("cnccraft_output_scope", format!("{:?}", self.output_scope));
         storage.set_string("cnccraft_export_per_tool", self.export_per_tool.to_string());
+        storage.set_string("cnccraft_update_on_start", self.update_on_start.to_string());
         storage.set_string("cnccraft_cam_perspective", self.cam.perspective.to_string());
         storage.set_string("cnccraft_layer_type", (if self.last_layer_image { "image" } else { "vector" }).into());
         storage.set_string("cnccraft_tools", self.lib.to_json());

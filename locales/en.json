@@ -2,6 +2,8 @@
  "_version": 1,
  "Nach Updates suchen": "Check for updates",
  "Suche nach Updates …": "Checking for updates …",
+ "Beim Start automatisch prüfen": "Check automatically at start-up",
+ "Sucht bei jedem Start von CncCraft auf GitHub nach einer neueren Version. Es wird nichts heruntergeladen. Über „Hilfe ▸ Nach Updates suchen…“ lässt sich jederzeit von Hand prüfen.": "Looks for a newer CncCraft version on GitHub each time the app starts. Nothing is downloaded. You can always check by hand with “Help ▸ Check for updates…”.",
  "Sie haben die neueste Version.": "You have the latest version.",
  "Update-Prüfung fehlgeschlagen: %{why}": "Update check failed: %{why}",
  "Erneut suchen": "Check again",

@@ -93,6 +93,8 @@ appears on first launch; without an Apple developer account it cannot be avoided
 </ul>
 <h2>Building packages on GitHub</h2>
 <p>If you have no Windows or Linux machines of your own, you can have all packages built on GitHub: the included workflow <code>.github/workflows/release.yml</code> starts as soon as a version tag like <code>v0.1.0</code> is pushed, and attaches the packages to the <a href="https://github.com/freegroup/CncCraft/releases">release</a>.</p>
+<h2>Updates</h2>
+<p>CncCraft looks for a newer version on GitHub each time it starts. Nothing is downloaded: if a newer version exists, <strong>Help ▸ Check for updates…</strong> shows it with a link to the download page. In that window, <strong>Check automatically at start-up</strong> turns the check at start-up off or on again; checking by hand from the Help menu always works.</p>
 <h2>Checking that it runs</h2>
 <p>With <code>cnccraft --selftest</code> the program runs a self-test and reports every step. With <code>cnccraft --screenshot image.png</code> it saves a picture of the window without any input from you – that is how the pictures in this help were made.</p>
 """,
@@ -129,6 +131,8 @@ ersten Start eine Sicherheitswarnung; ohne Apple-Entwicklerkonto lässt sie sich
 </ul>
 <h2>Pakete bei GitHub bauen lassen</h2>
 <p>Wer keine eigenen Windows- oder Linux-Rechner hat, kann alle Pakete bei GitHub bauen lassen: Die mitgelieferte Arbeitsanweisung <code>.github/workflows/release.yml</code> startet, sobald ein Versions-Tag wie <code>v0.1.0</code> hochgeladen wird, und hängt die Pakete an die <a href="https://github.com/freegroup/CncCraft/releases">Veröffentlichung</a>.</p>
+<h2>Updates</h2>
+<p>CncCraft sieht bei jedem Start auf GitHub nach, ob es eine neuere Version gibt. Heruntergeladen wird nichts: Gibt es eine neuere Version, zeigt <strong>Hilfe ▸ Nach Updates suchen…</strong> sie mit einem Link zur Download-Seite. In diesem Fenster schaltet <strong>Beim Start automatisch prüfen</strong> die Prüfung beim Start aus oder wieder ein; von Hand über das Hilfe-Menü lässt sich immer prüfen.</p>
 <h2>Prüfen, ob es läuft</h2>
 <p>Mit <code>cnccraft --selftest</code> führt das Programm einen Selbsttest aus und meldet jeden Schritt. Mit <code>cnccraft --screenshot bild.png</code> speichert es ein Bild des Fensters, ohne dass Sie etwas bedienen müssen – so sind die Abbildungen dieser Hilfe entstanden.</p>
 """,

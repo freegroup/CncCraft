@@ -110,6 +110,12 @@ fn fetch() -> Status {
     }
 }
 
+/// Whether the app looks for a newer release by itself when it starts: only when the switch in the
+/// update dialog is on, and never in a screenshot or self-test run (those must not touch the network).
+pub fn checks_at_start(enabled: bool, screenshot: bool, selftest: bool) -> bool {
+    enabled && !screenshot && !selftest
+}
+
 /// Whether release tag `latest` is a newer semantic version than `current` (both like "1.2.3",
 /// `latest` may have a leading "v"). Non-numeric parts are ignored; missing parts count as 0.
 fn is_newer(latest: &str, current: &str) -> bool {
@@ -134,5 +140,13 @@ mod tests {
         assert!(!is_newer("0.1.0", "0.1.0"));
         assert!(!is_newer("0.1.0", "0.2.0"));
         assert!(!is_newer("v0.1.0", "0.1.0"), "same version with a v prefix is not newer");
+    }
+
+    #[test]
+    fn the_start_up_check_can_be_turned_off() {
+        assert!(checks_at_start(true, false, false), "on by default in a normal start");
+        assert!(!checks_at_start(false, false, false), "turned off in the update dialog: no request at start-up");
+        assert!(!checks_at_start(true, true, false), "never in a screenshot run");
+        assert!(!checks_at_start(true, false, true), "never in a self-test run");
     }
 }

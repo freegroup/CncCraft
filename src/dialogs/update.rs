@@ -59,6 +59,13 @@ impl App {
                         ui.label(egui::RichText::new(t!("Update-Prüfung fehlgeschlagen: %{why}", why = t!(why.as_str()).to_string())).color(muted()));
                     }
                 }
+                ui.add_space(8.0);
+                // whether the app looks for a newer release by itself each time it starts; the
+                // Help menu entry always checks, whatever this says
+                ui.checkbox(&mut self.update_on_start, t!("Beim Start automatisch prüfen")).tip(&Tip::new(
+                    t!("Beim Start automatisch prüfen"),
+                    t!("Sucht bei jedem Start von CncCraft auf GitHub nach einer neueren Version. Es wird nichts heruntergeladen. Über „Hilfe ▸ Nach Updates suchen…“ lässt sich jederzeit von Hand prüfen."),
+                ));
                 dialog_buttons(ui, |ui| {
                     // a newer release offers the download first; otherwise just OK
                     if let Status::Newer { url, .. } = &self.update.status {
