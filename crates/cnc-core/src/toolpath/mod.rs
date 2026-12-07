@@ -289,9 +289,52 @@ impl Toolpath {
         (contours, missing)
     }
 
+    /// Whether this toolpath can do anything with `item`: drilling only with a circle in it; every
+    /// other strategy with any shape.
+    pub fn takes(&self, item: &Item) -> bool {
+        !matches!(self.strategy, Strategy::Drill) || !strategies::drill::holes_of_shape(item).0.is_empty()
+    }
+
+    /// Where a drilling toolpath drills: one point contour per hole (the circles' centres), and how
+    /// many outlines it leaves out because they are no circles.
+    pub fn drill_targets(&self, shapes: &[Item]) -> (Vec<Contour>, usize, Vec<&str>) {
+        let (mut holes, mut skipped, mut missing) = (vec![], 0, vec![]);
+        for s in shapes.iter().filter(|s| !s.hidden && self.shape_ids.contains(&s.id)) {
+            let mut parts = self.parts.iter().filter(|p| p.shape == s.id).peekable();
+            if parts.peek().is_none() {
+                let (h, n) = strategies::drill::holes_of_shape(s);
+                holes.extend(h);
+                skipped += n;
+                continue;
+            }
+            for p in parts {
+                let found = match &s.shape {
+                    shape_edit::Shape::Generated(g) => g.contours_of(&p.outline),
+                    _ => vec![],
+                };
+                if found.is_empty() {
+                    missing.push(p.outline.as_str());
+                }
+                let (h, n) = strategies::drill::holes_of_contours(&found);
+                holes.extend(h);
+                skipped += n;
+            }
+        }
+        (holes.into_iter().map(|p| Contour::open(vec![p])).collect(), skipped, missing)
+    }
+
     pub fn compute(&mut self, job: &Job, shapes: &[Item]) {
         self.warning = None;
-        let (contours, missing) = self.chosen_outlines(shapes);
+        // WHY: drilling goes by what a shape means, not its traced outline: a circle's centre. The
+        // middle of any other area was a guess (a "C" drilled outside itself, a washer twice), so
+        // such outlines are left out and named.
+        let (contours, skipped, missing) = if matches!(self.strategy, Strategy::Drill) {
+            self.drill_targets(shapes)
+        } else {
+            let (c, m) = self.chosen_outlines(shapes);
+            (c, 0, m)
+        };
+        let not_drilled = (skipped > 0).then(|| t!("%{n} Umriss(e) werden nicht gebohrt: gebohrt werden nur Kreise", n = skipped));
         let missing: Vec<String> = missing.into_iter().map(str::to_string).collect();
         let missing = (!missing.is_empty()).then(|| t!("Diese Umrisse gibt es nicht mehr: %{names}", names = missing.join(", ")));
         // A toolpath starts at its first cut and ends over its last one, lifted to safe_z. It never
@@ -299,7 +342,9 @@ impl Toolpath {
         // next, is the first move of the next one, at safe_z (the job's hooks put the machine at home
         // height at the start and at safe_z between toolpaths and tools).
         let mut out = Out { moves: vec![], job, ramp_tan: self.ramp_angle.clamp(0.0, 89.0).to_radians().tan(), top: 0.0, start_top: -self.start_depth, ring_end: None };
-        if contours.is_empty() {
+        if contours.is_empty() && skipped > 0 {
+            self.warning = Some(t!("Bohren braucht Kreise"));
+        } else if contours.is_empty() {
             self.warning = Some(t!("Keine Vektoren gewählt"));
         } else {
             let cx = CutContext { tool: &self.tool, start_depth: self.start_depth, cut_depth: self.cut_depth, contours: &contours };
@@ -307,7 +352,7 @@ impl Toolpath {
                 self.warning = Some(w);
             }
         }
-        self.warning = missing.or(self.warning.take());
+        self.warning = missing.or(self.warning.take()).or(not_drilled);
         out.retract();
         self.moves = out.moves;
         self.keep_above_cut_depth();
@@ -1220,6 +1265,63 @@ mod linking_tests {
         assert_eq!(bottoms, vec![-1.75, -3.5, -5.25, -7.0], "7 mm in round(7/2) = 4 equal steps");
         let outs = tp.moves.iter().filter(|m| m.rapid && (m.to[2] - RETRACT_GAP).abs() < 1e-9).count();
         assert_eq!(outs, 3, "out of the hole between the four steps");
+    }
+
+    /// Where the drill goes down (one point per hole, top of the first plunge).
+    fn holes(tp: &Toolpath) -> Vec<[f64; 2]> {
+        let mut out: Vec<[f64; 2]> = vec![];
+        for w in tp.moves.windows(2) {
+            if !w[1].rapid && w[1].to[2] < -1e-9 && w[0].to[2] > -1e-9 {
+                out.push([w[1].to[0], w[1].to[1]]);
+            }
+        }
+        out
+    }
+
+    fn drill(shapes: &[Item]) -> Toolpath {
+        let lib = ToolLibrary::load();
+        let job = Job::default();
+        let mut tp = default_toolpath("drill", &lib, &job, shapes.iter().map(|s| s.id).collect());
+        tp.tool.stepdown = 20.0;
+        tp.cut_depth = 5.0;
+        tp.compute(&job, shapes);
+        tp
+    }
+
+    #[test]
+    fn a_washer_is_drilled_once_at_its_centre() {
+        let tp = drill(&[Item::new(Guid::from(1), Shape::Circle(shape_edit::Circle::new([50.0, 50.0], 10.0))), Item::new(Guid::from(2), Shape::Circle(shape_edit::Circle::new([50.0, 50.0], 4.0)))]);
+        let h = holes(&tp);
+        assert_eq!(h.len(), 1, "{h:?}");
+        assert!(dist(h[0], [50.0, 50.0]) < 1e-6);
+        assert!(tp.warning.is_none(), "{:?}", tp.warning);
+    }
+
+    #[test]
+    fn a_drilling_toolpath_takes_only_shapes_with_a_circle() {
+        let lib = ToolLibrary::load();
+        let job = Job::default();
+        let circle = Item::new(Guid::from(1), Shape::Circle(shape_edit::Circle::new([50.0, 50.0], 3.0)));
+        let rect = Item::new(Guid::from(2), Shape::Rect(Rect::new([100.0, 50.0], 10.0, 10.0)));
+        let line = Item::new(Guid::from(3), Shape::Path(shape_edit::Path::new(vec![[0.0, 0.0], [20.0, 10.0], [40.0, 0.0]], false)));
+        let drilling = default_toolpath("drill", &lib, &job, vec![]);
+        assert!(drilling.takes(&circle));
+        assert!(!drilling.takes(&rect) && !drilling.takes(&line));
+        let pocket = default_toolpath("pocket", &lib, &job, vec![]);
+        assert!(pocket.takes(&rect) && pocket.takes(&line));
+    }
+
+    #[test]
+    fn only_circles_are_drilled_the_rest_is_named() {
+        let tp = drill(&[
+            Item::new(Guid::from(1), Shape::Circle(shape_edit::Circle::new([50.0, 50.0], 3.0))),
+            Item::new(Guid::from(2), Shape::Rect(Rect::new([100.0, 50.0], 10.0, 10.0))),
+            Item::new(Guid::from(3), Shape::Path(shape_edit::Path::new(vec![[150.0, 50.0], [170.0, 50.0], [170.0, 70.0]], false))),
+        ]);
+        let h = holes(&tp);
+        assert_eq!(h.len(), 1, "only the circle: {h:?}");
+        assert!(dist(h[0], [50.0, 50.0]) < 1e-6);
+        assert!(tp.warning.as_deref().is_some_and(|w| w.starts_with('2')), "the rectangle and the line are named: {:?}", tp.warning);
     }
 }
 

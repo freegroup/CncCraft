@@ -1648,6 +1648,12 @@ impl App {
         self.import_section(ui);
     }
 
+    /// The shapes of `ids` that `tp` can work on (drilling: only those with a circle), so a
+    /// toolpath never holds a shape it leaves out.
+    pub(crate) fn taken_by(&self, tp: &Toolpath, ids: &[Guid]) -> Vec<Guid> {
+        ids.iter().copied().filter(|id| self.doc.shapes.iter().find(|s| s.id == *id).is_some_and(|s| tp.takes(s))).collect()
+    }
+
     fn open_editor(&mut self, kind: &'static str) {
         // a toolpath binds to pattern sources, never to children: a child in the selection is
         // replaced by its source, and duplicates are dropped, so one toolpath covers the grid
@@ -1659,7 +1665,8 @@ impl App {
             }
         }
         let mut tp = default_toolpath(kind, &self.lib, &self.doc.job, ids);
-        tp.parts = self.chosen_parts();
+        tp.shape_ids = self.taken_by(&tp, &tp.shape_ids);
+        tp.parts = self.chosen_parts().into_iter().filter(|p| tp.shape_ids.contains(&p.shape)).collect();
         self.editor = Some(Editor::new(tp, None, kind));
         if self.edit.selection.is_empty() {
             self.status = "Tipp: zuerst Vektoren auswählen, dann den Werkzeugweg berechnen".into();

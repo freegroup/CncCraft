@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drilling toolpath – CncCraft Help</title>
-<meta name="description" content="The drilling toolpath drills into the centre of every selected contour.">
+<meta name="description" content="The drilling toolpath drills in the centre of every selected circle.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/bohr-werkzeugweg/index.html">
 <link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/bohr-werkzeugweg/index.html">
@@ -14,12 +14,12 @@
 <meta property="og:site_name" content="CncCraft">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Drilling toolpath – CncCraft Help">
-<meta property="og:description" content="The drilling toolpath drills into the centre of every selected contour.">
+<meta property="og:description" content="The drilling toolpath drills in the centre of every selected circle.">
 <meta property="og:url" content="https://freegroup.github.io/CncCraft/hilfe/Help/page/bohr-werkzeugweg/index.html">
 <meta property="og:image" content="https://freegroup.github.io/CncCraft/assets/favicon.png">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Drilling toolpath – CncCraft Help">
-<meta name="twitter:description" content="The drilling toolpath drills into the centre of every selected contour.">
+<meta name="twitter:description" content="The drilling toolpath drills in the centre of every selected circle.">
 <meta name="twitter:image" content="https://freegroup.github.io/CncCraft/assets/favicon.png">
 <link rel="icon" type="image/png" href="../../../../assets/favicon.png">
 <link rel="stylesheet" href="../../../../assets/site.css">
@@ -112,8 +112,9 @@
 <h2>Versions</h2><ul>
 <li><a href="../../../../hilfe/Help/page/version-0-1-0/index.html">Version 0.1.0 – feature set</a></li>
 </ul>
-</nav><main><article><div class="brotkrumen"><a href="../../../../hilfe/Help/page/home/index.html">Help</a><span>›</span>Toolpaths<span>›</span>Drilling toolpath</div><h1>Drilling toolpath </h1><p class="einleitung">The drilling toolpath drills into the centre of every selected contour.</p>
-<p>Select the shapes – usually small circles – and click <strong>Drilling toolpath</strong>. The drill moves to the centre of every closed contour and drills down to the <strong>cut depth</strong>.</p>
+</nav><main><article><div class="brotkrumen"><a href="../../../../hilfe/Help/page/home/index.html">Help</a><span>›</span>Toolpaths<span>›</span>Drilling toolpath</div><h1>Drilling toolpath </h1><p class="einleitung">The drilling toolpath drills in the centre of every selected circle.</p>
+<p>Select the shapes – usually small circles – and click <strong>Drilling toolpath</strong>. The drill drills in the centre of every circle down to the <strong>cut depth</strong>; two circles with the same centre (a washer) give one hole.</p>
+<p>Other shapes such as rectangles, polygons, lines or letters are not drilled: they have no place where a hole obviously belongs. The toolpath then names how many outlines it left out.</p>
 <ul>
 <li>The <strong>stepdown</strong> here is the depth per peck: after each peck the drill lifts to clear the chips (“pecking”).</li>
 <li>The circle diameter does not set the hole – the chosen tool does. Draw the circles the size of the drill so the drawing is right.</li>

@@ -60,7 +60,9 @@ impl App {
         // add_toolpath can type into them through the UI
         let mut cut_depth_rect: Option<egui::Rect> = None;
         let mut stepdown_rect: Option<egui::Rect> = None;
-        let sel_count = self.edit.selection.len();
+        // what "Auswahl übernehmen" would take: drilling only the shapes with a circle
+        let taken = self.editor.as_ref().map(|ed| self.taken_by(&ed.tp, &self.edit.selection)).unwrap_or_default();
+        let sel_count = taken.len();
         let tools: Vec<Tool> = self.lib.tools_for(&self.doc.job.material).into_iter().cloned().collect();
         // the job's material: the cutting values are checked against its limits
         let material = self.materials.get(&self.doc.job.material).cloned();
@@ -119,7 +121,8 @@ impl App {
                                 let names: Vec<&str> = tp.parts.iter().map(|p| p.outline.as_str()).collect();
                                 ui.label(t!("(%{n} Umrisse)", n = names.len())).tip(&Tip::new(t!("Umrisse"), names.join(", ")));
                             }
-                            if ui.button(t!("Auswahl übernehmen (%{n})", n = sel_count)).clicked() {
+                            let take_tip = Tip::new(t!("Auswahl übernehmen"), t!("Der Werkzeugweg bearbeitet dann die ausgewählten Vektoren.")).when_disabled(if matches!(tp.strategy, Strategy::Drill) { t!("Keine Kreise ausgewählt: gebohrt wird nur in der Mitte von Kreisen.") } else { t!("Erst Vektoren auswählen.") });
+                            if ui.add_enabled(sel_count > 0, egui::Button::new(t!("Auswahl übernehmen (%{n})", n = sel_count))).tip(&take_tip).clicked() {
                                 apply = true;
                             }
                         });
@@ -377,9 +380,9 @@ impl App {
             self.recompute_all();
         }
         if apply {
-            let parts = self.chosen_parts();
+            let parts: Vec<_> = self.chosen_parts().into_iter().filter(|p| taken.contains(&p.shape)).collect();
             if let Some(ed) = &mut self.editor {
-                ed.tp.shape_ids = self.edit.selection.clone();
+                ed.tp.shape_ids = taken.clone();
                 ed.tp.parts = parts;
             }
         }
@@ -393,8 +396,8 @@ impl App {
             let ed = self.editor.take().unwrap();
             let mut tp = ed.tp;
             if tp.shape_ids.is_empty() {
-                tp.shape_ids = self.edit.selection.clone();
-                tp.parts = self.chosen_parts();
+                tp.shape_ids = taken.clone();
+                tp.parts = self.chosen_parts().into_iter().filter(|p| taken.contains(&p.shape)).collect();
             }
             self.compute_in_background(tp, ed.index, ui.ctx());
         }

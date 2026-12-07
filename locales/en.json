@@ -199,7 +199,6 @@
  "Haltestege passen nicht auf diese Form: das Teil wird ganz freigeschnitten": "Holding tabs do not fit this shape: the part is cut completely free",
  "Linie zu kurz für diesen Fräser": "Line too short for this tool",
  "Ecke zu spitz für diesen Fräser": "Corner too sharp for this tool",
- "Bohren braucht geschlossene Formen": "Drilling needs closed shapes",
  "%{name}: wird nicht exportiert (kein Schnitt)": "%{name}: not exported (nothing to cut)",
  "Berechnung fehlgeschlagen": "Computation failed",
  "Das Plugin braucht zu lange und wurde abgebrochen": "The plugin takes too long and was stopped",
@@ -1223,5 +1222,11 @@
  "macOS gibt die Kamera nicht frei. Die Erlaubnis gehört zu dem Programm, aus dem CncCraft gestartet wurde (Terminal, Editor, Craft Anything …): erlaube es unter Systemeinstellungen › Datenschutz & Sicherheit › Kamera und starte es neu – oder starte CncCraft.app direkt.": "macOS does not release the camera. The permission belongs to the program CncCraft was started from (Terminal, an editor, Craft Anything …): allow it in System Settings › Privacy & Security › Camera and restart it – or start CncCraft.app directly.",
  "macOS gibt die Kamera nicht frei. Die Erlaubnis gehört zu „%{app}“, aus dem CncCraft gestartet wurde – und „%{app}“ kann keine Kamera-Erlaubnis bekommen (es fragt nicht danach). Starte CncCraft.app direkt, z. B. aus dem Finder: dann fragt macOS CncCraft selbst.": "macOS does not release the camera. The permission belongs to “%{app}”, which CncCraft was started from – and “%{app}” cannot be given the camera (it never asks for it). Start CncCraft.app directly, e.g. from the Finder: then macOS asks CncCraft itself.",
  "Kein Ton – %{why}": "No sound – %{why}",
- "%{n} Objekt(e) aus CncCraft": "%{n} object(s) from CncCraft"
+ "%{n} Objekt(e) aus CncCraft": "%{n} object(s) from CncCraft",
+ "%{n} Umriss(e) werden nicht gebohrt: gebohrt werden nur Kreise": "%{n} outline(s) not drilled: only circles are drilled",
+ "Bohren braucht Kreise": "Drilling needs circles",
+ "Auswahl übernehmen": "Use selection",
+ "Der Werkzeugweg bearbeitet dann die ausgewählten Vektoren.": "The toolpath then works on the selected vectors.",
+ "Keine Kreise ausgewählt: gebohrt wird nur in der Mitte von Kreisen.": "No circles selected: drilling only drills in the centre of circles.",
+ "Erst Vektoren auswählen.": "Select vectors first."
 }

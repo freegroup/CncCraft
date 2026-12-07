@@ -126,11 +126,11 @@ PAGES = [
         "lead_en": "Draw circles from the centre; the radius is a dimension field.",
         "body_en": """
 <p>Choose the circle (key <kbd>C</kbd>), press on the centre and drag to the radius you want. The centre and radius can then be typed exactly under [[eigenschaften-masse]].</p>
-<p>Circles are the basis for holes: the [[bohr-werkzeugweg|drilling toolpath]] drills in the centre of every selected contour.</p>
+<p>Circles are the basis for holes: the [[bohr-werkzeugweg|drilling toolpath]] drills in the centre of every selected circle.</p>
 """,
         "body": """
 <p>Wählen Sie den Kreis (Taste <kbd>C</kbd>), drücken Sie auf den Mittelpunkt und ziehen Sie bis zum gewünschten Radius. Mitte und Radius lassen sich danach unter [[eigenschaften-masse]] genau eintippen.</p>
-<p>Kreise sind die Grundlage für Bohrungen: Der [[bohr-werkzeugweg|Bohr-Werkzeugweg]] bohrt in der Mitte jeder gewählten Kontur.</p>
+<p>Kreise sind die Grundlage für Bohrungen: Der [[bohr-werkzeugweg|Bohr-Werkzeugweg]] bohrt in der Mitte jedes gewählten Kreises.</p>
 """,
     },
     {

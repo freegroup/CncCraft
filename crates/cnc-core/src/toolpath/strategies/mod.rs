@@ -2,7 +2,7 @@
 //! pocket's three ways of clearing (offset rings, raster, spiral) and the V-carve's two ways (filling,
 //! on the line) each have their own file too.
 
-mod drill;
+pub mod drill;
 mod pocket;
 mod pocket_offset;
 mod pocket_raster;

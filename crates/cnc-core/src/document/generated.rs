@@ -529,7 +529,9 @@ mod tests {
         let holes = path("drill", &["hole 1", "hole 2", "hole 3", "hole 4"]);
         assert_eq!(places(&cut(&doc, &holes)), [[50, 80], [50, 120], [150, 80], [150, 120]], "the holes, and none in the middle of the plate");
         assert_eq!(places(&cut(&doc, &path("drill", &["hole 2"]))), [[150, 80]]);
-        assert_eq!(places(&cut(&doc, &path("drill", &[]))).len(), 5, "without a choice the whole shape");
+        let whole = cut(&doc, &path("drill", &[]));
+        assert_eq!(places(&whole).len(), 4, "without a choice the whole shape: its holes, not the plate's middle");
+        assert!(whole.warning.is_some(), "the plate is named as not drilled");
         let around = cut(&doc, &path("cutout", &["plate"]));
         let to_a_hole = |p: &[i64; 2]| (((p[0] - 100).abs() - 50) as f64).hypot(((p[1] - 100).abs() - 20) as f64);
         assert!(places(&around).len() > 20 && places(&around).iter().all(|p| to_a_hole(p) > 9.0), "only round the plate");

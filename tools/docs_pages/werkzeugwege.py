@@ -16,7 +16,7 @@ PAGES = [
 <tr><td>[[ausschnitt-werkzeugweg|Cut-out]]</td><td>Cuts a part out of the material, with tabs.</td></tr>
 <tr><td>[[taschen-werkzeugweg|Pocket]]</td><td>Clears the area inside a contour down to a depth.</td></tr>
 <tr><td>[[nut-werkzeugweg|Slot]]</td><td>Mills a slot the width of the cutter along a line – exactly as long as the line.</td></tr>
-<tr><td>[[bohr-werkzeugweg|Drilling]]</td><td>Drills into the centre of circles and other contours.</td></tr>
+<tr><td>[[bohr-werkzeugweg|Drilling]]</td><td>Drills in the centre of circles.</td></tr>
 <tr><td>[[vcarving-werkzeugweg|V-carving]]</td><td>Carves lettering and drawings with a V-bit; the depth follows the width.</td></tr>
 </table>
 <h2>How a toolpath is made</h2>
@@ -39,7 +39,7 @@ PAGES = [
 <tr><td>[[ausschnitt-werkzeugweg|Ausschnitt]]</td><td>Trennt ein Teil aus dem Material heraus, mit Haltestegen.</td></tr>
 <tr><td>[[taschen-werkzeugweg|Tasche]]</td><td>Räumt die Fläche innerhalb einer Kontur bis zu einer Tiefe aus.</td></tr>
 <tr><td>[[nut-werkzeugweg|Nut]]</td><td>Fräst eine Nut mit der Breite des Fräsers entlang einer Linie – genau so lang wie die Linie.</td></tr>
-<tr><td>[[bohr-werkzeugweg|Bohren]]</td><td>Bohrt in die Mitte von Kreisen und anderen Konturen.</td></tr>
+<tr><td>[[bohr-werkzeugweg|Bohren]]</td><td>Bohrt in der Mitte von Kreisen.</td></tr>
 <tr><td>[[vcarving-werkzeugweg|V-Carving]]</td><td>Schnitzt Schrift und Zeichnungen mit einem V-Fräser; die Tiefe folgt der Breite.</td></tr>
 </table>
 <h2>So entsteht ein Werkzeugweg</h2>
@@ -264,10 +264,11 @@ PAGES = [
     {
         "slug": "bohr-werkzeugweg", "cat": C, "title": "Bohr-Werkzeugweg",
         "title_en": "Drilling toolpath",
-        "lead": "Der Bohr-Werkzeugweg bohrt in die Mitte jeder gewählten Kontur.",
-        "lead_en": "The drilling toolpath drills into the centre of every selected contour.",
+        "lead": "Der Bohr-Werkzeugweg bohrt in der Mitte jedes gewählten Kreises.",
+        "lead_en": "The drilling toolpath drills in the centre of every selected circle.",
         "body_en": """
-<p>Select the shapes – usually small circles – and click <strong>Drilling toolpath</strong>. The drill moves to the centre of every closed contour and drills down to the <strong>cut depth</strong>.</p>
+<p>Select the shapes – usually small circles – and click <strong>Drilling toolpath</strong>. The drill drills in the centre of every circle down to the <strong>cut depth</strong>; two circles with the same centre (a washer) give one hole.</p>
+<p>Other shapes such as rectangles, polygons, lines or letters are not drilled: they have no place where a hole obviously belongs. The toolpath then names how many outlines it left out.</p>
 <ul>
 <li>The <strong>stepdown</strong> here is the depth per peck: after each peck the drill lifts to clear the chips (“pecking”).</li>
 <li>The circle diameter does not set the hole – the chosen tool does. Draw the circles the size of the drill so the drawing is right.</li>
@@ -275,7 +276,8 @@ PAGES = [
 <p>The defaults are a drill and 10 mm depth; change both in the form.</p>
 """,
         "body": """
-<p>Wählen Sie die Formen – meist kleine Kreise – und klicken Sie auf <strong>Bohr-Werkzeugweg</strong>. Der Bohrer fährt zur Mitte jeder geschlossenen Kontur und bohrt bis zur <strong>Schnitttiefe</strong>.</p>
+<p>Wählen Sie die Formen – meist kleine Kreise – und klicken Sie auf <strong>Bohr-Werkzeugweg</strong>. Der Bohrer bohrt in der Mitte jedes Kreises bis zur <strong>Schnitttiefe</strong>; zwei Kreise mit derselben Mitte (eine Unterlegscheibe) ergeben ein Loch.</p>
+<p>Andere Formen wie Rechtecke, Vielecke, Linien oder Buchstaben werden nicht gebohrt: Bei ihnen gibt es keine Stelle, an die ein Loch erkennbar gehört. Der Werkzeugweg nennt dann, wie viele Umrisse er ausgelassen hat.</p>
 <ul>
 <li>Die <strong>Zustellung</strong> ist hier die Tiefe je Bohrabschnitt: Nach jedem Abschnitt hebt sich der Bohrer, um Späne zu lösen („Pecken“).</li>
 <li>Der Kreisdurchmesser bestimmt nicht die Bohrung – maßgeblich ist das gewählte Werkzeug. Zeichnen Sie die Kreise deshalb so groß wie den Bohrer, damit die Zeichnung stimmt.</li>
