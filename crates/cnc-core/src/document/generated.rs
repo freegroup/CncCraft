@@ -99,7 +99,20 @@ impl Document {
         let Some(first) = shapes.next() else { return Ok(vec![id]) };
         let rest: Vec<Shape> = shapes.collect();
         if !rest.is_empty() && self.tied(id) {
-            return Err(t!("Die Form hat mehrere Umrisse und hängt an einem Muster, einem Versatz oder einer Bemaßung – das erst lösen"));
+            // WHY: a pattern, an offset or a relation holds this one id, so the outlines can't
+            // become shapes of their own: they stay one shape (a compound of curves) under that id
+            let some_chosen = self.toolpaths.iter().any(|tp| tp.shape_ids.contains(&id) && tp.parts.iter().any(|p| p.shape == id));
+            if some_chosen {
+                return Err(t!("Ein Werkzeugweg fräst nur einen Teil der Umrisse, und die Form hängt an einem Muster, einem Versatz oder einer Bemaßung – erst eins davon lösen"));
+            }
+            let paths = std::iter::once(first).chain(rest).flat_map(|s| s.contours()).map(|c| shape_edit::Path::new(c.pts, c.closed)).collect();
+            let at = self.shapes.iter().position(|s| s.id == id).expect("the shape is there");
+            self.shapes[at].shape = shape_edit::Compound::new(paths).into();
+            for group in self.patterns.iter().filter(|p| p.source == id).map(|p| p.group).collect::<Vec<_>>() {
+                self.regenerate_pattern(group);
+            }
+            self.derived.plugin_problems.remove(&id);
+            return Ok(vec![id]);
         }
         let at = self.shapes.iter().position(|s| s.id == id).expect("the shape is there");
         self.shapes[at].shape = first;
@@ -451,7 +464,22 @@ mod tests {
     }
 
     #[test]
-    fn a_shape_of_one_outline_keeps_everything_one_of_several_tied_is_left() {
+    fn a_shape_of_several_outlines_held_by_a_pattern_becomes_one_shape_of_curves() {
+        let mut doc = doc();
+        let id = doc.add_generated("plate", Values::new(), [0.0, 0.0]).unwrap();
+        let outlines = doc.generated(id).unwrap().shapes().len();
+        assert!(outlines > 1, "the plate has holes");
+        let group = Guid::new();
+        doc.shapes[0].groups.push(group);
+        doc.patterns.push(Pattern { source: id, group, cols: "2".into(), rows: "1".into(), dist_x: "50".into(), dist_y: "0".into(), circular: None });
+        doc.settle();
+        assert_eq!(doc.unlink_generated(id), Ok(vec![id]), "the same id: the pattern still holds it");
+        assert!(doc.shapes.iter().all(|s| matches!(&s.shape, Shape::Compound(c) if c.paths.len() >= outlines)), "source and copy, every outline kept");
+        assert_eq!(doc.shapes.len(), 2);
+    }
+
+    #[test]
+    fn a_shape_of_one_outline_keeps_everything_one_of_several_tied_and_partly_cut_is_left() {
         let mut doc = doc();
         let id = doc.add_generated("plate", Values::from([("hole".to_string(), Value::Bool(false))]), [0.0, 0.0]).unwrap();
         let group = Guid::new();
@@ -464,6 +492,11 @@ mod tests {
         let mut doc = self::doc();
         let id = doc.add_generated("plate", Values::new(), [0.0, 0.0]).unwrap();
         doc.cons.offsets.push(shape_edit::Offset { source: id, ghost: Guid::from(99), dist: 2.0, expr: String::new() });
+        // a toolpath drills only one of the holes: that choice can't survive one shape of curves
+        let lib = crate::tools::ToolLibrary::load();
+        let mut holes = crate::toolpath::default_toolpath("drill", &lib, &doc.job, vec![id]);
+        holes.parts = vec![crate::toolpath::Part { shape: id, outline: "hole 2".into() }];
+        doc.toolpaths = vec![holes];
         let before = doc.shapes.clone();
         assert!(doc.unlink_generated(id).is_err());
         assert!(doc.shapes == before);

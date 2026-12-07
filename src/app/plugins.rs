@@ -78,6 +78,10 @@ impl App {
             self.push_undo_from(before);
             self.recompute_all();
         }
+        // WHY: a refusal must be seen, the status line alone is not shown (#10)
+        if let (Some(why), Some(ctx)) = (&refused, &self.egui_ctx) {
+            crate::widgets::toast::post(ctx, why.clone());
+        }
         self.status = refused.unwrap_or_else(|| t!("Vom Plugin gelöst – jetzt normale Formen"));
     }
 
