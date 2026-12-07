@@ -273,7 +273,7 @@ def home_html(categories, order, pages, page_url):
             f'<p>{tr("Ready-made plugins – gears, boxes, hole patterns – to try and change right in the browser.", "Fertige Plugins – Zahnräder, Kisten, Lochbilder – direkt im Browser ausprobieren und ändern.")}</p></div>'
             f'<div class="knoepfe"><a class="knopf primaer" href="{page_url("plugin-galerie", depth)}">{tr("Gallery", "Galerie")}</a>'
             f'<a class="knopf" href="{rel(depth)}playground/index.html">Playground</a></div></section><div class="karten">{"".join(cards)}</div>'
-            f'<h2>{tr("New compared with the original", "Neu gegenüber dem Original")}</h2><p>{tr("These features CncCraft adds to what the Spark template can do:", "Diese Funktionen hat CncCraft zusätzlich zu dem, was die Vorlage Spark kann:")}</p>'
+            f'<h2>{tr("What makes CncCraft special", "Was CncCraft besonders macht")}</h2><p>{tr("CncCraft also offers these features:", "Diese Funktionen bietet CncCraft zusätzlich:")}</p>'
             f'<ul class="liste-neu">{neu_list}</ul>'
             f'<h2>{tr(SISTER_TITLE_EN, SISTER_TITLE)}</h2><p>{e(tr(SISTER_LEAD_EN, SISTER_LEAD))}</p>{sister_cards(depth)}</div>' + foot(depth))
 

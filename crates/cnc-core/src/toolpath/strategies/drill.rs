@@ -1,19 +1,18 @@
 //! Drill tool: at the centre of each selected closed contour the drill goes down in steps and comes
 //! right out of the hole after each one, so the chips are carried out. Never in one go.
 //!
-//! The rules are the original's peck routine (Spark `0x10124baec`, called per hole from
-//! `0x10124b870`; see MECHANICS.md, Nachtrag "Bohren aus dem Original"):
+//! The peck rules (see MECHANICS.md):
 //! - the depth is split into n equal steps: n = max(1, round(depth / peck)), one more when the rest
 //!   depth − n·peck is over 1 % of the peck; each step is depth / n (never longer than asked for by
 //!   more than the rounding allows, and no short last step);
 //! - every step is one plunge at plunge feed from where the drill is down to the step's depth;
 //! - after every step but the last it goes straight up at rapid to the retract height above the
-//!   material ("Retract above model"), which is never higher than safe Z (`0x10124b7a4`);
+//!   material ("Retract above model"), which is never higher than safe Z;
 //! - after the last step no extra lift: the hole's normal retract follows.
 
 use crate::toolpath::{CutContext, Out, ToolpathKind, RETRACT_GAP};
 
-/// A step longer than the peck by less than this share of it doesn't need another step (Spark: 0.01).
+/// A step longer than the peck by less than this share of it doesn't need another step (1 %).
 const PECK_TOLERANCE: f64 = 0.01;
 
 /// The depths below `top` the drill steps to: `total` split into equal steps no longer than about `peck`.

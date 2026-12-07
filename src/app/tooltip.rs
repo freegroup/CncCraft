@@ -7,10 +7,8 @@
 //! egui::ComboBox::from_id_salt("x").show_ui(ui, |ui| { … }).response.tip(&tip);
 //! ui.label(t!("Zustellung")).tip(&Tip::new(t!("Zustellung"), t!("So tief je Durchgang")));
 //! ```
-//! A disabled control shows its tip too, so it can say why it can't be used: like the original's
-//! control descriptions, which carry a `tooltip` and a separate `disabledTooltip` (Spark
-//! `0x10037ddb4`, keys from `0x1003ad2b0` and `0x1003ad2f0`), a tip can have its own text for
-//! that (`when_disabled`).
+//! A disabled control shows its tip too, so it can say why it can't be used: a tip can have its
+//! own text for that (`when_disabled`).
 
 use super::icons::{Colours, Pen};
 use super::Icon;

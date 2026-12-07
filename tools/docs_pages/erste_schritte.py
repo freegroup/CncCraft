@@ -29,7 +29,6 @@ PAGES = [
 <tr><td>Status line (bottom)</td><td>Size of the selection, pointer position and the layer of the selection.</td></tr>
 </table>
 <p>More on the [[entwurfsansicht]] page. To dive straight in, open the “sign with lettering, pocket and holes” example on the [[startseite|start page]] and see what a finished job looks like.</p>
-<div class="hinweis"><p>CncCraft is a standalone re-creation that follows Spark by Vectric and extends it in places. Only what CncCraft can do is documented here.</p></div>
 """,
         "body": """
 <div class="neu-box"><p><strong>Parametrisch heißt:</strong> Ein Maß ist kein fester Strich, sondern ein Wert, den Sie jederzeit ändern – und alles, was daran hängt, folgt. Schreiben Sie etwa die Breite der Platte als Variable <code>breite</code>, wandern Bohrungen, Abstände, [[hilfslinien|Hilfslinien]] und Werkzeugwege mit, wenn Sie <code>breite</code> ändern. Was Profi-CAD-Programme wie Fusion 360 können, bringt CncCraft in einfacher Form mit – ohne Lizenz, ohne Abo, ohne Konto.</p></div>
@@ -52,7 +51,6 @@ PAGES = [
 <tr><td>Statuszeile (unten)</td><td>Größe der Auswahl, Zeigerposition und die Ebene der Auswahl.</td></tr>
 </table>
 <p>Mehr dazu auf der Seite [[entwurfsansicht]]. Wer gleich loslegen möchte, öffnet auf der [[startseite]] das Beispiel „Schild mit Schrift, Tasche und Bohrungen“ und sieht, wie ein fertiger Job aussieht.</p>
-<div class="hinweis"><p>CncCraft ist ein eigenständiger Nachbau, der sich an Spark von Vectric orientiert und einiges erweitert. Dokumentiert ist hier nur, was CncCraft kann.</p></div>
 """,
     },
     {

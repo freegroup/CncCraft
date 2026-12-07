@@ -32,22 +32,16 @@ pub enum SnapKind {
     Grid,
 }
 
-/// The largest angle step accepted. The original's settings-apply function (Spark
-/// `sub_100785420`) resets the angle step unless it is between 0 and 90 degrees: it compares the
-/// value against 0.0 and against the immediate `0x4056800000000000` = 90.0, and rejects anything
-/// below 0 or above 90 (decompiled 2026-11-26). The same function also tests a separate angle
-/// field against `0x4056000000000000` = 88.0 (re-read 2026-11-27); the 90.0 clamp is the one this
-/// step uses.
+/// The largest angle step accepted: steps between 0 and 90 degrees snap, anything below 0 or
+/// above 90 is ignored (a bigger step would only repeat the quarter turns).
 pub const MAX_ANGLE_STEP: f64 = 90.0;
 
-/// Spark's relative tolerance for "has this value really changed?" — read from `sub_100785420`
-/// (the settings-apply function) as the immediate `0x3ea7000000000000` = 6.854534149169922e-07.
-/// The original forms `tol = (|value| + 1) * SETTING_EQUAL_TOL` (with an infinity guard) and treats
-/// two values as the same when their absolute difference (`fabd`) stays within `tol`, so it only
-/// re-applies a setting that moved by more than this relative amount (decompiled 2026-11-27).
+/// The relative tolerance for "has this setting really changed?": `tol = (|value| + 1) *
+/// SETTING_EQUAL_TOL`, and two values within `tol` count as the same, so float noise in a typed
+/// value is not taken for a change.
 pub const SETTING_EQUAL_TOL: f64 = 6.854534149169922e-07;
 
-/// Whether two setting values count as equal by Spark's rule (see [`SETTING_EQUAL_TOL`]): their
+/// Whether two setting values count as equal (see [`SETTING_EQUAL_TOL`]): their
 /// absolute difference is within `(|a| + 1) * SETTING_EQUAL_TOL`. Scales the tolerance with the
 /// magnitude, so large values aren't held to an unreachably tight absolute bound.
 pub fn setting_values_equal(a: f64, b: f64) -> bool {
@@ -242,8 +236,8 @@ pub struct MoveSnap {
 }
 
 /// `p` turned about `from` onto the nearest multiple of `step` degrees, keeping its distance.
-/// Steps outside 0°..90° are ignored, as in the original (Spark `sub_100785420`). The upper bound
-/// uses Spark's own relative tolerance ([`setting_values_equal`]), so a typed 90° that float maths
+/// Steps outside 0°..90° are ignored. The upper bound uses the relative tolerance
+/// ([`setting_values_equal`]), so a typed 90° that float maths
 /// nudged a hair past still counts as in range.
 pub fn snap_angle(from: Pt, p: Pt, step: f64) -> Pt {
     if !(step > 0.0 && (step <= MAX_ANGLE_STEP || setting_values_equal(step, MAX_ANGLE_STEP))) {
@@ -285,7 +279,7 @@ mod tests {
 
     #[test]
     fn angle_steps_match_the_original_range() {
-        // the original (Spark sub_100785420) accepts an angle step of 0 < s <= 90 and ignores the rest
+        // an angle step of 0 < s <= 90 is accepted, the rest ignored
         let p = snap_angle([0.0, 0.0], [10.0, 1.0], 15.0);
         assert!((p[0] - 10.0498756).abs() < 1e-6 && p[1].abs() < 1e-9, "flat onto 0°");
         let p = snap_angle([0.0, 0.0], [7.0, 7.4], 45.0);
@@ -294,13 +288,13 @@ mod tests {
         assert_ne!(snap_angle([0.0, 0.0], [3.0, 4.0], 89.0), [3.0, 4.0], "89° is inside the range and snaps");
         assert_eq!(snap_angle([0.0, 0.0], [3.0, 4.0], 91.0), [3.0, 4.0], "steps over 90° are refused");
         assert_eq!(snap_angle([0.0, 0.0], [3.0, 4.0], 0.0), [3.0, 4.0], "0 means no angle snap");
-        // a 90° nudged a hair over by float maths is still in range (Spark's relative tolerance)
+        // a 90° nudged a hair over by float maths is still in range (relative tolerance)
         assert_ne!(snap_angle([0.0, 0.0], [3.0, 4.0], 90.0 + 1e-6), [3.0, 4.0], "90° + float wobble still snaps");
     }
 
     #[test]
     fn setting_equality_uses_the_originals_relative_tolerance() {
-        // SETTING_EQUAL_TOL = 0x3ea7000000000000 from Spark sub_100785420; tol scales with |value|
+        // tol scales with |value|
         assert!(setting_values_equal(90.0, 90.0 + 90.0 * SETTING_EQUAL_TOL * 0.5), "within the relative band");
         assert!(!setting_values_equal(90.0, 90.0 + 1e-3), "a real change is seen");
         assert!(setting_values_equal(0.0, SETTING_EQUAL_TOL * 0.5), "near zero the +1 keeps a usable floor");

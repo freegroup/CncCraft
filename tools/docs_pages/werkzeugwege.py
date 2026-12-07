@@ -450,7 +450,7 @@ PAGES = [
         "lead_en": "The slot mills a channel along a vector, as wide as the cutter.",
         "neu": True,
         "body_en": """
-<div class="neu-box"><p>The slot toolpath does not exist in the Spark template.</p></div>
+<div class="neu-box"><p>The slot toolpath is a CncCraft extra.</p></div>
 <p>Select one or more vectors – open or closed – and click <strong>Slot</strong>. The slot is exactly as wide as the cutter; so there is no stepover.</p>
 {{img:nut-werkzeugweg.png|The slot toolpath form}}
 <table>
@@ -463,7 +463,7 @@ PAGES = [
 <div class="tipp"><p>In the form, hover over an option: a picture in the tooltip shows what it does – for example where the cutter stops with <em>Inner</em> and <em>Outer</em>, or how the turning and feed relate with climb and conventional.</p></div>
 """,
         "body": """
-<div class="neu-box"><p>Den Nut-Werkzeugweg gibt es in der Vorlage Spark nicht.</p></div>
+<div class="neu-box"><p>Der Nut-Werkzeugweg ist eine Besonderheit von CncCraft.</p></div>
 <p>Wählen Sie einen oder mehrere Vektoren – offen oder geschlossen – und klicken Sie auf <strong>Nut</strong>. Die Nut ist genau so breit wie der Fräser; eine Querzustellung gibt es darum nicht.</p>
 {{img:nut-werkzeugweg.png|Das Formular des Nut-Werkzeugwegs}}
 <table>
@@ -483,7 +483,7 @@ PAGES = [
         "lead_en": "Every workpiece is made of a material. It knows its limits, recommends cutters and cooling and sets the look in 3D.",
         "neu": True,
         "body_en": """
-<div class="neu-box"><p>The Spark template knows materials only as names in the tool database. In CncCraft every material has limits and recommendations, and CncCraft warns when a toolpath exceeds them – for beginners the most important help against broken cutters.</p></div>
+<div class="neu-box"><p>In CncCraft every material has limits and recommendations, and CncCraft warns when a toolpath exceeds them – for beginners the most important help against broken cutters.</p></div>
 <h2>Choosing a material</h2>
 <p>When you create a new job, the material is mandatory: only once one is chosen can the job be created ([[neuer-job]]). CncCraft suggests the one used last. Under the picker the <strong>Recommendations</strong> area unfolds the description, cutting values, suitable cutters and cooling.</p>
 <p>Shipped are <strong>softwood, hardwood, plywood, MDF, acrylic, HDPE/plastic, rigid foam, aluminium, brass</strong> and <strong>copper</strong>.</p>
@@ -512,7 +512,7 @@ PAGES = [
 <div class="achtung"><p>The limits are cautious starting values for hobby routers. Your machine and your cutters may do more or less – mill a test in scrap material first.</p></div>
 """,
         "body": """
-<div class="neu-box"><p>Die Vorlage Spark kennt Materialien nur als Namen in der Werkzeugdatenbank. In CncCraft hat jedes Material Grenzwerte und Empfehlungen, und CncCraft warnt, wenn ein Werkzeugweg sie überschreitet – gerade für den Einstieg die wichtigste Hilfe gegen abgebrochene Fräser.</p></div>
+<div class="neu-box"><p>In CncCraft hat jedes Material Grenzwerte und Empfehlungen, und CncCraft warnt, wenn ein Werkzeugweg sie überschreitet – gerade für den Einstieg die wichtigste Hilfe gegen abgebrochene Fräser.</p></div>
 <h2>Material wählen</h2>
 <p>Beim Anlegen eines neuen Jobs ist das Material Pflicht: Erst wenn eines gewählt ist, lässt sich der Job erstellen ([[neuer-job]]). CncCraft schlägt dabei das zuletzt benutzte vor. Unter dem Auswahlfeld klappt der Bereich <strong>Empfehlungen</strong> Beschreibung, Schnittwerte, passende Fräser und Kühlung auf.</p>
 <p>Mitgeliefert werden <strong>Weichholz, Hartholz, Sperrholz, MDF, Acryl, HDPE/Kunststoff, Hartschaum, Aluminium, Messing</strong> und <strong>Kupfer</strong>.</p>

@@ -491,7 +491,7 @@ mod tests {
     fn the_app_holding_the_camera_permission_is_the_outermost_bundle() {
         assert_eq!(outermost_app("/Applications/Craft Anything.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper").as_deref(), Some("Craft Anything"));
         assert_eq!(outermost_app("/Applications/CncCraft.app/Contents/MacOS/cnccraft").as_deref(), Some("CncCraft"));
-        assert_eq!(outermost_app("/Users/me/spark/app/target/debug/cnccraft"), None, "a plain program is no app");
+        assert_eq!(outermost_app("/Users/me/projects/cnccraft/target/debug/cnccraft"), None, "a plain program is no app");
         assert_eq!(outermost_app("/bin/zsh"), None);
     }
 

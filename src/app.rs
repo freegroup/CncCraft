@@ -288,8 +288,8 @@ const SNAP_RADIUS_MAX_PX: f64 = 30.0; // estimated
 /// The grid spacing the original stores in its settings (vcSnapGridSpacingMM, with grid
 /// snapping off and the grid hidden: vcSnapGridDoSnap 0, vcSnapGridVisible 0).
 const GRID_SPACING: f64 = 5.0;
-/// Angle step for turning the selection with Shift held; the original accepts 0°..90° (Spark
-/// sub_100785420, which caps the step at 90.0 = 0x4056800000000000).
+/// Angle step for turning the selection with Shift held; steps from 0° to 90° are accepted
+/// (see `shape_edit::snap::MAX_ANGLE_STEP`).
 const ANGLE_STEP: f64 = 15.0;
 /// Angle step for drawing a line/polyline with Shift held: 45° (0/45/90/…), the common pattern in
 /// PowerPoint, Keynote, Sketch, Affinity and Figma, where Shift constrains a drawn line to 45°

@@ -2,7 +2,7 @@
 name = "cnccraft"
 version = "2.17.0"
 edition = "2021"
-description = "Ein CNC-Entwurfs- und Fräsprogramm (Nachbau der Kernfunktionen von Vectric Spark)"
+description = "Ein CNC-Entwurfs- und Fräsprogramm"
 homepage = "https://freegroup.github.io/CncCraft/"
 repository = "https://github.com/freegroup/CncCraft"
 

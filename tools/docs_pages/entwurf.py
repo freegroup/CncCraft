@@ -347,7 +347,7 @@ name what it caught.</p>
 <p>The three snap buttons sit in the <strong>Snapping</strong> group; <strong>Snap to grid</strong>
 is in the <strong>Decoration</strong> group. Hold <kbd>⇧</kbd> while dragging and nothing snaps. The
 grid snaps with its spacing in millimetres and the angle step while drawing a line goes from 0° up
-to 90°, exactly as in the original program.</p>
+to 90°.</p>
 <div class="pilot-box"><p><strong>Pilot feature.</strong> The three snap methods and their guide
 lines are new in CncCraft and still being refined; please report anything that looks off.</p></div>
 <div class="neu-box"><p>The grid is only visible while <strong>Snap to grid</strong> is on – what you
@@ -379,7 +379,7 @@ neben dem Zeiger nennen, woran er gerade einrastet.</p>
 <p>Die drei Einrast-Schalter liegen in der Gruppe <strong>Einrasten</strong>; <strong>Am Raster
 einrasten</strong> liegt in der Gruppe <strong>Dekoration</strong>. Mit gedrückter <kbd>⇧</kbd>-Taste
 beim Ziehen rastet nichts ein. Das Raster rastet mit seinem Abstand in Millimetern, und der
-Winkelschritt beim Zeichnen einer Linie reicht von 0° bis 90° – genau wie im Originalprogramm.</p>
+Winkelschritt beim Zeichnen einer Linie reicht von 0° bis 90°.</p>
 <div class="pilot-box"><p><strong>Pilot-Funktion.</strong> Die drei Einrast-Methoden und ihre
 Hilfslinien sind neu in CncCraft und werden noch verfeinert; bitte melden, wenn etwas unstimmig
 wirkt.</p></div>

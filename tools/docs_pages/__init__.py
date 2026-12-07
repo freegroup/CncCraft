@@ -34,8 +34,8 @@ CATEGORIES = [
      "text_en": "Scripts: drive CncCraft step by step – great for short videos for TikTok and the like (pilot feature)."},
     {"id": "versionen", "title": "Versionen", "symbol": "★",
      "title_en": "Versions",
-     "text": "Der Funktionsumfang der aktuellen Version und was gegenüber dem Original neu ist.",
-     "text_en": "What the current version can do and what is new compared with the original."},
+     "text": "Der Funktionsumfang der aktuellen Version und was CncCraft besonders macht.",
+     "text_en": "What the current version can do and what makes CncCraft special."},
 ]
 
 PAGES = erste_schritte.PAGES + entwurf.PAGES + parametrisch.PAGES + plugins.PAGES + werkzeugwege.PAGES + automatisierung.PAGES + versionen.PAGES

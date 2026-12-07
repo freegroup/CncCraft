@@ -26,12 +26,12 @@ pub const CUT_OUT_PASS_DEPTH_IN: f64 = 0.075;
 /// How steeply the cutter ramps into the material along its path, in degrees (CncCraft's own
 /// default for hobby machines; 0 plunges straight down).
 pub const RAMP_ANGLE: f64 = 5.0;
-/// Below this contour or line length the cutter plunges straight instead of ramping (Spark
-/// `0x1012971e4`: 1 mm, or its inch equivalent).
+/// Below this contour or line length the cutter plunges straight instead of ramping (1 mm, or
+/// its inch equivalent).
 pub const RAMP_MIN_LENGTH: f64 = 1.0;
-/// Below this depth to go the cutter plunges straight (Spark `0x1012971e8`: 0.01 × 1 mm).
+/// Below this depth to go the cutter plunges straight (0.01 × 1 mm).
 pub const RAMP_MIN_DEPTH: f64 = 0.01;
-/// A zig-zag ramp gets one more cycle when more than this share of a cycle is left (Spark `0x1012973f4`).
+/// A zig-zag ramp gets one more cycle when more than this share of a cycle is left.
 pub const RAMP_ZIGZAG_REST: f64 = 0.1;
 /// How far over the material still standing the cutter comes down before an entry, and hops over
 /// ground the pass before cleared (mm).
@@ -422,7 +422,7 @@ impl Out<'_> {
         self.feed(p);
     }
 
-    /// Come in to depth `z` at `a` with the original's zig-zag ramp (Spark `0x1012970f8`): one leg
+    /// Come in to depth `z` at `a` with a zig-zag ramp: one leg
     /// is (depth / 2) / tan(angle) along the line towards `b`, no longer than the line; the cutter
     /// goes out and back, n times, each leg going down the same share, and ends at `a` at depth
     /// (n = depth / (2·tan·leg), one more when over 10 % of a cycle is left). No ramp, straight down,
@@ -568,7 +568,7 @@ impl Out<'_> {
                 out.feed([p[0], p[1], after]);
             }
         };
-        // Spark 0x1012972d0..0x101297450: the ramp is depth / tan(angle) long but never longer than
+        // the ramp is depth / tan(angle) long but never longer than
         // one round; a shorter ring gets a steeper ramp. Too short a ring or too little depth to go:
         // straight down.
         let dz = (z_from - z).max(0.0);
@@ -1113,7 +1113,7 @@ mod linking_tests {
         tp.cut_depth = 3.0;
         tp.ramp_angle = 5.0;
         tp.compute(&job, &[Item::new(Guid::from(1), Shape::Rect(Rect::new([50.0, 50.0], 4.0, 4.0)))]);
-        // 3.5 mm down at 5° would need 40 mm; the square is 16 mm round: one round, steeper (Spark 0x101297450)
+        // 3.5 mm down at 5° would need 40 mm; the square is 16 mm round: one round, steeper
         let walked = ramp_length_until(&tp, -3.0);
         assert!((walked - 16.0).abs() < 1e-6, "{walked}");
     }
@@ -1128,7 +1128,7 @@ mod linking_tests {
         tp.cut_depth = 1.0;
         tp.ramp_angle = 5.0;
         tp.compute(&job, &[Item::new(Guid::from(1), Shape::Path(shape_edit::Path::new(vec![[10.0, 10.0], [90.0, 10.0]], false)))]);
-        // from 0.5 mm over the surface to -1 mm: 1.5 mm, leg = 0.75 / tan 5° (Spark 0x101297380)
+        // from 0.5 mm over the surface to -1 mm: 1.5 mm, leg = 0.75 / tan 5°
         let leg = 0.75 / 5f64.to_radians().tan();
         let walked = ramp_length_until(&tp, -1.0);
         assert!((walked - 2.0 * leg).abs() < 1e-6, "{walked} vs {}", 2.0 * leg);
@@ -1156,7 +1156,7 @@ mod linking_tests {
         tp.cut_depth = 7.0;
         tp.compute(&job, &[Item::new(Guid::from(1), Shape::Circle(shape_edit::Circle::new([50.0, 50.0], 3.0)))]);
         let bottoms: Vec<f64> = tp.moves.iter().filter(|m| !m.rapid && m.to[2] < -1e-9).map(|m| m.to[2]).collect();
-        assert_eq!(bottoms, vec![-1.75, -3.5, -5.25, -7.0], "Spark 0x10124baec: 7 mm in round(7/2) = 4 equal steps");
+        assert_eq!(bottoms, vec![-1.75, -3.5, -5.25, -7.0], "7 mm in round(7/2) = 4 equal steps");
         let outs = tp.moves.iter().filter(|m| m.rapid && (m.to[2] - RETRACT_GAP).abs() < 1e-9).count();
         assert_eq!(outs, 3, "out of the hole between the four steps");
     }

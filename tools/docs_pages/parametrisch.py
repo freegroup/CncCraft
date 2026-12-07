@@ -1,4 +1,4 @@
-"""Kategorie „Parametrisch entwerfen“ – alles hier ist neu gegenüber der Vorlage Spark."""
+"""Kategorie „Parametrisch entwerfen“ – Variablen, Bedingungen und Hilfslinien."""
 
 C = "parametrisch"
 
@@ -10,7 +10,7 @@ PAGES = [
         "lead_en": "Parametric CAD for beginners: dimensions need not be fixed – you name, compute and connect them, and the drawing follows.",
         "neu": True,
         "body_en": """
-<div class="neu-box"><p>The original Spark has neither variables nor constraints. In CncCraft a changed variable changes the drawing – all the way to the G-code, because the toolpaths recompute too.</p></div>
+<div class="neu-box"><p>In CncCraft a changed variable changes the drawing – all the way to the G-code, because the toolpaths recompute too.</p></div>
 <p>Working parametrically means you record <em>what</em> a dimension should mean (“10 mm from the edge”, “half the board's width”) instead of just drawing it once. Change a value later and CncCraft recomputes everything. There are five building blocks that combine freely – none needs prior knowledge from professional CAD programs:</p>
 <table>
 <tr><th>Building block</th><th>What for</th></tr>
@@ -31,7 +31,7 @@ PAGES = [
 </ul>
 """,
         "body": """
-<div class="neu-box"><p>Das Original Spark kennt weder Variablen noch Bedingungen. In CncCraft ändert eine geänderte Variable die Zeichnung – bis hin zum G-Code, denn auch die Werkzeugwege werden neu berechnet.</p></div>
+<div class="neu-box"><p>In CncCraft ändert eine geänderte Variable die Zeichnung – bis hin zum G-Code, denn auch die Werkzeugwege werden neu berechnet.</p></div>
 <p>Parametrisch zu arbeiten heißt: Sie halten fest, <em>was</em> ein Maß bedeuten soll („10 mm vom Rand“, „halb so breit wie die Platte“), statt es nur einmal hinzuzeichnen. Ändern Sie später einen Wert, rechnet CncCraft alles nach. Dafür gibt es fünf Bausteine, die sich kombinieren lassen – keiner verlangt Vorwissen aus Profi-CAD-Programmen:</p>
 <table>
 <tr><th>Baustein</th><th>Wofür</th></tr>
@@ -289,7 +289,7 @@ PAGES = [
         "lead_en": "Red construction lines across the workpiece that shapes snap to and hang on – with a value, a formula and a lock.",
         "neu": True,
         "body_en": """
-<div class="neu-box"><p>Spark has similar construction lines; in CncCraft they are also a <em>soft constraint</em>: shapes you drag onto a line stay attached and move along when the line moves – for example because a variable changes.</p></div>
+<div class="neu-box"><p>In CncCraft construction lines are also a <em>soft constraint</em>: shapes you drag onto a line stay attached and move along when the line moves – for example because a variable changes.</p></div>
 {{img:hilfslinien.png|Two construction lines: a fixed one at 120 mm above, and one on the left that follows the formula <code>platte_l/2</code>}}
 <h2>Turning the rulers on and off</h2>
 <p>The ruler button in the header (“Decoration” group) shows the rulers along the top and left edge of the board. Construction lines exist only while the rulers are on.</p>
@@ -318,7 +318,7 @@ PAGES = [
 <p>Adding, moving (a whole drag is one step), changing the number and deleting can be undone with <kbd>⌘Z</kbd>; attached shapes go back with them. Construction lines and the lock are saved with the project.</p>
 """,
         "body": """
-<div class="neu-box"><p>Hilfslinien kennt die Vorlage Spark ähnlich; in CncCraft sind sie zusätzlich ein <em>weicher Constraint</em>: Formen, die Sie an eine Linie ziehen, bleiben an ihr hängen und wandern mit, wenn die Linie sich bewegt – etwa weil sich eine Variable ändert.</p></div>
+<div class="neu-box"><p>In CncCraft sind Hilfslinien zusätzlich ein <em>weicher Constraint</em>: Formen, die Sie an eine Linie ziehen, bleiben an ihr hängen und wandern mit, wenn die Linie sich bewegt – etwa weil sich eine Variable ändert.</p></div>
 {{img:hilfslinien.png|Zwei Hilfslinien: oben eine feste bei 120 mm, links eine, die der Formel <code>platte_l/2</code> folgt}}
 <h2>Lineale ein- und ausschalten</h2>
 <p>Der Knopf mit dem Lineal in der Kopfleiste (Gruppe „Dekoration“) zeigt die Lineale am oberen und linken Plattenrand. Hilfslinien gibt es nur bei eingeschalteten Linealen.</p>

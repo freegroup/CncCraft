@@ -18,7 +18,6 @@ impl App {
             ui.label(egui::RichText::new(t!("CncCraft %{version}", version = env!("CARGO_PKG_VERSION"))).strong());
             ui.label(t!("CncCraft – Entwurf und Werkzeugwege für CNC-Fräsen."));
             ui.hyperlink_to("https://github.com/freegroup/CncCraft", "https://github.com/freegroup/CncCraft");
-            ui.label(t!("Werkzeugdaten und Voreinstellungen nach dem Vorbild von Vectric Spark."));
             ui.separator();
             // the update line: state of the check and, if newer, a download link
             match &self.update.status {

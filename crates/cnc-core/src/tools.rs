@@ -1,5 +1,4 @@
-//! Tool library: the metric cutters and cutting data shipped with the original
-//! (ProgramData/ToolDatabase/tools.vtdb.vectric), see MECHANICS.md.  Every tool is editable.
+//! Tool library: metric cutters with their cutting data, see MECHANICS.md. Every tool is editable.
 
 use crate::materials::Material;
 use serde::{Deserialize, Serialize};

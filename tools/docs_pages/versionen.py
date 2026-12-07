@@ -6,8 +6,8 @@ PAGES = [
     {
         "slug": "version-0-1-0", "cat": C, "title": "Version 0.1.0 – Funktionsumfang",
         "title_en": "Version 0.1.0 – feature set",
-        "lead": "Das kann die aktuelle Version, und was gegenüber der Vorlage Spark neu ist.",
-        "lead_en": "What the current version can do, and what is new compared with the Spark template.",
+        "lead": "Das kann die aktuelle Version, und was CncCraft besonders macht.",
+        "lead_en": "What the current version can do, and what makes CncCraft special.",
         "body_en": """
 <p>CncCraft is free: no licence, no subscription, no account. It is aimed at beginners who want to design parametrically without having to learn a big CAD program.</p>
 <h2>What CncCraft 0.1.0 can do</h2>
@@ -20,7 +20,7 @@ PAGES = [
 <li>Preview in 2D and 3D and output as G-code (mm, inch, GRBL) ([[vorschau-werkzeugwege]], [[werkzeugwege-speichern]]).</li>
 <li>Light and dark theme ([[einstellungen-design]]).</li>
 </ul>
-<h2>New compared with the Spark template</h2>
+<h2>What makes CncCraft special</h2>
 <ul>
 <li>[[variablen|Variables]] and [[formeln-in-feldern|formulas]] in every dimension field and depth.</li>
 <li>[[abstand-bemassen|Distance constraints]] and [[waagrecht-senkrecht|level/upright]] solved directly.</li>
@@ -49,7 +49,7 @@ PAGES = [
 <li>Vorschau in 2D und 3D und Ausgabe als G-Code (mm, Zoll, GRBL) ([[vorschau-werkzeugwege]], [[werkzeugwege-speichern]]).</li>
 <li>Helles und dunkles Design ([[einstellungen-design]]).</li>
 </ul>
-<h2>Neu gegenüber der Vorlage Spark</h2>
+<h2>Was CncCraft besonders macht</h2>
 <ul>
 <li>[[variablen|Variablen]] und [[formeln-in-feldern|Formeln]] in allen Maßfeldern und Tiefen.</li>
 <li>[[abstand-bemassen|Abstands-Bedingungen]] und [[waagrecht-senkrecht|Waagrecht/Senkrecht]] mit direkter Lösung.</li>

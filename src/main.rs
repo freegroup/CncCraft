@@ -1,4 +1,4 @@
-//! CncCraft: a CNC design and toolpath program (rebuild of Vectric Spark's core features).
+//! CncCraft: a CNC design and toolpath program.
 
 // in a Windows release there is no console window behind the program
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
