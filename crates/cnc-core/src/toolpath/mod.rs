@@ -298,7 +298,7 @@ impl Toolpath {
         // visits home or 0/0: the way from home to the first toolpath, and from one toolpath to the
         // next, is the first move of the next one, at safe_z (the job's hooks put the machine at home
         // height at the start and at safe_z between toolpaths and tools).
-        let mut out = Out { moves: vec![], job, ramp_tan: self.ramp_angle.clamp(0.0, 89.0).to_radians().tan(), top: 0.0, ring_end: None };
+        let mut out = Out { moves: vec![], job, ramp_tan: self.ramp_angle.clamp(0.0, 89.0).to_radians().tan(), top: 0.0, start_top: -self.start_depth, ring_end: None };
         if contours.is_empty() {
             self.warning = Some(t!("Keine Vektoren gewählt"));
         } else {
@@ -383,6 +383,9 @@ pub struct Out<'a> {
     ramp_tan: f64,
     /// Where the material still stands above the coming cuts (set by the tool for each pass).
     top: f64,
+    /// The top of the toolpath's first pass (its start depth). Until a pass below it began, this
+    /// toolpath has cleared nothing, so the surface counts as the material's top.
+    start_top: f64,
     /// Where the last ring cut ended: its first point, its length, the position along it and
     /// the point there, so the next pass on the same ring ramps on from there.
     ring_end: Option<(Pt, f64, f64, Pt)>,
@@ -638,7 +641,12 @@ impl Out<'_> {
     /// How high the cutter hops between cuts over cleared ground: just over the floor the pass
     /// before left, as it comes down before an entry (never above safe height).
     fn hop_height(&self) -> f64 {
-        (self.top + HOP_CLEARANCE).min(self.job.safe_z)
+        // WHY: a start depth says nothing about what is cleared above it at this spot (an outside
+        // profile beside an earlier pocket): on the first pass the cutter rapids only down to just
+        // over the surface and feeds the rest, so no G0 goes into material. From the second pass
+        // on, this toolpath cleared the ground above itself.
+        let top = if self.top >= self.start_top - 1e-9 { self.top.max(0.0) } else { self.top };
+        (top + HOP_CLEARANCE).min(self.job.safe_z)
     }
 
     /// Lift to just over the floor the pass before left, and go straight across to `p` at that
@@ -1079,7 +1087,7 @@ mod linking_tests {
             }
         }
         let job = Job::default();
-        let mut out = Out { moves: vec![], job: &job, ramp_tan: 0.0, top: 0.0, ring_end: None };
+        let mut out = Out { moves: vec![], job: &job, ramp_tan: 0.0, top: 0.0, start_top: 0.0, ring_end: None };
         let ring_a = vec![[10.0, 10.0], [14.0, 10.0], [14.0, 14.0], [10.0, 14.0]];
         let ring_b = vec![[30.0, 10.0], [34.0, 10.0], [34.0, 14.0], [30.0, 14.0]];
         out.set_top(-2.0);
@@ -1142,6 +1150,51 @@ mod linking_tests {
         assert!((walked - 2.0 * leg).abs() < 1e-6, "{walked} vs {}", 2.0 * leg);
         let farthest = tp.moves.iter().filter(|m| !m.rapid && m.to[2] > -1.0 + 1e-9).map(|m| m.to[0] - 10.0).fold(0.0, f64::max);
         assert!((farthest - leg).abs() < 1e-6);
+    }
+
+    #[test]
+    fn with_a_start_depth_no_rapid_goes_below_the_surface_before_the_first_pass_cut_there() {
+        // the area above the start depth may still stand (an outside profile beside an earlier
+        // pocket): the first pass comes down and hops only just over the surface; later passes go
+        // down to just over the floor the pass before left
+        let lib = ToolLibrary::load();
+        let job = Job::default();
+        for (kind, strategy) in [
+            ("profile", Strategy::Profile { side: Side::Outside, climb: true, tabs: false, tab_count: 0 }),
+            ("pocket", Strategy::Pocket { raster: false, climb: true, raster_angle: 0.0, spiral: false }),
+            ("pocket", Strategy::Pocket { raster: true, climb: true, raster_angle: 0.0, spiral: false }),
+            ("slot", Strategy::Slot { side: Side::On, climb: true, caps: Cap::Outer }),
+        ] {
+            let mut tp = default_toolpath(kind, &lib, &job, vec![Guid::from(1), Guid::from(2)]);
+            tp.strategy = strategy.clone();
+            tp.tool.diameter = 3.0;
+            tp.tool.stepover = 1.2;
+            tp.tool.stepdown = 2.0;
+            tp.start_depth = 5.0;
+            tp.cut_depth = 9.0;
+            tp.ramp_angle = 0.0;
+            tp.compute(&job, &[Item::new(Guid::from(1), Shape::Rect(Rect::new([50.0, 50.0], 20.0, 20.0))), Item::new(Guid::from(2), Shape::Rect(Rect::new([90.0, 50.0], 10.0, 10.0)))]);
+            // until the cutter has been down to the first pass (-7), nothing above the start depth
+            // is cleared by this toolpath
+            let first_floor = tp.moves.iter().position(|m| m.to[2] < -7.0 + 1e-6).expect("cuts below the first pass");
+            let mut cut_first: Vec<Pt> = vec![];
+            for m in &tp.moves[..first_floor] {
+                if m.rapid && m.to[2] < HOP_CLEARANCE - 1e-9 {
+                    let p = [m.to[0], m.to[1]];
+                    assert!(cut_first.iter().any(|q| dist(*q, p) < 1e-6), "{strategy:?}: rapid to {:?} into uncut material", m.to);
+                }
+                if !m.rapid && m.to[2] < -5.0 - 1e-6 {
+                    cut_first.push([m.to[0], m.to[1]]);
+                }
+            }
+            for (i, m) in tp.moves.iter().enumerate() {
+                if m.rapid && m.to[2] < HOP_CLEARANCE - 1e-9 {
+                    let prev = tp.moves[i - 1].to;
+                    // below the surface a rapid only goes up, or across over a floor this toolpath cut
+                    assert!(m.to[2] >= -5.0 + HOP_CLEARANCE - 1e-9 || m.to[2] >= prev[2] - 1e-9 || i > first_floor, "{strategy:?}: {:?}", m.to);
+                }
+            }
+        }
     }
 
     #[test]
