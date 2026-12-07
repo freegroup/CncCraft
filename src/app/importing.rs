@@ -39,12 +39,15 @@ fn reload_items(items: &mut Vec<shape_edit::Item>, file: &str, new_file: &str, f
     let group: Vec<usize> = (0..items.len()).filter(|&i| items[i].source.as_ref().is_some_and(|s| s.file == file)).collect();
     let Some(&first) = group.first() else { return };
     let (layer, groups) = (items[first].layer, items[first].groups.clone());
-    let placing_of = |item: &shape_edit::Item| -> Option<Placing> {
+    // WHY: bounds can't tell a turn or a mirror, so the shape is first turned back the way it
+    // lies in the file; moving and scaling are read there, and the turn is done again after
+    let placing_of = |item: &shape_edit::Item| -> Option<Placement> {
         let source = item.source.as_ref()?;
-        Some(match (source.was, item.shape.bounds()) {
+        let placing = match (source.was, source.unorient(&item.shape).bounds()) {
             (Some(was), Some(now)) => Placing::between(was, now),
             _ => Placing::moved(source.offset),
-        })
+        };
+        Some(Placement { placing, source: source.clone() })
     };
     // a shape the file gained goes where the first one's went
     let Some(first_placing) = placing_of(&items[first]) else { return };
@@ -67,7 +70,7 @@ fn reload_items(items: &mut Vec<shape_edit::Item>, file: &str, new_file: &str, f
         let mut item = shape_edit::Item::new(new_id(), first_placing.apply(&fresh[index]));
         item.layer = layer;
         item.groups = groups.clone();
-        item.source = Some(Source { file: new_file.to_string(), format: format.to_string(), index, offset: [0.0, 0.0], was: bounds(&fresh[index]) });
+        item.source = Some(Source { turn: first_placing.source.turn, flip: first_placing.source.flip, ..Source::new(new_file, format, index, bounds(&fresh[index])) });
         items.push(item);
     }
     items.retain(|s| !gone.contains(&s.id));
@@ -86,8 +89,20 @@ fn bounds(shape: &Shape) -> Option<[shape_edit::Pt; 2]> {
     shape.bounds().map(|(lo, hi)| [lo, hi])
 }
 
-/// How a shape of the file was put into the drawing since: moved, and scaled about its lower left
-/// corner. Turned or mirrored is not told by its bounds.
+/// How a shape of the file was put into the drawing since: moved and scaled (`placing`, read in
+/// the file's orientation), then turned and mirrored as its source remembers.
+struct Placement {
+    placing: Placing,
+    source: Source,
+}
+
+impl Placement {
+    fn apply(&self, shape: &Shape) -> Shape {
+        self.source.orient(&self.placing.apply(shape))
+    }
+}
+
+/// How a shape of the file was moved, and scaled about its lower left corner.
 struct Placing {
     from: shape_edit::Pt,
     to: shape_edit::Pt,
@@ -176,7 +191,7 @@ impl App {
         // into the middle of what is in view (of the plate, without a window)
         let view = self.in_view().unwrap_or(([0.0, 0.0], [self.doc.job.width, self.doc.job.height]));
         let Some(placing) = drawing_bounds(&imp.shapes).map(|b| Placing::into_view(b, view, format.fits_view)) else { return };
-        let source = Source { file: path.to_string_lossy().into_owned(), format: format.name.into(), index: 0, offset: [0.0, 0.0], was: None };
+        let source = Source::new(path.to_string_lossy(), format.name, 0, None);
         self.push_undo();
         let mut ids = Vec::new();
         for (index, shape) in imp.shapes.iter().enumerate() {
@@ -262,7 +277,7 @@ mod tests {
 
     fn imported(id: Guid, index: usize, r: f64, file: &str) -> Item {
         let mut item = Item::new(id, Circle::new([0.0, 0.0], r));
-        item.source = Some(Source { file: file.into(), format: "DXF".into(), index, offset: [100.0, 0.0], was: None });
+        item.source = Some(Source { offset: [100.0, 0.0], ..Source::new(file, "DXF", index, None) });
         item
     }
 
@@ -285,6 +300,44 @@ mod tests {
         assert_eq!(radius(&items[3]), 1.0, "so is one from another file");
         let Shape::Circle(c) = &items[0].shape else { panic!() };
         assert_eq!(c.center, [101.0, 2.0], "put at the offset of the import");
+    }
+
+    #[test]
+    fn a_reload_keeps_a_turned_and_mirrored_shape_turned_and_mirrored_and_undistorted() {
+        use shape_edit::{Editable, Flip, Path};
+        // an L, so a turn or a mirror shows: 100 wide, 50 high, the notch at the top right
+        let ell = |w: f64| -> Shape { Path::new(vec![[0.0, 0.0], [w, 0.0], [w, 25.0], [w / 2.0, 25.0], [w / 2.0, 50.0], [0.0, 50.0]], true).into() };
+        let mut item = Item::new(Guid::from(1), ell(100.0).translated(10.0, 10.0));
+        item.source = Some(Source::new("/l.dxf", "DXF", 0, bounds(&ell(100.0))));
+        // turned a quarter, mirrored top ↔ bottom (as the app does it), then moved
+        let mut item = item.rotated([60.0, 35.0], 90.0);
+        item.shape = item.shape.mirrored([0.0, 0.0], Flip::Vertical).translated(200.0, 300.0);
+        item.source.as_mut().unwrap().flipped(Flip::Vertical);
+        let before = item.shape.clone();
+        let mut items = vec![item];
+        // the same file again: nothing moves, nothing is stretched
+        reload_items(&mut items, "/l.dxf", "/l.dxf", "DXF", &[ell(100.0)], || unreachable!());
+        let close = |a: &Shape, b: &Shape| {
+            let (Shape::Path(a), Shape::Path(b)) = (a, b) else { panic!("paths") };
+            a.points.iter().zip(&b.points).all(|(p, q)| (p[0] - q[0]).abs() < 1e-9 && (p[1] - q[1]).abs() < 1e-9)
+        };
+        assert!(close(&items[0].shape, &before), "{:?}\n{:?}", items[0].shape, before);
+        // the L got longer in the file (120): turned, it grows upright, its width stays 50
+        reload_items(&mut items, "/l.dxf", "/l.dxf", "DXF", &[ell(120.0)], || unreachable!());
+        let (lo, hi) = items[0].shape.bounds().unwrap();
+        assert!(((hi[0] - lo[0]) - 50.0).abs() < 1e-9 && ((hi[1] - lo[1]) - 120.0).abs() < 1e-9, "{lo:?} {hi:?}");
+    }
+
+    #[test]
+    fn turning_and_mirroring_is_remembered_as_one_mirror_and_one_turn() {
+        let mut s = Source::new("/a.dxf", "DXF", 0, None);
+        s.turned(90.0);
+        s.flipped(shape_edit::Flip::Horizontal);
+        assert_eq!((s.turn, s.flip), (270.0, true));
+        s.flipped(shape_edit::Flip::Vertical);
+        assert_eq!((s.turn, s.flip), (270.0, false), "both mirrors together are a half turn: 90 + 180");
+        let p: Shape = shape_edit::Path::new(vec![[1.0, 2.0], [3.0, 5.0]], false).into();
+        assert_eq!(s.unorient(&s.orient(&p)).bounds().map(|(a, b)| [a[0].round(), a[1].round(), b[0].round(), b[1].round()]), Some([1.0, 2.0, 3.0, 5.0]));
     }
 
     #[test]
@@ -320,7 +373,7 @@ mod tests {
         let square = |s: f64| -> Shape { Path::new(vec![[0.0, 0.0], [s, 0.0], [s, s], [0.0, s]], true).into() };
         // imported at 0/0, 10 wide; then moved to 50/20 and made twice as big, its width tied to a variable
         let mut item = Item::new(Guid::from(1), square(20.0).translated(50.0, 20.0));
-        item.source = Some(Source { file: "/a.svg".into(), format: "SVG".into(), index: 0, offset: [0.0, 0.0], was: Some([[0.0, 0.0], [10.0, 10.0]]) });
+        item.source = Some(Source::new("/a.svg", "SVG", 0, Some([[0.0, 0.0], [10.0, 10.0]])));
         item.bound = vec![(Dim::Width, "breite".into())];
         let mut items = vec![item];
         // the same file again: nothing changes

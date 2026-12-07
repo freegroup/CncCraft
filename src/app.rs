@@ -1393,6 +1393,12 @@ impl App {
     fn mirror(&mut self, flip: Flip) {
         let Some(axis) = ops::group_center(&self.selected_shapes()) else { return };
         self.map_selected(|s| s.mirrored(axis, flip));
+        // an imported shape remembers it, so reading its file again mirrors that too
+        for it in self.doc.shapes.iter_mut().filter(|s| self.edit.selection.contains(&s.id)) {
+            if let Some(source) = &mut it.source {
+                source.flipped(flip);
+            }
+        }
     }
 
     /// Turn the selection by `deg` (anticlockwise) about its middle, as one undo step. A text stays
@@ -1409,6 +1415,9 @@ impl App {
         self.free_sizes_to_turn();
         for it in self.doc.shapes.iter_mut().filter(|s| self.edit.selection.contains(&s.id)) {
             it.shape = it.shape.rotated(about, deg);
+            if let Some(source) = &mut it.source {
+                source.turned(deg);
+            }
         }
         self.sync_patterns();
         self.edit.retain_existing(&self.doc.shapes);

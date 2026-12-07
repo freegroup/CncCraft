@@ -1,7 +1,7 @@
 //! [`Item`]: a shape with an id, ready for the [`crate::Editor`].
 
 use crate::Guid;
-use crate::forms::{Compound, Dim, Grip, GripKind, Path, Shape, Spline, SplineNode};
+use crate::forms::{Compound, Dim, Flip, Grip, GripKind, Path, Shape, Spline, SplineNode};
 use crate::snap::SnapKind;
 use crate::geometry::{dist_to_segment, point_in_ring, Contour};
 use crate::{Editable, Pt};
@@ -24,6 +24,53 @@ pub struct Source {
     /// file has now. Older project files have none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub was: Option<[Pt; 2]>,
+    /// How far (degrees, anticlockwise) the shape was turned since it came from the file, after
+    /// `flip`. Bounds can't tell a turn, so a reload turns what the file has now the same way.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub turn: f64,
+    /// The shape was mirrored left ↔ right since (before `turn`; a top ↔ bottom mirror is one
+    /// left ↔ right plus a half turn).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flip: bool,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
+}
+
+impl Source {
+    /// A source for shape `index` of `file`, as it lies in the file (bounds `was`).
+    pub fn new(file: impl Into<String>, format: impl Into<String>, index: usize, was: Option<[Pt; 2]>) -> Self {
+        Source { file: file.into(), format: format.into(), index, offset: [0.0, 0.0], was, turn: 0.0, flip: false }
+    }
+
+    /// The shape was turned by `deg` (anticlockwise).
+    pub fn turned(&mut self, deg: f64) {
+        self.turn = (self.turn + deg).rem_euclid(360.0);
+    }
+
+    /// The shape was mirrored. With the turn kept as "mirror left ↔ right, then turn", a left ↔
+    /// right mirror on top negates the turn and a top ↔ bottom one makes it 180° − turn.
+    pub fn flipped(&mut self, flip: Flip) {
+        let turn = match flip {
+            Flip::Horizontal => -self.turn,
+            Flip::Vertical => 180.0 - self.turn,
+        };
+        self.turn = turn.rem_euclid(360.0);
+        self.flip = !self.flip;
+    }
+
+    /// `shape` from the file turned (and mirrored) the way this shape was since, about the origin.
+    pub fn orient(&self, shape: &Shape) -> Shape {
+        let s = if self.flip { shape.mirrored([0.0, 0.0], Flip::Horizontal) } else { shape.clone() };
+        if self.turn == 0.0 { s } else { s.rotated([0.0, 0.0], self.turn) }
+    }
+
+    /// The other way: `shape` from the drawing turned back as it lies in the file.
+    pub fn unorient(&self, shape: &Shape) -> Shape {
+        let s = if self.turn == 0.0 { shape.clone() } else { shape.rotated([0.0, 0.0], -self.turn) };
+        if self.flip { s.mirrored([0.0, 0.0], Flip::Horizontal) } else { s }
+    }
 }
 
 /// A shape in a drawing, with the id the selection refers to.
@@ -410,7 +457,11 @@ impl Editable for Item {
     }
 
     fn rotated(&self, about: Pt, deg: f64) -> Self {
-        Item { shape: self.shape.rotated(about, deg), ..self.clone() }
+        let mut item = Item { shape: self.shape.rotated(about, deg), ..self.clone() };
+        if let Some(source) = &mut item.source {
+            source.turned(deg);
+        }
+        item
     }
 
     /// Handles can't change a size that is tied to a formula. The sizes are the shape's own
