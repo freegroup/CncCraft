@@ -11,6 +11,34 @@ pub enum ToolKind {
     Drill,
 }
 
+impl Tool {
+    /// This tool turned into a cutter of `kind`: the values that belong to the kind (tip angle,
+    /// pass depth, stepover) become its defaults for the current diameter, what the user entered
+    /// that fits every kind (diameter, speeds, feeds) stays. A name still made from the old kind
+    /// follows the new one.
+    pub fn with_kind(&self, kind: ToolKind) -> Tool {
+        if kind == self.kind {
+            return self.clone();
+        }
+        let d = self.diameter;
+        let mut t = self.clone();
+        t.kind = kind;
+        t.angle = match kind {
+            ToolKind::VBit => 90.0,
+            ToolKind::Drill => 118.0,
+            _ => 0.0,
+        };
+        // WHY: a drill pecks about its own diameter deep before it clears the chips; a cutter
+        // takes a third of its diameter per pass
+        t.stepdown = if kind == ToolKind::Drill { d } else { d / 3.0 };
+        t.stepover = d * 0.4;
+        if self.name.starts_with(self.kind.german_group()) || self.name.starts_with(&self.kind.group()) {
+            t.name = format!("{} ({d} mm)", kind.german_group());
+        }
+        t
+    }
+}
+
 impl ToolKind {
     fn from_db(k: u32) -> Option<Self> {
         match k {
@@ -229,6 +257,23 @@ fn within_limits(tool: &Tool, material: &Material) -> Tool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_tool_turned_into_a_drill_gets_a_drill_tip_and_pecks() {
+        let mill = ToolLibrary::default_tool(ToolKind::EndMill);
+        let mut entered = mill.clone();
+        entered.diameter = 8.0;
+        entered.rpm = 12000;
+        let drill = entered.with_kind(ToolKind::Drill);
+        assert_eq!(drill.angle, 118.0);
+        assert_eq!(drill.stepdown, 8.0);
+        assert_eq!(drill.rpm, 12000, "what fits every kind stays");
+        assert!(drill.name.starts_with("Bohrer"), "{}", drill.name);
+        let mut named = entered.clone();
+        named.name = "Mein Fräser".into();
+        assert_eq!(named.with_kind(ToolKind::VBit).name, "Mein Fräser", "a name of its own stays");
+        assert_eq!(named.with_kind(ToolKind::VBit).angle, 90.0);
+    }
+
     use super::*;
     use crate::materials::MaterialLibrary;
 

@@ -167,7 +167,7 @@ impl App {
             egui::ComboBox::from_id_salt("tool_kind").width(140.0).selected_text(t.kind.group()).show_ui(ui, |ui| {
                 for &k in crate::tools::ToolKind::all() {
                     if ui.selectable_label(t.kind == k, k.group()).clicked() {
-                        t.kind = k;
+                        *t = t.with_kind(k);
                     }
                 }
             });
