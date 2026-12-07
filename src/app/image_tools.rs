@@ -237,9 +237,6 @@ impl App {
                     cancel |= ui.button(t!("Abbrechen")).clicked();
                 });
             });
-        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            cancel = true;
-        }
         if ok {
             self.apply_calibration();
         }

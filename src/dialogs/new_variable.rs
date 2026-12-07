@@ -21,8 +21,11 @@ impl App {
         let (mut ok, mut cancel) = (false, false);
         let mut expr_rect = egui::Rect::NOTHING;
         let mut expr_lost_focus = false;
+        // while last frame's suggestion list is up, the first Esc closes only the list (below)
+        let list_open = !nv.input.popup.is_empty();
         crate::app::dialogs::window("new_variable_dialog", ctx).anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, -40.0)).fixed_size([400.0, 0.0]).show(ctx, |ui| {
-            if crate::app::dialogs::header(ui, &t!("Neue Variable")) {
+            let close = if list_open { crate::app::dialogs::header_keeping_esc(ui, &t!("Neue Variable")) } else { crate::app::dialogs::header(ui, &t!("Neue Variable")) };
+            if close {
                 cancel = true;
             }
             ui.spacing_mut().item_spacing = egui::vec2(10.0, 12.0);

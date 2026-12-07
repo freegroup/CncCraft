@@ -111,7 +111,7 @@ impl App {
         if go {
             self.export_file = false;
             self.export_drawing_to_file();
-        } else if cancel || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        } else if cancel {
             self.export_file = false;
         }
     }

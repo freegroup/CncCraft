@@ -2489,7 +2489,9 @@ impl App {
     }
 
     fn keys(&mut self, ctx: &egui::Context) {
-        if ctx.wants_keyboard_input() {
+        // an open dialog takes every key: Delete, ⌘Z or the arrows must not change the drawing
+        // behind it (egui has no modal windows, see dialogs::any_open)
+        if ctx.wants_keyboard_input() || dialogs::any_open(ctx) {
             return;
         }
         let nudge = ctx.input(|i| {
@@ -2961,6 +2963,7 @@ impl eframe::App for App {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.egui_ctx = Some(ctx.clone());
+        dialogs::begin_frame(ctx);
         self.answer_file_ask(ctx);
         self.sync_theme(ctx);
         // carry out the commands a script sent since the last frame, and keep the frames coming

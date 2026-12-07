@@ -36,17 +36,83 @@ const ICON: f32 = 22.0;
 /// A dialog window with the shared look; the caller adds its place (anchor, position), size and
 /// order, and starts its contents with [`header`].
 pub(in crate::app) fn window(id: impl Hash, ctx: &egui::Context) -> egui::Window<'static> {
+    let id = Id::new(id);
+    opened(ctx, id);
     egui::Window::new("")
-        .id(Id::new(id))
+        .id(id)
         .title_bar(false)
         .collapsible(false)
         .resizable(false)
         .frame(egui::Frame::window(&ctx.style()).fill(panel()).inner_margin(egui::Margin::symmetric(18.0, 14.0)))
 }
 
+/// The dialogs on screen, the newest last, and the ones built in the running frame.
+// WHY: egui has no modal windows, so the app keeps this list itself: while it is not empty, no key
+// reaches the drawing (Delete, ⌘Z, arrows …), and Esc closes only the dialog on top.
+#[derive(Clone, Default)]
+struct OpenDialogs {
+    stack: Vec<Id>,
+    built: Vec<Id>,
+}
+
+fn open_dialogs_id() -> Id {
+    Id::new("cnccraft_open_dialogs")
+}
+
+/// A dialog is being built in this frame: it joins the list (at the top when it is new).
+fn opened(ctx: &egui::Context, id: Id) {
+    ctx.data_mut(|d| {
+        let open = d.get_temp_mut_or_default::<OpenDialogs>(open_dialogs_id());
+        if !open.stack.contains(&id) {
+            open.stack.push(id);
+        }
+        open.built.push(id);
+    });
+}
+
+/// Call once at the start of every frame, before keys are handled and dialogs are drawn: what was
+/// not built in the last frame is closed and leaves the list.
+pub(in crate::app) fn begin_frame(ctx: &egui::Context) {
+    ctx.data_mut(|d| {
+        let open = d.get_temp_mut_or_default::<OpenDialogs>(open_dialogs_id());
+        let built = std::mem::take(&mut open.built);
+        open.stack.retain(|id| built.contains(id));
+    });
+}
+
+/// Some dialog was on screen in the last frame: the main window gets no keys then.
+pub(in crate::app) fn any_open(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<OpenDialogs>(open_dialogs_id()).is_some_and(|o| !o.stack.is_empty()))
+}
+
+/// Esc was pressed for the dialog this `ui` belongs to: it is the top one and no pop-up list is
+/// open in it (Esc closes that list first). The key is used up, so the dialog below stays.
+fn esc_closes(ui: &egui::Ui) -> bool {
+    let id = ui.layer_id().id;
+    let ctx = ui.ctx();
+    let top = ctx.data(|d| d.get_temp::<OpenDialogs>(open_dialogs_id()).and_then(|o| o.stack.last().copied()));
+    top == Some(id) && !ctx.memory(|m| m.any_popup_open()) && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+}
+
+/// The header was closed: the dialog leaves the list at once, so the next Esc already reaches the
+/// one below (it joins again if it stays open after all).
+fn closing(ui: &egui::Ui, close: bool) -> bool {
+    if close {
+        let id = ui.layer_id().id;
+        ui.ctx().data_mut(|d| d.get_temp_mut_or_default::<OpenDialogs>(open_dialogs_id()).stack.retain(|o| *o != id));
+    }
+    close
+}
+
 /// The header every dialog starts with, always with its close button; returns whether that was
-/// clicked (the dialog then does what its cancel or close button does).
+/// clicked or Esc was pressed (the dialog then does what its cancel or close button does).
 pub(in crate::app) fn header(ui: &mut egui::Ui, title: &str) -> bool {
+    let esc = esc_closes(ui);
+    header_keeping_esc(ui, title) || closing(ui, esc)
+}
+
+/// Like [`header`], but Esc is left to the dialog (it closes a suggestion list of its own first).
+pub(in crate::app) fn header_keeping_esc(ui: &mut egui::Ui, title: &str) -> bool {
     let mut close = false;
     let icon = app_icon(ui.ctx());
     ui.horizontal(|ui| {
@@ -62,13 +128,13 @@ pub(in crate::app) fn header(ui: &mut egui::Ui, title: &str) -> bool {
     ui.add_space(4.0);
     ui.separator();
     ui.add_space(4.0);
-    close
+    closing(ui, close)
 }
 
 /// Like [`header`], but with the toolpath's own operation icon at the left instead of the app icon,
 /// so the editor shows which kind of toolpath it edits (Profil, Tasche, Nut …).
 pub(in crate::app) fn header_with_strategy(ui: &mut egui::Ui, title: &str, strategy: &crate::toolpath::Strategy) -> bool {
-    let mut close = false;
+    let mut close = esc_closes(ui);
     ui.horizontal(|ui| {
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(ICON), egui::Sense::hover());
         crate::app::icons::operation_icon(ui.painter(), rect.center(), strategy, ICON);
@@ -83,7 +149,7 @@ pub(in crate::app) fn header_with_strategy(ui: &mut egui::Ui, title: &str, strat
     ui.add_space(4.0);
     ui.separator();
     ui.add_space(4.0);
-    close
+    closing(ui, close)
 }
 
 /// The close button of the header: a drawn cross (the font has no "✕"), darker under the pointer.
@@ -132,4 +198,47 @@ pub(in crate::app) fn app_icon(ctx: &egui::Context) -> egui::TextureHandle {
     let t = ctx.load_texture("dialog_header_app_icon", image, egui::TextureOptions::LINEAR);
     ctx.data_mut(|d| d.insert_temp(id, t.clone()));
     t
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One frame: the given keys pressed, the named dialogs drawn (in this order, each a header);
+    /// returns which of them asked to close.
+    fn frame(ctx: &egui::Context, keys: &[egui::Key], dialogs: &[&str]) -> Vec<bool> {
+        let events = keys.iter().map(|&key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE }).collect();
+        let mut closed = vec![];
+        let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |ctx| {
+            begin_frame(ctx);
+            for name in dialogs {
+                window(*name, ctx).show(ctx, |ui| closed.push(header(ui, name)));
+            }
+        });
+        closed
+    }
+
+    #[test]
+    fn an_open_dialog_is_known_until_it_is_no_longer_drawn() {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx, false);
+        frame(&ctx, &[], &[]);
+        assert!(!any_open(&ctx));
+        frame(&ctx, &[], &["toolpath"]);
+        assert!(any_open(&ctx), "the drawing must not get keys while the dialog is open");
+        frame(&ctx, &[], &[]);
+        frame(&ctx, &[], &[]);
+        assert!(!any_open(&ctx));
+    }
+
+    #[test]
+    fn esc_closes_only_the_dialog_on_top() {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx, false);
+        frame(&ctx, &[], &["export"]);
+        frame(&ctx, &[], &["export", "postprocessor"]);
+        assert_eq!(frame(&ctx, &[egui::Key::Escape], &["export", "postprocessor"]), [false, true]);
+        assert_eq!(frame(&ctx, &[egui::Key::Escape], &["export"]), [true]);
+        assert_eq!(frame(&ctx, &[], &["export"]), [false], "no key, nothing closes");
+    }
 }

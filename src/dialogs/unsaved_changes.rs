@@ -42,9 +42,6 @@ impl App {
                     }
                 });
             });
-        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            answer = Some(2);
-        }
         match answer {
             // once it is saved, the question goes and what was asked for follows; a cancelled save
             // window leaves the question open

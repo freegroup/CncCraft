@@ -109,7 +109,7 @@ impl App {
         if go {
             self.export_dialog = false;
             self.export_gcode();
-        } else if cancel || (ctx.input(|i| i.key_pressed(egui::Key::Escape)) && self.pp_dialog.is_none()) {
+        } else if cancel {
             self.export_dialog = false;
         }
     }

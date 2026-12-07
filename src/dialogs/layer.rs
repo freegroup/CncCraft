@@ -111,9 +111,6 @@ fn new_layer_window(ctx: &egui::Context, text: &mut String, image: &mut bool, fr
             cancel |= ui.button(t!("Abbrechen")).clicked();
         });
     });
-    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        cancel = true;
-    }
     (ok, cancel)
 }
 
@@ -141,8 +138,5 @@ fn name_window(ctx: &egui::Context, title: &str, text: &mut String, fresh: bool)
             cancel |= ui.button(t!("Abbrechen")).clicked();
         });
     });
-    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        cancel = true;
-    }
     (ok, cancel)
 }
