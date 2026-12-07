@@ -224,7 +224,9 @@ impl App {
                             }
                         });
                         ui.end_row();
-                        for (label, value) in [(t!("Vorschub"), &mut tp.tool.feed), (t!("Eintauchen"), &mut tp.tool.plunge)] {
+                        // WHY: drilling only plunges, so the sideways feed is never used there
+                        let drilling = matches!(tp.strategy, Strategy::Drill);
+                        for (label, value) in [(t!("Vorschub"), &mut tp.tool.feed), (t!("Eintauchen"), &mut tp.tool.plunge)].into_iter().skip(usize::from(drilling)) {
                             ui.label(label);
                             ui.vertical(|ui| {
                                 ui.add(egui::DragValue::new(value).speed(10).range(1.0..=20000.0).suffix(" mm/min"));

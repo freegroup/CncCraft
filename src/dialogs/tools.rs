@@ -183,22 +183,29 @@ impl App {
             ui.label(t!("Drehzahl"));
             ui.add(egui::DragValue::new(&mut t.rpm).speed(100).range(0..=60000).suffix(t!(" U/min")));
             ui.end_row();
-            ui.label(t!("Vorschub"));
-            ui.add(egui::DragValue::new(&mut t.feed).speed(10).range(1.0..=20000.0).suffix(" mm/min"));
-            ui.end_row();
+            // WHY: a drill only moves straight down: it has no sideways feed and no stepover, and
+            // its pass depth is the depth of each peck
+            let drill = t.kind == crate::tools::ToolKind::Drill;
+            if !drill {
+                ui.label(t!("Vorschub"));
+                ui.add(egui::DragValue::new(&mut t.feed).speed(10).range(1.0..=20000.0).suffix(" mm/min"));
+                ui.end_row();
+            }
             ui.label(t!("Eintauchen"));
             ui.add(egui::DragValue::new(&mut t.plunge).speed(10).range(1.0..=20000.0).suffix(" mm/min"));
             ui.end_row();
-            ui.label(t!("Zustellung"));
+            ui.label(if drill { t!("Bohrtiefe je Hub") } else { t!("Zustellung") });
             ui.add(egui::DragValue::new(&mut t.stepdown).speed(0.05).range(0.01..=50.0).max_decimals(3).suffix(" mm"));
             ui.end_row();
-            ui.label(t!("Querzustellung"));
-            let pct = if t.diameter > 0.0 { t.stepover / t.diameter * 100.0 } else { 0.0 };
-            ui.horizontal(|ui| {
-                ui.add(egui::DragValue::new(&mut t.stepover).speed(0.05).range(0.01..=50.0).max_decimals(3).suffix(" mm"));
-                ui.label(egui::RichText::new(format!("{pct:.0} %")).small().color(muted()));
-            });
-            ui.end_row();
+            if !drill {
+                ui.label(t!("Querzustellung"));
+                let pct = if t.diameter > 0.0 { t.stepover / t.diameter * 100.0 } else { 0.0 };
+                ui.horizontal(|ui| {
+                    ui.add(egui::DragValue::new(&mut t.stepover).speed(0.05).range(0.01..=50.0).max_decimals(3).suffix(" mm"));
+                    ui.label(egui::RichText::new(format!("{pct:.0} %")).small().color(muted()));
+                });
+                ui.end_row();
+            }
         });
     }
 }
