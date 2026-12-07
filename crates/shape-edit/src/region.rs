@@ -94,6 +94,16 @@ impl Region {
                     pts.push(q);
                 }
             }
+            // WHY: a plunge in place (a drilled hole) leaves one point; the cutter still takes out a
+            // disc of its own size there, so the band must show that disc, not nothing
+            if let [c] = pts[..] {
+                let ring: Vec<Pt> = (0..48).map(|k| {
+                    let a = k as f64 / 48.0 * std::f64::consts::TAU;
+                    [c[0] + r * a.cos(), c[1] + r * a.sin()]
+                }).collect();
+                region = region.union(&Region(MultiPolygon::new(vec![Polygon::new(line(&ring), vec![])])));
+                continue;
+            }
             let mut i = 0;
             while i + 1 < pts.len() {
                 let end = (i + SWEEP_CHUNK).min(pts.len());
@@ -312,6 +322,12 @@ mod tests {
         assert!(near(c.area(), std::f64::consts::PI * 100.0, 3.0));
         let o = Region::of(&Text::new([0.0, 0.0], "O", 30.0).into());
         assert!(o.rings().iter().any(|r| r.hole), "the O keeps its hole");
+    }
+
+    #[test]
+    fn a_plunge_in_place_sweeps_a_disc_of_the_cutter() {
+        let area = Region::swept(&[vec![[5.0, 5.0], [5.0, 5.0]]], 2.0).area();
+        assert!((area - std::f64::consts::PI * 4.0).abs() < 0.1, "{area}");
     }
 
     #[test]
