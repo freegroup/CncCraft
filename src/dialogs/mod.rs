@@ -37,9 +37,12 @@ const ICON: f32 = 22.0;
 /// order, and starts its contents with [`header`].
 pub(in crate::app) fn window(id: impl Hash, ctx: &egui::Context) -> egui::Window<'static> {
     let id = Id::new(id);
-    opened(ctx, id);
+    let on_top = opened(ctx, id);
     egui::Window::new("")
         .id(id)
+        // WHY: a dialog stack works like modal windows: only the top one can be used, the ones
+        // below are greyed out until it closes (the export dialog under its post-processor manager)
+        .enabled(on_top)
         .title_bar(false)
         .collapsible(false)
         .resizable(false)
@@ -60,14 +63,16 @@ fn open_dialogs_id() -> Id {
 }
 
 /// A dialog is being built in this frame: it joins the list (at the top when it is new).
-fn opened(ctx: &egui::Context, id: Id) {
+/// Returns whether it is the top one.
+fn opened(ctx: &egui::Context, id: Id) -> bool {
     ctx.data_mut(|d| {
         let open = d.get_temp_mut_or_default::<OpenDialogs>(open_dialogs_id());
         if !open.stack.contains(&id) {
             open.stack.push(id);
         }
         open.built.push(id);
-    });
+        open.stack.last() == Some(&id)
+    })
 }
 
 /// Call once at the start of every frame, before keys are handled and dialogs are drawn: what was
@@ -91,7 +96,12 @@ fn esc_closes(ui: &egui::Ui) -> bool {
     let id = ui.layer_id().id;
     let ctx = ui.ctx();
     let top = ctx.data(|d| d.get_temp::<OpenDialogs>(open_dialogs_id()).and_then(|o| o.stack.last().copied()));
-    top == Some(id) && !ctx.memory(|m| m.any_popup_open()) && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+    if top != Some(id) {
+        return false;
+    }
+    // WHY: a click on a greyed dialog below would bring it to the front over the top one
+    ctx.move_to_top(ui.layer_id());
+    !ctx.memory(|m| m.any_popup_open()) && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
 }
 
 /// The header was closed: the dialog leaves the list at once, so the next Esc already reaches the
@@ -229,6 +239,29 @@ mod tests {
         frame(&ctx, &[], &[]);
         frame(&ctx, &[], &[]);
         assert!(!any_open(&ctx));
+    }
+
+    #[test]
+    fn only_the_dialog_on_top_can_be_used() {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx, false);
+        let enabled = |names: &[&str]| {
+            let mut out = vec![];
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                begin_frame(ctx);
+                for name in names {
+                    window(*name, ctx).show(ctx, |ui| out.push(ui.is_enabled()));
+                }
+            });
+            out
+        };
+        // a new window is invisible in its first frame (egui measures it), and disabled there
+        enabled(&["export"]);
+        assert_eq!(enabled(&["export"]), [true]);
+        enabled(&["export", "postprocessor"]);
+        assert_eq!(enabled(&["export", "postprocessor"]), [false, true], "the export dialog waits for the manager");
+        enabled(&["export"]);
+        assert_eq!(enabled(&["export"]), [true], "and is usable again once it is closed");
     }
 
     #[test]
