@@ -15,6 +15,7 @@ mod job;
 mod layer;
 mod materials;
 mod new_variable;
+mod open_failed;
 mod postprocessor;
 pub(in crate::app) mod shortcuts;
 mod tools;

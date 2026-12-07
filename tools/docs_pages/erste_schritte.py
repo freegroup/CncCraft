@@ -537,7 +537,7 @@ ersten Start eine Sicherheitswarnung; ohne Apple-Entwicklerkonto lässt sie sich
 <tr><th>Command</th><th>Effect</th></tr>
 <tr><td><em>File ▸ New …</em></td><td>Begins a new job ([[neuer-job]]).</td></tr>
 <tr><td><em>File ▸ Open …</em></td><td>Loads a project (<code>.cnccraft</code>).</td></tr>
-<tr><td><em>File ▸ Open recent</em></td><td>The projects opened and saved most recently, newest at the top – as in word processors. <em>Clear list</em> at the end tidies them up. Until something has been opened, the entry is grey.</td></tr>
+<tr><td><em>File ▸ Open recent</em></td><td>The projects opened and saved most recently, newest at the top – as in word processors. <em>Clear list</em> at the end tidies them up. Until something has been opened, the entry is grey. A file that no longer exists is removed from the list when you pick it, with a note saying so.</td></tr>
 <tr><td><em>File ▸ Open example</em></td><td>Loads the included example.</td></tr>
 <tr><td><em>File ▸ Save / Save as …</em></td><td>Writes the project to a file.</td></tr>
 <tr><td><em>File ▸ Save toolpaths …</em></td><td>Writes the machine file (G-code), see [[werkzeugwege-speichern]].</td></tr>
@@ -557,7 +557,7 @@ ersten Start eine Sicherheitswarnung; ohne Apple-Entwicklerkonto lässt sie sich
 <tr><th>Befehl</th><th>Wirkung</th></tr>
 <tr><td><em>Datei ▸ Neu …</em></td><td>Beginnt einen neuen Job ([[neuer-job]]).</td></tr>
 <tr><td><em>Datei ▸ Öffnen …</em></td><td>Lädt ein Projekt (<code>.cnccraft</code>).</td></tr>
-<tr><td><em>Datei ▸ Zuletzt verwendet öffnen</em></td><td>Die zuletzt geöffneten und gespeicherten Projekte, das neueste oben – wie in Textverarbeitungen. <em>Liste leeren</em> am Ende räumt sie auf. Solange noch nichts geöffnet wurde, ist der Eintrag grau.</td></tr>
+<tr><td><em>Datei ▸ Zuletzt verwendet öffnen</em></td><td>Die zuletzt geöffneten und gespeicherten Projekte, das neueste oben – wie in Textverarbeitungen. <em>Liste leeren</em> am Ende räumt sie auf. Solange noch nichts geöffnet wurde, ist der Eintrag grau. Eine Datei, die nicht mehr vorhanden ist, verschwindet beim Anklicken aus der Liste, mit einem Hinweis.</td></tr>
 <tr><td><em>Datei ▸ Beispiel öffnen</em></td><td>Lädt das mitgelieferte Beispiel.</td></tr>
 <tr><td><em>Datei ▸ Speichern / Speichern unter …</em></td><td>Schreibt das Projekt in eine Datei.</td></tr>
 <tr><td><em>Datei ▸ Werkzeugwege speichern …</em></td><td>Schreibt die Maschinendatei (G-Code), siehe [[werkzeugwege-speichern]].</td></tr>

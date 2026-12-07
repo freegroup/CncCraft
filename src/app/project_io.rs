@@ -70,8 +70,14 @@ impl App {
                 self.mark_clean();
             }
             Err(e) => {
-                self.recent_files.retain(|p| *p != path);
-                self.status = format!("Öffnen fehlgeschlagen: {e}");
+                let failure = OpenFailure::of(&path, e);
+                // WHY: only a file that is gone leaves the recent list; one that could not be read
+                // (newer version, damaged, drive not mounted yet) stays, the reason is shown
+                if failure.missing {
+                    self.recent_files.retain(|p| *p != path);
+                }
+                self.status = format!("Öffnen fehlgeschlagen: {}", failure.reason);
+                self.open_failed = Some(failure);
             }
         }
     }
@@ -198,3 +204,35 @@ impl App {
     }
 }
 
+
+/// Why a project could not be opened, for the window that says so.
+#[derive(Clone, Debug)]
+pub(super) struct OpenFailure {
+    pub path: PathBuf,
+    /// The file is not there any more (it leaves the recent list).
+    pub missing: bool,
+    pub reason: String,
+}
+
+impl OpenFailure {
+    pub(super) fn of(path: &std::path::Path, reason: String) -> Self {
+        OpenFailure { path: path.to_path_buf(), missing: !path.exists(), reason }
+    }
+}
+
+#[cfg(test)]
+mod open_failure_tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_file_is_told_apart_from_one_that_cannot_be_read() {
+        let gone = std::env::temp_dir().join("cnccraft-surely-not-there.cnccraft");
+        assert!(OpenFailure::of(&gone, "no such file".into()).missing);
+        let there = std::env::temp_dir().join(format!("cnccraft-broken-{}.cnccraft", std::process::id()));
+        std::fs::write(&there, "not json").unwrap();
+        let f = OpenFailure::of(&there, "parse error".into());
+        assert!(!f.missing, "a damaged file stays in the recent list");
+        assert_eq!(f.reason, "parse error");
+        let _ = std::fs::remove_file(&there);
+    }
+}
