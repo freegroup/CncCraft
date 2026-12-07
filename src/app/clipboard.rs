@@ -87,6 +87,12 @@ impl App {
         let clip = self.make_clip(&self.edit.selection.clone());
         if !clip.is_empty() {
             self.status = format!("{} Objekt(e) kopiert, mit {} Werkzeugweg(en) und {} eigenen Constraint(s)", clip.items.len(), clip.toolpaths.len(), clip.cons.distances.len() + clip.cons.aligns.len() + clip.cons.on_lines.len());
+            // WHY: egui-winit turns ⌘V into a paste only while the system clipboard holds text, so
+            // with an empty one (or a picture) the shortcut never arrived; a short note there lets
+            // it through. What is pasted is still our own clipboard.
+            if let Some(ctx) = &self.egui_ctx {
+                ctx.copy_text(t!("%{n} Objekt(e) aus CncCraft", n = clip.items.len()));
+            }
             self.clipboard = clip;
         }
     }

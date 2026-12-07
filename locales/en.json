@@ -1222,5 +1222,6 @@
  "macOS gibt die Kamera nicht frei: erlaube „%{app}“ die Kamera unter Systemeinstellungen › Datenschutz & Sicherheit › Kamera und starte es neu.": "macOS does not release the camera: allow “%{app}” the camera in System Settings › Privacy & Security › Camera and restart it.",
  "macOS gibt die Kamera nicht frei. Die Erlaubnis gehört zu dem Programm, aus dem CncCraft gestartet wurde (Terminal, Editor, Craft Anything …): erlaube es unter Systemeinstellungen › Datenschutz & Sicherheit › Kamera und starte es neu – oder starte CncCraft.app direkt.": "macOS does not release the camera. The permission belongs to the program CncCraft was started from (Terminal, an editor, Craft Anything …): allow it in System Settings › Privacy & Security › Camera and restart it – or start CncCraft.app directly.",
  "macOS gibt die Kamera nicht frei. Die Erlaubnis gehört zu „%{app}“, aus dem CncCraft gestartet wurde – und „%{app}“ kann keine Kamera-Erlaubnis bekommen (es fragt nicht danach). Starte CncCraft.app direkt, z. B. aus dem Finder: dann fragt macOS CncCraft selbst.": "macOS does not release the camera. The permission belongs to “%{app}”, which CncCraft was started from – and “%{app}” cannot be given the camera (it never asks for it). Start CncCraft.app directly, e.g. from the Finder: then macOS asks CncCraft itself.",
- "Kein Ton – %{why}": "No sound – %{why}"
+ "Kein Ton – %{why}": "No sound – %{why}",
+ "%{n} Objekt(e) aus CncCraft": "%{n} object(s) from CncCraft"
 }
