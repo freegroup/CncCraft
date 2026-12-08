@@ -115,6 +115,8 @@ impl FontPicker {
                 }
             });
         });
+        // the style of the family (Regular, Bold …) under a label of its own, as every field has
+        crate::props::label(ui, &t!("Schriftschnitt"));
         if let Some(fam) = family {
             style_row(ui, font, fam);
         } else if font.is_empty() {
