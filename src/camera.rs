@@ -1,11 +1,14 @@
-//! The computer's camera as a live picture for the presenter's avatar: a round, mirrored picture of
-//! the presenter that is drawn into the main window — and so into the recording.
+//! The computer's camera as a live picture, for one of two [`Purpose`]s: the presenter's avatar —
+//! a round, mirrored picture of the presenter drawn into the main window, and so into the
+//! recording — or scanning a tool on the calibration sheet, which wants the whole picture as sharp
+//! as the camera gives it.
 //!
 //! [`CameraFeed::start`] opens a camera (the first is 0) on a thread of its own: it asks for permission
-//! where the system wants that (macOS), opens the camera, and turns every frame straight into the
-//! finished avatar picture ([`avatar_picture`]: the middle square, mirrored like a mirror, scaled
-//! down, outside the circle transparent). The window only ever takes the latest picture; the camera
-//! never holds up the drawing. Dropping the feed tells the thread to stop: it lets go of the camera
+//! where the system wants that (macOS), opens the camera in the format that suits the purpose, and
+//! turns every frame straight into the picture the purpose needs (for the avatar
+//! [`avatar_picture`]: the middle square, mirrored like a mirror, scaled down, outside the circle
+//! transparent; for a scan the frame as it is). The window only ever takes the latest picture; the
+//! camera never holds up the drawing. Dropping the feed tells the thread to stop: it lets go of the camera
 //! after the frame it is waiting for, without the window waiting on it.
 //!
 //! This module knows nothing about the app; the presenter places and draws the picture.
@@ -33,12 +36,22 @@ const USABLE_FORMATS: &[nokhwa::utils::FrameFormat] = &[nokhwa::utils::FrameForm
 #[cfg(not(target_os = "macos"))]
 const USABLE_FORMATS: &[nokhwa::utils::FrameFormat] = <nokhwa::pixel_format::RgbFormat as nokhwa::FormatDecoder>::FORMATS;
 
+/// What the pictures are for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Purpose {
+    /// The presenter's avatar: small, smooth, mirrored and round.
+    Avatar,
+    /// A tool on the calibration sheet: the whole frame, as sharp as the camera gives it at a
+    /// frame rate still fine to aim by.
+    Scan,
+}
+
 /// What the camera is doing.
 #[derive(Clone)]
 pub enum FeedState {
     /// Asking for permission, or opening the camera.
     Starting,
-    /// Running: the latest avatar picture, and a number that goes up with every new one.
+    /// Running: the latest picture (as the [`Purpose`] wants it), and a number that goes up with every new one.
     Live { picture: Arc<egui::ColorImage>, number: u64 },
     /// It could not be opened (no permission, in use, not there …).
     Failed(Trouble),
@@ -69,9 +82,9 @@ pub struct CameraFeed {
 }
 
 impl CameraFeed {
-    /// Open camera number `index` (0 is the first, the built-in one on a laptop) on its own thread;
-    /// `ctx` is woken for every new picture.
-    pub fn start(ctx: egui::Context, index: u32) -> CameraFeed {
+    /// Open camera number `index` (0 is the first, the built-in one on a laptop) on its own thread,
+    /// for `purpose`; `ctx` is woken for every new picture.
+    pub fn start(ctx: egui::Context, index: u32, purpose: Purpose) -> CameraFeed {
         let state = Arc::new(Mutex::new(FeedState::Starting));
         let stop = Arc::new(AtomicBool::new(false));
         let streaming = Arc::new(Mutex::new(None));
@@ -79,7 +92,7 @@ impl CameraFeed {
         let _ = std::thread::Builder::new()
             .name("camera".into())
             .spawn(move || {
-                if let Err(trouble) = run(&state_t, &stop_t, &streaming_t, &ctx, index) {
+                if let Err(trouble) = run(&state_t, &stop_t, &streaming_t, &ctx, index, purpose) {
                     if let Ok(mut s) = state_t.lock() {
                         *s = FeedState::Failed(trouble);
                     }
@@ -114,7 +127,7 @@ impl Drop for CameraFeed {
 }
 
 /// The camera thread: permission, open, then picture after picture until told to stop.
-fn run(state: &Mutex<FeedState>, stop: &AtomicBool, streaming: &Mutex<Option<(Instant, String)>>, ctx: &egui::Context, index: u32) -> Result<(), Trouble> {
+fn run(state: &Mutex<FeedState>, stop: &AtomicBool, streaming: &Mutex<Option<(Instant, String)>>, ctx: &egui::Context, index: u32, purpose: Purpose) -> Result<(), Trouble> {
     use nokhwa::pixel_format::RgbFormat;
     use nokhwa::utils::{RequestedFormat, RequestedFormatType};
 
@@ -136,7 +149,11 @@ fn run(state: &Mutex<FeedState>, stop: &AtomicBool, streaming: &Mutex<Option<(In
     // in exactly that one (nokhwa's own choices ignore which formats can arrive — on a Mac it picked
     // MJPEG — or pick a frame rate the camera can't be set to)
     let offered = offered_formats(&dev)?;
-    let chosen = choose_format(&offered, USABLE_FORMATS).ok_or_else(|| {
+    let chosen = match purpose {
+        Purpose::Avatar => choose_format(&offered, USABLE_FORMATS),
+        Purpose::Scan => choose_scan_format(&offered, USABLE_FORMATS),
+    };
+    let chosen = chosen.ok_or_else(|| {
         let list: Vec<String> = offered.iter().map(|f| f.to_string()).collect();
         Trouble::new(t!("nicht geöffnet"), t!("Kamera %{index} bietet kein Bildformat an, das sich hier lesen lässt (%{list})", index = index, list = list.join(", ")))
     })?;
@@ -161,7 +178,10 @@ fn run(state: &Mutex<FeedState>, stop: &AtomicBool, streaming: &Mutex<Option<(In
             continue; // a frame that doesn't decode is skipped; the next one comes in a moment
         }
         number += 1;
-        let picture = Arc::new(avatar_picture(&rgb, w, h, PICTURE_SIZE));
+        let picture = Arc::new(match purpose {
+            Purpose::Avatar => avatar_picture(&rgb, w, h, PICTURE_SIZE),
+            Purpose::Scan => egui::ColorImage::from_rgb([w, h], &rgb),
+        });
         if let Ok(mut s) = state.lock() {
             *s = FeedState::Live { picture, number };
         }
@@ -169,6 +189,11 @@ fn run(state: &Mutex<FeedState>, stop: &AtomicBool, streaming: &Mutex<Option<(In
     }
     let _ = camera.stop_stream();
     Ok(())
+}
+
+/// The names of the cameras there are, at the places their numbers count from (see [`sorted_cameras`]).
+pub fn camera_names() -> Vec<String> {
+    sorted_cameras().iter().map(|c| c.human_name()).collect()
 }
 
 /// Every camera the system reports, in a stable order: by human name, then by the backend index
@@ -234,6 +259,14 @@ fn settable_formats(listed: &[ListedFormat]) -> Vec<nokhwa::utils::CameraFormat>
         }
     }
     out
+}
+
+/// The format a tool is scanned in, from those the camera `offered`: one whose frames can arrive
+/// (`usable`), as sharp as there is at 10 frames a second or more (enough to aim the tool and the
+/// light by; every millimetre counts more than smoothness); failing that, the sharpest.
+fn choose_scan_format(offered: &[nokhwa::utils::CameraFormat], usable: &[nokhwa::utils::FrameFormat]) -> Option<nokhwa::utils::CameraFormat> {
+    let area = |f: &nokhwa::utils::CameraFormat| f.width() as u64 * f.height() as u64;
+    offered.iter().filter(|f| usable.contains(&f.format())).max_by_key(|f| (f.frame_rate() >= 10, area(f), f.frame_rate())).copied()
 }
 
 /// The format the avatar is taken in, from those the camera `offered`: one whose frames can arrive
@@ -522,6 +555,17 @@ mod tests {
         let big = [f(3840, 2160, YUYV, 30), f(1920, 1080, YUYV, 30)];
         assert_eq!(choose_format(&big, &[YUYV]), Some(f(1920, 1080, YUYV, 30)));
         assert_eq!(choose_format(&c920, &[GRAY]), None, "nothing readable");
+    }
+
+    #[test]
+    fn a_scan_takes_the_sharpest_format_still_fast_enough_to_aim_by() {
+        use nokhwa::utils::{CameraFormat, FrameFormat::*, Resolution};
+        let f = |w, h, format, fps| CameraFormat::new(Resolution::new(w, h), format, fps);
+        let c920 = [f(1920, 1080, MJPEG, 30), f(1280, 720, MJPEG, 30), f(1920, 1080, YUYV, 5), f(1280, 720, YUYV, 10), f(960, 720, YUYV, 15), f(640, 480, YUYV, 30)];
+        assert_eq!(choose_scan_format(&c920, &[YUYV]), Some(f(1280, 720, YUYV, 10)), "sharper than the avatar's, still 10 a second");
+        assert_eq!(choose_scan_format(&c920, &[YUYV, MJPEG]), Some(f(1920, 1080, MJPEG, 30)), "full HD where it can be read");
+        assert_eq!(choose_scan_format(&[f(1920, 1080, YUYV, 5), f(1280, 720, YUYV, 5)], &[YUYV]), Some(f(1920, 1080, YUYV, 5)), "only slow ones: the sharpest");
+        assert_eq!(choose_scan_format(&c920, &[GRAY]), None);
     }
 
     #[test]

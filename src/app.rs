@@ -71,6 +71,7 @@ mod polyline_selection;
 pub(crate) mod tooltip;
 mod variables;
 mod file_ask;
+mod scan;
 mod object_ops;
 mod clipboard;
 mod preview;
@@ -711,6 +712,8 @@ pub struct App {
     image_textures: HashMap<u32, (egui::TextureHandle, [u32; 2])>,
     /// The calibrate-image mode: pick two points, enter distance.
     calibrate_mode: Option<image_tools::CalibrateMode>,
+    /// The scan dialog ("Werkzeug scannen"), while it is open: its camera runs as long.
+    scan: Option<scan::ScanDialog>,
     /// The dark colours are in use right now.
     dark: bool,
     /// What the person chose: follow the system, light or dark (as in the original).
@@ -941,6 +944,7 @@ impl App {
             last_layer_image: cc.storage.and_then(|s| s.get_string("cnccraft_layer_type")).is_some_and(|v| v == "image"),
             image_textures: HashMap::new(),
             calibrate_mode: None,
+            scan: None,
         };
         app.doc.derived.plugins = std::sync::Arc::new(app.plugin_window.plugins());
         // the toolpaths are worked out again whenever the history tells of a change
@@ -3243,6 +3247,7 @@ impl eframe::App for App {
         self.tool_dialog_ui(ctx);
         self.material_dialog_ui(ctx);
         self.calibrate_dialog(ctx);
+        self.scan_dialog_ui(ctx);
         self.save_thumbnail(ctx);
         if self.thumb_pending == 0 {
             if let Some(what) = self.after_thumb.take() {

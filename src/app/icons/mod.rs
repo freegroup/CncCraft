@@ -125,6 +125,8 @@ icons! {
         ImportDxf: job_import_dxf,
         /// Brings in a drawing from an SVG file (a page marked SVG).
         ImportSvg: job_import_svg,
+        /// Scans a tool's outline with the camera (a camera over a sheet with the outline on it).
+        ScanTool: job_scan_tool,
         /// Insert a reference image on the active image layer.
         InsertImage: job_insert_image,
         /// Calibrate the reference image (click two points, enter distance).

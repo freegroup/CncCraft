@@ -297,13 +297,29 @@ impl PluginWindow {
     /// (the one documents name it by). One that is there already stays as it is: nothing a person
     /// wrote or changed is written over.
     pub(super) fn install(&mut self, key: &str, text: &str) -> Result<(), String> {
-        let Some(dir) = self.dir.clone() else { return Err(t!("Kein Plugin-Ordner")) };
-        let file = library::file(&dir, key);
-        if !file.exists() {
-            std::fs::create_dir_all(&dir).and_then(|()| crate::safefile::write(&file, text.as_bytes())).map_err(|e| e.to_string())?;
+        if self.has(key) {
+            return Ok(());
         }
+        self.put(key, text)
+    }
+
+    /// Save `text` as plugin `key`, over one that is there: for a plugin the person makes in
+    /// another way than by writing it (a scanned tool), after asking.
+    pub(super) fn put(&mut self, key: &str, text: &str) -> Result<(), String> {
+        let Some(dir) = self.dir.clone() else { return Err(t!("Kein Plugin-Ordner")) };
+        std::fs::create_dir_all(&dir).and_then(|()| crate::safefile::write(&library::file(&dir, key), text.as_bytes())).map_err(|e| e.to_string())?;
         self.files = library::read(&dir);
         Ok(())
+    }
+
+    /// Whether plugin `key` is in the folder.
+    pub(super) fn has(&self, key: &str) -> bool {
+        self.dir.as_ref().is_some_and(|dir| library::file(dir, key).exists())
+    }
+
+    /// Whether plugins can be saved (there is a plugin folder).
+    pub(super) fn can_save(&self) -> bool {
+        self.dir.is_some()
     }
 
     /// A new plugin with this text, not saved yet.

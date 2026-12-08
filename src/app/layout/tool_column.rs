@@ -23,7 +23,7 @@ pub(in crate::app) enum ToolForm {
 const GROUPS: [&[Icon]; GROUP_COUNT] = [
     &[Icon::Draw(DrawTool::Select), Icon::Transform, Icon::Draw(DrawTool::NodeEdit)],
     &[Icon::Draw(DrawTool::Polyline), Icon::Draw(DrawTool::Spline), Icon::Draw(DrawTool::Slot)],
-    &[Icon::Draw(DrawTool::Rect), Icon::Draw(DrawTool::Circle), Icon::Draw(DrawTool::Arc), Icon::Draw(DrawTool::Ellipse), Icon::Draw(DrawTool::Polygon), Icon::ImportDxf, Icon::ImportSvg],
+    &[Icon::Draw(DrawTool::Rect), Icon::Draw(DrawTool::Circle), Icon::Draw(DrawTool::Arc), Icon::Draw(DrawTool::Ellipse), Icon::Draw(DrawTool::Polygon), Icon::ImportDxf, Icon::ImportSvg, Icon::ScanTool],
     &[Icon::Draw(DrawTool::Text)],
     &[Icon::MirrorH, Icon::MirrorV, Icon::RotateLeft, Icon::RotateRight],
     &[Icon::Curves],
@@ -124,6 +124,7 @@ pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
         Icon::AlignBottom => Tip::new(t!("Unten ausrichten"), t!("Die gewählten Formen und Gruppen rücken mit ihrer unteren Kante an die unterste.")).when_disabled(pick_two),
         Icon::Ungroup => Tip::new(t!("Gruppe auflösen"), t!("Eine Gruppe anklicken: Ihre äußerste Ebene wird aufgelöst, eine je Klick.")).shortcut(cmd("⇧G")),
         Icon::ImportDxf => Tip::new(t!("DXF importieren"), t!("Holt eine Zeichnung aus einer DXF-Datei (R12, R14 und neuer) als eine Gruppe. Unter „Eigenschaften“ lässt sie sich neu von der Platte laden.")),
+        Icon::ScanTool => Tip::new(t!("Werkzeug scannen"), t!("Holt den Umriss eines Werkzeugs mit der Kamera, in Originalgröße – etwa für ein Shadowboard. Das Werkzeug liegt dazu auf dem Kalibrierblatt, die Kamera schaut von oben darauf.")),
         Icon::ImportSvg => Tip::new(t!("SVG importieren"), t!("Holt eine Zeichnung aus einer SVG-Datei (Inkscape, Illustrator …) als eine Gruppe; Text darin vorher in Pfade umwandeln. Unter „Eigenschaften“ lässt sie sich neu von der Platte laden.")),
         Icon::Job => Tip::new(t!("Werkstück einrichten"), t!("Größe und Dicke der Platte, Material und wo der Nullpunkt liegt.")),
         Icon::Variables => Tip::new(t!("Variablen"), t!("Benannte Werte wie \u{201e}breite\u{201c}, die Ma\u{00df}e, Tiefen und Abst\u{00e4}nde verwenden. \u{00c4}ndert man den Wert, folgt alles.")),
@@ -287,7 +288,7 @@ impl App {
         });
         if let Some((k, icon)) = picked {
             // the import is an action, not a tool: the folded button keeps showing the last tool
-            if !matches!(icon, Icon::ImportDxf | Icon::ImportSvg) {
+            if !matches!(icon, Icon::ImportDxf | Icon::ImportSvg | Icon::ScanTool) {
                 self.tool_choice[g] = k;
             }
             self.flyout = None;
@@ -324,7 +325,7 @@ impl App {
             Icon::Group => (false, self.selection_can_group()),
             Icon::AlignLeft | Icon::AlignRight | Icon::AlignTop | Icon::AlignBottom => (false, self.selection_can_group()),
             Icon::Ungroup => (self.tool == DrawTool::Ungroup, true),
-            Icon::Job | Icon::ImportDxf | Icon::ImportSvg | Icon::InsertImage => (false, true),
+            Icon::Job | Icon::ImportDxf | Icon::ImportSvg | Icon::ScanTool | Icon::InsertImage => (false, true),
             Icon::Calibrate => {
                 let has_image = self.doc.layers.get(self.doc.layers.active)
                     .and_then(|l| l.as_image())
@@ -398,6 +399,11 @@ impl App {
             Icon::Job => self.job_dialog = Some((self.doc.job.clone(), false)),
             Icon::ImportDxf => self.import_dialog("DXF"),
             Icon::ImportSvg => self.import_dialog("SVG"),
+            Icon::ScanTool => {
+                if let Some(ctx) = self.egui_ctx.clone() {
+                    self.open_scan(&ctx);
+                }
+            }
             Icon::Variables => self.vars_open = !self.vars_open,
             Icon::InsertImage => self.insert_image_dialog(),
             Icon::Calibrate => self.start_calibrate(),

@@ -5,6 +5,7 @@
 
 pub mod sheet;
 pub mod outline;
+pub mod plugin;
 pub mod view;
 
 #[cfg(test)]

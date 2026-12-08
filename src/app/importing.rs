@@ -215,7 +215,7 @@ impl App {
     }
 
     /// The part of the drawing in view (mm), when there is a window.
-    fn in_view(&self) -> Option<(shape_edit::Pt, shape_edit::Pt)> {
+    pub(super) fn in_view(&self) -> Option<(shape_edit::Pt, shape_edit::Pt)> {
         let r = self.canvas_rect;
         // the start page or the 3D view show no part of the drawing
         if self.start_page || self.mode != ViewMode::TwoD || !self.fitted || !r.is_positive() || !r.is_finite() {

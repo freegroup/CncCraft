@@ -20,7 +20,7 @@
 //! is not left running).
 
 use super::App;
-use crate::camera::{CameraFeed, FeedState};
+use crate::camera::{CameraFeed, FeedState, Purpose};
 use crate::theme::{ACCENT, INK};
 use crate::app::tooltip::{Tip, WithTip};
 
@@ -434,7 +434,7 @@ impl App {
         // the microphone runs with the camera; if it can't open, the avatar still shows (the note
         // reports it), the recording is just silent
         let mic = crate::recording::Microphone::start().ok();
-        self.presenter.avatar = Some(Avatar { corner, camera, diameter, feed: CameraFeed::start(ctx.clone(), camera), mic, texture: None });
+        self.presenter.avatar = Some(Avatar { corner, camera, diameter, feed: CameraFeed::start(ctx.clone(), camera, Purpose::Avatar), mic, texture: None });
         true
     }
 

@@ -8,3 +8,6 @@ description = "Tool outlines from a camera: the printed calibration sheet, findi
 kornia-apriltag = "0.2"
 kornia-image = "0.2"
 geo = "0.33"
+
+[dev-dependencies]
+cnc-plugins = { path = "../cnc-plugins" }

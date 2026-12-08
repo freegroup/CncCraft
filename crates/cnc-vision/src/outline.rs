@@ -52,13 +52,27 @@ impl Outline {
         [hi[0] - lo[0], hi[1] - lo[1]]
     }
 
+    /// The middle of its box.
+    pub fn middle(&self) -> Mm {
+        let (lo, hi) = self.bounds();
+        [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0]
+    }
+
     /// Turned by `degrees` (clockwise as the sheet is seen, y down) about the middle of its box.
     pub fn turned(&self, degrees: f64) -> Outline {
-        let (lo, hi) = self.bounds();
-        let c = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
-        let (s, k) = degrees.to_radians().sin_cos();
-        let turn = |p: &Mm| [c[0] + (p[0] - c[0]) * k - (p[1] - c[1]) * s, c[1] + (p[0] - c[0]) * s + (p[1] - c[1]) * k];
-        Outline { outer: self.outer.iter().map(turn).collect(), holes: self.holes.iter().map(|h| h.iter().map(turn).collect()).collect() }
+        let c = self.middle();
+        self.mapped(|p| turn(p, c, degrees))
+    }
+
+    /// For the drawing: the middle of its box at 0, y up (the sheet's y runs down), so that it
+    /// looks in the drawing as the tool lies on the sheet.
+    pub fn for_drawing(&self) -> Outline {
+        let c = self.middle();
+        self.mapped(|p| [p[0] - c[0], c[1] - p[1]])
+    }
+
+    fn mapped(&self, f: impl Fn(Mm) -> Mm) -> Outline {
+        Outline { outer: self.outer.iter().map(|p| f(*p)).collect(), holes: self.holes.iter().map(|h| h.iter().map(|p| f(*p)).collect()).collect() }
     }
 
     /// The hole that point `p` lies in, if any.
@@ -70,6 +84,13 @@ impl Outline {
     pub fn points(&self) -> usize {
         self.outer.len() + self.holes.iter().map(Vec::len).sum::<usize>()
     }
+}
+
+/// `p` turned by `degrees` (clockwise as the sheet is seen, y down) about `about`.
+pub fn turn(p: Mm, about: Mm, degrees: f64) -> Mm {
+    let (s, k) = degrees.to_radians().sin_cos();
+    let (dx, dy) = (p[0] - about[0], p[1] - about[1]);
+    [about[0] + dx * k - dy * s, about[1] + dx * s + dy * k]
 }
 
 /// The outline of the tool in `flat`, a picture of the sheet with its top left pixel's corner at
@@ -162,7 +183,7 @@ pub fn area(ring: &[Mm]) -> f64 {
 }
 
 /// Whether `p` lies inside `ring` (even–odd).
-fn contains(ring: &[Mm], p: Mm) -> bool {
+pub fn contains(ring: &[Mm], p: Mm) -> bool {
     let mut inside = false;
     let n = ring.len();
     for i in 0..n {
