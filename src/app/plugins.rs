@@ -149,17 +149,16 @@ impl App {
         ui.spacing_mut().item_spacing.y = 2.0;
         for (i, p) in plugin.params.iter().enumerate() {
             let tip = Tip::new(t!(p.label.as_str()), t!(p.help.as_str()));
-            // a little room between one field and the next label
-            ui.add_space(if i == 0 { 4.0 } else { FIELD_GAP });
             if p.kind == Kind::Bool {
                 // a checkbox carries its label beside it
+                ui.add_space(crate::props::FIELD_GAP);
                 let mut on = *values.get(&p.id).unwrap_or(&p.default) == Value::Bool(true);
                 if ui.checkbox(&mut on, t!(p.label.as_str())).tip(&tip).changed() {
                     changed = Some((p.id.clone(), Value::Bool(on)));
                 }
                 continue;
             }
-            ui.add(egui::Label::new(egui::RichText::new(t!(p.label.as_str())).color(muted())).truncate()).tip(&tip);
+            crate::props::label(ui, &t!(p.label.as_str())).tip(&tip);
             let value = values.get(&p.id).unwrap_or(&p.default);
             if let Some(new) = self.plugin_field(ui, (id, i), p, value, &mut fields, width) {
                 changed = Some((p.id.clone(), new));
@@ -276,5 +275,3 @@ mod tests {
     }
 }
 
-/// The room between one field of a plugin and the next one's label.
-const FIELD_GAP: f32 = 10.0;

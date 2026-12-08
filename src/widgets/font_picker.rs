@@ -74,8 +74,8 @@ impl FontPicker {
             None => font.clone(),
         };
         let popup = ui.make_persistent_id("font_picker");
-        // a fixed width: a long family name is shortened, not widening the panel
-        let button = ui.add_sized([190.0, 24.0], egui::Button::new(egui::RichText::new(format!("{shown}  ⏷")).color(ink())).truncate()).tip(&Tip::new(t!("Schrift"), t!("Schrift wählen – jede Schrift zeigt deinen Text als Vorschau")));
+        // the width there is: a long family name is shortened, not widening the panel
+        let button = combo_button(ui, &shown).tip(&Tip::new(t!("Schrift"), t!("Schrift wählen – jede Schrift zeigt deinen Text als Vorschau")));
         if button.clicked() {
             ui.memory_mut(|m| m.toggle_popup(popup));
             self.search.clear();
@@ -208,7 +208,9 @@ impl FontPicker {
 fn style_row(ui: &mut egui::Ui, font: &mut String, fam: &'static fonts::Family) {
     let Some(me) = fonts::find(font) else { return };
     ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt("font_style").width(118.0).selected_text(&me.style).show_ui(ui, |ui| {
+        // the width there is, less the room of the two switches beside it
+        let width = ui.available_width() - 2.0 * (ui.spacing().interact_size.y + ui.spacing().item_spacing.x) - ui.spacing().button_padding.x * 2.0;
+        egui::ComboBox::from_id_salt("font_style").width(width.max(60.0)).selected_text(&me.style).show_ui(ui, |ui| {
             for f in &fam.faces {
                 if ui.selectable_label(f.name == me.name, &f.style).clicked() {
                     *font = f.name.clone();
@@ -343,4 +345,26 @@ mod tests {
     fn nothing_to_draw_gives_no_picture() {
         assert!(rasterize(&[], [100, 20]).is_none());
     }
+}
+
+/// A field that opens a list, drawn as egui's combo box is: the text on the left, the arrow on the
+/// right, the width there is (a long text is cut, not widening the panel).
+// WHY not a ComboBox: the list is a popup of its own (search, previews), a Button centres its text
+fn combo_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let height = ui.spacing().interact_size.y.max(24.0);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        let look = ui.style().interact(&resp);
+        let pad = ui.spacing().button_padding.x;
+        let icon = ui.spacing().icon_width;
+        ui.painter().rect(rect.expand(look.expansion), look.rounding, look.weak_bg_fill, look.bg_stroke);
+        let galley = egui::WidgetText::from(egui::RichText::new(text).color(ink())).into_galley(ui, Some(egui::TextWrapMode::Truncate), rect.width() - 3.0 * pad - icon, egui::TextStyle::Button);
+        ui.painter().galley(egui::pos2(rect.left() + pad, rect.center().y - galley.size().y / 2.0), galley, ink());
+        // the arrow, as egui draws it in a combo box
+        let mid = egui::pos2(rect.right() - pad - icon / 2.0, rect.center().y);
+        let (w, h) = (icon * 0.5, icon * 0.3);
+        let points = vec![mid + egui::vec2(-w / 2.0, -h / 2.0), mid + egui::vec2(w / 2.0, -h / 2.0), mid + egui::vec2(0.0, h / 2.0)];
+        ui.painter().add(egui::Shape::convex_polygon(points, look.fg_stroke.color, egui::Stroke::NONE));
+    }
+    resp
 }

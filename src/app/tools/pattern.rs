@@ -16,7 +16,7 @@
 
 use super::*;
 use cnc_core::document::MAX_CELLS;
-use crate::theme::{ink, muted};
+use crate::theme::muted;
 
 /// Diameter of the round pattern marker button, in screen points.
 const MARKER: f32 = 16.0;
@@ -90,18 +90,16 @@ impl App {
             _ => PatternForm::of(&record),
         };
         let title = if record.circular.is_some() { t!("Kreismuster") } else { t!("Rechteckiges Muster") };
-        ui.label(egui::RichText::new(title).strong().color(ink()));
+        crate::props::heading(ui, &title);
         let intro = if record.circular.is_some() { t!("Anzahl und Winkel – je als Zahl, Variable oder Formel.") } else { t!("Anzahl und Abstand (Mitte zu Mitte) – je als Zahl, Variable oder Formel.") };
         ui.label(egui::RichText::new(intro).small().color(muted()));
         ui.add_space(4.0);
         let (mut changed, mut focused) = (false, false);
         let mut field = |ui: &mut egui::Ui, label: String, text: &mut String, id: &str| {
-            ui.horizontal(|ui| {
-                ui.add_sized(Vec2::new(80.0, 0.0), egui::Label::new(egui::RichText::new(label).color(ink())));
-                let r = ui.add(egui::TextEdit::singleline(text).id_salt(id).desired_width(130.0).font(egui::TextStyle::Monospace));
-                changed |= r.changed();
-                focused |= r.has_focus();
-            });
+            crate::props::label(ui, &label);
+            let r = ui.add(egui::TextEdit::singleline(text).id_salt(id).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace));
+            changed |= r.changed();
+            focused |= r.has_focus();
         };
         if let Some(c) = &mut form.circular {
             dialog_group(ui, &t!("Im Kreis"), |ui| {

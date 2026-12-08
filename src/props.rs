@@ -7,7 +7,6 @@ use shape_edit::{Circle, Compound, Ellipse, Path, Polygon, Pt, Rect, Shape, Slot
 /// The heading of the first group of the panel.
 pub fn heading(ui: &mut egui::Ui, title: &str) {
     ui.label(egui::RichText::new(title).strong().color(ink()));
-    ui.add_space(2.0);
 }
 
 /// A further group of the panel (a plugin's values, the envelope, the import): set apart from the
@@ -23,10 +22,23 @@ fn mm(v: &mut f64) -> egui::DragValue<'_> {
     egui::DragValue::new(v).speed(0.5).max_decimals(2).suffix(" mm")
 }
 
-fn row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui)) {
-    ui.label(label);
-    add(ui);
-    ui.end_row();
+/// The room between one field of the panel and the next one's label.
+pub const FIELD_GAP: f32 = 10.0;
+
+/// The label of a field, over it: small room above, cut at the panel's edge.
+pub fn label(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    ui.add_space(FIELD_GAP);
+    ui.add(egui::Label::new(egui::RichText::new(text).color(crate::theme::muted())).truncate())
+}
+
+// WHY label over field: the fields line up in the panel's full width whatever their labels say
+fn row(ui: &mut egui::Ui, text: &str, add: impl FnOnce(&mut egui::Ui)) {
+    label(ui, text);
+    ui.scope(|ui| {
+        // a value field takes the whole width
+        ui.spacing_mut().interact_size.x = ui.available_width();
+        add(ui);
+    });
 }
 
 fn center(ui: &mut egui::Ui, c: &mut Pt) {
@@ -102,12 +114,10 @@ fn polygon(ui: &mut egui::Ui, p: &mut Polygon) {
 fn text(ui: &mut egui::Ui, t: &mut Text, fonts: &mut FontPicker) {
     center(ui, &mut t.center);
     row(ui, &t!("Text"), |ui| {
-        ui.add(egui::TextEdit::multiline(&mut t.text).desired_rows(2).desired_width(150.0));
+        ui.add(egui::TextEdit::multiline(&mut t.text).desired_rows(2).desired_width(f32::INFINITY));
     });
     row(ui, &t!("Schrift"), |ui| {
-        ui.vertical(|ui| {
-            fonts.show(ui, &mut t.font, &t.text);
-        });
+        fonts.show(ui, &mut t.font, &t.text);
     });
     row(ui, &t!("Höhe"), |ui| {
         ui.add(mm(&mut t.height).range(1.0..=2000.0));
@@ -115,9 +125,9 @@ fn text(ui: &mut egui::Ui, t: &mut Text, fonts: &mut FontPicker) {
 }
 
 fn path(ui: &mut egui::Ui, p: &mut Path) {
-    row(ui, &t!("Geschlossen"), |ui| {
-        ui.checkbox(&mut p.closed, "");
-    });
+    // a checkbox carries its label beside it
+    ui.add_space(FIELD_GAP);
+    ui.checkbox(&mut p.closed, t!("Geschlossen"));
 }
 
 /// A slot shows its radius; the centre line itself is edited on the canvas, node by node, like a
@@ -149,7 +159,8 @@ fn curves_center(ui: &mut egui::Ui, shape: &mut Shape) {
 pub fn bounds(ui: &mut egui::Ui, lo: Pt, hi: Pt) -> Option<(Pt, [f64; 2])> {
     let (was_c, was_size) = ([(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0], [hi[0] - lo[0], hi[1] - lo[1]]);
     let (mut c, mut size) = (was_c, was_size);
-    egui::Grid::new("props_bounds").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
         center(ui, &mut c);
         // a side without extent (a straight line) has no size to type
         let [w, h] = &mut size;
@@ -166,7 +177,8 @@ pub fn bounds(ui: &mut egui::Ui, lo: Pt, hi: Pt) -> Option<(Pt, [f64; 2])> {
 pub fn edit(ui: &mut egui::Ui, shape: &mut Shape, fonts: &mut FontPicker) -> bool {
     let before = shape.clone();
     heading(ui, &t!(shape.label()));
-    egui::Grid::new("props").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
         if matches!(shape, Shape::Path(_) | Shape::Compound(_) | Shape::Spline(_)) {
             curves_center(ui, shape);
         }
