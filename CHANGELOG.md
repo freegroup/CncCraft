@@ -1,3 +1,12 @@
+## [2.18.1](https://github.com/freegroup/CncCraft/compare/v2.18.0...v2.18.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* changing a tool's type sets the tip angle, pass depth and stepover that suit the new type ([a5cdc0c](https://github.com/freegroup/CncCraft/commit/a5cdc0c4ead91caa8c27bc574d0520498f1d812f))
+* project files carry a format version; older ones are converted on load, newer ones are refused ([5206852](https://github.com/freegroup/CncCraft/commit/520685288e0ed91c73d53d8de9ba3a63313a9c2b)), closes [#63](https://github.com/freegroup/CncCraft/issues/63)
+* the help menu and the plugin gallery link open the site in the language of the interface ([eb26e18](https://github.com/freegroup/CncCraft/commit/eb26e18443c72dcf642ecee6a231b65f86bcfe07)), closes [#75](https://github.com/freegroup/CncCraft/issues/75)
+
 # [2.18.0](https://github.com/freegroup/CncCraft/compare/v2.17.0...v2.18.0) (2026-12-07)
 
 
