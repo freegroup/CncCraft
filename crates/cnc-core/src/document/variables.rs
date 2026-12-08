@@ -45,26 +45,14 @@ impl Document {
                     }
                 }
                 VarEvent::Removed(name) => {
-                    for tp in &mut self.toolpaths {
-                        tp.release_variable(name);
-                    }
+                    users_changed |= self.release_bindings(name, &|_| true);
                     // a distance that used the variable is released: the shapes stay where they are
                     let before = self.cons.distances.len();
                     self.cons.distances.retain(|c| !calc::names_in(&c.expr).iter().any(|n| n == name));
                     users_changed |= self.cons.distances.len() != before;
-                    for item in &mut self.shapes {
-                        users_changed |= item.release_variable(name);
-                    }
                     // a construction line that used it stays where it is, as a plain number
                     for g in &mut self.guides {
                         users_changed |= g.release_variable(name);
-                    }
-                    // an offset keeps its distance, as a plain number
-                    for o in &mut self.cons.offsets {
-                        if calc::names_in(&o.expr).iter().any(|n| n == name) {
-                            o.expr.clear();
-                            users_changed = true;
-                        }
                     }
                     // a pattern keeps its counts and distances; the old values are still resolved here
                     for p in &mut self.patterns {
@@ -95,6 +83,50 @@ impl Document {
         // (both can be formulas), so rebuild the children before recomputing toolpaths
         let patterns_changed = (bound_changed || generated_changed || value_changed || guides_moved) && !self.patterns.is_empty() && self.sync_patterns();
         bound_changed || generated_changed || depth_changed || needs_initial || guides_moved || patterns_changed
+    }
+
+    /// The bindings to the variable `name` of the shapes `of` picks become the plain numbers they
+    /// gave: their sizes, corner radii and plugin values, the offsets made from them and the depths
+    /// of the toolpaths that cut them. Returns whether anything changed.
+    fn release_bindings(&mut self, name: &str, of: &dyn Fn(Guid) -> bool) -> bool {
+        let mut changed = false;
+        for item in self.shapes.iter_mut().filter(|s| of(s.id)) {
+            changed |= item.release_variable(name);
+        }
+        // an offset keeps its distance, as a plain number
+        for o in self.cons.offsets.iter_mut().filter(|o| of(o.source)) {
+            if calc::names_in(&o.expr).iter().any(|n| n == name) {
+                o.expr.clear();
+                changed = true;
+            }
+        }
+        for tp in self.toolpaths.iter_mut().filter(|tp| tp.shape_ids.iter().any(|id| of(*id))) {
+            tp.release_variable(name);
+        }
+        changed
+    }
+
+    /// The shapes `ids` were just pasted, with the relations and toolpaths that came along, from
+    /// where the variables had the values `copied`. Every formula this document can work out stays
+    /// and follows its variables here; every other one becomes the number it gave where it was
+    /// copied, so nothing is left bound to a variable this document doesn't have.
+    pub fn settle_pasted(&mut self, ids: &[Guid], copied: &Resolved) {
+        let missing: Vec<String> = copied.names().into_iter().filter(|n| self.derived.vars_resolved.value(n).is_err()).collect();
+        let of = |id: Guid| ids.contains(&id);
+        for name in &missing {
+            self.release_bindings(name, &of);
+            // a distance holds its value in the formula alone: it becomes the number it gave there
+            for c in self.cons.distances.iter_mut().filter(|c| of(c.from.shape()) || of(c.to.shape())) {
+                if calc::names_in(&c.expr).iter().any(|n| n == name) {
+                    if let Ok(v) = calc::eval(&c.expr, copied) {
+                        c.expr = crate::pattern::plain_number(v);
+                    }
+                }
+            }
+        }
+        // WHY: a variable this document has may have another value here; the pasted shapes take it
+        // now, not only once a variable changes (depths and plugin shapes follow in resolve_vars)
+        self.apply_bindings();
     }
 
     /// Set every bound size from its formula. Returns whether any shape changed.
@@ -189,5 +221,39 @@ mod tests {
         doc.resolve_vars(&mut vec![VarEvent::Removed("a".into())]);
         assert_eq!((doc.cons.offsets[0].expr.as_str(), doc.cons.offsets[0].dist), ("", 25.0));
         assert_eq!((doc.patterns[0].dist_x.as_str(), doc.patterns[0].dist_y.as_str(), doc.patterns[0].cols.as_str()), ("12.5", "13.5", "3"));
+    }
+
+    #[test]
+    fn pasted_into_another_document_a_formula_it_knows_follows_its_variables_the_others_become_numbers() {
+        use shape_edit::{Anchor, Axis, Dim, Distance, Item, Rect};
+        // where it was copied: breite 40, tiefe 5
+        let mut there = Document::default();
+        there.vars.set("breite", "40");
+        there.vars.set("tiefe", "5");
+        there.resolve_vars(&mut vec![]);
+        // here only breite is known, and it is 60
+        let mut doc = Document::default();
+        doc.vars.set("breite", "60");
+        doc.resolve_vars(&mut vec![]);
+
+        let (a, b) = (Guid::new(), Guid::new());
+        let mut rect = Item::new(a, Rect::new([0.0, 0.0], 40.0, 10.0));
+        rect.bound = vec![(Dim::Width, "breite".into()), (Dim::Height, "tiefe*2".into())];
+        doc.shapes.push(rect);
+        doc.shapes.push(Item::new(b, Rect::new([50.0, 0.0], 10.0, 10.0)));
+        doc.cons.distances.push(Distance { from: Anchor::Point(a, 0), to: Anchor::Point(b, 0), axis: Axis::Horizontal, expr: "tiefe + 1".into(), place: [0.0, 0.0], offset: None });
+        doc.cons.offsets.push(shape_edit::Offset { source: a, ghost: Guid::new(), dist: 5.0, expr: "tiefe".into() });
+        let mut tp = crate::toolpath::default_toolpath("profile", &crate::tools::ToolLibrary::load(), &doc.job, vec![a]);
+        (tp.cut_expr, tp.cut_depth) = (Some("tiefe".into()), 5.0);
+        doc.toolpaths.push(tp);
+
+        doc.settle_pasted(&[a, b], &there.derived.vars_resolved);
+
+        let rect = &doc.shapes[0];
+        assert_eq!(rect.bound, vec![(Dim::Width, "breite".to_string())], "no binding to a variable that isn't here");
+        assert_eq!(rect.shape.dimensions(), vec![(Dim::Width, 60.0), (Dim::Height, 10.0)], "breite is this document's, the height stays what it was");
+        assert_eq!(doc.cons.distances[0].expr, "6", "the distance keeps the value it had");
+        assert_eq!((doc.cons.offsets[0].expr.as_str(), doc.cons.offsets[0].dist), ("", 5.0));
+        assert_eq!((doc.toolpaths[0].cut_expr.as_deref(), doc.toolpaths[0].cut_depth), (None, 5.0));
     }
 }

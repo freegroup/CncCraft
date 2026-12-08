@@ -351,6 +351,35 @@ impl Layers {
         self.active_behavior().can_place_vectors()
     }
 
+    /// The layer pasted vectors go on: `wanted` when it is a vector layer that is shown and not
+    /// locked, else the active one if it takes vectors, else the first vector layer that isn't
+    /// locked; when there is none a new one is made. Never an image layer.
+    pub fn vector_layer_for(&mut self, wanted: u32) -> u32 {
+        let usable = |l: &Layer| l.behavior.can_place_vectors() && !l.locked;
+        if self.get(wanted).is_some_and(|l| usable(l) && l.visible) {
+            return wanted;
+        }
+        if let Some(l) = self.get(self.active).filter(|l| usable(l)).or_else(|| self.list.iter().find(|l| usable(l))) {
+            return l.id;
+        }
+        let active = self.active;
+        let id = self.add("");
+        // WHY: making the layer for the paste is no reason to change which layer is being drawn on
+        self.active = active;
+        id
+    }
+
+    /// A new image layer holding `image`, named like `name`; the active layer stays as it is.
+    pub fn add_image_with(&mut self, name: &str, image: ImageData) -> u32 {
+        let active = self.active;
+        let id = self.add_image(name);
+        if let Some(data) = self.image_mut(id) {
+            *data = image;
+        }
+        self.active = active;
+        id
+    }
+
     /// Mutable access to an image layer's data.
     pub fn image_mut(&mut self, id: u32) -> Option<&mut ImageData> {
         self.get_mut(id).and_then(|l| l.as_image_mut()).map(|ib| &mut ib.image)
@@ -601,5 +630,30 @@ mod tests {
         assert!(l.image_mut(img).is_some());
         l.activate(1);
         assert!(l.active_can_place_vectors());
+    }
+
+    #[test]
+    fn pasted_vectors_never_land_on_an_image_layer() {
+        let mut l = Layers::default();
+        let img = l.add_image("Foto");
+        // the image layer is active: the vector layer takes them, wherever they came from
+        assert_eq!(l.vector_layer_for(img), 1);
+        assert_eq!(l.vector_layer_for(99), 1, "a layer of another document");
+        // a hidden one is not wanted; a locked one is never taken
+        let second = l.add("Zwei");
+        l.set_visible(second, false);
+        assert_eq!(l.vector_layer_for(second), second, "active, so it is taken");
+        l.activate(img);
+        assert_eq!(l.vector_layer_for(second), 1);
+        l.set_locked(1, true);
+        l.set_locked(second, true);
+        let made = l.vector_layer_for(1);
+        assert!(!l.is_image(made) && made != 1 && made != second);
+        assert_eq!(l.active, img, "the active layer stays");
+        // an image comes with its own image layer
+        let data = ImageData { bytes: vec![1, 2, 3], ..ImageData::default() };
+        let copy = l.add_image_with("Foto", data.clone());
+        assert!(l.is_image(copy) && copy != img && l.get(copy).unwrap().as_image().unwrap().image == data);
+        assert_eq!(l.active, img);
     }
 }

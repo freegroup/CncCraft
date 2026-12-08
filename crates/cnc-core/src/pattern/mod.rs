@@ -101,7 +101,7 @@ impl Placement {
 }
 
 /// A value as a short number text ("12.5", not "12.500000").
-fn plain_number(v: f64) -> String {
+pub(crate) fn plain_number(v: f64) -> String {
     let s = format!("{:.6}", v);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s == "-0" { "0".into() } else { s.into() }

@@ -204,6 +204,11 @@ struct Clip {
     /// The relations that come along (see `make_clip`).
     cons: shape_edit::ConstraintSet,
     toolpaths: Vec<Toolpath>,
+    /// The variables as they were where it was copied: what a formula gave there, for a document
+    /// that can't work it out (see `Document::settle_pasted`).
+    vars: shape_edit::Resolved,
+    /// The pictures of the copied images, by the image layer they were on, with its name.
+    images: Vec<(u32, String, cnc_core::layers::ImageData)>,
 }
 
 impl Clip {

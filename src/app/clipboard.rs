@@ -24,7 +24,15 @@ impl App {
             .filter(|tp| tp.shape_ids.iter().any(|id| ids.contains(id)))
             .map(|tp| Toolpath { shape_ids: tp.shape_ids.iter().copied().filter(|id| ids.contains(id)).collect(), ..tp.clone() })
             .collect();
-        Clip { items, cons, toolpaths }
+        // an image's picture lives in its layer, so it comes along with it
+        let images = items
+            .iter()
+            .filter_map(|it| match &it.shape {
+                shape_edit::Shape::RefImage(r) => self.doc.layers.get(r.layer_id).and_then(|l| Some((r.layer_id, l.name.clone(), l.as_image()?.image.clone()))),
+                _ => None,
+            })
+            .collect();
+        Clip { items, cons, toolpaths, vars: self.doc.derived.vars_resolved.clone(), images }
     }
 
     /// Give the copies (old id → new id) the constraints and toolpaths of what they were copied from;
@@ -116,8 +124,15 @@ impl App {
             let id = self.new_id();
             let mut copy = it.translated(10.0, -10.0);
             copy.id = id;
-            let usable = self.doc.layers.is_visible(it.layer) && !self.doc.layers.is_locked(it.layer);
-            copy.layer = if usable { it.layer } else { self.doc.layers.active };
+            if let shape_edit::Shape::RefImage(r) = &mut copy.shape {
+                // WHY: an image layer shows one picture, so a pasted image gets an image layer of its
+                // own with the picture that came along; without it there is nothing to show
+                let Some((_, name, image)) = clip.images.iter().find(|(l, _, _)| *l == r.layer_id) else { continue };
+                r.layer_id = self.doc.layers.add_image_with(name, image.clone());
+                copy.layer = r.layer_id;
+            } else {
+                copy.layer = self.doc.layers.vector_layer_for(it.layer);
+            }
             self.doc.layers.set_visible(copy.layer, true);
             self.doc.shapes.push(copy);
             map.push((it.id, id));
@@ -127,6 +142,8 @@ impl App {
         self.regroup_copies(&mut pasted);
         self.doc.shapes.extend(pasted);
         self.add_extras(clip, &map, [10.0, -10.0]);
+        let ids: Vec<Guid> = map.iter().map(|(_, new)| *new).collect();
+        self.doc.settle_pasted(&ids, &clip.vars);
         self.status = format!("{} Objekt(e) eingefügt", map.len());
     }
 
