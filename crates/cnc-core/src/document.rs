@@ -1,20 +1,22 @@
 //! The document: everything that is saved in a project and decides what is milled. It knows no
 //! window.
 //!
-//! # Rule: a change to the file format needs a converter
+//! # Rule: a change to the file format raises its version and adds a converter
 //!
-//! Old project files must always open. Whatever changes the saved layout in a way an older file
-//! no longer reads into, or reads into wrongly (a field renamed, moved, removed or with a new
-//! meaning, a shape or enum variant renamed, units changed …), is a format break and must come
-//! with a migration in the same commit:
+//! Old project files must always open, and an older app must refuse a newer file instead of
+//! misreading it or dropping what it does not know. So whatever an older app would not fully
+//! understand raises the file version: a new shape or enum variant, a new field, a field renamed,
+//! moved, removed or with a new meaning, units changed … In the same commit:
 //!
 //! 1. raise [`fileformat::CURRENT`] by one (file versions are single numbers, not the app version);
-//! 2. add `fileformat/converter_<old>_to_<new>.rs`, which rewrites the JSON of an old file into the
-//!    new layout, and register it in [`fileformat::registry`];
-//! 3. add a test that opens a file of the old version and checks it comes out right.
+//! 2. add `fileformat/converter_<old>_to_<new>.rs` and register it in [`fileformat::registry`].
+//!    When old files fit the new layout as they are (a new shape, a new field with
+//!    `#[serde(default)]`), it only sets the version, like `converter_0_to_1`; when the layout of
+//!    what is already there changes, it rewrites the JSON of an old file into the new layout;
+//! 3. when it rewrites, add a test that opens a file of the old version and checks it comes out
+//!    right.
 //!
-//! A new field with `#[serde(default)]` that old files may simply lack is no break and needs no
-//! converter.
+//! The chain must have no gap: a test checks that every older version has a way up.
 
 use crate::geom::Item;
 use crate::guides::Guide;
