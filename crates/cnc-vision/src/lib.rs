@@ -4,6 +4,7 @@
 //! dark shape on the white is traced as an outline with its holes. Plain image work, no UI.
 
 pub mod sheet;
+pub mod outline;
 pub mod view;
 
 #[cfg(test)]

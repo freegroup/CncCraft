@@ -7,3 +7,4 @@ description = "Tool outlines from a camera: the printed calibration sheet, findi
 [dependencies]
 kornia-apriltag = "0.2"
 kornia-image = "0.2"
+geo = "0.33"

@@ -765,6 +765,7 @@ dependencies = [
 name = "cnc-vision"
 version = "0.1.0"
 dependencies = [
+ "geo",
  "kornia-apriltag",
  "kornia-image",
 ]
