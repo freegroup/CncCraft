@@ -262,11 +262,14 @@ fn settable_formats(listed: &[ListedFormat]) -> Vec<nokhwa::utils::CameraFormat>
 }
 
 /// The format a tool is scanned in, from those the camera `offered`: one whose frames can arrive
-/// (`usable`), as sharp as there is at 10 frames a second or more (enough to aim the tool and the
-/// light by; every millimetre counts more than smoothness); failing that, the sharpest.
+/// (`usable`), at a smooth frame rate (24 to 60 a second) as the avatar's, but the sharpest of
+/// those, however large; failing a smooth one, the fastest.
+// WHY smooth first: a C920 on a Mac opened in its slow sharp modes (1280 × 720 at 10 a second)
+// streams but sends not one picture; the smooth ones are those that are known to come
 fn choose_scan_format(offered: &[nokhwa::utils::CameraFormat], usable: &[nokhwa::utils::FrameFormat]) -> Option<nokhwa::utils::CameraFormat> {
     let area = |f: &nokhwa::utils::CameraFormat| f.width() as u64 * f.height() as u64;
-    offered.iter().filter(|f| usable.contains(&f.format())).max_by_key(|f| (f.frame_rate() >= 10, area(f), f.frame_rate())).copied()
+    let smooth = |f: &nokhwa::utils::CameraFormat| (24..=60).contains(&f.frame_rate());
+    offered.iter().filter(|f| usable.contains(&f.format())).max_by_key(|f| (smooth(f), if smooth(f) { area(f) } else { 0 }, f.frame_rate(), area(f))).copied()
 }
 
 /// The format the avatar is taken in, from those the camera `offered`: one whose frames can arrive
@@ -558,13 +561,15 @@ mod tests {
     }
 
     #[test]
-    fn a_scan_takes_the_sharpest_format_still_fast_enough_to_aim_by() {
+    fn a_scan_takes_the_sharpest_smooth_format() {
         use nokhwa::utils::{CameraFormat, FrameFormat::*, Resolution};
         let f = |w, h, format, fps| CameraFormat::new(Resolution::new(w, h), format, fps);
         let c920 = [f(1920, 1080, MJPEG, 30), f(1280, 720, MJPEG, 30), f(1920, 1080, YUYV, 5), f(1280, 720, YUYV, 10), f(960, 720, YUYV, 15), f(640, 480, YUYV, 30)];
-        assert_eq!(choose_scan_format(&c920, &[YUYV]), Some(f(1280, 720, YUYV, 10)), "sharper than the avatar's, still 10 a second");
-        assert_eq!(choose_scan_format(&c920, &[YUYV, MJPEG]), Some(f(1920, 1080, MJPEG, 30)), "full HD where it can be read");
-        assert_eq!(choose_scan_format(&[f(1920, 1080, YUYV, 5), f(1280, 720, YUYV, 5)], &[YUYV]), Some(f(1920, 1080, YUYV, 5)), "only slow ones: the sharpest");
+        assert_eq!(choose_scan_format(&c920, &[YUYV]), Some(f(640, 480, YUYV, 30)), "the slow sharp modes send nothing on a Mac");
+        assert_eq!(choose_scan_format(&c920, &[YUYV, MJPEG]), Some(f(1920, 1080, MJPEG, 30)), "full HD where it can be read, unlike the avatar");
+        let facetime = [f(1920, 1080, YUYV, 30), f(1280, 720, YUYV, 30), f(640, 480, YUYV, 30)];
+        assert_eq!(choose_scan_format(&facetime, &[YUYV]), Some(f(1920, 1080, YUYV, 30)));
+        assert_eq!(choose_scan_format(&[f(1920, 1080, YUYV, 5), f(1280, 720, YUYV, 10)], &[YUYV]), Some(f(1280, 720, YUYV, 10)), "only slow ones: the fastest");
         assert_eq!(choose_scan_format(&c920, &[GRAY]), None);
     }
 
