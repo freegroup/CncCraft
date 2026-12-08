@@ -1247,5 +1247,9 @@
   "Plugin nachladen": "Load plugin",
   "Holt das Plugin aus der Galerie in Ihre Plugins; die Elemente werden wieder von ihm gezeichnet.": "Takes the plugin from the gallery into your plugins; it draws the elements again.",
   "Nachladen": "Load",
-  "Die übrigen Elemente bleiben, wie sie zuletzt gezeichnet wurden.": "The other elements stay as they were last drawn."
+  "Die übrigen Elemente bleiben, wie sie zuletzt gezeichnet wurden.": "The other elements stay as they were last drawn.",
+  "✓ Plugin geladen": "✓ Plugin loaded",
+  "✓ in Polygone umgewandelt": "✓ turned into polygons",
+  "✓ entfernt": "✓ removed",
+  "Weiter": "Continue"
 }

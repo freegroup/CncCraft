@@ -15,9 +15,10 @@ enum Lookup {
     Failed,
 }
 
-/// A project opened without some of its plugins: those not decided on yet.
+/// A project opened without some of its plugins: each plugin, with what became of it once it is
+/// decided on.
 pub(in crate::app) struct PluginsMissing {
-    missing: Vec<String>,
+    rows: Vec<(String, Option<String>)>,
     lookup: Lookup,
 }
 
@@ -25,7 +26,7 @@ impl PluginsMissing {
     pub(in crate::app) fn new(missing: Vec<String>, ctx: Option<egui::Context>) -> Self {
         let keys = missing.clone();
         let lookup = Lookup::Loading(fetch(ctx, move |data| Ok(sources_for(data, &keys))));
-        PluginsMissing { missing, lookup }
+        PluginsMissing { rows: missing.into_iter().map(|key| (key, None)).collect(), lookup }
     }
 
     /// The source of `key` in the gallery, once it is found there.
@@ -57,7 +58,7 @@ impl App {
             }
         }
         let pm = self.plugins_missing.as_ref().expect("checked above");
-        let counts: Vec<usize> = pm.missing.iter().map(|k| self.doc.shapes_of_plugin(k).len()).collect();
+        let counts: Vec<usize> = pm.rows.iter().map(|(k, _)| self.doc.shapes_of_plugin(k).len()).collect();
         let mut close = false;
         let mut chosen: Option<(String, Choice)> = None;
         dialogs::window("Plugins nicht gefunden", ctx).anchor(Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
@@ -68,7 +69,7 @@ impl App {
             ui.label(egui::RichText::new(t!("Manche Elemente werden von Plugins gesteuert und gezeichnet. Leider fehlen Ihnen eines oder mehrere dieser Plugins.")).strong().color(ink()));
             ui.label(t!("Sie können sie entweder nachladen oder nur noch die erzeugten Polygone verwenden – ihre Parameter lassen sich dann allerdings nicht mehr ändern."));
             ui.add_space(8.0);
-            for (key, n) in pm.missing.iter().zip(&counts) {
+            for ((key, done), n) in pm.rows.iter().zip(&counts) {
                 ui.separator();
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
@@ -79,9 +80,17 @@ impl App {
                             Lookup::Done(_) => t!("nicht in der Galerie"),
                             Lookup::Failed => t!("Galerie nicht erreichbar"),
                         };
-                        ui.label(egui::RichText::new(t!("%{n} Element(e) · %{place}", n = n, place = place)).small().color(muted()));
+                        if done.is_none() {
+                            ui.label(egui::RichText::new(t!("%{n} Element(e) · %{place}", n = n, place = place)).small().color(muted()));
+                        }
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        // WHY: once decided the row stays, with what happened, and its buttons go:
+                        // the plugins are taken one by one, "Weiter" closes when the person is done
+                        if let Some(done) = done {
+                            ui.label(egui::RichText::new(done).color(ink()));
+                            return;
+                        }
                         let tip = Tip::new(t!("Elemente entfernen"), t!("Löscht die Elemente dieses Plugins aus dem Dokument."));
                         if ui.button(t!("Entfernen")).tip(&tip).clicked() {
                             chosen = Some((key.clone(), Choice::Remove));
@@ -100,29 +109,35 @@ impl App {
                     });
                 });
             }
+            let open = pm.rows.iter().any(|(_, done)| done.is_none());
             dialog_buttons(ui, |ui| {
-                let tip = Tip::new(t!("Schließen"), t!("Die übrigen Elemente bleiben, wie sie zuletzt gezeichnet wurden."));
-                if ui.button(t!("Schließen")).tip(&tip).clicked() {
+                let tip = if open { t!("Die übrigen Elemente bleiben, wie sie zuletzt gezeichnet wurden.") } else { String::new() };
+                if ui.button(t!("Weiter")).tip(&Tip::new(t!("Weiter"), tip)).clicked() {
                     close = true;
                 }
             });
         });
         if let Some((key, choice)) = chosen {
             let shapes = self.doc.shapes_of_plugin(&key);
-            match choice {
-                Choice::Load(source) => {
-                    let failed = self.install_plugins(&[(key.clone(), source)]);
-                    if !failed.is_empty() {
-                        self.status = failed.join(" · ");
-                        return;
+            let done = match choice {
+                Choice::Load(source) => match self.install_plugins(&[(key.clone(), source)]).first() {
+                    Some(failed) => {
+                        self.status = failed.clone();
+                        None
                     }
+                    None => Some(t!("✓ Plugin geladen")),
+                },
+                Choice::Polygons => {
+                    self.unlink_shapes(shapes);
+                    Some(t!("✓ in Polygone umgewandelt"))
                 }
-                Choice::Polygons => self.unlink_shapes(shapes),
-                Choice::Remove => self.delete_shapes(&shapes),
-            }
-            if let Some(pm) = self.plugins_missing.as_mut() {
-                pm.missing.retain(|k| *k != key);
-                close |= pm.missing.is_empty();
+                Choice::Remove => {
+                    self.delete_shapes(&shapes);
+                    Some(t!("✓ entfernt"))
+                }
+            };
+            if let Some(row) = self.plugins_missing.as_mut().and_then(|pm| pm.rows.iter_mut().find(|(k, _)| *k == key)) {
+                row.1 = done;
             }
         }
         if close {
