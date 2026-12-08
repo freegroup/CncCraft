@@ -65,8 +65,8 @@ impl App {
             if dialogs::header(ui, &t!("Plugins nicht gefunden")) {
                 close = true;
             }
-            ui.label(egui::RichText::new(t!("Dieses Dokument verwendet Plugins, die nicht installiert sind.")).strong().color(ink()));
-            ui.label(egui::RichText::new(t!("Ihre Objekte werden so gezeigt, wie sie zuletzt gezeichnet wurden. Was soll mit ihnen geschehen?")).color(muted()));
+            ui.label(egui::RichText::new(t!("Manche Elemente werden von Plugins gesteuert und gezeichnet. Leider fehlen Ihnen eines oder mehrere dieser Plugins.")).strong().color(ink()));
+            ui.label(t!("Sie können sie entweder nachladen oder nur noch die erzeugten Polygone verwenden – ihre Parameter lassen sich dann allerdings nicht mehr ändern."));
             ui.add_space(8.0);
             for (key, n) in pm.missing.iter().zip(&counts) {
                 ui.separator();
@@ -79,20 +79,20 @@ impl App {
                             Lookup::Done(_) => t!("nicht in der Galerie"),
                             Lookup::Failed => t!("Galerie nicht erreichbar"),
                         };
-                        ui.label(egui::RichText::new(t!("%{n} Objekt(e) · %{place}", n = n, place = place)).small().color(muted()));
+                        ui.label(egui::RichText::new(t!("%{n} Element(e) · %{place}", n = n, place = place)).small().color(muted()));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let tip = Tip::new(t!("Objekte entfernen"), t!("Löscht die Objekte dieses Plugins aus dem Dokument."));
+                        let tip = Tip::new(t!("Elemente entfernen"), t!("Löscht die Elemente dieses Plugins aus dem Dokument."));
                         if ui.button(t!("Entfernen")).tip(&tip).clicked() {
                             chosen = Some((key.clone(), Choice::Remove));
                         }
-                        let tip = Tip::new(t!("In Polygone umwandeln"), t!("Löst die Objekte vom Plugin: Sie bleiben, wie sie zuletzt gezeichnet wurden, und lassen sich wie normale Objekte bearbeiten."));
+                        let tip = Tip::new(t!("In Polygone umwandeln"), t!("Löst die Elemente vom Plugin: Sie bleiben, wie sie zuletzt gezeichnet wurden, und lassen sich wie normale Elemente bearbeiten; ihre Parameter gibt es dann nicht mehr."));
                         if ui.button(t!("In Polygone umwandeln")).tip(&tip).clicked() {
                             chosen = Some((key.clone(), Choice::Polygons));
                         }
                         // WHY: only offered when the gallery has the plugin
                         if let Some(source) = pm.source(key) {
-                            let tip = Tip::new(t!("Plugin nachladen"), t!("Holt das Plugin aus der Galerie in Ihre Plugins; die Objekte werden wieder von ihm gezeichnet."));
+                            let tip = Tip::new(t!("Plugin nachladen"), t!("Holt das Plugin aus der Galerie in Ihre Plugins; die Elemente werden wieder von ihm gezeichnet."));
                             if ui.button(t!("Nachladen")).tip(&tip).clicked() {
                                 chosen = Some((key.clone(), Choice::Load(source.to_string())));
                             }
@@ -101,7 +101,7 @@ impl App {
                 });
             }
             dialog_buttons(ui, |ui| {
-                let tip = Tip::new(t!("Schließen"), t!("Die übrigen Objekte bleiben, wie sie zuletzt gezeichnet wurden."));
+                let tip = Tip::new(t!("Schließen"), t!("Die übrigen Elemente bleiben, wie sie zuletzt gezeichnet wurden."));
                 if ui.button(t!("Schließen")).tip(&tip).clicked() {
                     close = true;
                 }
