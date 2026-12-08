@@ -1,5 +1,20 @@
 //! The document: everything that is saved in a project and decides what is milled. It knows no
 //! window.
+//!
+//! # Rule: a change to the file format needs a converter
+//!
+//! Old project files must always open. Whatever changes the saved layout in a way an older file
+//! no longer reads into, or reads into wrongly (a field renamed, moved, removed or with a new
+//! meaning, a shape or enum variant renamed, units changed …), is a format break and must come
+//! with a migration in the same commit:
+//!
+//! 1. raise [`fileformat::CURRENT`] by one (file versions are single numbers, not the app version);
+//! 2. add `fileformat/converter_<old>_to_<new>.rs`, which rewrites the JSON of an old file into the
+//!    new layout, and register it in [`fileformat::registry`];
+//! 3. add a test that opens a file of the old version and checks it comes out right.
+//!
+//! A new field with `#[serde(default)]` that old files may simply lack is no break and needs no
+//! converter.
 
 use crate::geom::Item;
 use crate::guides::Guide;
