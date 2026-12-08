@@ -13,13 +13,13 @@ impl App {
             if dialogs::header(ui, &t!("Plugins nicht gefunden")) {
                 close = true;
             }
-            ui.label(egui::RichText::new(t!("Diese Plugins sind hier nicht installiert:")).strong().color(ink()));
+            ui.label(egui::RichText::new(t!("Dieses Dokument verwendet Plugins, die nicht installiert sind:")).strong().color(ink()));
             ui.add_space(4.0);
             for key in &missing {
                 ui.label(format!("• {key}"));
             }
             ui.add_space(4.0);
-            ui.label(t!("Ihre Formen wurden vom Plugin gelöst und sind jetzt normale Formen, so wie sie zuletzt gezeichnet wurden."));
+            ui.label(t!("Ihre Formen wurden in Polygone umgewandelt und lassen sich wie normale Formen bearbeiten."));
             if kept > 0 {
                 ui.add_space(4.0);
                 ui.label(egui::RichText::new(t!("%{n} Form(en) ließen sich nicht lösen, weil ein Werkzeugweg nur einen Teil ihrer Umrisse fräst. Sie bleiben, wie sie zuletzt gezeichnet wurden.", n = kept)).color(muted()));

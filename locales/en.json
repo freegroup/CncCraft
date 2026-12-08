@@ -1230,7 +1230,7 @@
   "Unbekannte Dateiformat-Version: %{v}": "Unknown file format version: %{v}",
   "Dateiformat %{from} kann nicht umgewandelt werden.": "File format %{from} cannot be converted.",
   "Plugins nicht gefunden": "Plugins not found",
-  "Diese Plugins sind hier nicht installiert:": "These plugins are not installed here:",
-  "Ihre Formen wurden vom Plugin gelöst und sind jetzt normale Formen, so wie sie zuletzt gezeichnet wurden.": "Their shapes were freed from the plugin and are ordinary shapes now, as they were last drawn.",
+  "Dieses Dokument verwendet Plugins, die nicht installiert sind:": "This document uses plugins that are not installed:",
+  "Ihre Formen wurden in Polygone umgewandelt und lassen sich wie normale Formen bearbeiten.": "Their shapes were turned into polygons and can be edited like ordinary shapes.",
   "%{n} Form(en) ließen sich nicht lösen, weil ein Werkzeugweg nur einen Teil ihrer Umrisse fräst. Sie bleiben, wie sie zuletzt gezeichnet wurden.": "%{n} shape(s) could not be freed because a toolpath cuts only part of their outlines. They stay as they were last drawn."
 }
