@@ -45,7 +45,7 @@ impl App {
     }
 
     pub(super) fn open_path(&mut self, path: PathBuf) {
-        let res = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|s| Document::from_file(&s));
+        let res = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|s| Document::from_file(&s).map_err(|e| e.to_string()));
         match res {
             Ok(loaded) => {
                 self.new_job(loaded.job.clone());

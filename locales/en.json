@@ -1225,5 +1225,8 @@
  "%{n} Umriss(e) werden nicht gebohrt: gebohrt werden nur Kreise": "%{n} outline(s) not drilled: only circles are drilled",
  "Bohren braucht Kreise": "Drilling needs circles",
  "Solange dieses Fenster offen ist, nimmt ein Klick in der Zeichnung eine Form in den Werkzeugweg auf oder wieder heraus. Ausgewählt ist, was er fräst.": "While this window is open, a click in the drawing takes a shape into the toolpath or out again. What is selected is what it cuts.",
- "Klick in der Zeichnung: hinein / heraus": "Click in the drawing: in / out"
+ "Klick in der Zeichnung: hinein / heraus": "Click in the drawing: in / out",
+  "Die Datei wurde mit einer neueren CncCraft-Version gespeichert (Dateiformat %{file}, diese Version kennt bis %{supported}). Bitte CncCraft aktualisieren.": "This file was saved by a newer CncCraft (file format %{file}, this version knows up to %{supported}). Please update CncCraft.",
+  "Unbekannte Dateiformat-Version: %{v}": "Unknown file format version: %{v}",
+  "Dateiformat %{from} kann nicht umgewandelt werden.": "File format %{from} cannot be converted."
 }

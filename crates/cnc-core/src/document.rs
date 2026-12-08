@@ -8,6 +8,7 @@ use crate::pattern::Pattern;
 use crate::toolpath::{Job, Toolpath};
 use shape_edit::{ConstraintSet, Guid, Offset, Resolved, Variables};
 
+pub mod fileformat;
 mod generated;
 mod offsets;
 mod patterns;
@@ -110,13 +111,24 @@ impl Document {
     pub fn to_file(&self) -> String {
         let mut file = self.state();
         file.shapes = self.shapes_without_pattern_children();
-        serde_json::to_string_pretty(&file).unwrap_or_default()
+        // WHY: the version comes first in the file, so a person (and an older app) sees it at once
+        #[derive(serde::Serialize)]
+        struct Versioned<'a> {
+            format_version: u32,
+            #[serde(flatten)]
+            doc: &'a Document,
+        }
+        serde_json::to_string_pretty(&Versioned { format_version: fileformat::CURRENT, doc: &file }).unwrap_or_default()
     }
 
-    /// A document from a project file; its layers put right. Pattern copies and offset outlines
-    /// come once it is settled.
-    pub fn from_file(text: &str) -> Result<Document, String> {
-        let mut doc: Document = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    /// A document from a project file; its layers put right. An older file is brought up to the
+    /// current format first, a newer one is refused. Pattern copies and offset outlines come once
+    /// it is settled.
+    pub fn from_file(text: &str) -> Result<Document, fileformat::FileError> {
+        use fileformat::FileError;
+        let raw: serde_json::Value = serde_json::from_str(text).map_err(|e| FileError::Broken(e.to_string()))?;
+        let current = fileformat::upgrade(raw)?;
+        let mut doc: Document = serde_json::from_value(current).map_err(|e| FileError::Broken(e.to_string()))?;
         doc.layers = std::mem::take(&mut doc.layers).repaired();
         doc.layers.sync(&mut doc.shapes);
         Ok(doc)
@@ -149,6 +161,18 @@ mod tests {
 
     fn json(text: &str) -> serde_json::Value {
         serde_json::from_str(text).unwrap()
+    }
+
+    #[test]
+    fn a_file_says_its_format_version_and_a_newer_one_is_refused() {
+        let doc = Document::from_file(FILE).unwrap();
+        let saved = json(&doc.to_file());
+        assert_eq!(saved["format_version"], fileformat::CURRENT);
+        assert!(Document::from_file(&doc.to_file()).is_ok(), "its own file opens again");
+        let mut newer = saved.clone();
+        newer["format_version"] = (fileformat::CURRENT + 1).into();
+        let Err(err) = Document::from_file(&newer.to_string()) else { panic!("a newer file must be refused") };
+        assert_eq!(err, fileformat::FileError::Newer { file: fileformat::CURRENT + 1, supported: fileformat::CURRENT });
     }
 
     #[test]
