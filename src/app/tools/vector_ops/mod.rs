@@ -191,6 +191,12 @@ impl App {
             self.status = t!("Das Ergebnis wäre leer");
             return;
         };
+        self.put_in_place_of_selection(result, done);
+    }
+
+    /// Put `result` in place of the selected shapes, selected, as one undo step; `done` is what the
+    /// status line then says.
+    fn put_in_place_of_selection(&mut self, result: Shape, done: String) {
         self.push_undo();
         let sel = std::mem::take(&mut self.edit.selection);
         self.doc.shapes.retain(|s| !sel.contains(&s.id));

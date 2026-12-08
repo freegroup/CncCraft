@@ -944,7 +944,7 @@
  "Vereinen": "Union",
  "Macht aus sich überlappenden Formen eine gemeinsame Umrissform.": "Merges overlapping shapes into a common outline.",
  "Zusammenfügen": "Unite lines",
- "Fügt die ausgewählten Vektoren zu einer Form zusammen: Enden, die näher als der eingestellte Abstand beieinander liegen, verschmelzen zu einem Punkt in ihrer Mitte. Ein Bogen wird dabei zu einem feinen Linienzug. Anders als „Verbinden“ zieht es keine neue Linie.": "Unites the selected vectors into one shape: ends lying closer than the set distance merge into a single point midway between them. An arc becomes a fine polyline. Unlike “Connect” it draws no new line.",
+ "Fügt die ausgewählten Vektoren zu einer Form zusammen: Enden, die näher als der eingestellte Abstand beieinander liegen, verschmelzen zu einem Punkt in ihrer Mitte. Liegen die Enden einer einzelnen Form so nah, schließt sie sich. Ein Bogen wird dabei zu einem feinen Linienzug. Anders als „Verbinden“ zieht es keine neue Linie.": "Unites the selected vectors into one shape: ends lying closer than the set distance merge into a single point midway between them. If the two ends of a single shape lie that close, it closes. An arc becomes a fine polyline. Unlike “Connect” it draws no new line.",
  "Enden, die näher als dieser Abstand beieinander liegen, verschmelzen zu einem Punkt in ihrer Mitte.": "Ends closer than this distance merge into a single point midway between them.",
  "Vektoren zusammengefügt": "Lines united",
  "Abziehen": "Subtract",
@@ -1507,5 +1507,7 @@
  "Dem Umriss folgen: der Fräser fährt genau auf der Linie in voller Tiefe, die V-Nut mittig auf der Linie — zum Gravieren einer Kontur, z. B. eines Kreises, statt der Fläche.": "Follow the outline: the cutter runs exactly on the line at full depth, the V-groove centred on the line — to engrave a contour, a circle for example, instead of the area.",
  "Die Fläche ausfräsen: der Fräser folgt der Mittellinie jeder Form und taucht so tief, wie sie breit ist — bei Schrift gibt das einen schönen keilförmigen Effekt. Soll nur eine Fläche eben ausgeräumt werden, ist „Tasche“ meist die bessere Wahl.": "Mill out the area: the cutter follows the centre line of each shape and plunges as deep as the shape is wide — on lettering this gives a fine wedge-shaped effect. To just clear an area flat, “Pocket” is usually the better choice.",
  "Endwinkel": "End angle",
- "Stil": "Style"
+ "Stil": "Style",
+ "Erst eine Form auswählen.": "Select a shape first.",
+ "Nichts zusammenzufügen: keine Enden liegen so nah beieinander": "Nothing to join: no ends lie that close together"
 }

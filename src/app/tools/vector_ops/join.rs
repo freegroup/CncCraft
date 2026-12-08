@@ -17,12 +17,15 @@ impl App {
     }
 
     /// Weld the loose ends of the selected vectors (those within `self.join_dist` of each other) into
-    /// one shape and put it in place of the selection.
+    /// one shape and put it in place of the selection. One shape alone is enough: a path whose ends
+    /// nearly meet closes (#53).
     pub(in crate::app) fn join_weld_selection(&mut self) {
         let shapes = self.selected_shapes();
         let tol = self.join_dist.max(0.0);
         let contours: Vec<_> = shapes.iter().flat_map(|s| s.contours()).collect();
-        let result = shape_edit::vector::join::join(&contours, tol);
-        self.replace_selection(shapes.len(), result, t!("Vektoren zusammengefügt"));
+        match shape_edit::vector::join::join(&contours, tol) {
+            Some(result) => self.put_in_place_of_selection(result, t!("Vektoren zusammengefügt")),
+            None => self.status = t!("Nichts zusammenzufügen: keine Enden liegen so nah beieinander"),
+        }
     }
 }

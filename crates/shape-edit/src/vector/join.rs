@@ -12,8 +12,9 @@ use crate::{Compound, Path, Pt, Shape};
 
 /// Weld the endpoints of the `contours` that lie within `tol` of each other, then chain the pieces
 /// into as few paths as possible. Returns one [`Shape`]: a single [`Path`] when everything joins into
-/// one run, a [`Compound`] when it falls into several. `None` when there is nothing to join (fewer
-/// than two pieces with endpoints). Already-closed contours are kept as their own closed paths.
+/// one run, a [`Compound`] when it falls into several. A single piece whose own two ends lie within
+/// `tol` closes. `None` when there is nothing to join: no end met another one. Already-closed
+/// contours are kept as their own closed paths.
 pub fn join(contours: &[Contour], tol: f64) -> Option<Shape> {
     // closed contours pass straight through as closed paths; open ones are the pieces we weld
     let mut closed_paths: Vec<Path> = Vec::new();
@@ -28,9 +29,10 @@ pub fn join(contours: &[Contour], tol: f64) -> Option<Shape> {
             pieces.push(c.pts.clone());
         }
     }
-    if pieces.len() < 2 && closed_paths.is_empty() {
+    if pieces.is_empty() {
         return None;
     }
+    let count = pieces.len();
 
     // weld the endpoints: cluster the two ends of every piece that fall within `tol`, then move each
     // end to the middle of its cluster so shared ends become exactly one point.
@@ -38,6 +40,11 @@ pub fn join(contours: &[Contour], tol: f64) -> Option<Shape> {
 
     // chain pieces that now share an endpoint into longer runs
     let mut paths: Vec<Path> = chain(pieces, tol);
+    // WHY: with nothing welded or closed the result would only be the pieces again (an arc made a
+    // polyline); the shapes are better left as they are
+    if paths.len() == count && paths.iter().all(|p| !p.closed) {
+        return None;
+    }
     paths.append(&mut closed_paths);
     match paths.len() {
         0 => None,
@@ -141,10 +148,12 @@ fn chain(mut pieces: Vec<Vec<Pt>>, tol: f64) -> Vec<Path> {
                 i = 0;
             }
         }
-        // if the run's two ends meet, close it (drop the duplicated last point)
+        // if the run's two ends meet, close it: they become one point in their middle (the same
+        // one after welding; a single piece's own ends are not welded, see `weld_ends`)
         let closed = run.len() > 2 && same(run[0], run[run.len() - 1]);
         if closed {
-            run.pop();
+            let last = run.pop().unwrap_or(run[0]);
+            run[0] = [(run[0][0] + last[0]) / 2.0, (run[0][1] + last[1]) / 2.0];
         }
         out.push(Path::new(run, closed));
     }
@@ -182,13 +191,29 @@ mod tests {
     }
 
     #[test]
-    fn ends_too_far_apart_do_not_weld() {
-        // the inner ends are 2 mm apart but the tolerance is 0.5 mm → they stay two pieces
+    fn ends_too_far_apart_leave_nothing_to_join() {
+        // the inner ends are 2 mm apart but the tolerance is 0.5 mm → nothing to do, the shapes stay
         let a = Contour::open(vec![[0.0, 0.0], [10.0, 0.0]]);
         let b = Contour::open(vec![[12.0, 0.0], [20.0, 0.0]]);
-        let shape = join(&[a, b], 0.5).expect("still returns the pieces");
-        let Shape::Compound(c) = shape else { panic!("two separate paths → a compound") };
-        assert_eq!(c.paths.len(), 2, "nothing welded, two pieces kept");
+        assert!(join(&[a, b], 0.5).is_none(), "nothing welded, nothing to replace");
+    }
+
+    #[test]
+    fn a_single_nearly_closed_path_closes_in_the_middle_of_its_gap() {
+        // one polyline round a square whose ends are 0.05 mm apart (#53): it closes, so it can be pocketed
+        let square = Contour::open(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0], [0.0, 0.05]]);
+        let Some(Shape::Path(p)) = join(&[square], 0.1) else { panic!("one closed path") };
+        assert!(p.closed, "the gap is closed");
+        assert_eq!(p.points.len(), 4, "the two ends became one point");
+        assert!((p.points[0][1] - 0.025).abs() < 1e-9, "welded to the middle of the gap: {:?}", p.points);
+    }
+
+    #[test]
+    fn a_single_path_with_a_wide_gap_or_a_short_line_is_left_alone() {
+        let open = Contour::open(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0], [0.0, 2.0]]);
+        assert!(join(&[open], 0.1).is_none(), "the gap is wider than the distance");
+        let line = Contour::open(vec![[0.0, 0.0], [0.05, 0.0]]);
+        assert!(join(&[line], 0.1).is_none(), "a line has no area to close round");
     }
 
     #[test]

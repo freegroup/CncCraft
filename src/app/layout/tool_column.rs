@@ -84,6 +84,7 @@ fn cmd(key: &str) -> String {
 /// short sentences, and, while it can't be used, what it needs first.
 pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
     let pick_two = t!("Erst mindestens zwei Formen auswählen.");
+    let pick_one = t!("Erst eine Form auswählen.");
     let tip = match icon {
         Icon::Draw(DrawTool::Select) => Tip::new(t!("Auswählen"), t!("Formen anklicken oder mit einem Rahmen wählen und verschieben. Mit Umschalt kommen weitere dazu.")).shortcut("S"),
         Icon::Draw(DrawTool::NodeEdit) => Tip::new(t!("Knoten bearbeiten"), t!("Die Punkte eines Vektors ziehen. Doppelklick auf eine Linie fügt einen Punkt ein, Entf löscht ihn.")).shortcut("N"),
@@ -100,7 +101,7 @@ pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
         Icon::Draw(DrawTool::Erase) => Tip::new(t!("Vektor löschen"), t!("Einen Vektor oder ein getrenntes Stück anklicken: Es wird gelöscht.")),
         Icon::Draw(DrawTool::Connect) => Tip::new(t!("Verbinden"), t!("Zwei Punkte nacheinander anklicken: Sie werden mit einer Linie verbunden. Beide Enden eines Linienzugs schließen ihn.")),
         Icon::Draw(DrawTool::Blend) => Tip::new(t!("Übergang"), t!("Ein offenes Ende anklicken, dann ein anderes Ende oder einen freien Punkt: Dazwischen entsteht eine weiche Kurve, die die Linien ohne Knick fortsetzt. Die Linien werden mit ihr zu einem Spline.")),
-        Icon::Join => Tip::new(t!("Zusammenfügen"), t!("Fügt die ausgewählten Vektoren zu einer Form zusammen: Enden, die näher als der eingestellte Abstand beieinander liegen, verschmelzen zu einem Punkt in ihrer Mitte. Ein Bogen wird dabei zu einem feinen Linienzug. Anders als „Verbinden“ zieht es keine neue Linie.")).when_disabled(pick_two),
+        Icon::Join => Tip::new(t!("Zusammenfügen"), t!("Fügt die ausgewählten Vektoren zu einer Form zusammen: Enden, die näher als der eingestellte Abstand beieinander liegen, verschmelzen zu einem Punkt in ihrer Mitte. Liegen die Enden einer einzelnen Form so nah, schließt sie sich. Ein Bogen wird dabei zu einem feinen Linienzug. Anders als „Verbinden“ zieht es keine neue Linie.")).when_disabled(pick_one),
         Icon::Draw(DrawTool::FilletOuter) => Tip::new(t!("Ohr"), t!("Eine Ecke anklicken: Sie bekommt einen Kreis um den Eckpunkt, damit ein runder Fräser ganz in die Ecke kommt. Radius im Formular links.")),
         Icon::Draw(DrawTool::FilletInner) => Tip::new(t!("Abrunden"), t!("Eine Ecke anklicken: Sie wird mit dem Radius aus dem Formular links abgerundet. Der Radius bleibt jederzeit änderbar.")),
         Icon::Draw(DrawTool::Chamfer) => Tip::new(t!("Fase"), t!("Eine Ecke anklicken: Sie wird gerade abgeschnitten, entlang beider Kanten gleich weit. Ein langer Druck auf den Wert ändert die Länge; der Eckpunkt bleibt erhalten.")),
@@ -319,7 +320,7 @@ impl App {
             Icon::RotateRight => (self.tool == DrawTool::RotateRight, true),
             Icon::Curves => (self.tool == DrawTool::Curves, true),
             Icon::Union | Icon::Subtract | Icon::Intersect => (false, self.edit.selection.len() >= 2),
-            Icon::Join => (self.tool_form == Some(ToolForm::Join), self.edit.selection.len() >= 2),
+            Icon::Join => (self.tool_form == Some(ToolForm::Join), !self.edit.selection.is_empty()),
             Icon::Group => (false, self.selection_can_group()),
             Icon::AlignLeft | Icon::AlignRight | Icon::AlignTop | Icon::AlignBottom => (false, self.selection_can_group()),
             Icon::Ungroup => (self.tool == DrawTool::Ungroup, true),
@@ -436,9 +437,9 @@ impl App {
                     });
                     ui.label(egui::RichText::new(t!("Enden, die näher als dieser Abstand beieinander liegen, verschmelzen zu einem Punkt in ihrer Mitte.")).small().color(muted()));
                     ui.add_space(6.0);
-                    let enough = self.edit.selection.len() >= 2;
+                    let enough = !self.edit.selection.is_empty();
                     if !enough {
-                        ui.label(egui::RichText::new(t!("Erst mindestens zwei Formen auswählen.")).color(muted()));
+                        ui.label(egui::RichText::new(t!("Erst eine Form auswählen.")).color(muted()));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.add_enabled(enough, egui::Button::new(t!("Anwenden")).min_size(Vec2::new(120.0, 24.0))).clicked() {

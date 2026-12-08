@@ -458,7 +458,8 @@ solange sie einrasten würde.</p></div>
 <tr><th>Tool</th><th>How it works</th></tr>
 <tr><td><strong>Trim</strong> (<kbd>T</kbd>)</td><td>Click a vector: it is split at every crossing with other vectors.</td></tr>
 <tr><td><strong>Delete vector</strong></td><td>Click a vector or a trimmed piece: it is removed. So you can take away overhanging ends after trimming.</td></tr>
-<tr><td><strong>Join</strong></td><td>Click two points one after another: they are joined with a line. Click both ends of a polyline and it closes.</td></tr>
+<tr><td><strong>Connect</strong></td><td>Click two points one after another: they are joined with a line. Click both ends of a polyline and it closes.</td></tr>
+<tr><td><strong>Join</strong></td><td>Select the vectors and set the distance: ends lying closer together than that merge into one point midway between them, and the pieces become one shape. A single shape whose two ends nearly meet – common in imported DXF or SVG files – closes this way, so it can be pocketed.</td></tr>
 </table>
 <div class="tipp"><p>You need closed vectors for [[taschen-werkzeugweg|pockets]] and [[ausschnitt-werkzeugweg|cut-outs]] with an inside and outside; open lines suit [[profil-werkzeugweg|profiles]] and [[nut-werkzeugweg|slots]].</p></div>
 """,
@@ -468,6 +469,7 @@ solange sie einrasten würde.</p></div>
 <tr><td><strong>Trennen</strong> (<kbd>T</kbd>)</td><td>Einen Vektor anklicken: Er wird an jeder Kreuzung mit anderen Vektoren geteilt.</td></tr>
 <tr><td><strong>Vektor löschen</strong></td><td>Einen Vektor oder ein getrenntes Stück anklicken: Es wird entfernt. So lassen sich überstehende Enden nach dem Trennen wegnehmen.</td></tr>
 <tr><td><strong>Verbinden</strong></td><td>Zwei Punkte nacheinander anklicken: Sie werden mit einer Linie verbunden. Klicken Sie beide Enden eines Linienzugs an, wird er geschlossen.</td></tr>
+<tr><td><strong>Zusammenfügen</strong></td><td>Die Vektoren auswählen und den Abstand einstellen: Enden, die näher beieinander liegen, verschmelzen zu einem Punkt in ihrer Mitte, und die Stücke werden eine Form. Auch eine einzelne Form, deren Enden fast aufeinandertreffen – oft bei importierten DXF- oder SVG-Dateien –, schließt sich so und lässt sich als Tasche fräsen.</td></tr>
 </table>
 <div class="tipp"><p>Geschlossene Vektoren brauchen Sie für [[taschen-werkzeugweg|Taschen]] und [[ausschnitt-werkzeugweg|Ausschnitte]] mit Innen- und Außenseite; offene Linien eignen sich für [[profil-werkzeugweg|Profile]] und [[nut-werkzeugweg|Nuten]].</p></div>
 """,
