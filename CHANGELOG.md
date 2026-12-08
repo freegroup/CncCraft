@@ -1,3 +1,16 @@
+# [2.19.0](https://github.com/freegroup/CncCraft/compare/v2.18.1...v2.19.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* shapes of a missing plugin become ordinary shapes on load, and a notice names the missing plugins ([ecffd9e](https://github.com/freegroup/CncCraft/commit/ecffd9e4c5315c5915801507177d376c91981082)), closes [#50](https://github.com/freegroup/CncCraft/issues/50)
+* the missing-plugins notice says the document uses them and its shapes became polygons ([c36a88b](https://github.com/freegroup/CncCraft/commit/c36a88b38652aa4f6ec60473857d39a77e5669b9))
+
+
+### Features
+
+* a project with missing plugins looks them up in the gallery and can install them and open again ([926dd26](https://github.com/freegroup/CncCraft/commit/926dd26141d40dc1d403936d84c5e7abdfd3cadd))
+
 ## [2.18.1](https://github.com/freegroup/CncCraft/compare/v2.18.0...v2.18.1) (2026-12-08)
 
 
