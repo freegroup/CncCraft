@@ -89,6 +89,7 @@ impl App {
                         // the plugins are taken one by one, "Weiter" closes when the person is done
                         if let Some(done) = done {
                             ui.label(egui::RichText::new(done).color(ink()));
+                            check_mark(ui);
                             return;
                         }
                         let tip = Tip::new(t!("Elemente entfernen"), t!("Löscht die Elemente dieses Plugins aus dem Dokument."));
@@ -125,15 +126,15 @@ impl App {
                         self.status = failed.clone();
                         None
                     }
-                    None => Some(t!("✓ Plugin geladen")),
+                    None => Some(t!("Plugin geladen")),
                 },
                 Choice::Polygons => {
                     self.unlink_shapes(shapes);
-                    Some(t!("✓ in Polygone umgewandelt"))
+                    Some(t!("in Polygone umgewandelt"))
                 }
                 Choice::Remove => {
                     self.delete_shapes(&shapes);
-                    Some(t!("✓ entfernt"))
+                    Some(t!("entfernt"))
                 }
             };
             if let Some(row) = self.plugins_missing.as_mut().and_then(|pm| pm.rows.iter_mut().find(|(k, _)| *k == key)) {
@@ -144,4 +145,13 @@ impl App {
             self.plugins_missing = None;
         }
     }
+}
+
+/// A tick, drawn: the font has no glyph for one.
+fn check_mark(ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(14.0), egui::Sense::hover());
+    let at = |x: f32, y: f32| rect.left_top() + Vec2::new(x, y) * rect.width();
+    let stroke = egui::Stroke::new(2.0, crate::theme::ACCENT);
+    ui.painter().line_segment([at(0.15, 0.55), at(0.42, 0.8)], stroke);
+    ui.painter().line_segment([at(0.42, 0.8), at(0.88, 0.22)], stroke);
 }
