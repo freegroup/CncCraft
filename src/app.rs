@@ -443,6 +443,9 @@ pub struct App {
     tp_scrolled_for: Vec<Guid>,
     /// The file of an import that could not be found when it was to be read again (shows a notice).
     import_missing: Option<String>,
+    /// The plugins a project just opened needs but that are not there, and how many of its shapes
+    /// could not be freed from them (shows a notice).
+    plugins_missing: Option<(Vec<String>, usize)>,
     /// A project that could not be opened, and why (the window that says so).
     open_failed: Option<project_io::OpenFailure>,
     /// The shape the canvas' right-click menu was opened on (only shapes with something to offer).
@@ -787,6 +790,7 @@ impl App {
             gcode_overlay: None,
             tp_scrolled_for: Vec::new(),
             import_missing: None,
+            plugins_missing: None,
             open_failed: None,
             status: "Bereit".into(),
             mouse_mm: None,
@@ -3223,6 +3227,7 @@ impl eframe::App for App {
             dialogs::shortcuts::window(ctx, &mut self.shortcuts_open);
         }
         self.import_missing_ui(ctx);
+        self.plugins_missing_ui(ctx);
         self.open_failed_ui(ctx);
         self.pp_dialog_ui(ctx);
         self.tool_dialog_ui(ctx);

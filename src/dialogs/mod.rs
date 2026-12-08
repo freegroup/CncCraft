@@ -11,6 +11,7 @@ mod about;
 mod export;
 mod export_toolpaths;
 mod import_missing;
+mod plugins_missing;
 mod job;
 mod layer;
 mod materials;

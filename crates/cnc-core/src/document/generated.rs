@@ -37,6 +37,29 @@ impl Document {
         Ok(())
     }
 
+    /// The plugins shapes of this document are drawn by that are not there (a file passed on to
+    /// someone without them), each once, in order.
+    pub fn missing_plugins(&self) -> Vec<String> {
+        let mut keys: Vec<String> = self.all_generated().into_iter().map(|(_, g)| g.plugin).filter(|k| !self.derived.plugins.contains_key(k)).collect();
+        keys.sort();
+        keys.dedup();
+        keys
+    }
+
+    /// Free every shape whose plugin is not there from it (a file passed on to someone without
+    /// the plugin): it becomes ordinary shapes from the outlines saved with it. Returns the missing
+    /// plugins and the shapes that could not be freed (they stay as they were last drawn).
+    pub fn unlink_missing_plugins(&mut self) -> (Vec<String>, Vec<Guid>) {
+        let missing = self.missing_plugins();
+        let mut kept = vec![];
+        for (id, g) in self.all_generated() {
+            if missing.contains(&g.plugin) && self.unlink_generated(id).is_err() {
+                kept.push(id);
+            }
+        }
+        (missing, kept)
+    }
+
     /// Draw every shape of the plugin `key` again, after its file changed. Nothing else does that:
     /// opening a project with a newer plugin must not change what is milled.
     pub fn redraw_plugin(&mut self, key: &str) {
@@ -56,7 +79,12 @@ impl Document {
         self.derived.plugin_problems.retain(|id, _| all.iter().any(|(i, _)| i == id));
         let mut changed = false;
         for (id, g) in all {
-            let Some(plugin) = self.derived.plugins.get(&g.plugin) else { continue };
+            let Some(plugin) = self.derived.plugins.get(&g.plugin) else {
+                // WHY: the shape keeps the outlines saved with it and is milled as it was last
+                // drawn; the problem tells why it no longer follows its values
+                self.derived.plugin_problems.insert(id, (None, missing_plugin(&g.plugin)));
+                continue;
+            };
             // a field the plugin got since is no reason to draw again: only those it was drawn with
             let values = match plugin.worked_out(&g.values, &self.derived.vars_resolved) {
                 Ok(values) => values,
@@ -178,11 +206,15 @@ impl Document {
     }
 
     fn plugin_draws(&self, key: &str, values: &Values) -> Result<(Values, Vec<Outline>), Problem> {
-        let plugin = self.derived.plugins.get(key).ok_or_else(|| Problem { message: t!("Das Plugin „%{name}“ ist nicht da", name = key), line: None })?;
+        let plugin = self.derived.plugins.get(key).ok_or_else(|| missing_plugin(key))?;
         let values = plugin.worked_out(values, &self.derived.vars_resolved)?;
         let outlines = drawn_by(plugin, &values)?;
         Ok((values, outlines))
     }
+}
+
+fn missing_plugin(key: &str) -> Problem {
+    Problem { message: t!("Das Plugin „%{name}“ ist nicht da – die Form bleibt, wie sie zuletzt gezeichnet wurde", name = key), line: None }
 }
 
 fn drawn_by(plugin: &Plugin, values: &Values) -> Result<Vec<Outline>, Problem> {
@@ -221,6 +253,33 @@ mod tests {
         let mut doc = Document::default();
         doc.derived.plugins = std::sync::Arc::new(plugins);
         doc
+    }
+
+    #[test]
+    fn a_shape_whose_plugin_is_missing_keeps_its_outlines_and_names_the_problem() {
+        let mut doc = doc();
+        let id = doc.add_generated("plate", width(Value::Number(40.0)), [0.0, 0.0]).unwrap();
+        let outlines = doc.generated(id).unwrap().outlines.clone();
+        // the file goes to someone without the plugin
+        let mut there = Document::from_file(&doc.to_file()).unwrap();
+        assert_eq!(there.missing_plugins(), vec!["plate".to_string()]);
+        there.vars.list.push(shape_edit::Variable { name: "w".into(), expr: "50".into(), comment: String::new() });
+        there.settle();
+        let problem = &there.derived.plugin_problems.get(&id).expect("a problem is recorded").1;
+        assert!(problem.message.contains("plate"), "{}", problem.message);
+        assert_eq!(there.generated(id).unwrap().outlines, outlines, "it stays as it was last drawn");
+    }
+
+    #[test]
+    fn opened_without_its_plugin_a_shape_becomes_ordinary_shapes() {
+        let mut doc = doc();
+        let id = doc.add_generated("plate", width(Value::Number(40.0)), [0.0, 0.0]).unwrap();
+        let mut there = Document::from_file(&doc.to_file()).unwrap();
+        let (missing, kept) = there.unlink_missing_plugins();
+        assert_eq!((missing, kept), (vec!["plate".to_string()], vec![]));
+        assert!(there.generated(id).is_none(), "no plugin shape any more");
+        assert_eq!(there.shapes.len(), 2, "the plate and its hole");
+        assert!(there.missing_plugins().is_empty());
     }
 
     fn doc() -> Document {

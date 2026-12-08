@@ -220,7 +220,7 @@
  "diese Auswahl gibt es nicht": "there is no such option",
  "der Wert passt nicht zum Typ": "the value does not fit the type",
  "„%{formula}“ lässt sich nicht berechnen": "“%{formula}” can not be worked out",
- "Das Plugin „%{name}“ ist nicht da": "The plugin “%{name}” is not there",
+ "Das Plugin „%{name}“ ist nicht da – die Form bleibt, wie sie zuletzt gezeichnet wurde": "The plugin “%{name}” is not there – the shape stays as it was last drawn",
  "Das Plugin zeichnet nichts": "The plugin draws nothing",
  "Plugin-Form": "Plugin shape",
  "Das Icon hat zu viele Punkte (höchstens %{n})": "The icon has too many points (at most %{n})",
@@ -1228,5 +1228,9 @@
  "Klick in der Zeichnung: hinein / heraus": "Click in the drawing: in / out",
   "Die Datei wurde mit einer neueren CncCraft-Version gespeichert (Dateiformat %{file}, diese Version kennt bis %{supported}). Bitte CncCraft aktualisieren.": "This file was saved by a newer CncCraft (file format %{file}, this version knows up to %{supported}). Please update CncCraft.",
   "Unbekannte Dateiformat-Version: %{v}": "Unknown file format version: %{v}",
-  "Dateiformat %{from} kann nicht umgewandelt werden.": "File format %{from} cannot be converted."
+  "Dateiformat %{from} kann nicht umgewandelt werden.": "File format %{from} cannot be converted.",
+  "Plugins nicht gefunden": "Plugins not found",
+  "Diese Plugins sind hier nicht installiert:": "These plugins are not installed here:",
+  "Ihre Formen wurden vom Plugin gelöst und sind jetzt normale Formen, so wie sie zuletzt gezeichnet wurden.": "Their shapes were freed from the plugin and are ordinary shapes now, as they were last drawn.",
+  "%{n} Form(en) ließen sich nicht lösen, weil ein Werkzeugweg nur einen Teil ihrer Umrisse fräst. Sie bleiben, wie sie zuletzt gezeichnet wurden.": "%{n} shape(s) could not be freed because a toolpath cuts only part of their outlines. They stay as they were last drawn."
 }
