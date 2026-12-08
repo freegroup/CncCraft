@@ -124,12 +124,10 @@ impl App {
             let id = self.new_id();
             let mut copy = it.translated(10.0, -10.0);
             copy.id = id;
-            if let shape_edit::Shape::RefImage(r) = &mut copy.shape {
-                // WHY: an image layer shows one picture, so a pasted image gets an image layer of its
-                // own with the picture that came along; without it there is nothing to show
-                let Some((_, name, image)) = clip.images.iter().find(|(l, _, _)| *l == r.layer_id) else { continue };
-                r.layer_id = self.doc.layers.add_image_with(name, image.clone());
-                copy.layer = r.layer_id;
+            if matches!(copy.shape, shape_edit::Shape::RefImage(_)) {
+                if !self.give_image_its_layer(&mut copy, &clip.images) {
+                    continue;
+                }
             } else {
                 copy.layer = self.doc.layers.vector_layer_for(it.layer);
             }
@@ -169,7 +167,25 @@ impl App {
         }
         let old: Vec<Guid> = map.iter().map(|(o, _)| *o).collect();
         let clip = self.make_clip(&old);
+        let images: Vec<usize> = (0..self.doc.shapes.len()).filter(|&i| copies.contains(&self.doc.shapes[i].id) && matches!(self.doc.shapes[i].shape, shape_edit::Shape::RefImage(_))).collect();
+        for at in images {
+            let mut copy = self.doc.shapes[at].clone();
+            if self.give_image_its_layer(&mut copy, &clip.images) {
+                self.doc.shapes[at] = copy;
+            }
+        }
         self.add_extras(&clip, &map, [0.0, 0.0]);
         self.edit.selection = copies;
+    }
+
+    /// Put a copied image on an image layer of its own holding its picture (from `images`, see
+    /// `make_clip`). Returns false when its picture isn't there: then there is nothing to show.
+    fn give_image_its_layer(&mut self, copy: &mut Item, images: &[(u32, String, cnc_core::layers::ImageData)]) -> bool {
+        let shape_edit::Shape::RefImage(r) = &mut copy.shape else { return false };
+        // WHY: an image layer shows one picture, so a second image on the same layer would never be seen
+        let Some((_, name, image)) = images.iter().find(|(l, _, _)| *l == r.layer_id) else { return false };
+        r.layer_id = self.doc.layers.add_image_with(name, image.clone());
+        copy.layer = r.layer_id;
+        true
     }
 }
