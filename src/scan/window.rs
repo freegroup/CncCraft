@@ -122,7 +122,7 @@ impl ScanWindow {
     /// `has_plugin` whether a plugin of a key is in it.
     pub fn show(&mut self, ctx: &egui::Context, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) -> Asked {
         self.pump();
-        let title = t!("Werkzeug scannen");
+        let title = t!("Kontur scannen");
         let builder = egui::ViewportBuilder::default().with_title(&title).with_inner_size([800.0, 660.0]).with_min_inner_size([620.0, 480.0]);
         let mut asked = Asked::Nothing;
         ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("scan_window"), builder, |ctx, class| {
@@ -240,13 +240,13 @@ impl ScanWindow {
     /// Step 1: what it does, big and short.
     fn intro_ui(&mut self, ui: &mut egui::Ui) {
         page(ui, |ui| {
-            ui.label(egui::RichText::new(t!("Vom Werkzeug zur Kontur")).size(28.0).strong().color(ink()));
+            ui.label(egui::RichText::new(t!("Vom Gegenstand zur Kontur")).size(28.0).strong().color(ink()));
             ui.add_space(10.0);
-            ui.label(egui::RichText::new(t!("Leg ein Werkzeug auf ein Blatt Papier, die Kamera erkennt seinen Umriss – in Originalgröße, fertig für ein Shadowboard.")).size(16.0).color(muted()));
+            ui.label(egui::RichText::new(t!("Leg einen Gegenstand auf das Blatt, die Kamera erkennt seinen Umriss – in Originalgröße, bereit zum Fräsen.")).size(16.0).color(muted()));
             ui.add_space(24.0);
             for (n, title, text) in [
                 (1, t!("Blatt drucken"), t!("Ein A4-Blatt mit Markern, aus dem Programm.")),
-                (2, t!("Werkzeug auflegen"), t!("Die Kamera schaut von oben darauf.")),
+                (2, t!("Gegenstand auflegen"), t!("Die Kamera schaut von oben darauf.")),
                 (3, t!("Umriss übernehmen"), t!("Ein Klick, und er liegt in der Zeichnung.")),
             ] {
                 ui.horizontal(|ui| {
@@ -288,7 +288,7 @@ impl ScanWindow {
                 }
                 ui.add_space(16.0);
                 point(ui, t!("Kamera von oben"), t!("40–60 cm über dem Tisch, senkrecht nach unten. Das ganze Blatt muss im Bild sein."));
-                point(ui, t!("Werkzeug in die Mitte"), t!("Auf das hellgraue Kreuz legen. Die Marker am Rand bleiben frei."));
+                point(ui, t!("Gegenstand in die Mitte"), t!("Auf das hellgraue Kreuz legen. Die Marker am Rand bleiben frei."));
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
                     if ui.add(egui::Button::new(t!("Zurück")).min_size(Vec2::new(100.0, 32.0))).clicked() {
@@ -376,17 +376,17 @@ impl ScanWindow {
             ui.spacing_mut().slider_width = full - 70.0;
             ui.add(add).tip(&Tip::new(label, help));
         };
-        slider(ui, t!("Schwelle"), t!("Dunkler als dieser Wert ist Werkzeug, heller ist Papier. Höher nehmen, wenn helle Stellen des Werkzeugs fehlen; niedriger, wenn Schatten mitgenommen werden."), egui::Slider::new(&mut self.settings.threshold, 0..=255));
+        slider(ui, t!("Schwelle"), t!("Dunkler als dieser Wert ist Gegenstand, heller ist Papier. Höher nehmen, wenn helle Stellen des Gegenstands fehlen; niedriger, wenn Schatten mitgenommen werden."), egui::Slider::new(&mut self.settings.threshold, 0..=255));
         slider(ui, t!("Minimale Fläche"), t!("Flächen und Löcher, die kleiner sind, werden übergangen: Krümel, Staub, Reste eines Schattens."), egui::Slider::new(&mut self.settings.min_area, 0.0..=500.0).logarithmic(true).suffix(" mm²").max_decimals(0));
         slider(ui, t!("Glättung"), t!("Wie stark der Rand geglättet wird: Zacken, die kürzer sind, verschwinden. Mehr Glättung, weniger Knoten."), egui::Slider::new(&mut self.settings.smoothing, 0.0..=5.0).suffix(" mm").max_decimals(1));
-        slider(ui, t!("Drehung"), t!("Dreht den Umriss, falls das Werkzeug nicht ganz gerade lag."), egui::Slider::new(&mut self.turn, -180.0..=180.0).suffix(" °").max_decimals(1));
+        slider(ui, t!("Drehung"), t!("Dreht den Umriss, falls der Gegenstand nicht ganz gerade lag."), egui::Slider::new(&mut self.turn, -180.0..=180.0).suffix(" °").max_decimals(1));
         ui.add_space(6.0);
         match outline {
             Some(o) => {
                 let [w, h] = o.size();
                 ui.label(egui::RichText::new(t!("%{w} × %{h} mm, %{n} Knoten", w = format!("{w:.1}"), h = format!("{h:.1}"), n = o.points())).color(muted()));
             }
-            None if self.picture().is_some() => drop(ui.label(egui::RichText::new(t!("Kein Werkzeug erkannt")).color(muted()))),
+            None if self.picture().is_some() => drop(ui.label(egui::RichText::new(t!("Kein Gegenstand erkannt")).color(muted()))),
             None => {}
         }
         ui.add_space(8.0);
@@ -404,7 +404,7 @@ impl ScanWindow {
             }
         }
         ui.add_space(8.0);
-        let tip = Tip::new(t!("Als Plugin speichern"), t!("Der Umriss wird ein Plugin: Es steht danach in der Plugin-Liste für jede Zeichnung bereit und hat immer die Größe des Werkzeugs."));
+        let tip = Tip::new(t!("Als Plugin speichern"), t!("Der Umriss wird ein Plugin: Es steht danach in der Plugin-Liste für jede Zeichnung bereit und hat immer die Größe des Gegenstands."));
         let tip = if can_save_plugins { tip } else { tip.when_disabled(t!("Kein Plugin-Ordner")) };
         ui.add_enabled(can_save_plugins, egui::Checkbox::new(&mut self.as_plugin, t!("Als Plugin speichern"))).tip(&tip);
         let named = !self.name.trim().is_empty();
@@ -418,7 +418,7 @@ impl ScanWindow {
         }
         ui.add_space(10.0);
         let ready = self.still.is_some() && outline.is_some() && (!self.as_plugin || named);
-        let why = if self.still.is_none() { t!("Erst erfassen") } else if outline.is_none() { t!("Kein Werkzeug erkannt") } else { t!("Erst einen Namen für das Plugin eingeben") };
+        let why = if self.still.is_none() { t!("Erst erfassen") } else if outline.is_none() { t!("Kein Gegenstand erkannt") } else { t!("Erst einen Namen für das Plugin eingeben") };
         let label = if replaces { t!("Ersetzen und übernehmen") } else { t!("Übernehmen") };
         let tip = Tip::new(t!("Übernehmen"), t!("Legt den Umriss in Originalgröße in die Mitte der Zeichnung.")).when_disabled(why);
         if ui.add_enabled(ready, egui::Button::new(egui::RichText::new(label).strong()).min_size(Vec2::new(full, 28.0))).tip(&tip).clicked() {

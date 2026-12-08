@@ -1,4 +1,4 @@
-//! The icon `Icon::ScanTool`.
+//! The icon `Icon::ScanOutline`.
 
 use super::*;
 

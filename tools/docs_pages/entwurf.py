@@ -449,55 +449,63 @@ solange sie einrasten würde.</p></div>
 """,
     },
     {
-        "slug": "werkzeug-scannen", "cat": C, "title": "Werkzeug scannen", "neu": True,
-        "title_en": "Scan a tool",
-        "lead": "Den Umriss eines Werkzeugs mit der Kamera holen, in Originalgröße – etwa für ein Shadowboard.",
-        "lead_en": "Take a tool’s outline with the camera, true to size – for a shadow board, say.",
+        "slug": "kontur-scannen", "cat": C, "title": "Kontur scannen", "neu": True,
+        "title_en": "Scan outline",
+        "lead": "Den Umriss eines Gegenstands mit der Kamera holen, in Originalgröße – etwa für ein Shadowboard.",
+        "lead_en": "Take an object’s outline with the camera, true to size – for a shadow board, say.",
         "body_en": """
-<p>A <strong>shadow board</strong> holds every tool in a pocket of its own shape. <strong>Scan tool</strong> (next to the DXF and SVG import) takes that shape with a webcam: the tool lies on a printed sheet, the camera looks down on it, and one click puts the outline into the drawing.</p>
-<h2>Setting up</h2>
+<p><strong>Scan outline</strong> (next to the DXF and SVG import) takes the outline of anything flat enough to lie on a sheet of paper – a tool, a template, a part – with a webcam: the object lies on a printed sheet, the camera looks down on it, and one click puts the outline into the drawing. A <strong>shadow board</strong>, holding every tool in a pocket of its own shape, is the classic use.</p>
+<p>The window leads through three steps.</p>
+<h2>1. What it does</h2>
+<p>A short overview: print the sheet, place the camera, lay the object down.</p>
+<h2>2. Sheet and camera</h2>
 <ol>
-<li>In the dialog, <strong>Save calibration sheet (A4)</strong> and print it at <strong>actual size (100 %)</strong>. Measure the 100 mm bar: if it is not 100 mm, the printer scaled the page.</li>
-<li>Fix the camera <strong>40–60 cm above the table, looking straight down</strong>, so that the whole sheet is in the picture.</li>
-<li>Lay <strong>one tool</strong> on the sheet, near the light grey cross in the middle. The markers round the edge must stay free.</li>
+<li><strong>Save calibration sheet (A4)</strong> and print it at <strong>actual size (100 %)</strong>. Measure the 100 mm bar: if it is not 100 mm, the printer scaled the page.</li>
+<li>Fix the camera <strong>40–60 cm above the table, looking straight down</strong>, so that the whole sheet is in the picture. A drawing shows it from the side and from above.</li>
+<li>Lay <strong>one object</strong> on the sheet, near the light grey cross in the middle. The markers round the edge must stay free.</li>
 </ol>
-<p>The markers tell where the sheet is: the slant of the camera and the bending of its lens are worked out from them, so the outline comes out in millimetres. About ±1 mm is to be expected with a webcam; the dialog shows how many millimetres a pixel covers.</p>
-<h2>Live picture and capture</h2>
-<p>Once the sheet is found, the dialog shows it straight from above with the outline found on it and its width and height. The sliders take effect at once:</p>
+<p><strong>Start camera</strong> leads to the scan; the camera only runs from there on.</p>
+<h2>3. Scan</h2>
+<p>The markers tell where the sheet is: the slant of the camera and the bending of its lens are worked out from them, so the outline comes out in millimetres. About ±1 mm is to be expected with a webcam; the window shows how many millimetres a pixel covers.</p>
+<p>Once the sheet is found, the window shows it straight from above with the outline found on it and its width and height. The sliders take effect at once:</p>
 <table>
 <tr><th>Slider</th><th>Effect</th></tr>
-<tr><td><strong>Threshold</strong></td><td>Darker is tool, lighter is paper. Raise it when bright parts of the tool are missing, lower it when shadows are taken along.</td></tr>
+<tr><td><strong>Threshold</strong></td><td>Darker is object, lighter is paper. Raise it when bright parts of the object are missing, lower it when shadows are taken along.</td></tr>
 <tr><td><strong>Minimum area</strong></td><td>Smaller areas and holes are passed over: crumbs, dust, the rest of a shadow.</td></tr>
 <tr><td><strong>Smoothing</strong></td><td>Jags shorter than this go; more smoothing, fewer nodes.</td></tr>
-<tr><td><strong>Rotation</strong></td><td>Turns the outline in case the tool did not lie straight.</td></tr>
+<tr><td><strong>Rotation</strong></td><td>Turns the outline in case the object did not lie straight.</td></tr>
 </table>
 <p><strong>Capture</strong> holds a still picture, the mean of a few against the camera’s noise. On it, a click on a hole takes it out, a second click brings it back. <strong>Insert</strong> puts the outline into the middle of the drawing.</p>
 <h2>As a plugin</h2>
-<p>With <strong>Save as plugin</strong> and a name, the outline becomes a [[plugins|plugin]] without values: it is in the plugin list for every drawing, can be moved, turned and mirrored, and always keeps the size of the tool. Without it, the outline is an ordinary closed shape that can be edited like any other.</p>
-<div class="tipp"><p>Air round the tool comes from an [[versatz|offset]] afterwards, finger holes from a circle joined with <em>Union</em>. A tall tool looks a little larger towards the edge of the picture – lay it in the middle.</p></div>
+<p>With <strong>Save as plugin</strong> and a name, the outline becomes a [[plugins|plugin]] without values: it is in the plugin list for every drawing, can be moved, turned and mirrored, and always keeps the size of the object. Without it, the outline is an ordinary closed shape that can be edited like any other.</p>
+<div class="tipp"><p>Air round the object comes from an [[versatz|offset]] afterwards, finger holes from a circle joined with <em>Union</em>. A tall object looks a little larger towards the edge of the picture – lay it in the middle.</p></div>
 """,
         "body": """
-<p>Ein <strong>Shadowboard</strong> hält jedes Werkzeug in einer Tasche seiner eigenen Form. <strong>Werkzeug scannen</strong> (neben dem DXF- und SVG-Import) holt diese Form mit einer Webcam: Das Werkzeug liegt auf einem gedruckten Blatt, die Kamera schaut von oben darauf, und ein Klick legt den Umriss in die Zeichnung.</p>
-<h2>Einrichten</h2>
+<p><strong>Kontur scannen</strong> (neben dem DXF- und SVG-Import) holt den Umriss von allem, was flach genug auf einem Blatt Papier liegt – ein Werkzeug, eine Schablone, ein Bauteil – mit einer Webcam: Der Gegenstand liegt auf einem gedruckten Blatt, die Kamera schaut von oben darauf, und ein Klick legt den Umriss in die Zeichnung. Klassisch ist ein <strong>Shadowboard</strong>, das jedes Werkzeug in einer Tasche seiner eigenen Form hält.</p>
+<p>Das Fenster führt in drei Schritten.</p>
+<h2>1. Was es tut</h2>
+<p>Ein kurzer Überblick: Blatt drucken, Kamera aufstellen, Gegenstand auflegen.</p>
+<h2>2. Blatt und Kamera</h2>
 <ol>
-<li>Im Dialog das <strong>Kalibrierblatt (A4) speichern</strong> und in <strong>Originalgröße (100 %)</strong> drucken. Den 100-mm-Strich nachmessen: Ist er nicht 100 mm lang, hat der Drucker die Seite skaliert.</li>
-<li>Die Kamera <strong>40–60 cm über dem Tisch senkrecht nach unten</strong> ausrichten, sodass das ganze Blatt im Bild ist.</li>
-<li><strong>Ein Werkzeug</strong> auf das Blatt legen, nahe dem hellgrauen Kreuz in der Mitte. Die Marker am Rand bleiben frei.</li>
+<li>Das <strong>Kalibrierblatt (A4) speichern</strong> und in <strong>Originalgröße (100 %)</strong> drucken. Den 100-mm-Strich nachmessen: Ist er nicht 100 mm lang, hat der Drucker die Seite skaliert.</li>
+<li>Die Kamera <strong>40–60 cm über dem Tisch senkrecht nach unten</strong> ausrichten, sodass das ganze Blatt im Bild ist. Eine Zeichnung zeigt es von der Seite und von oben.</li>
+<li><strong>Einen Gegenstand</strong> auf das Blatt legen, nahe dem hellgrauen Kreuz in der Mitte. Die Marker am Rand bleiben frei.</li>
 </ol>
-<p>Die Marker sagen, wo das Blatt liegt: Schräglage der Kamera und Verzeichnung ihrer Linse werden daraus herausgerechnet, der Umriss kommt in Millimetern. Mit einer Webcam ist etwa ±1 mm zu erwarten; der Dialog zeigt, wie viele Millimeter ein Pixel abdeckt.</p>
-<h2>Live-Bild und Erfassen</h2>
-<p>Sobald das Blatt erkannt ist, zeigt der Dialog es gerade von oben, mit dem gefundenen Umriss und seiner Breite und Höhe. Die Regler wirken sofort:</p>
+<p><strong>Kamera starten</strong> führt zum Scan; erst ab dort läuft die Kamera.</p>
+<h2>3. Scannen</h2>
+<p>Die Marker sagen, wo das Blatt liegt: Schräglage der Kamera und Verzeichnung ihrer Linse werden daraus herausgerechnet, der Umriss kommt in Millimetern. Mit einer Webcam ist etwa ±1 mm zu erwarten; das Fenster zeigt, wie viele Millimeter ein Pixel abdeckt.</p>
+<p>Sobald das Blatt erkannt ist, zeigt das Fenster es gerade von oben, mit dem gefundenen Umriss und seiner Breite und Höhe. Die Regler wirken sofort:</p>
 <table>
 <tr><th>Regler</th><th>Wirkung</th></tr>
-<tr><td><strong>Schwelle</strong></td><td>Dunkler ist Werkzeug, heller ist Papier. Höher nehmen, wenn helle Stellen des Werkzeugs fehlen; niedriger, wenn Schatten mitgenommen werden.</td></tr>
+<tr><td><strong>Schwelle</strong></td><td>Dunkler ist Gegenstand, heller ist Papier. Höher nehmen, wenn helle Stellen des Gegenstands fehlen; niedriger, wenn Schatten mitgenommen werden.</td></tr>
 <tr><td><strong>Minimale Fläche</strong></td><td>Kleinere Flächen und Löcher werden übergangen: Krümel, Staub, Reste eines Schattens.</td></tr>
 <tr><td><strong>Glättung</strong></td><td>Zacken, die kürzer sind, verschwinden; mehr Glättung, weniger Knoten.</td></tr>
-<tr><td><strong>Drehung</strong></td><td>Dreht den Umriss, falls das Werkzeug nicht gerade lag.</td></tr>
+<tr><td><strong>Drehung</strong></td><td>Dreht den Umriss, falls der Gegenstand nicht gerade lag.</td></tr>
 </table>
 <p><strong>Erfassen</strong> hält ein Standbild fest, das Mittel aus einigen Bildern gegen das Rauschen der Kamera. Darauf nimmt ein Klick auf ein Loch es heraus, ein zweiter holt es zurück. <strong>Übernehmen</strong> legt den Umriss in die Mitte der Zeichnung.</p>
 <h2>Als Plugin</h2>
-<p>Mit <strong>Als Plugin speichern</strong> und einem Namen wird der Umriss ein [[plugins|Plugin]] ohne Werte: Es steht in der Plugin-Liste für jede Zeichnung bereit, lässt sich verschieben, drehen und spiegeln und behält immer die Größe des Werkzeugs. Ohne das Häkchen ist der Umriss eine normale geschlossene Form, die sich wie jede andere bearbeiten lässt.</p>
-<div class="tipp"><p>Luft um das Werkzeug gibt danach ein [[versatz|Versatz]], Griffmulden ein Kreis, mit <em>Vereinen</em> angefügt. Ein hohes Werkzeug wirkt zum Bildrand hin etwas größer – deshalb in die Mitte legen.</p></div>
+<p>Mit <strong>Als Plugin speichern</strong> und einem Namen wird der Umriss ein [[plugins|Plugin]] ohne Werte: Es steht in der Plugin-Liste für jede Zeichnung bereit, lässt sich verschieben, drehen und spiegeln und behält immer die Größe des Gegenstands. Ohne das Häkchen ist der Umriss eine normale geschlossene Form, die sich wie jede andere bearbeiten lässt.</p>
+<div class="tipp"><p>Luft um den Gegenstand gibt danach ein [[versatz|Versatz]], Griffmulden ein Kreis, mit <em>Vereinen</em> angefügt. Ein hoher Gegenstand wirkt zum Bildrand hin etwas größer – deshalb in die Mitte legen.</p></div>
 """,
     },
     {

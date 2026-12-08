@@ -34,7 +34,7 @@ impl App {
     fn save_calibration_sheet(&mut self) {
         let dialog = rfd::FileDialog::new().set_file_name(format!("{}.pdf", t!("Kalibrierblatt"))).add_filter("PDF", &["pdf"]);
         self.ask_file(dialog, super::file_ask::Ask::Save, |app, path| {
-            let words = sheet::Words { title: t!("CncCraft – Kalibrierblatt"), print: t!("In Originalgröße (100 %) drucken, nicht „An Seite anpassen“"), bar: t!("100 mm – nachmessen"), middle: t!("Werkzeug mittig hinlegen") };
+            let words = sheet::Words { title: t!("CncCraft – Kalibrierblatt"), print: t!("In Originalgröße (100 %) drucken, nicht „An Seite anpassen“"), bar: t!("100 mm – nachmessen"), middle: t!("Gegenstand mittig hinlegen") };
             app.status = match crate::safefile::write(&path, &sheet::pdf(&words)) {
                 Ok(()) => t!("Kalibrierblatt gespeichert: %{file}", file = path.display()),
                 Err(e) => t!("Kalibrierblatt nicht gespeichert: %{e}", e = e),
@@ -51,7 +51,7 @@ impl App {
         let before = self.snapshot();
         let id = if let Some((name, key)) = &taken.plugin {
             let [w, h] = drawing.size();
-            let help = t!("Gescanntes Werkzeug, %{w} × %{h} mm", w = format!("{w:.1}"), h = format!("{h:.1}"));
+            let help = t!("Gescannte Kontur, %{w} × %{h} mm", w = format!("{w:.1}"), h = format!("{h:.1}"));
             if let Err(e) = self.plugin_window.put(key, &cnc_vision::plugin::source(name, &help, &drawing)) {
                 self.status = t!("Plugin nicht gespeichert: %{e}", e = e);
                 return false;
@@ -79,8 +79,8 @@ impl App {
         self.mode = ViewMode::TwoD;
         self.edit.selection = vec![id];
         self.status = match &taken.plugin {
-            Some((name, _)) => t!("Werkzeug „%{name}“ gescannt und als Plugin gespeichert", name = name),
-            None => t!("Werkzeug gescannt"),
+            Some((name, _)) => t!("Kontur „%{name}“ gescannt und als Plugin gespeichert", name = name),
+            None => t!("Kontur gescannt"),
         };
         self.recompute_all();
         true

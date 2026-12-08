@@ -1,4 +1,4 @@
-//! "Werkzeug scannen": a tool's outline from the camera, for shadow boards. The tool lies on the
+//! "Kontur scannen": an object's outline from the camera (a tool for a shadow board, say). It lies on the
 //! printed calibration sheet ([`cnc_vision::sheet`]) under a camera looking down on it. Live, the
 //! window shows the sheet seen straight from above with the outline found on it, its width and
 //! height, and the sliders take effect at once; "Erfassen" holds a still picture (the mean of a few,
