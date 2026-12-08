@@ -194,8 +194,20 @@ mod tests {
 
     #[test]
     fn a_file_with_numbers_for_ids_opens_with_everything_still_tied_together() {
+        // the example file has real ids; an old number n always becomes the id that ends in n
+        const REAL_TO_NUMBER: &[(&str, &str)] = &[
+            ("b2b29903-55d4-43e3-a481-e8228ca0c916", "00000000-0000-0000-0000-000000000001"),
+            ("efacf050-575a-4591-93c5-475d87899ae8", "00000000-0000-0000-0000-000000000002"),
+            ("5415087e-7cc9-4c6e-bb15-352c6ae847f6", "00000000-0000-0000-0000-000000000003"),
+            ("83917226-051a-42af-b44e-dd9b4c54289f", "00000000-0000-0000-0000-000000000004"),
+            ("23bde8c0-13f1-4a2f-942e-e34226322a33", "00000000-0000-0000-0000-000000000005"),
+            ("ef2e8f70-a64e-46f6-be1b-79360e6aba29", "00000000-0000-0000-0000-000000000006"),
+            ("82b59847-abbc-47ce-bb15-633d10b913a5", "00000000-0000-0000-0000-000000000064"),
+            ("f3b562b2-fde6-47c4-8b72-84272755a630", "00000000-0000-0000-0000-000000000001"),
+        ];
+        let numbered = REAL_TO_NUMBER.iter().fold(FILE.to_string(), |f, (real, number)| f.replace(real, number));
         let doc = Document::from_file(NUMBERS).expect("it opens");
-        assert_eq!(json(&doc.to_file()), json(FILE), "each number is always the same id");
+        assert_eq!(json(&doc.to_file()), json(&numbered), "each number is always the same id");
         let hole = doc.shapes[1].id;
         assert!(doc.toolpaths[0].shape_ids.contains(&hole) && doc.cons.distances[0].to.shape() == hole);
     }
