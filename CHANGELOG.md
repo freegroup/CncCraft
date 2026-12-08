@@ -1,3 +1,13 @@
+## [2.19.2](https://github.com/freegroup/CncCraft/compare/v2.19.1...v2.19.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* a paste keeps the formulas the document can work out, the others become numbers, and images and vectors keep to their kind of layer (Closes [#70](https://github.com/freegroup/CncCraft/issues/70)) ([658bdad](https://github.com/freegroup/CncCraft/commit/658bdad1dd3a05f304dcca5f285a68bfedbe4f59))
+* an image copied by ctrl-dragging gets an image layer of its own, as a pasted one does ([1fe1f32](https://github.com/freegroup/CncCraft/commit/1fe1f321459ec187baabdc628ddb0059310be89d))
+* every program and plugin text has an English translation (Closes [#73](https://github.com/freegroup/CncCraft/issues/73)) ([49dea2e](https://github.com/freegroup/CncCraft/commit/49dea2e410f766cffc963ae9cc58b069cf27826d))
+* images are no longer copied, pasted or duplicated; Ctrl-dragging one just moves it ([78eee28](https://github.com/freegroup/CncCraft/commit/78eee2815bcf44c890c08b798091f56980472893))
+
 ## [2.19.1](https://github.com/freegroup/CncCraft/compare/v2.19.0...v2.19.1) (2026-12-08)
 
 
