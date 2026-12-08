@@ -9,8 +9,10 @@
 //!
 //! - [`worker`]: finds the sheet in the camera's pictures and draws it straight, on a thread of its own.
 //! - [`window`]: the window, its settings and the outline traced.
+//! - [`illustration`]: the drawing of how the camera is placed over the sheet.
 //! - [`preview`]: the picture with the outline, its holes and its size drawn over it.
 
+mod illustration;
 mod preview;
 mod window;
 mod worker;

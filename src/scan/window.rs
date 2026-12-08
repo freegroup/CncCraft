@@ -1,8 +1,12 @@
 //! The scan window: its own OS window (as the script window), so it can be moved beside the
 //! drawing and made large; the camera picture grows with it. Where the system has no separate
 //! windows, a movable window inside the main one.
+//!
+//! It goes in three steps ([`Step`]): what it does, getting the sheet and the camera ready, and
+//! the scan itself. The camera starts only for the scan (and so the system's question whether the
+//! program may use it comes only then).
 
-use super::preview;
+use super::{illustration, preview};
 use super::worker::{Seen, Worker, PER_MM};
 use crate::app::tooltip::{Tip, WithTip};
 use crate::camera::{CameraFeed, FeedState, Purpose};
@@ -36,6 +40,17 @@ pub struct Taken {
     pub plugin: Option<(String, String)>,
 }
 
+/// The step the window is at.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Step {
+    /// What it does, in a few words.
+    Intro,
+    /// The sheet printed, the camera placed.
+    Ready,
+    /// The camera's picture, the outline, taking it.
+    Scan,
+}
+
 /// A picture of the sheet drawn straight, with its number (a new picture, a new number).
 #[derive(Clone)]
 struct Shot {
@@ -45,9 +60,11 @@ struct Shot {
 
 /// The open scan window.
 pub struct ScanWindow {
+    step: Step,
     cameras: Vec<String>,
     camera: u32,
-    feed: CameraFeed,
+    /// The camera, from the scan step on.
+    feed: Option<CameraFeed>,
     worker: Worker,
     /// The number of the last camera picture handed to the worker.
     sent: u64,
@@ -75,12 +92,13 @@ pub struct ScanWindow {
 }
 
 impl ScanWindow {
-    /// Open the window: the camera starts.
+    /// Open the window, at its first step.
     pub fn new(ctx: &egui::Context) -> ScanWindow {
         ScanWindow {
-            cameras: crate::camera::camera_names(),
+            step: Step::Intro,
+            cameras: Vec::new(),
             camera: 0,
-            feed: CameraFeed::start(ctx.clone(), 0, Purpose::Scan),
+            feed: None,
             worker: Worker::start(ctx.clone()),
             sent: 0,
             flat: None,
@@ -125,6 +143,20 @@ impl ScanWindow {
         asked
     }
 
+    /// What the camera is doing (starting, while there is none yet).
+    fn feed_state(&self) -> FeedState {
+        self.feed.as_ref().map_or(FeedState::Starting, CameraFeed::state)
+    }
+
+    /// On to the scan: the camera starts.
+    fn start_scan(&mut self, ctx: &egui::Context) {
+        self.step = Step::Scan;
+        if self.feed.is_none() {
+            self.cameras = crate::camera::camera_names();
+            self.feed = Some(CameraFeed::start(ctx.clone(), self.camera, Purpose::Scan));
+        }
+    }
+
     /// The picture of the sheet the outline is traced on: the still once taken, else the latest.
     fn picture(&self) -> Option<&Shot> {
         self.still.as_ref().or(self.flat.as_ref().map(|f| &f.0))
@@ -155,7 +187,7 @@ impl ScanWindow {
                 Seen::NoSheet(why) => (self.flat, self.missing) = (None, Some(why)),
             }
         }
-        if let FeedState::Live { picture, number } = self.feed.state() {
+        if let FeedState::Live { picture, number } = self.feed_state() {
             if number != self.sent && self.still.is_none() && self.worker.offer(picture) {
                 self.sent = number;
             }
@@ -193,10 +225,91 @@ impl ScanWindow {
         cnc_plugins::library::key_for(self.name.trim(), &|_| false)
     }
 
-    /// The window's contents: the picture, and the settings beside it.
+    /// The window's contents, as its step has it.
     fn body(&mut self, ui: &mut egui::Ui, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) -> Asked {
+        match self.step {
+            Step::Intro => {
+                self.intro_ui(ui);
+                Asked::Nothing
+            }
+            Step::Ready => self.ready_ui(ui),
+            Step::Scan => self.scan_ui(ui, can_save_plugins, has_plugin),
+        }
+    }
+
+    /// Step 1: what it does, big and short.
+    fn intro_ui(&mut self, ui: &mut egui::Ui) {
+        page(ui, |ui| {
+            ui.label(egui::RichText::new(t!("Vom Werkzeug zur Kontur")).size(28.0).strong().color(ink()));
+            ui.add_space(10.0);
+            ui.label(egui::RichText::new(t!("Leg ein Werkzeug auf ein Blatt Papier, die Kamera erkennt seinen Umriss – in Originalgröße, fertig für ein Shadowboard.")).size(16.0).color(muted()));
+            ui.add_space(24.0);
+            for (n, title, text) in [
+                (1, t!("Blatt drucken"), t!("Ein A4-Blatt mit Markern, aus dem Programm.")),
+                (2, t!("Werkzeug auflegen"), t!("Die Kamera schaut von oben darauf.")),
+                (3, t!("Umriss übernehmen"), t!("Ein Klick, und er liegt in der Zeichnung.")),
+            ] {
+                ui.horizontal(|ui| {
+                    let (r, _) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::hover());
+                    ui.painter().circle_filled(r.center(), 16.0, crate::theme::ACCENT);
+                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, n.to_string(), egui::FontId::proportional(17.0), crate::theme::INK);
+                    ui.add_space(8.0);
+                    ui.vertical(|ui| {
+                        ui.label(egui::RichText::new(title).size(16.0).strong().color(ink()));
+                        ui.label(egui::RichText::new(text).color(muted()));
+                    });
+                });
+                ui.add_space(12.0);
+            }
+            ui.add_space(16.0);
+            if ui.add(egui::Button::new(egui::RichText::new(t!("Los geht’s")).size(16.0).strong()).min_size(Vec2::new(200.0, 36.0))).clicked() {
+                self.step = Step::Ready;
+            }
+        });
+    }
+
+    /// Step 2: the sheet printed and the camera placed, with a drawing of how.
+    fn ready_ui(&mut self, ui: &mut egui::Ui) -> Asked {
         let mut asked = Asked::Nothing;
-        let state = self.feed.state();
+        ui.horizontal_top(|ui| {
+            let room = Vec2::new((ui.available_width() * 0.5).max(260.0), ui.available_height().max(300.0));
+            ui.vertical(|ui| {
+                ui.set_width(room.x);
+                ui.label(egui::RichText::new(t!("Blatt und Kamera bereitlegen")).size(22.0).strong().color(ink()));
+                ui.add_space(14.0);
+                let point = |ui: &mut egui::Ui, title: String, text: String| {
+                    ui.label(egui::RichText::new(title).size(15.0).strong().color(ink()));
+                    ui.label(egui::RichText::new(text).color(muted()));
+                    ui.add_space(12.0);
+                };
+                point(ui, t!("Kalibrierblatt drucken"), t!("In Originalgröße (100 %), nicht „An Seite anpassen“. Den 100-mm-Strich nachmessen."));
+                if ui.add(egui::Button::new(t!("Kalibrierblatt (A4) speichern …")).min_size(Vec2::new(240.0, 28.0))).tip(&Tip::new(t!("Kalibrierblatt"), t!("Das Blatt als PDF speichern, um es zu drucken."))).clicked() {
+                    asked = Asked::SaveSheet;
+                }
+                ui.add_space(16.0);
+                point(ui, t!("Kamera von oben"), t!("40–60 cm über dem Tisch, senkrecht nach unten. Das ganze Blatt muss im Bild sein."));
+                point(ui, t!("Werkzeug in die Mitte"), t!("Auf das hellgraue Kreuz legen. Die Marker am Rand bleiben frei."));
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if ui.add(egui::Button::new(t!("Zurück")).min_size(Vec2::new(100.0, 32.0))).clicked() {
+                        self.step = Step::Intro;
+                    }
+                    if ui.add(egui::Button::new(egui::RichText::new(t!("Kamera starten")).strong()).min_size(Vec2::new(160.0, 32.0))).clicked() {
+                        self.start_scan(ui.ctx());
+                    }
+                });
+            });
+            ui.add_space(16.0);
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), room.y), Sense::hover());
+            illustration::paint(ui.painter(), rect);
+        });
+        asked
+    }
+
+    /// Step 3: the picture, and the settings beside it.
+    fn scan_ui(&mut self, ui: &mut egui::Ui, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) -> Asked {
+        let mut asked = Asked::Nothing;
+        let state = self.feed_state();
         let outline = self.outline().map(|o| o.turned(self.turn));
         ui.horizontal_top(|ui| {
             let room = Vec2::new((ui.available_width() - SIDE - 14.0).max(200.0), ui.available_height().max(200.0));
@@ -253,7 +366,7 @@ impl ScanWindow {
             });
             if chosen != self.camera {
                 self.camera = chosen;
-                self.feed = CameraFeed::start(ui.ctx().clone(), chosen, Purpose::Scan);
+                self.feed = Some(CameraFeed::start(ui.ctx().clone(), chosen, Purpose::Scan));
                 (self.flat, self.still, self.gathering, self.sent) = (None, None, None, 0);
             }
         }
@@ -315,13 +428,24 @@ impl ScanWindow {
             }
         }
         ui.add_space(16.0);
-        ui.separator();
-        let tip = Tip::new(t!("Kalibrierblatt"), t!("Das Blatt, auf das das Werkzeug gelegt wird. In Originalgröße (100 %) drucken und den 100-mm-Strich nachmessen. Die Kamera schaut aus 40–60 cm senkrecht von oben darauf."));
-        if ui.add_sized([full, 24.0], egui::Button::new(t!("Kalibrierblatt (A4) speichern …"))).tip(&tip).clicked() {
-            asked = Asked::SaveSheet;
+        if ui.add_sized([full, 24.0], egui::Button::new(t!("Zurück zur Vorbereitung"))).clicked() {
+            self.step = Step::Ready;
         }
         asked
     }
+}
+
+/// A page of the window with a few words: in the middle, not wider than reads well.
+fn page(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    let width = ui.available_width().min(520.0);
+    ui.add_space((ui.available_height() * 0.12).min(60.0));
+    ui.horizontal(|ui| {
+        ui.add_space((ui.available_width() - width) / 2.0);
+        ui.vertical(|ui| {
+            ui.set_width(width);
+            add(ui);
+        });
+    });
 }
 
 /// The pixel-by-pixel mean of pictures of one size.
