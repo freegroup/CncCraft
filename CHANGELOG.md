@@ -1,3 +1,14 @@
+## [2.19.3](https://github.com/freegroup/CncCraft/compare/v2.19.2...v2.19.3) (2026-12-08)
+
+
+### Bug Fixes
+
+* every properties panel reads label over field in its full width, and the font picker shows its text on the left as every combo box does ([e4440f3](https://github.com/freegroup/CncCraft/commit/e4440f39d02da655f60db0887018975a68fa60d2))
+* Join closes a single path whose ends nearly meet, at the middle of the gap, and leaves the shapes alone when nothing is near enough to join (Closes [#53](https://github.com/freegroup/CncCraft/issues/53)) ([d6d7399](https://github.com/freegroup/CncCraft/commit/d6d739962fb7b4d677954c7c55953a589c6fd635))
+* plugin values in the properties read label over field, with the unit inside the field and room between them; each group of the panel is set apart by a line ([3d15f80](https://github.com/freegroup/CncCraft/commit/3d15f80e1bdb2743f2897aa914c5ec5c156d47d1))
+* the style of a text's font has a label of its own under the family ([7f28992](https://github.com/freegroup/CncCraft/commit/7f28992aab962cca206b6e20bda3ebe59db6472d))
+* the style of a text's font is labelled Stil ([d839983](https://github.com/freegroup/CncCraft/commit/d8399836447a973e2393f5ae7109ed74223c11b1))
+
 ## [2.19.2](https://github.com/freegroup/CncCraft/compare/v2.19.1...v2.19.2) (2026-12-08)
 
 
