@@ -206,7 +206,7 @@ def main():
 def write_plugin_assets(folder):
     """The plugin gallery and playground: their scripts and stylesheet, the program's own plugin
     prelude (as a text the worker runs, never run on the page: it takes Date away), and every plugin
-    of crates/cnc-plugins/gallery with its topic. GitHub Pages serves docs/ only, so all of it is
+    of crates/cnc-plugins/gallery and the built-in ones with its topic. GitHub Pages serves docs/ only, so all of it is
     copied there."""
     from docs_pages.plugins import GALLERY, GALLERY_CATEGORIES
     folder.mkdir(parents=True, exist_ok=True)
@@ -221,7 +221,11 @@ def write_plugin_assets(folder):
     prelude = (crate / "src" / "prelude.js").read_text(encoding="utf-8")
     (folder / "prelude.js").write_text("window.PLUGIN_PRELUDE = " + json.dumps(prelude) + ";\n", encoding="utf-8")
 
-    files = {f.stem for f in (crate / "gallery").glob("*.js")}
+    # the built-in plugins (crates/cnc-plugins/plugins, not the template) are in the gallery too:
+    # one deleted by mistake can be taken over from there again
+    sources = {f.stem: f for f in (crate / "plugins").glob("*.js") if f.stem != "template"}
+    sources.update({f.stem: f for f in (crate / "gallery").glob("*.js")})
+    files = set(sources)
     listed = {key for key, *_ in GALLERY}
     if listed - files:
         raise SystemExit(f"Galerie: eingetragen, aber ohne Datei: {sorted(listed - files)}")
@@ -229,7 +233,7 @@ def write_plugin_assets(folder):
     entries = list(GALLERY) + [(key, "weitere", None, None) for key in sorted(files - listed)]
     plugins = []
     for key, category, title_en, help_en in entries:
-        source = (crate / "gallery" / f"{key}.js").read_text(encoding="utf-8")
+        source = sources[key].read_text(encoding="utf-8")
         name = re.search(r'\bname:\s*"([^"]*)"', source)
         help_text = re.search(r'\bhelp:\s*"([^"]*)"', source)
         if not name or not help_text:

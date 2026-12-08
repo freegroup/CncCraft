@@ -12,6 +12,7 @@ mod export;
 mod export_toolpaths;
 mod import_missing;
 mod plugins_missing;
+pub(in crate::app) use plugins_missing::PluginsMissing;
 mod job;
 mod layer;
 mod materials;

@@ -283,16 +283,27 @@ impl PluginWindow {
         self.keep();
         let name = Plugin::load(&text).map(|p| p.name).unwrap_or_default();
         let key = library::key_for(&name, &|k| library::file(&dir, k).exists());
-        let file = library::file(&dir, &key);
-        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| crate::safefile::write(&file, text.as_bytes())) {
+        if let Err(e) = self.install(&key, &text) {
             self.message = t!("Importieren fehlgeschlagen: %{e}", e = e);
             return None;
         }
-        self.files = library::read(&dir);
         self.key = None;
         self.show(&key);
-        self.message = t!("Importiert: %{file}", file = file.display());
+        self.message = t!("Importiert: %{file}", file = library::file(&dir, &key).display());
         Some(key)
+    }
+
+    /// The one way a plugin from outside gets into the plugin folder: saved under exactly `key`
+    /// (the one documents name it by). One that is there already stays as it is: nothing a person
+    /// wrote or changed is written over.
+    pub(super) fn install(&mut self, key: &str, text: &str) -> Result<(), String> {
+        let Some(dir) = self.dir.clone() else { return Err(t!("Kein Plugin-Ordner")) };
+        let file = library::file(&dir, key);
+        if !file.exists() {
+            std::fs::create_dir_all(&dir).and_then(|()| crate::safefile::write(&file, text.as_bytes())).map_err(|e| e.to_string())?;
+        }
+        self.files = library::read(&dir);
+        Ok(())
     }
 
     /// A new plugin with this text, not saved yet.
@@ -646,7 +657,24 @@ impl App {
     }
 
     /// The files of these plugins changed: take them over, and draw their shapes again.
-    fn plugins_changed(&mut self, keys: &[String]) {
+    /// Install plugins from outside (`(key, source)`, e.g. from the gallery) and put them to use.
+    /// Returns what went wrong, one line per plugin that could not be installed.
+    pub(in crate::app) fn install_plugins(&mut self, plugins: &[(String, String)]) -> Vec<String> {
+        let mut done = vec![];
+        let mut failed = vec![];
+        for (key, source) in plugins {
+            match self.plugin_window.install(key, source) {
+                Ok(()) => done.push(key.clone()),
+                Err(e) => failed.push(t!("Plugin %{key} nicht installiert: %{e}", key = key, e = e)),
+            }
+        }
+        self.plugins_changed(&done);
+        failed
+    }
+
+    /// Plugins of the folder were added, changed or removed: put the folder's plugins to use and
+    /// draw the shapes of those again.
+    pub(in crate::app) fn plugins_changed(&mut self, keys: &[String]) {
         let mut now = self.plugin_window.plugins();
         for key in keys {
             // a file with a mistake in it: the last good one stays in use
@@ -693,7 +721,7 @@ const TEXT_X: f32 = 44.0;
 
 /// The plugin gallery on the website, in the language of the interface: many examples, live,
 /// with the help on writing plugins.
-fn gallery_url() -> String {
+pub(in crate::app) fn gallery_url() -> String {
     crate::lang::Lang::current().site_url("hilfe/Help/page/plugin-galerie/index.html")
 }
 /// The playground on the website: a plugin's code, its fields and a live picture, in the browser.
@@ -789,6 +817,18 @@ mod tests {
             std::fs::write(library::file(&dir, key), A).unwrap();
         }
         (PluginWindow::new(Some(dir.clone())), dir)
+    }
+
+    #[test]
+    fn a_plugin_from_outside_is_installed_under_its_key_and_never_over_one_that_is_there() {
+        let (mut w, dir) = window("install");
+        let gear = "export default { name: 'Zahnrad', draw(v, cad) { cad.circle('c', 0, 0, 9); } };";
+        w.install("gear-x", gear).unwrap();
+        assert_eq!(std::fs::read_to_string(library::file(&dir, "gear-x")).unwrap(), gear);
+        assert!(w.plugins().contains_key("gear-x"), "in use at once");
+        w.install("a", gear).unwrap();
+        assert_eq!(std::fs::read_to_string(library::file(&dir, "a")).unwrap(), A, "a plugin that is there stays");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

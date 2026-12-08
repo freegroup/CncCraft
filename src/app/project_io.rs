@@ -54,7 +54,7 @@ impl App {
                 // become ordinary shapes from the outlines saved with them, and a notice says which
                 // plugins were missing
                 let (missing, kept) = self.doc.unlink_missing_plugins();
-                self.plugins_missing = (!missing.is_empty()).then(|| (missing, kept.len()));
+                self.plugins_missing = (!missing.is_empty()).then(|| crate::app::dialogs::PluginsMissing::new(missing, kept.len(), path.clone(), self.egui_ctx.clone()));
                 self.guide_selected = None;
                 self.guide_drag = None;
                 // pattern children are not saved (they are references to the source): rebuild them

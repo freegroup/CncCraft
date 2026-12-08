@@ -50,6 +50,7 @@ GALLERY = [
     ("rosette", "muster", "Rose", "A rose curve with any number of petals, to engrave."),
     ("schneeflocke", "muster", "Snowflake", "The Koch snowflake: every step makes the edge finer."),
     ("zahnrad", "mechanik", "Spur gear (involute)", "A spur gear with involute teeth, a bore and a keyway."),
+    ("gear", "mechanik", "Gear", "A gear with straight teeth and a bore."),
     ("zahnstange", "mechanik", "Gear rack", "A rack that meshes with an involute gear of the same module."),
     ("ziffernblatt", "mechanik", "Clock face", "A clock face with hour and minute marks and a hole for the movement."),
     ("nema14", "motor", "NEMA 14", "Screw holes and the opening for the centring collar of a NEMA 14 stepper motor, only the openings, with clearance and, if you like, as slots to tension a belt."),

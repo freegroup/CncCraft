@@ -1,7 +1,9 @@
-//! Importing a plugin from the gallery on the website: the plugin window fetches the gallery live
-//! (the file `make docs` writes next to it) and shows its plugins by topic in place of its own
-//! contents; a click saves one into the plugin folder under a name of its own, so nothing that is
-//! there already is written over.
+//! The plugin gallery on the website, the one place the program gets plugins from outside: it is
+//! fetched live (the file `make docs` writes next to it) in the background, by [`fetch`], and
+//! read for what is asked of it — the plugins by topic for the import in the plugin window
+//! ([`offers`]), or the sources of plugins a document needs that are not installed
+//! ([`sources_for`]). Writing a plugin into the folder is the plugin window's business
+//! (`PluginWindow::install`).
 
 use super::*;
 use crate::theme::{ink, muted};
@@ -13,7 +15,7 @@ use std::sync::mpsc;
 const GALLERY_JSON: &str = "https://freegroup.github.io/CncCraft/assets/plugins/gallery.json";
 
 #[derive(Deserialize)]
-struct Data {
+pub(super) struct Data {
     categories: Vec<Category>,
     plugins: Vec<Entry>,
 }
@@ -27,6 +29,9 @@ struct Category {
 
 #[derive(Deserialize)]
 struct Entry {
+    /// The plugin's key: the one a document names it by.
+    #[serde(default)]
+    key: String,
     category: String,
     title: String,
     title_en: String,
@@ -75,25 +80,18 @@ impl Import {
     }
 
     fn fetch(&mut self, ctx: &egui::Context) {
-        let (tx, rx) = mpsc::channel();
-        let ctx = ctx.clone();
-        let english = &*rust_i18n::locale() == "en";
-        std::thread::spawn(move || {
-            let _ = tx.send(fetch(english));
-            ctx.request_repaint();
-        });
-        self.state = State::Loading(rx);
+        let english = crate::lang::Lang::current() == crate::lang::Lang::En;
+        self.state = State::Loading(fetch(Some(ctx.clone()), move |data| Ok(offers(data, english))));
     }
 
     /// The import in place of the plugin window's contents, so it moves and resizes with the
     /// window; returns the source of the plugin chosen. "Back" at the bottom (or Esc) shows the window as it was.
     pub(super) fn ui(&mut self, ui: &mut egui::Ui, have: &[String]) -> Option<String> {
         if let State::Loading(rx) = &self.state {
-            match rx.try_recv() {
-                Ok(Ok(gallery)) => self.state = State::Ready(gallery),
-                Ok(Err(e)) => self.state = State::Failed(e),
-                Err(mpsc::TryRecvError::Disconnected) => self.state = State::Failed(t!("Abgebrochen")),
-                Err(mpsc::TryRecvError::Empty) => {}
+            match poll(rx) {
+                Some(Ok(gallery)) => self.state = State::Ready(gallery),
+                Some(Err(e)) => self.state = State::Failed(e),
+                None => {}
             }
         }
         let mut chosen = None;
@@ -187,20 +185,60 @@ fn card(ui: &mut egui::Ui, offer: &Offer, there: bool) -> bool {
 }
 
 /// Fetch the gallery from the website.
-fn fetch(english: bool) -> Result<Gallery, String> {
-    let body = ureq::get(GALLERY_JSON)
+/// A gallery answer on its way from the background.
+pub(super) type Pending<T> = mpsc::Receiver<Result<T, String>>;
+
+/// Fetch the gallery in the background and work `make` out of it there; the window is drawn again
+/// when it is in. Read the answer with [`poll`].
+pub(super) fn fetch<T: Send + 'static>(ctx: Option<egui::Context>, make: impl FnOnce(&Data) -> Result<T, String> + Send + 'static) -> Pending<T> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(download().and_then(|body| parse(&body)).and_then(|data| make(&data)));
+        if let Some(ctx) = ctx {
+            ctx.request_repaint();
+        }
+    });
+    rx
+}
+
+/// The answer, once it is in.
+pub(super) fn poll<T>(pending: &Pending<T>) -> Option<Result<T, String>> {
+    match pending.try_recv() {
+        Ok(answer) => Some(answer),
+        Err(mpsc::TryRecvError::Disconnected) => Some(Err(t!("Abgebrochen"))),
+        Err(mpsc::TryRecvError::Empty) => None,
+    }
+}
+
+/// The gallery's data from the website.
+fn download() -> Result<String, String> {
+    ureq::get(GALLERY_JSON)
         .set("User-Agent", "CncCraft")
         .timeout(std::time::Duration::from_secs(15))
         .call()
         .map_err(|e| e.to_string())?
         .into_string()
-        .map_err(|e| e.to_string())?;
-    read(&body, english)
+        .map_err(|e| e.to_string())
 }
 
-/// The gallery from its data: by topic in the website's order, each plugin in the program's language.
-fn read(body: &str, english: bool) -> Result<Gallery, String> {
-    let data: Data = serde_json::from_str(body).map_err(|e| e.to_string())?;
+fn parse(body: &str) -> Result<Data, String> {
+    serde_json::from_str(body).map_err(|e| e.to_string())
+}
+
+/// The plugins among `keys` the gallery has, each with its source, in the order of `keys`.
+pub(super) fn sources_for(data: &Data, keys: &[String]) -> Vec<(String, String)> {
+    keys.iter()
+        .filter_map(|key| {
+            // WHY: a plugin taken over from the gallery gets its key from its name, so an entry
+            // is found by that too, not only by the key it has in the gallery
+            let named = |p: &&Entry| Plugin::load(&p.source).is_ok_and(|pl| cnc_plugins::library::key_for(&pl.name, &|_| false) == *key);
+            data.plugins.iter().find(|p| p.key == *key).or_else(|| data.plugins.iter().find(named)).map(|p| (key.clone(), p.source.clone()))
+        })
+        .collect()
+}
+
+/// The gallery by topic in the website's order, each plugin in the program's language.
+fn offers(data: &Data, english: bool) -> Gallery {
     let mut gallery = Gallery::new();
     for c in &data.categories {
         let offers: Vec<Offer> = data
@@ -219,7 +257,7 @@ fn read(body: &str, english: bool) -> Result<Gallery, String> {
             gallery.push((if english { c.title_en.clone() } else { c.title.clone() }, offers));
         }
     }
-    Ok(gallery)
+    gallery
 }
 
 #[cfg(test)]
@@ -235,21 +273,38 @@ mod tests {
             "template": "",
         })
         .to_string();
-        let de = read(&body, false).unwrap();
+        let de = offers(&parse(&body).unwrap(), false);
         assert_eq!(de.len(), 1, "a topic without plugins is left out");
         assert_eq!((de[0].0.as_str(), de[0].1[0].title.as_str()), ("Grundlagen", "Ring"));
         assert!(de[0].1[0].icon.is_some() && de[0].1[0].source == source);
         assert_eq!(de[0].1[0].drawn.len(), 1, "drawn with its defaults, for the preview");
-        let en = read(&body, true).unwrap();
+        let en = offers(&parse(&body).unwrap(), true);
         assert_eq!((en[0].0.as_str(), en[0].1[0].title.as_str(), en[0].1[0].help.as_str()), ("Basics", "Ring EN", "A ring."));
-        assert!(read("not json", false).is_err());
+        assert!(parse("not json").is_err());
+    }
+
+    #[test]
+    fn a_missing_plugin_is_found_in_the_gallery_by_its_key() {
+        let ring = "export default { name: 'Ring', draw(v, cad) { cad.circle('c', 0, 0, 5); } };";
+        let star = "export default { name: 'Großer Stern', draw(v, cad) { cad.circle('c', 0, 0, 5); } };";
+        let body = serde_json::json!({
+            "categories": [],
+            "plugins": [
+                { "key": "ring", "category": "a", "title": "", "title_en": "", "help": "", "help_en": "", "source": ring },
+                { "category": "a", "title": "", "title_en": "", "help": "", "help_en": "", "source": star },
+            ],
+        })
+        .to_string();
+        let keys = ["gear".to_string(), "grosser-stern".to_string(), "ring".to_string()];
+        let found = sources_for(&parse(&body).unwrap(), &keys);
+        assert_eq!(found, vec![("grosser-stern".to_string(), star.to_string()), ("ring".to_string(), ring.to_string())]);
     }
 
     #[test]
     fn every_plugin_of_the_gallery_on_disk_is_offered() {
         // the file make docs writes, when it is there
         let Ok(body) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/assets/plugins/gallery.json")) else { return };
-        let gallery = read(&body, false).unwrap();
+        let gallery = offers(&parse(&body).unwrap(), false);
         assert!(gallery.iter().flat_map(|(_, o)| o).all(|o| o.icon.is_some()), "every plugin loads");
         let blank: Vec<&str> = gallery.iter().flat_map(|(_, o)| o).filter(|o| o.drawn.is_empty()).map(|o| o.title.as_str()).collect();
         assert!(blank.len() <= 3, "only those that need the program's variables draw nothing here: {blank:?}");

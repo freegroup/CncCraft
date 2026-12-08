@@ -445,7 +445,7 @@ pub struct App {
     import_missing: Option<String>,
     /// The plugins a project just opened needs but that are not there, and how many of its shapes
     /// could not be freed from them (shows a notice).
-    plugins_missing: Option<(Vec<String>, usize)>,
+    plugins_missing: Option<dialogs::PluginsMissing>,
     /// A project that could not be opened, and why (the window that says so).
     open_failed: Option<project_io::OpenFailure>,
     /// The shape the canvas' right-click menu was opened on (only shapes with something to offer).
