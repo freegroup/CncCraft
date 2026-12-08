@@ -3,7 +3,7 @@
 
 use super::input::{ConstraintInput, Keys};
 use super::*;
-use crate::theme::{ink, muted};
+use crate::theme::muted;
 use cnc_plugins::{Kind, Param, Value, Values};
 use crate::app::tooltip::{Tip, WithTip};
 
@@ -126,7 +126,7 @@ impl App {
     pub(super) fn plugin_section(&mut self, ui: &mut egui::Ui, id: Guid) {
         let Some((key, values)) = self.doc.generated(id).map(|g| (g.plugin.clone(), g.values.clone())) else { return };
         let Some(plugin) = self.doc.derived.plugins.get(&key).cloned() else {
-            ui.add_space(4.0);
+            crate::props::section(ui, &key);
             ui.label(egui::RichText::new(t!("Das Plugin „%{name}“ ist nicht da. Die Form bleibt, wie sie ist.", name = key)).color(muted()));
             self.unlink_button(ui);
             return;
@@ -136,43 +136,38 @@ impl App {
             self.plugin_fields = Some(PluginFields { id, values: values.clone(), texts, input: ConstraintInput::default(), error: None });
         }
         let Some(mut fields) = self.plugin_fields.take() else { return };
-        ui.add_space(4.0);
-        ui.label(egui::RichText::new(t!(plugin.name.as_str())).strong().color(ink()));
+        crate::props::section(ui, &t!(plugin.name.as_str()));
         if let Some((f, name)) = fields.input.click(ui.ctx()) {
             if let Some(text) = plugin.params.get(f).and_then(|p| fields.texts.get_mut(&p.id)) {
                 *text = shape_edit::vars::apply_completion(text, &name);
             }
         }
         let mut changed: Option<(String, Value)> = None;
-        // Every row fits the panel, whatever the plugin calls its fields: the labels take what the
-        // longest needs, but at most a share of the width (a longer one is cut, its tooltip has it
-        // whole); the fields take the rest, with room kept for the unit after them.
-        let full = ui.available_width();
-        let font = egui::TextStyle::Body.resolve(ui.style());
-        let widest = plugin.params.iter().map(|p| ui.fonts(|f| f.layout_no_wrap(t!(p.label.as_str()), font.clone(), ink()).size().x)).fold(0.0, f32::max);
-        let label_width = widest.min(full * LABEL_SHARE).ceil();
-        let gap = ui.spacing().item_spacing.x;
-        let field_width = (full - label_width - UNIT_WIDTH - 2.0 * gap).max(40.0);
-        ui.spacing_mut().item_spacing.y = 4.0;
+        // WHY: label above, field below in the panel's full width: the rows line up whatever the
+        // plugin calls its fields, and the unit sits inside the field as in every other one
+        let width = ui.available_width();
+        ui.spacing_mut().item_spacing.y = 2.0;
         for (i, p) in plugin.params.iter().enumerate() {
-            ui.horizontal(|ui| {
-                // the label in a box of its own, from its left edge: cut at the box's end, never moved
-                let (rect, _) = ui.allocate_exact_size(Vec2::new(label_width, ui.spacing().interact_size.y), Sense::hover());
-                let place = egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center));
-                let label = ui.allocate_new_ui(place, |ui| ui.add(egui::Label::new(t!(p.label.as_str())).truncate())).inner;
-                label.tip(&Tip::new(t!(p.label.as_str()), t!(p.help.as_str())));
-                let value = values.get(&p.id).unwrap_or(&p.default);
-                if let Some(new) = self.plugin_field(ui, (id, i), p, value, &mut fields, field_width) {
-                    changed = Some((p.id.clone(), new));
+            let tip = Tip::new(t!(p.label.as_str()), t!(p.help.as_str()));
+            // a little room between one field and the next label
+            ui.add_space(if i == 0 { 4.0 } else { FIELD_GAP });
+            if p.kind == Kind::Bool {
+                // a checkbox carries its label beside it
+                let mut on = *values.get(&p.id).unwrap_or(&p.default) == Value::Bool(true);
+                if ui.checkbox(&mut on, t!(p.label.as_str())).tip(&tip).changed() {
+                    changed = Some((p.id.clone(), Value::Bool(on)));
                 }
-            });
+                continue;
+            }
+            ui.add(egui::Label::new(egui::RichText::new(t!(p.label.as_str())).color(muted())).truncate()).tip(&tip);
+            let value = values.get(&p.id).unwrap_or(&p.default);
+            if let Some(new) = self.plugin_field(ui, (id, i), p, value, &mut fields, width) {
+                changed = Some((p.id.clone(), new));
+            }
             // a formula's worked out value, small, under its field
             if let (true, Some(Value::Formula { .. })) = (p.kind.is_number(), values.get(&p.id).or(Some(&p.default))) {
                 if let Some(Value::Number(n)) = self.doc.generated(id).and_then(|g| g.drawn.get(&p.id)) {
-                    ui.horizontal(|ui| {
-                        ui.add_space(label_width + gap);
-                        ui.label(egui::RichText::new(format!("= {}", super::fields::fmt(*n))).small().color(muted()));
-                    });
+                    ui.label(egui::RichText::new(format!("= {}", super::fields::fmt(*n))).small().color(muted()));
                 }
             }
         }
@@ -209,10 +204,8 @@ impl App {
     /// One field, `width` wide; returns its new value once it is taken (Enter, or the field is left).
     fn plugin_field(&self, ui: &mut egui::Ui, (id, i): (Guid, usize), p: &Param, value: &Value, fields: &mut PluginFields, width: f32) -> Option<Value> {
         match (p.kind, value) {
-            (Kind::Bool, _) => {
-                let mut on = *value == Value::Bool(true);
-                return ui.checkbox(&mut on, "").changed().then_some(Value::Bool(on));
-            }
+            // the panel shows a checkbox with its label itself
+            (Kind::Bool, _) => return None,
             (Kind::Choice, Value::Text(now)) => {
                 let shown = |key: &str| t!(p.option(key).unwrap_or(key));
                 let mut picked = None;
@@ -229,16 +222,19 @@ impl App {
         }
         let text = fields.texts.entry(p.id.clone()).or_default();
         let field = egui::Id::new(("plugin_field", id, i));
-        let resp = ui.horizontal(|ui| {
-            let resp = ui.add(egui::TextEdit::singleline(text).id(field).desired_width(width));
-            match p.kind {
-                Kind::Length => drop(ui.label("mm")),
-                Kind::Angle => drop(ui.label("°")),
-                _ => {}
-            }
-            resp
-        });
-        let resp = resp.inner;
+        let unit = match p.kind {
+            Kind::Length => "mm",
+            Kind::Angle => "°",
+            _ => "",
+        };
+        // the unit inside the field, at its right end; the text keeps clear of it
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let unit_width = if unit.is_empty() { 0.0 } else { ui.fonts(|f| f.layout_no_wrap(unit.to_string(), font.clone(), muted()).size().x) + 6.0 };
+        let margin = ui.spacing().button_padding;
+        let resp = ui.add(egui::TextEdit::singleline(text).id(field).desired_width(width - 2.0 * margin.x).margin(egui::Margin { left: margin.x, right: margin.x + unit_width, top: margin.y, bottom: margin.y }));
+        if !unit.is_empty() {
+            ui.painter().text(resp.rect.right_center() - Vec2::new(margin.x, 0.0), egui::Align2::RIGHT_CENTER, unit, font, muted());
+        }
         let enter = ui.input(|inp| inp.key_pressed(egui::Key::Enter));
         let mut taken = false;
         if p.kind.is_number() {
@@ -280,7 +276,5 @@ mod tests {
     }
 }
 
-/// The most of the panel's width the labels of a plugin's fields take.
-const LABEL_SHARE: f32 = 0.45;
-/// The room kept after a field for its unit ("mm", "°").
-const UNIT_WIDTH: f32 = 24.0;
+/// The room between one field of a plugin and the next one's label.
+const FIELD_GAP: f32 = 10.0;

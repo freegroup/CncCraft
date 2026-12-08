@@ -174,11 +174,7 @@ impl App {
     /// The "Envelope" section of a text's properties: pour it into a shape, or take it out again.
     /// A compact block — a title, one line of state, one button row — not a tall framed box.
     pub(super) fn text_fit_section(&mut self, ui: &mut egui::Ui, text: Guid) {
-        ui.add_space(10.0);
-        ui.separator();
-        ui.add_space(4.0);
-        ui.label(egui::RichText::new(t!("Envelope")).strong().size(13.0).color(crate::theme::ink()));
-        ui.add_space(4.0);
+        crate::props::section(ui, &t!("Envelope"));
         let attached = self.text_fit_of(text).cloned();
         let picking = self.text_fit_pick == Some(text);
         if picking {

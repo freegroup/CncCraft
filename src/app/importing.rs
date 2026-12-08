@@ -166,9 +166,7 @@ impl App {
             return;
         }
         let name = Path::new(&first.file).file_name().map_or_else(|| first.file.clone(), |n| n.to_string_lossy().into_owned());
-        ui.add_space(8.0);
-        ui.separator();
-        ui.label(egui::RichText::new(t!("%{format}-Import", format = first.format)).strong());
+        crate::props::section(ui, &t!("%{format}-Import", format = first.format));
         ui.label(egui::RichText::new(&name).color(crate::theme::muted())).tip(&Tip::new(name.clone(), first.file.clone()));
         if ui.button(t!("Neu von Platte laden")).tip(&Tip::new(t!("Neu von Platte laden"), t!("Liest die Datei noch einmal ein und ersetzt die importierten Formen"))).clicked() {
             self.reload_import(&first.file, None);

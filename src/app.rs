@@ -1635,7 +1635,7 @@ impl App {
                 let tops: Vec<Option<Guid>> = self.doc.shapes.iter().filter(|s| self.edit.selection.contains(&s.id)).map(|s| s.groups.last().copied()).collect();
                 let one_group = tops.first().is_some_and(|g| g.is_some() && tops.iter().all(|t| t == g));
                 let heading = if one_group { t!("Gruppe (%{n} Formen)", n = n) } else { t!("%{n} Formen ausgewählt", n = n) };
-                ui.label(egui::RichText::new(heading).strong().color(ink()));
+                crate::props::heading(ui, &heading);
                 self.selection_fields(ui);
                 self.import_section(ui);
                 return;

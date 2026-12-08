@@ -4,6 +4,21 @@ use crate::theme::ink;
 use crate::widgets::FontPicker;
 use shape_edit::{Circle, Compound, Ellipse, Path, Polygon, Pt, Rect, Shape, Slot, Text};
 
+/// The heading of the first group of the panel.
+pub fn heading(ui: &mut egui::Ui, title: &str) {
+    ui.label(egui::RichText::new(title).strong().color(ink()));
+    ui.add_space(2.0);
+}
+
+/// A further group of the panel (a plugin's values, the envelope, the import): set apart from the
+/// one above by a line, with its heading.
+pub fn section(ui: &mut egui::Ui, title: &str) {
+    ui.add_space(10.0);
+    ui.separator();
+    ui.add_space(6.0);
+    heading(ui, title);
+}
+
 fn mm(v: &mut f64) -> egui::DragValue<'_> {
     egui::DragValue::new(v).speed(0.5).max_decimals(2).suffix(" mm")
 }
@@ -150,7 +165,7 @@ pub fn bounds(ui: &mut egui::Ui, lo: Pt, hi: Pt) -> Option<(Pt, [f64; 2])> {
 /// Fields for `shape`; a text's font is chosen with `fonts`. Returns whether anything changed.
 pub fn edit(ui: &mut egui::Ui, shape: &mut Shape, fonts: &mut FontPicker) -> bool {
     let before = shape.clone();
-    ui.label(egui::RichText::new(t!(shape.label())).strong().color(ink()));
+    heading(ui, &t!(shape.label()));
     egui::Grid::new("props").num_columns(2).spacing([8.0, 4.0]).show(ui, |ui| {
         if matches!(shape, Shape::Path(_) | Shape::Compound(_) | Shape::Spline(_)) {
             curves_center(ui, shape);
