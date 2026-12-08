@@ -151,13 +151,13 @@ impl App {
                 }
                 // the agent guide (a "skill" file): everything an AI agent needs to write scripts
                 let copied = self.agent_md_copied.is_some_and(|t| ui.input(|i| i.time) - t < 2.5);
-                let label = if copied { t!("✓ kopiert") } else { "agent.md".to_string() };
                 let tip = t!("Kopiert eine Anleitung für KI-Agenten in die Zwischenablage: was diese Skriptsprache ist, alle Befehle mit Parametern und Rückgabewerten, Regeln und Beispielskripte.");
-                if ui.button(label).tip(&Tip::new("agent.md", tip)).clicked() {
+                if ui.button("agent.md").tip(&Tip::new("agent.md", tip)).clicked() {
                     ui.ctx().copy_text(crate::scripting::skill::agent_md());
                     self.agent_md_copied = Some(ui.input(|i| i.time));
                 }
                 if copied {
+                    crate::widgets::done_note(ui, &t!("In der Zwischenablage"), 14.0, crate::theme::ink());
                     ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
                 }
                 // the replay speed on the left of the row (the same as the replay_speed command)

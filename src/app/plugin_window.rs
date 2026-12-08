@@ -140,7 +140,7 @@ impl PluginWindow {
                     w.guide_copied = Some(now);
                 }
                 if copied {
-                    ui.label(egui::RichText::new(t!("✓ In der Zwischenablage")).color(ink()));
+                    crate::widgets::done_note(ui, &t!("In der Zwischenablage"), 14.0, ink());
                     ctx.request_repaint_after(std::time::Duration::from_millis(250));
                 }
             });

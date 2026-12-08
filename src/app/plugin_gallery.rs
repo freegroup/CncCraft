@@ -179,7 +179,7 @@ fn card(ui: &mut egui::Ui, offer: &Offer, there: bool) -> bool {
     ui.add(egui::Label::new(egui::RichText::new(&offer.help).color(muted())).wrap().selectable(false));
     if there {
         ui.add_space(6.0);
-        ui.add(egui::Label::new(egui::RichText::new(t!("✓ vorhanden")).small().color(muted())).selectable(false));
+        crate::widgets::done_note(ui, &t!("vorhanden"), 12.0, muted());
     }
     resp.clicked()
 }
