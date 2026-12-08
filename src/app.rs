@@ -713,7 +713,7 @@ pub struct App {
     /// The calibrate-image mode: pick two points, enter distance.
     calibrate_mode: Option<image_tools::CalibrateMode>,
     /// The scan dialog ("Werkzeug scannen"), while it is open: its camera runs as long.
-    scan: Option<scan::ScanDialog>,
+    scan: Option<crate::scan::ScanWindow>,
     /// The dark colours are in use right now.
     dark: bool,
     /// What the person chose: follow the system, light or dark (as in the original).
@@ -3247,7 +3247,7 @@ impl eframe::App for App {
         self.tool_dialog_ui(ctx);
         self.material_dialog_ui(ctx);
         self.calibrate_dialog(ctx);
-        self.scan_dialog_ui(ctx);
+        self.scan_window_ui(ctx);
         self.save_thumbnail(ctx);
         if self.thumb_pending == 0 {
             if let Some(what) = self.after_thumb.take() {

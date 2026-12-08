@@ -34,6 +34,7 @@ mod props;
 mod quit;
 mod postprocs;
 mod safefile;
+mod scan;
 mod decorations;
 mod sim;
 mod theme;
