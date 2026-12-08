@@ -369,17 +369,6 @@ impl Layers {
         id
     }
 
-    /// A new image layer holding `image`, named like `name`; the active layer stays as it is.
-    pub fn add_image_with(&mut self, name: &str, image: ImageData) -> u32 {
-        let active = self.active;
-        let id = self.add_image(name);
-        if let Some(data) = self.image_mut(id) {
-            *data = image;
-        }
-        self.active = active;
-        id
-    }
-
     /// Mutable access to an image layer's data.
     pub fn image_mut(&mut self, id: u32) -> Option<&mut ImageData> {
         self.get_mut(id).and_then(|l| l.as_image_mut()).map(|ib| &mut ib.image)
@@ -650,10 +639,5 @@ mod tests {
         let made = l.vector_layer_for(1);
         assert!(!l.is_image(made) && made != 1 && made != second);
         assert_eq!(l.active, img, "the active layer stays");
-        // an image comes with its own image layer
-        let data = ImageData { bytes: vec![1, 2, 3], ..ImageData::default() };
-        let copy = l.add_image_with("Foto", data.clone());
-        assert!(l.is_image(copy) && copy != img && l.get(copy).unwrap().as_image().unwrap().image == data);
-        assert_eq!(l.active, img);
     }
 }

@@ -7,7 +7,14 @@ impl App {
     pub(super) fn make_clip(&self, ids: &[Guid]) -> Clip {
         // an offset ghost is never copied on its own: it is regenerated from its relation. Copying
         // a source carries the relation, which makes a fresh ghost on paste.
-        let items: Vec<Item> = ids.iter().filter(|id| self.offset_of_ghost(**id).is_none()).filter_map(|id| self.doc.shapes.iter().find(|s| s.id == *id)).cloned().collect();
+        let items: Vec<Item> = ids
+            .iter()
+            .filter(|id| self.offset_of_ghost(**id).is_none())
+            .filter_map(|id| self.doc.shapes.iter().find(|s| s.id == *id))
+            // WHY: an image is never copied: its picture lives in its image layer, which shows one
+            .filter(|s| !matches!(s.shape, shape_edit::Shape::RefImage(_)))
+            .cloned()
+            .collect();
         let own = |a: Guid, b: Guid| a == b && ids.contains(&a);
         let mut cons = shape_edit::ConstraintSet::default();
         cons.distances = self.doc.cons.distances.iter().filter(|c| own(c.from.shape(), c.to.shape())).cloned().collect();
@@ -24,15 +31,7 @@ impl App {
             .filter(|tp| tp.shape_ids.iter().any(|id| ids.contains(id)))
             .map(|tp| Toolpath { shape_ids: tp.shape_ids.iter().copied().filter(|id| ids.contains(id)).collect(), ..tp.clone() })
             .collect();
-        // an image's picture lives in its layer, so it comes along with it
-        let images = items
-            .iter()
-            .filter_map(|it| match &it.shape {
-                shape_edit::Shape::RefImage(r) => self.doc.layers.get(r.layer_id).and_then(|l| Some((r.layer_id, l.name.clone(), l.as_image()?.image.clone()))),
-                _ => None,
-            })
-            .collect();
-        Clip { items, cons, toolpaths, vars: self.doc.derived.vars_resolved.clone(), images }
+        Clip { items, cons, toolpaths, vars: self.doc.derived.vars_resolved.clone() }
     }
 
     /// Give the copies (old id → new id) the constraints and toolpaths of what they were copied from;
@@ -124,13 +123,7 @@ impl App {
             let id = self.new_id();
             let mut copy = it.translated(10.0, -10.0);
             copy.id = id;
-            if matches!(copy.shape, shape_edit::Shape::RefImage(_)) {
-                if !self.give_image_its_layer(&mut copy, &clip.images) {
-                    continue;
-                }
-            } else {
-                copy.layer = self.doc.layers.vector_layer_for(it.layer);
-            }
+            copy.layer = self.doc.layers.vector_layer_for(it.layer);
             self.doc.layers.set_visible(copy.layer, true);
             self.doc.shapes.push(copy);
             map.push((it.id, id));
@@ -167,25 +160,7 @@ impl App {
         }
         let old: Vec<Guid> = map.iter().map(|(o, _)| *o).collect();
         let clip = self.make_clip(&old);
-        let images: Vec<usize> = (0..self.doc.shapes.len()).filter(|&i| copies.contains(&self.doc.shapes[i].id) && matches!(self.doc.shapes[i].shape, shape_edit::Shape::RefImage(_))).collect();
-        for at in images {
-            let mut copy = self.doc.shapes[at].clone();
-            if self.give_image_its_layer(&mut copy, &clip.images) {
-                self.doc.shapes[at] = copy;
-            }
-        }
         self.add_extras(&clip, &map, [0.0, 0.0]);
         self.edit.selection = copies;
-    }
-
-    /// Put a copied image on an image layer of its own holding its picture (from `images`, see
-    /// `make_clip`). Returns false when its picture isn't there: then there is nothing to show.
-    fn give_image_its_layer(&mut self, copy: &mut Item, images: &[(u32, String, cnc_core::layers::ImageData)]) -> bool {
-        let shape_edit::Shape::RefImage(r) = &mut copy.shape else { return false };
-        // WHY: an image layer shows one picture, so a second image on the same layer would never be seen
-        let Some((_, name, image)) = images.iter().find(|(l, _, _)| *l == r.layer_id) else { return false };
-        r.layer_id = self.doc.layers.add_image_with(name, image.clone());
-        copy.layer = r.layer_id;
-        true
     }
 }

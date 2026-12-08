@@ -207,8 +207,6 @@ struct Clip {
     /// The variables as they were where it was copied: what a formula gave there, for a document
     /// that can't work it out (see `Document::settle_pasted`).
     vars: shape_edit::Resolved,
-    /// The pictures of the copied images, by the image layer they were on, with its name.
-    images: Vec<(u32, String, cnc_core::layers::ImageData)>,
 }
 
 impl Clip {
@@ -2363,7 +2361,8 @@ impl App {
                 if resp.drag_stopped() && self.edit.is_busy() {
                     // "Hold CTRL to create copy": the originals stay, the moved shapes are new
                     let originals = match self.edit.gesture() {
-                        Some(Gesture::Move { orig, .. }) if copy => Some(orig.clone()),
+                        // WHY: an image is never copied (see `make_clip`), so with Ctrl it is just moved
+                        Some(Gesture::Move { orig, .. }) if copy => Some(orig.iter().filter(|o| !matches!(o.shape, Shape::RefImage(_))).cloned().collect::<Vec<_>>()).filter(|o| !o.is_empty()),
                         _ => None,
                     };
                     let segment = matches!(self.edit.gesture(), Some(Gesture::Segment { .. }));
