@@ -46,18 +46,9 @@ impl Document {
         keys
     }
 
-    /// Free every shape whose plugin is not there from it (a file passed on to someone without
-    /// the plugin): it becomes ordinary shapes from the outlines saved with it. Returns the missing
-    /// plugins and the shapes that could not be freed (they stay as they were last drawn).
-    pub fn unlink_missing_plugins(&mut self) -> (Vec<String>, Vec<Guid>) {
-        let missing = self.missing_plugins();
-        let mut kept = vec![];
-        for (id, g) in self.all_generated() {
-            if missing.contains(&g.plugin) && self.unlink_generated(id).is_err() {
-                kept.push(id);
-            }
-        }
-        (missing, kept)
+    /// The shapes the plugin `key` draws; pattern copies are left out, they follow their source.
+    pub fn shapes_of_plugin(&self, key: &str) -> Vec<Guid> {
+        self.all_generated().into_iter().filter(|(id, g)| g.plugin == key && self.pattern_of_child(*id).is_none()).map(|(id, _)| id).collect()
     }
 
     /// Draw every shape of the plugin `key` again, after its file changed. Nothing else does that:
@@ -271,15 +262,12 @@ mod tests {
     }
 
     #[test]
-    fn opened_without_its_plugin_a_shape_becomes_ordinary_shapes() {
+    fn the_shapes_of_a_plugin_are_found_by_its_key() {
         let mut doc = doc();
-        let id = doc.add_generated("plate", width(Value::Number(40.0)), [0.0, 0.0]).unwrap();
-        let mut there = Document::from_file(&doc.to_file()).unwrap();
-        let (missing, kept) = there.unlink_missing_plugins();
-        assert_eq!((missing, kept), (vec!["plate".to_string()], vec![]));
-        assert!(there.generated(id).is_none(), "no plugin shape any more");
-        assert_eq!(there.shapes.len(), 2, "the plate and its hole");
-        assert!(there.missing_plugins().is_empty());
+        let a = doc.add_generated("plate", width(Value::Number(40.0)), [0.0, 0.0]).unwrap();
+        let b = doc.add_generated("plate", width(Value::Number(30.0)), [50.0, 0.0]).unwrap();
+        assert_eq!(doc.shapes_of_plugin("plate"), vec![a, b]);
+        assert!(doc.shapes_of_plugin("gear").is_empty());
     }
 
     fn doc() -> Document {

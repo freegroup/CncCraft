@@ -61,10 +61,16 @@ impl App {
 
     /// Free the selected plugin shapes from their plugins: ordinary shapes from now on.
     pub(super) fn unlink_plugin_shapes(&mut self) {
+        self.unlink_shapes(self.edit.selection.clone());
+    }
+
+    /// Free the plugin shapes `ids` from their plugins: ordinary shapes from now on, and selected.
+    /// One undo step.
+    pub(in crate::app) fn unlink_shapes(&mut self, ids: Vec<Guid>) {
         let before = self.snapshot();
         let mut chosen = vec![];
         let mut refused = None;
-        for id in self.edit.selection.clone() {
+        for id in ids {
             match self.doc.unlink_generated(id) {
                 Ok(ids) => chosen.extend(ids),
                 Err(why) => (chosen.push(id), refused = Some(why)).1,

@@ -1354,11 +1354,17 @@ impl App {
         if self.delete_selected_guide() {
             return;
         }
-        if self.edit.selection.is_empty() {
+        let sel = std::mem::take(&mut self.edit.selection);
+        self.delete_shapes(&sel);
+    }
+
+    /// Delete the shapes `sel`, with what hangs on them alone (offset ghosts, pattern copies,
+    /// guide attachments). One undo step.
+    pub(in crate::app) fn delete_shapes(&mut self, sel: &[Guid]) {
+        if sel.is_empty() {
             return;
         }
         self.push_undo();
-        let sel = std::mem::take(&mut self.edit.selection);
         self.doc.shapes.retain(|s| !sel.contains(&s.id));
         // deleting an offset ghost (or its source) drops the whole relation, so the ghost does not
         // come back on the next sync; a deleted source would orphan it anyway

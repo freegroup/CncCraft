@@ -51,10 +51,9 @@ impl App {
                 self.new_job(loaded.job.clone());
                 self.doc.restore(loaded);
                 // WHY: a file passed on may use plugins that are not installed here: their shapes
-                // become ordinary shapes from the outlines saved with them, and a notice says which
-                // plugins were missing
-                let (missing, kept) = self.doc.unlink_missing_plugins();
-                self.plugins_missing = (!missing.is_empty()).then(|| crate::app::dialogs::PluginsMissing::new(missing, kept.len(), path.clone(), self.egui_ctx.clone()));
+                // stay as they were last drawn, and a notice asks, plugin by plugin, what to do
+                let missing = self.doc.missing_plugins();
+                self.plugins_missing = (!missing.is_empty()).then(|| crate::app::dialogs::PluginsMissing::new(missing, self.egui_ctx.clone()));
                 self.guide_selected = None;
                 self.guide_drag = None;
                 // pattern children are not saved (they are references to the source): rebuild them

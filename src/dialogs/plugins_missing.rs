@@ -1,9 +1,9 @@
-//! The notice shown when a project opened uses plugins that are not installed here. It looks
-//! them up in the gallery and offers to install the ones found and open the project again.
+//! The notice shown when a project opened uses plugins that are not installed here. Their shapes
+//! stay as they were last drawn; plugin by plugin the person decides what becomes of them: load
+//! the plugin from the gallery (when it is there), turn its shapes into polygons, or remove them.
 
 use crate::app::plugin_gallery::{fetch, poll, sources_for, Pending};
 use crate::app::*;
-use std::path::PathBuf;
 
 /// The plugins found in the gallery: each by its key, with its source.
 type Found = Vec<(String, String)>;
@@ -15,36 +15,38 @@ enum Lookup {
     Failed,
 }
 
-/// A project opened without some of its plugins.
+/// A project opened without some of its plugins: those not decided on yet.
 pub(in crate::app) struct PluginsMissing {
     missing: Vec<String>,
-    /// Shapes that could not be freed from their plugin.
-    kept: usize,
-    /// The project, to open again once the plugins are there (its file still has the plugin
-    /// shapes: only what is in memory was turned into polygons).
-    path: PathBuf,
     lookup: Lookup,
 }
 
 impl PluginsMissing {
-    pub(in crate::app) fn new(missing: Vec<String>, kept: usize, path: PathBuf, ctx: Option<egui::Context>) -> Self {
+    pub(in crate::app) fn new(missing: Vec<String>, ctx: Option<egui::Context>) -> Self {
         let keys = missing.clone();
         let lookup = Lookup::Loading(fetch(ctx, move |data| Ok(sources_for(data, &keys))));
-        PluginsMissing { missing, kept, path, lookup }
+        PluginsMissing { missing, lookup }
     }
 
-    fn found(&self) -> &[(String, String)] {
+    /// The source of `key` in the gallery, once it is found there.
+    fn source(&self, key: &str) -> Option<&str> {
         match &self.lookup {
-            Lookup::Done(found) => found,
-            _ => &[],
+            Lookup::Done(found) => found.iter().find(|(k, _)| k == key).map(|(_, s)| s.as_str()),
+            _ => None,
         }
     }
 }
 
+/// What the person chose for one plugin.
+enum Choice {
+    Load(String),
+    Polygons,
+    Remove,
+}
+
 impl App {
-    /// The notice shown when a project opened uses plugins that are not installed here: their
-    /// shapes were turned into polygons; those in the gallery can be installed and the project
-    /// opened again.
+    /// The notice listing the plugins a project needs but that are not installed, each with what
+    /// can be done about its shapes.
     pub(in crate::app) fn plugins_missing_ui(&mut self, ctx: &egui::Context) {
         let Some(pm) = self.plugins_missing.as_mut() else { return };
         if let Lookup::Loading(pending) = &pm.lookup {
@@ -54,58 +56,76 @@ impl App {
                 None => {}
             }
         }
-        let (mut close, mut install) = (false, false);
+        let pm = self.plugins_missing.as_ref().expect("checked above");
+        let counts: Vec<usize> = pm.missing.iter().map(|k| self.doc.shapes_of_plugin(k).len()).collect();
+        let mut close = false;
+        let mut chosen: Option<(String, Choice)> = None;
         dialogs::window("Plugins nicht gefunden", ctx).anchor(Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
-            ui.set_width(400.0);
+            ui.set_width(520.0);
             if dialogs::header(ui, &t!("Plugins nicht gefunden")) {
                 close = true;
             }
-            ui.label(egui::RichText::new(t!("Dieses Dokument verwendet Plugins, die nicht installiert sind:")).strong().color(ink()));
-            ui.add_space(4.0);
-            for key in &pm.missing {
-                let state = match &pm.lookup {
-                    Lookup::Loading(_) => t!("wird in der Galerie gesucht …"),
-                    Lookup::Done(found) if found.iter().any(|(k, _)| k == key) => t!("in der Galerie"),
-                    Lookup::Done(_) => t!("nicht in der Galerie"),
-                    Lookup::Failed => t!("Galerie nicht erreichbar"),
-                };
+            ui.label(egui::RichText::new(t!("Dieses Dokument verwendet Plugins, die nicht installiert sind.")).strong().color(ink()));
+            ui.label(egui::RichText::new(t!("Ihre Objekte werden so gezeigt, wie sie zuletzt gezeichnet wurden. Was soll mit ihnen geschehen?")).color(muted()));
+            ui.add_space(8.0);
+            for (key, n) in pm.missing.iter().zip(&counts) {
+                ui.separator();
                 ui.horizontal(|ui| {
-                    ui.label(format!("• {key}"));
-                    ui.label(egui::RichText::new(state).small().color(muted()));
+                    ui.vertical(|ui| {
+                        ui.label(egui::RichText::new(key).strong().color(ink()));
+                        let place = match &pm.lookup {
+                            Lookup::Loading(_) => t!("wird in der Galerie gesucht …"),
+                            Lookup::Done(_) if pm.source(key).is_some() => t!("in der Galerie"),
+                            Lookup::Done(_) => t!("nicht in der Galerie"),
+                            Lookup::Failed => t!("Galerie nicht erreichbar"),
+                        };
+                        ui.label(egui::RichText::new(t!("%{n} Objekt(e) · %{place}", n = n, place = place)).small().color(muted()));
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let tip = Tip::new(t!("Objekte entfernen"), t!("Löscht die Objekte dieses Plugins aus dem Dokument."));
+                        if ui.button(t!("Entfernen")).tip(&tip).clicked() {
+                            chosen = Some((key.clone(), Choice::Remove));
+                        }
+                        let tip = Tip::new(t!("In Polygone umwandeln"), t!("Löst die Objekte vom Plugin: Sie bleiben, wie sie zuletzt gezeichnet wurden, und lassen sich wie normale Objekte bearbeiten."));
+                        if ui.button(t!("In Polygone umwandeln")).tip(&tip).clicked() {
+                            chosen = Some((key.clone(), Choice::Polygons));
+                        }
+                        // WHY: only offered when the gallery has the plugin
+                        if let Some(source) = pm.source(key) {
+                            let tip = Tip::new(t!("Plugin nachladen"), t!("Holt das Plugin aus der Galerie in Ihre Plugins; die Objekte werden wieder von ihm gezeichnet."));
+                            if ui.button(t!("Nachladen")).tip(&tip).clicked() {
+                                chosen = Some((key.clone(), Choice::Load(source.to_string())));
+                            }
+                        }
+                    });
                 });
             }
-            ui.add_space(4.0);
-            ui.label(t!("Ihre Formen wurden in Polygone umgewandelt und lassen sich wie normale Formen bearbeiten."));
-            if pm.kept > 0 {
-                ui.add_space(4.0);
-                ui.label(egui::RichText::new(t!("%{n} Form(en) ließen sich nicht lösen, weil ein Werkzeugweg nur einen Teil ihrer Umrisse fräst. Sie bleiben, wie sie zuletzt gezeichnet wurden.", n = pm.kept)).color(muted()));
-            }
-            if !pm.found().is_empty() {
-                ui.add_space(8.0);
-                ui.label(t!("Die Plugins aus der Galerie können installiert werden; das Dokument wird dann neu geöffnet, mit seinen Plugin-Formen."));
-            }
             dialog_buttons(ui, |ui| {
-                if ui.button(t!("Schließen")).clicked() {
+                let tip = Tip::new(t!("Schließen"), t!("Die übrigen Objekte bleiben, wie sie zuletzt gezeichnet wurden."));
+                if ui.button(t!("Schließen")).tip(&tip).clicked() {
                     close = true;
-                }
-                if !pm.found().is_empty() {
-                    let tip = Tip::new(t!("Installieren und neu öffnen"), t!("Legt die gefundenen Plugins in Ihren Plugin-Ordner und öffnet das Dokument erneut aus der Datei."));
-                    if ui.button(t!("Installieren und neu öffnen")).tip(&tip).clicked() {
-                        install = true;
-                    }
                 }
             });
         });
-        if install {
-            let Some(pm) = self.plugins_missing.take() else { return };
-            let failed = self.install_plugins(pm.found());
-            // WHY: the file on disk still has the plugin shapes; opening it again brings them back,
-            // drawn by the plugins now installed (a plugin still missing is noticed again)
-            self.open_path(pm.path);
-            if !failed.is_empty() {
-                self.status = failed.join(" · ");
+        if let Some((key, choice)) = chosen {
+            let shapes = self.doc.shapes_of_plugin(&key);
+            match choice {
+                Choice::Load(source) => {
+                    let failed = self.install_plugins(&[(key.clone(), source)]);
+                    if !failed.is_empty() {
+                        self.status = failed.join(" · ");
+                        return;
+                    }
+                }
+                Choice::Polygons => self.unlink_shapes(shapes),
+                Choice::Remove => self.delete_shapes(&shapes),
             }
-        } else if close {
+            if let Some(pm) = self.plugins_missing.as_mut() {
+                pm.missing.retain(|k| *k != key);
+                close |= pm.missing.is_empty();
+            }
+        }
+        if close {
             self.plugins_missing = None;
         }
     }
