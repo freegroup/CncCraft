@@ -118,4 +118,115 @@ mod tests {
         assert_eq!(Lang::De.site_url(page), "https://freegroup.github.io/CncCraft/de/hilfe/Help/page/home/index.html");
         assert_eq!(Lang::En.site_url(page), "https://freegroup.github.io/CncCraft/hilfe/Help/page/home/index.html");
     }
+
+    /// The keys of locales/en.json.
+    fn english() -> std::collections::HashSet<String> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("locales/en.json");
+        let json: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        json.keys().cloned().collect()
+    }
+
+    /// Every `.rs` file under `dir`.
+    fn rust_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                rust_files(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+
+    /// The string literal at the start of `rest` (after its opening quote), unescaped, or None
+    /// when it doesn't end.
+    fn literal(rest: &str) -> Option<String> {
+        let mut out = String::new();
+        let mut chars = rest.chars();
+        while let Some(c) = chars.next() {
+            match c {
+                '"' => return Some(out),
+                '\\' => match chars.next()? {
+                    'n' => out.push('\n'),
+                    't' => out.push('\t'),
+                    'u' => {
+                        let hex: String = chars.by_ref().skip(1).take_while(|&c| c != '}').collect();
+                        out.push(char::from_u32(u32::from_str_radix(&hex, 16).ok()?)?);
+                    }
+                    '\n' => {
+                        // a backslash at the end of a line: the line break and the next line's indent go
+                        let rest: String = chars.collect();
+                        return literal(rest.trim_start()).map(|tail| out + &tail);
+                    }
+                    other => out.push(other),
+                },
+                c => out.push(c),
+            }
+        }
+        None
+    }
+
+    /// The German texts given to `t!` and `tr!` as literals in one source file.
+    fn keys_in(source: &str) -> Vec<String> {
+        let mut keys = Vec::new();
+        for (at, _) in source.match_indices("t!(\"") {
+            // WHY: only `t!(` and `tr!(` themselves, not a macro whose name ends in t (`assert!`, `print!` …)
+            let before = source[..at].chars().next_back();
+            let named = match before {
+                Some('r') => !source[..at - 1].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_'),
+                Some(c) => !(c.is_alphanumeric() || c == '_'),
+                None => true,
+            };
+            let line = &source[source[..at].rfind('\n').map_or(0, |n| n + 1)..at];
+            if named && !line.trim_start().starts_with("//") {
+                keys.extend(literal(&source[at + 4..]));
+            }
+        }
+        keys
+    }
+
+    #[test]
+    fn every_text_of_the_program_has_an_english_translation() {
+        let english = english();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut files = Vec::new();
+        rust_files(&root.join("src"), &mut files);
+        for krate in std::fs::read_dir(root.join("crates")).unwrap().flatten() {
+            if krate.path().join("src").is_dir() {
+                rust_files(&krate.path().join("src"), &mut files);
+            }
+        }
+        let mut missing: Vec<String> = files
+            .iter()
+            .flat_map(|f| keys_in(&std::fs::read_to_string(f).unwrap()).into_iter().map(move |k| (f, k)))
+            .filter(|(_, k)| !english.contains(k))
+            .map(|(f, k)| format!("{}: {k:?}", f.strip_prefix(root).unwrap().display()))
+            .collect();
+        missing.sort();
+        missing.dedup();
+        assert!(missing.is_empty(), "{} texts without an English translation:\n{}", missing.len(), missing.join("\n"));
+    }
+
+    #[test]
+    fn every_plugin_that_comes_with_the_program_or_the_gallery_reads_in_english() {
+        let english = english();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/cnc-plugins");
+        let mut missing = Vec::new();
+        for dir in ["plugins", "gallery"] {
+            let mut files: Vec<_> = std::fs::read_dir(root.join(dir)).unwrap().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "js")).collect();
+            files.sort();
+            for file in files {
+                let name = file.file_name().unwrap().to_string_lossy().into_owned();
+                let plugin = cnc_plugins::Plugin::load(&std::fs::read_to_string(&file).unwrap()).unwrap();
+                let mut texts = vec![plugin.name.clone(), plugin.help.clone()];
+                for p in &plugin.params {
+                    texts.extend([p.label.clone(), p.help.clone()]);
+                    texts.extend(p.options.iter().map(|(_, shown)| shown.clone()));
+                }
+                missing.extend(texts.into_iter().filter(|t| !t.is_empty() && !english.contains(t)).map(|t| format!("{dir}/{name}: {t:?}")));
+            }
+        }
+        missing.dedup();
+        assert!(missing.is_empty(), "{} plugin texts without an English translation:\n{}", missing.len(), missing.join("\n"));
+    }
 }
