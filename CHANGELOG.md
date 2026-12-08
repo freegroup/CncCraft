@@ -1,3 +1,14 @@
+## [2.19.1](https://github.com/freegroup/CncCraft/compare/v2.19.0...v2.19.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* a decision in the missing-plugins notice keeps its row with what happened, and Continue closes it ([ef7cb80](https://github.com/freegroup/CncCraft/commit/ef7cb80899d1ef22c138a0f9450f6ec9e0907346))
+* done notes draw their tick (shared done_note widget), the font has none ([2c53ce9](https://github.com/freegroup/CncCraft/commit/2c53ce926cd50d3864d9f764bc3a4f762f5c6393))
+* the done mark in the missing-plugins notice is drawn, the font has no tick ([da3b0ce](https://github.com/freegroup/CncCraft/commit/da3b0cec12534cc81d15bb99014dbd2e86d454b0))
+* the missing-plugins notice decides plugin by plugin: load it, turn its objects into polygons or remove them ([86dc2e1](https://github.com/freegroup/CncCraft/commit/86dc2e1d28659c2d85a45fbd76876101c6a6572a))
+* the missing-plugins notice explains what plugins do and what turning into polygons costs ([b0f0057](https://github.com/freegroup/CncCraft/commit/b0f0057bfb0190fef36e982e4dd9b0c5fae19a4b))
+
 # [2.19.0](https://github.com/freegroup/CncCraft/compare/v2.18.1...v2.19.0) (2026-12-08)
 
 
