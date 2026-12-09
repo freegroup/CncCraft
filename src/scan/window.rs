@@ -411,7 +411,7 @@ impl ScanWindow {
 /// whether the calibration sheet was asked for (its link in the text).
 fn intro_ui(ui: &mut egui::Ui) -> bool {
     ui.add_space(6.0);
-    ui.label(egui::RichText::new(t!("Vom Gegenstand zur Kontur")).size(26.0).strong().color(ink()));
+    ui.label(egui::RichText::new(t!("Kontur eines Gegenstands importieren")).size(26.0).strong().color(ink()));
     ui.add_space(6.0);
     let tip = Tip::new(t!("Kalibrierblatt"), t!("Öffnet das Blatt als PDF. In Originalgröße (100 %) drucken, nicht „An Seite anpassen“. Seine Marker sagen der Kamera, wo das Blatt liegt und wie groß ein Millimeter ist."));
     let sheet = rich(ui, &t!("Für ein **Shadowboard** oder einen **Werkzeughalter**, für eine Schablone oder ein Ersatzteil: Den Gegenstand auf das [[Kalibrierblatt]] legen, die Kamera positionieren, den Umriss scannen – in Originalgröße, bereit zum Fräsen."), 15.0, &tip);
