@@ -198,7 +198,7 @@ pub(in crate::app) fn dialog_group(ui: &mut egui::Ui, title: &str, add: impl FnO
 
 /// The button row that ends every dialog: a line above it and the buttons at the right end, the
 /// main one outermost (so it is added first).
-pub(in crate::app) fn dialog_buttons(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+pub(crate) fn dialog_buttons(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     ui.add_space(8.0);
     ui.separator();
     ui.add_space(2.0);

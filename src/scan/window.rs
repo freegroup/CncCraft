@@ -2,9 +2,10 @@
 //! drawing and made large; the camera picture grows with it. Where the system has no separate
 //! windows, a movable window inside the main one.
 //!
-//! It goes in three steps ([`Step`]): what it does, getting the sheet and the camera ready, and
-//! the scan itself. The camera starts only for the scan (and so the system's question whether the
-//! program may use it comes only then).
+//! It goes in two steps ([`Step`]): what it is for, with the calibration sheet to save and a
+//! picture of how it is set up; and the scan itself. Every button is in the bar at the bottom.
+//! The camera starts only for the scan (and so the system's question whether the program may use
+//! it comes only then).
 
 use super::{illustration, preview};
 use super::worker::{Seen, Worker, PER_MM};
@@ -12,7 +13,6 @@ use crate::app::tooltip::{Tip, WithTip};
 use crate::camera::{CameraFeed, FeedState, Purpose};
 use crate::theme::{ink, muted};
 use cnc_vision::outline::{self, Outline, Settings};
-use cnc_vision::view::Missing;
 use cnc_vision::{sheet, Gray, Mm};
 use egui::{Color32, Pos2, Rect, Sense, Vec2};
 use std::sync::Arc;
@@ -43,10 +43,8 @@ pub struct Taken {
 /// The step the window is at.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Step {
-    /// What it does, in a few words.
+    /// What it is for and how it goes, the sheet to save, a picture of the set-up.
     Intro,
-    /// The sheet printed, the camera placed.
-    Ready,
     /// The camera's picture, the outline, taking it.
     Scan,
 }
@@ -70,7 +68,6 @@ pub struct ScanWindow {
     sent: u64,
     /// The latest result: the sheet drawn straight, how many tags were seen, mm per camera pixel.
     flat: Option<(Shot, usize, f64)>,
-    missing: Option<Missing>,
     /// "Erfassen": the pictures gathered so far, then the still (their mean).
     gathering: Option<Vec<Arc<Gray>>>,
     still: Option<Shot>,
@@ -102,7 +99,6 @@ impl ScanWindow {
             worker: Worker::start(ctx.clone()),
             sent: 0,
             flat: None,
-            missing: None,
             gathering: None,
             still: None,
             shots: 0,
@@ -126,7 +122,7 @@ impl ScanWindow {
         let builder = egui::ViewportBuilder::default().with_title(&title).with_inner_size([800.0, 660.0]).with_min_inner_size([620.0, 480.0]);
         let mut asked = Asked::Nothing;
         ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("scan_window"), builder, |ctx, class| {
-            let frame = egui::Frame::central_panel(&ctx.style()).fill(crate::theme::panel());
+            let frame = egui::Frame::central_panel(&ctx.style()).fill(crate::theme::panel()).inner_margin(egui::Margin::same(20.0));
             if class == egui::ViewportClass::Embedded {
                 let mut open = true;
                 egui::Window::new(&title).id(egui::Id::new("scan_window_embedded")).open(&mut open).resizable(true).default_size([780.0, 620.0]).frame(frame).show(ctx, |ui| asked = self.body(ui, can_save_plugins, has_plugin));
@@ -182,9 +178,9 @@ impl ScanWindow {
                         }
                     }
                     let shot = self.shot(flat);
-                    (self.flat, self.missing) = (Some((shot, tags, mm_per_pixel)), None);
+                    self.flat = Some((shot, tags, mm_per_pixel));
                 }
-                Seen::NoSheet(why) => (self.flat, self.missing) = (None, Some(why)),
+                Seen::NoSheet => self.flat = None,
             }
         }
         if let FeedState::Live { picture, number } = self.feed_state() {
@@ -225,103 +221,83 @@ impl ScanWindow {
         cnc_plugins::library::key_for(self.name.trim(), &|_| false)
     }
 
-    /// The window's contents, as its step has it.
+    /// The window's contents, as its step has it: the step's page, and below it the bar with all
+    /// of its buttons.
     fn body(&mut self, ui: &mut egui::Ui, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) -> Asked {
-        match self.step {
-            Step::Intro => {
-                self.intro_ui(ui);
-                Asked::Nothing
-            }
-            Step::Ready => self.ready_ui(ui),
-            Step::Scan => self.scan_ui(ui, can_save_plugins, has_plugin),
-        }
-    }
-
-    /// Step 1: what it does, big and short.
-    fn intro_ui(&mut self, ui: &mut egui::Ui) {
-        page(ui, |ui| {
-            ui.label(egui::RichText::new(t!("Vom Gegenstand zur Kontur")).size(28.0).strong().color(ink()));
-            ui.add_space(10.0);
-            ui.label(egui::RichText::new(t!("Leg einen Gegenstand auf das Blatt, die Kamera erkennt seinen Umriss – in Originalgröße, bereit zum Fräsen.")).size(16.0).color(muted()));
-            ui.add_space(24.0);
-            for (n, title, text) in [
-                (1, t!("Blatt drucken"), t!("Ein A4-Blatt mit Markern, aus dem Programm.")),
-                (2, t!("Gegenstand auflegen"), t!("Die Kamera schaut von oben darauf.")),
-                (3, t!("Umriss übernehmen"), t!("Ein Klick, und er liegt in der Zeichnung.")),
-            ] {
-                ui.horizontal(|ui| {
-                    let (r, _) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::hover());
-                    ui.painter().circle_filled(r.center(), 16.0, crate::theme::ACCENT);
-                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, n.to_string(), egui::FontId::proportional(17.0), crate::theme::INK);
-                    ui.add_space(8.0);
-                    ui.vertical(|ui| {
-                        ui.label(egui::RichText::new(title).size(16.0).strong().color(ink()));
-                        ui.label(egui::RichText::new(text).color(muted()));
-                    });
-                });
-                ui.add_space(12.0);
-            }
-            ui.add_space(16.0);
-            if ui.add(egui::Button::new(egui::RichText::new(t!("Los geht’s")).size(16.0).strong()).min_size(Vec2::new(200.0, 36.0))).clicked() {
-                self.step = Step::Ready;
-            }
-        });
-    }
-
-    /// Step 2: the sheet printed and the camera placed, with a drawing of how.
-    fn ready_ui(&mut self, ui: &mut egui::Ui) -> Asked {
         let mut asked = Asked::Nothing;
-        ui.horizontal_top(|ui| {
-            let room = Vec2::new((ui.available_width() * 0.5).max(260.0), ui.available_height().max(300.0));
-            ui.vertical(|ui| {
-                ui.set_width(room.x);
-                ui.label(egui::RichText::new(t!("Blatt und Kamera bereitlegen")).size(22.0).strong().color(ink()));
-                ui.add_space(14.0);
-                let point = |ui: &mut egui::Ui, title: String, text: String| {
-                    ui.label(egui::RichText::new(title).size(15.0).strong().color(ink()));
-                    ui.label(egui::RichText::new(text).color(muted()));
-                    ui.add_space(12.0);
-                };
-                point(ui, t!("Kalibrierblatt drucken"), t!("In Originalgröße (100 %), nicht „An Seite anpassen“. Den 100-mm-Strich nachmessen."));
-                if ui.add(egui::Button::new(t!("Kalibrierblatt (A4) speichern …")).min_size(Vec2::new(240.0, 28.0))).tip(&Tip::new(t!("Kalibrierblatt"), t!("Das Blatt als PDF speichern, um es zu drucken."))).clicked() {
+        let outline = if self.step == Step::Scan { self.outline().map(|o| o.turned(self.turn)) } else { None };
+        egui::TopBottomPanel::bottom("scan_buttons").show_separator_line(false).frame(egui::Frame::none().inner_margin(egui::Margin::symmetric(0.0, 6.0))).show_inside(ui, |ui| {
+            crate::app::dialogs::dialog_buttons(ui, |ui| asked = self.buttons_ui(ui, outline.as_ref(), has_plugin));
+        });
+        egui::CentralPanel::default().frame(egui::Frame::none()).show_inside(ui, |ui| match self.step {
+            Step::Intro => {
+                if intro_ui(ui) {
                     asked = Asked::SaveSheet;
                 }
-                ui.add_space(16.0);
-                point(ui, t!("Kamera von oben"), t!("40–60 cm über dem Tisch, senkrecht nach unten. Das ganze Blatt muss im Bild sein."));
-                point(ui, t!("Gegenstand in die Mitte"), t!("Auf das hellgraue Kreuz legen. Die Marker am Rand bleiben frei."));
-                ui.add_space(10.0);
-                ui.horizontal(|ui| {
-                    if ui.add(egui::Button::new(t!("Zurück")).min_size(Vec2::new(100.0, 32.0))).clicked() {
-                        self.step = Step::Intro;
-                    }
-                    if ui.add(egui::Button::new(egui::RichText::new(t!("Kamera starten")).strong()).min_size(Vec2::new(160.0, 32.0))).clicked() {
-                        self.start_scan(ui.ctx());
-                    }
-                });
-            });
-            ui.add_space(16.0);
-            let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), room.y), Sense::hover());
-            illustration::paint(ui.painter(), rect);
+            }
+            Step::Scan => self.scan_ui(ui, outline.as_ref(), can_save_plugins, has_plugin),
         });
         asked
     }
 
-    /// Step 3: the picture, and the settings beside it.
-    fn scan_ui(&mut self, ui: &mut egui::Ui, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) -> Asked {
+    /// The bar at the bottom: the step's buttons, the one that leads on outermost.
+    fn buttons_ui(&mut self, ui: &mut egui::Ui, outline: Option<&Outline>, has_plugin: &dyn Fn(&str) -> bool) -> Asked {
         let mut asked = Asked::Nothing;
+        match self.step {
+            Step::Intro => {
+                if ui.add(main_button(t!("Kamera starten"))).clicked() {
+                    self.start_scan(ui.ctx());
+                }
+            }
+            Step::Scan => {
+                let named = !self.name.trim().is_empty();
+                let replaces = self.as_plugin && named && has_plugin(&self.key());
+                let ready = self.still.is_some() && outline.is_some() && (!self.as_plugin || named);
+                let why = if self.still.is_none() { t!("Erst erfassen") } else if outline.is_none() { t!("Kein Gegenstand erkannt") } else { t!("Erst einen Namen für das Plugin eingeben") };
+                let label = if replaces { t!("Ersetzen und übernehmen") } else { t!("Übernehmen") };
+                let tip = Tip::new(t!("Übernehmen"), t!("Legt den Umriss in Originalgröße in die Mitte der Zeichnung.")).when_disabled(why);
+                if ui.add_enabled(ready, main_button(label)).tip(&tip).clicked() {
+                    if let Some(o) = outline {
+                        let plugin = self.as_plugin.then(|| (self.name.trim().to_string(), self.key()));
+                        asked = Asked::Take(Taken { drawing: o.for_drawing(), plugin });
+                    }
+                }
+                if self.still.is_some() {
+                    if ui.button(t!("Neu erfassen")).tip(&Tip::new(t!("Neu erfassen"), t!("Zurück zum Live-Bild"))).clicked() {
+                        (self.still, self.removed) = (None, Vec::new());
+                    }
+                } else {
+                    let ready = self.flat.is_some() && self.gathering.is_none();
+                    let text = if self.gathering.is_some() { t!("Erfasse …") } else { t!("Erfassen") };
+                    let tip = Tip::new(t!("Erfassen"), t!("Hält ein Standbild fest (das Mittel aus einigen Bildern, gegen das Rauschen der Kamera). Darauf lassen sich Löcher herausnehmen.")).when_disabled(t!("Erst das Kalibrierblatt ins Bild bringen"));
+                    if ui.add_enabled(ready, egui::Button::new(text)).tip(&tip).clicked() {
+                        self.gathering = Some(Vec::new());
+                    }
+                }
+                if ui.button(t!("Zurück")).clicked() {
+                    self.step = Step::Intro;
+                }
+            }
+        }
+        if ui.button(t!("Abbrechen")).clicked() {
+            asked = Asked::Close;
+        }
+        asked
+    }
+
+    /// Step 2: the picture, and the settings beside it.
+    fn scan_ui(&mut self, ui: &mut egui::Ui, outline: Option<&Outline>, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) {
         let state = self.feed_state();
-        let outline = self.outline().map(|o| o.turned(self.turn));
         ui.horizontal_top(|ui| {
             let room = Vec2::new((ui.available_width() - SIDE - 14.0).max(200.0), ui.available_height().max(200.0));
             let (rect, resp) = ui.allocate_exact_size(room, Sense::click());
-            self.picture_ui(ui, rect, &resp, &state, outline.as_ref());
+            self.picture_ui(ui, rect, &resp, &state, outline);
             ui.add_space(14.0);
             ui.vertical(|ui| {
                 ui.set_width(SIDE);
-                asked = self.settings_ui(ui, &state, outline.as_ref(), can_save_plugins, has_plugin);
+                self.settings_ui(ui, outline, can_save_plugins, has_plugin);
             });
         });
-        asked
     }
 
     /// The picture: the sheet drawn straight with the outline (a click there takes a hole out on
@@ -344,18 +320,24 @@ impl ScanWindow {
                     self.click_hole([lo[0] + ((at.x - shown.left()) / k) as f64, lo[1] + ((at.y - shown.top()) / k) as f64]);
                 }
             }
-        } else if let FeedState::Live { picture, number } = state {
-            let tex = preview::texture(&ctx, &mut self.camera_texture, "scan_camera", *number, || picture.as_ref().clone());
-            let (shown, _) = preview::fit(rect, [picture.size[0] as f32, picture.size[1] as f32]);
-            ui.painter().image(tex, shown, whole, Color32::WHITE);
+        } else {
+            match state {
+                FeedState::Live { picture, number } => {
+                    let tex = preview::texture(&ctx, &mut self.camera_texture, "scan_camera", *number, || picture.as_ref().clone());
+                    let (shown, _) = preview::fit(rect, [picture.size[0] as f32, picture.size[1] as f32]);
+                    ui.painter().image(tex, shown, whole, Color32::WHITE);
+                }
+                FeedState::Starting => drop(ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, t!("Kamera startet …"), egui::FontId::proportional(15.0), muted())),
+                FeedState::Failed(trouble) => drop(ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, &trouble.why, egui::FontId::proportional(15.0), ink())),
+            }
         }
     }
 
-    /// The column beside the picture: what the camera sees, the sliders, capturing and taking.
-    fn settings_ui(&mut self, ui: &mut egui::Ui, state: &FeedState, outline: Option<&Outline>, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) -> Asked {
-        let mut asked = Asked::Nothing;
-        let (text, ok) = status(self, state);
-        ui.label(egui::RichText::new(text).color(if ok { ink() } else { crate::theme::error() }));
+    /// The column beside the picture: what the camera sees, the sliders, the plugin's name.
+    fn settings_ui(&mut self, ui: &mut egui::Ui, outline: Option<&Outline>, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) {
+        if let Some((_, tags, mm)) = &self.flat {
+            ui.label(egui::RichText::new(t!("Blatt erkannt: %{n} von %{all} Markern, ≈ %{mm} mm pro Pixel", n = tags, all = sheet::tags().len(), mm = format!("{mm:.2}"))).small().color(muted()));
+        }
         if self.cameras.len() > 1 {
             crate::props::label(ui, &t!("Kamera"));
             let mut chosen = self.camera;
@@ -373,7 +355,8 @@ impl ScanWindow {
         let full = ui.available_width();
         let slider = |ui: &mut egui::Ui, label: String, help: String, add: egui::Slider| {
             crate::props::label(ui, &label).tip(&Tip::new(label.clone(), help.clone()));
-            ui.spacing_mut().slider_width = full - 70.0;
+            // WHY 90: the value box beside the slider, with a unit, takes about that
+            ui.spacing_mut().slider_width = full - 90.0;
             ui.add(add).tip(&Tip::new(label, help));
         };
         slider(ui, t!("Schwelle"), t!("Dunkler als dieser Wert ist Gegenstand, heller ist Papier. Höher nehmen, wenn helle Stellen des Gegenstands fehlen; niedriger, wenn Schatten mitgenommen werden."), egui::Slider::new(&mut self.settings.threshold, 0..=255));
@@ -389,19 +372,9 @@ impl ScanWindow {
             None if self.picture().is_some() => drop(ui.label(egui::RichText::new(t!("Kein Gegenstand erkannt")).color(muted()))),
             None => {}
         }
-        ui.add_space(8.0);
         if self.still.is_some() {
-            if ui.add_sized([full, 26.0], egui::Button::new(t!("Neu erfassen"))).tip(&Tip::new(t!("Neu erfassen"), t!("Zurück zum Live-Bild"))).clicked() {
-                (self.still, self.removed) = (None, Vec::new());
-            }
+            ui.add_space(6.0);
             ui.label(egui::RichText::new(t!("Ein Klick auf ein Loch nimmt es heraus, ein zweiter holt es zurück.")).small().color(muted()));
-        } else {
-            let ready = self.flat.is_some() && self.gathering.is_none();
-            let text = if self.gathering.is_some() { t!("Erfasse …") } else { t!("Erfassen") };
-            let tip = Tip::new(t!("Erfassen"), t!("Hält ein Standbild fest (das Mittel aus einigen Bildern, gegen das Rauschen der Kamera). Darauf lassen sich Löcher herausnehmen.")).when_disabled(t!("Erst das Kalibrierblatt ins Bild bringen"));
-            if ui.add_enabled(ready, egui::Button::new(text).min_size(Vec2::new(full, 26.0))).tip(&tip).clicked() {
-                self.gathering = Some(Vec::new());
-            }
         }
         ui.add_space(8.0);
         let tip = Tip::new(t!("Als Plugin speichern"), t!("Der Umriss wird ein Plugin: Es steht danach in der Plugin-Liste für jede Zeichnung bereit und hat immer die Größe des Gegenstands."));
@@ -415,37 +388,107 @@ impl ScanWindow {
             if replaces {
                 ui.label(egui::RichText::new(t!("Ein Plugin dieses Namens gibt es schon – es wird ersetzt.")).small().color(crate::theme::error()));
             }
+        }        // the set-up in the room left below: how the camera is to stand over the sheet
+        ui.add_space(12.0);
+        let (room, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ui.available_height().max(0.0)), Sense::hover());
+        if room.height() > 80.0 {
+            illustration::paint(ui.painter(), room, egui::Align::Max);
         }
-        ui.add_space(10.0);
-        let ready = self.still.is_some() && outline.is_some() && (!self.as_plugin || named);
-        let why = if self.still.is_none() { t!("Erst erfassen") } else if outline.is_none() { t!("Kein Gegenstand erkannt") } else { t!("Erst einen Namen für das Plugin eingeben") };
-        let label = if replaces { t!("Ersetzen und übernehmen") } else { t!("Übernehmen") };
-        let tip = Tip::new(t!("Übernehmen"), t!("Legt den Umriss in Originalgröße in die Mitte der Zeichnung.")).when_disabled(why);
-        if ui.add_enabled(ready, egui::Button::new(egui::RichText::new(label).strong()).min_size(Vec2::new(full, 28.0))).tip(&tip).clicked() {
-            if let Some(o) = outline {
-                let plugin = self.as_plugin.then(|| (self.name.trim().to_string(), self.key()));
-                asked = Asked::Take(Taken { drawing: o.for_drawing(), plugin });
-            }
-        }
-        ui.add_space(16.0);
-        if ui.add_sized([full, 24.0], egui::Button::new(t!("Zurück zur Vorbereitung"))).clicked() {
-            self.step = Step::Ready;
-        }
-        asked
     }
 }
 
-/// A page of the window with a few words: in the middle, not wider than reads well.
-fn page(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
-    let width = ui.available_width().min(520.0);
-    ui.add_space((ui.available_height() * 0.12).min(60.0));
-    ui.horizontal(|ui| {
-        ui.add_space((ui.available_width() - width) / 2.0);
-        ui.vertical(|ui| {
-            ui.set_width(width);
-            add(ui);
-        });
+/// Step 1: what it is for, the sheet to print, how it goes, and the picture of it. Returns
+/// whether the calibration sheet was asked for (its link in the text).
+fn intro_ui(ui: &mut egui::Ui) -> bool {
+    ui.add_space(6.0);
+    ui.label(egui::RichText::new(t!("Vom Gegenstand zur Kontur")).size(26.0).strong().color(ink()));
+    ui.add_space(6.0);
+    let tip = Tip::new(t!("Kalibrierblatt"), t!("Als PDF speichern und in Originalgröße (100 %) drucken, nicht „An Seite anpassen“. Seine Marker sagen der Kamera, wo das Blatt liegt und wie groß ein Millimeter ist."));
+    let sheet = rich(ui, &t!("Für ein **Shadowboard** oder einen **Werkzeughalter**, für eine Schablone oder ein Ersatzteil: Den Gegenstand auf das [[Kalibrierblatt]] legen, die Kamera holt seinen Umriss – in Originalgröße, bereit zum Fräsen."), 15.0, &tip);
+    ui.add_space(20.0);
+    flow(ui, &[t!("Scannen"), t!("Kontur"), t!("Fräsen")]);
+    ui.add_space(8.0);
+    let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
+    illustration::paint(ui.painter(), rect, egui::Align::Center);
+    sheet
+}
+
+/// A text, wrapped to the width there is, with the words between `**` in the accent and the one
+/// between `[[` and `]]` a link with a download mark (the translation marks its own words).
+/// Returns whether the link was clicked.
+fn rich(ui: &mut egui::Ui, text: &str, size: f32, link_tip: &Tip) -> bool {
+    let mut clicked = false;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        for (i, piece) in text.split("[[").enumerate() {
+            let (link, rest) = match piece.split_once("]]") {
+                Some((link, rest)) if i > 0 => (Some(link), rest),
+                _ => (None, piece),
+            };
+            if let Some(link) = link {
+                let word = ui.add(egui::Link::new(egui::RichText::new(link).size(size).color(crate::theme::ACCENT).underline())).tip(link_tip);
+                ui.add_space(3.0);
+                let mark = download_mark(ui, size).tip(link_tip);
+                clicked |= word.clicked() || mark.clicked();
+            }
+            for (k, part) in rest.split("**").enumerate() {
+                let colour = if k % 2 == 1 { crate::theme::ACCENT } else { muted() };
+                ui.label(egui::RichText::new(part).size(size).color(colour));
+            }
+        }
     });
+    clicked
+}
+
+/// A small download mark the height of the text: an arrow down into a tray, clickable.
+fn download_mark(ui: &mut egui::Ui, size: f32) -> egui::Response {
+    let (r, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    let stroke = egui::Stroke::new(1.6_f32, crate::theme::ACCENT);
+    let (c, w, h) = (r.center(), r.width(), r.height());
+    let p = ui.painter();
+    let tip = Pos2::new(c.x, c.y + h * 0.15);
+    p.line_segment([Pos2::new(c.x, r.top() + h * 0.08), tip], stroke);
+    p.line_segment([tip, tip + Vec2::new(-w * 0.22, -h * 0.22)], stroke);
+    p.line_segment([tip, tip + Vec2::new(w * 0.22, -h * 0.22)], stroke);
+    let (l, rr, b) = (r.left() + w * 0.12, r.right() - w * 0.12, r.bottom() - h * 0.1);
+    p.line_segment([Pos2::new(l, b - h * 0.2), Pos2::new(l, b)], stroke);
+    p.line_segment([Pos2::new(l, b), Pos2::new(rr, b)], stroke);
+    p.line_segment([Pos2::new(rr, b), Pos2::new(rr, b - h * 0.2)], stroke);
+    resp
+}
+
+/// The way it goes, as words with arrows between them, in the middle of the row. WHY the arrows
+/// are drawn: the program's font has no "→".
+fn flow(ui: &mut egui::Ui, words: &[String]) {
+    let font = egui::FontId::proportional(17.0);
+    let galleys: Vec<_> = words.iter().map(|w| ui.painter().layout_no_wrap(w.clone(), font.clone(), crate::theme::ACCENT)).collect();
+    let (gap, arrow) = (14.0, 22.0);
+    let height = galleys.iter().map(|g| g.size().y).fold(0.0, f32::max);
+    let width = galleys.iter().map(|g| g.size().x).sum::<f32>() + (galleys.len().saturating_sub(1)) as f32 * (arrow + 2.0 * gap);
+    let (row, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
+    let mut x = row.center().x - width / 2.0;
+    let stroke = egui::Stroke::new(2.0_f32, muted());
+    for (i, g) in galleys.into_iter().enumerate() {
+        if i > 0 {
+            let y = row.center().y;
+            let (from, to) = (Pos2::new(x + gap, y), Pos2::new(x + gap + arrow, y));
+            ui.painter().line_segment([from, to], stroke);
+            ui.painter().line_segment([to, to + Vec2::new(-6.0, -5.0)], stroke);
+            ui.painter().line_segment([to, to + Vec2::new(-6.0, 5.0)], stroke);
+            x += arrow + 2.0 * gap;
+        }
+        let w = g.size().x;
+        ui.painter().galley(Pos2::new(x, row.center().y - g.size().y / 2.0), g, crate::theme::ACCENT);
+        x += w;
+    }
+}
+
+/// The button that leads on, as in every dialog: the accent, outermost in the bar.
+fn main_button(text: String) -> egui::Button<'static> {
+    egui::Button::new(egui::RichText::new(text).strong().color(crate::theme::INK)).fill(crate::theme::ACCENT).min_size(Vec2::new(80.0, 30.0)).rounding(4.0)
 }
 
 /// The pixel-by-pixel mean of pictures of one size.
@@ -453,19 +496,6 @@ fn mean(pictures: &[Arc<Gray>]) -> Gray {
     let first = &pictures[0];
     let pixels = (0..first.pixels.len()).map(|i| (pictures.iter().map(|g| g.pixels.get(i).copied().unwrap_or(255) as u32).sum::<u32>() / pictures.len() as u32) as u8).collect();
     Gray { width: first.width, height: first.height, pixels }
-}
-
-/// The status line: the sheet found, or what is missing; and whether all is well.
-fn status(scan: &ScanWindow, state: &FeedState) -> (String, bool) {
-    match state {
-        FeedState::Starting => (t!("Kamera startet …"), false),
-        FeedState::Failed(trouble) => (trouble.why.clone(), false),
-        FeedState::Live { .. } => match (&scan.flat, scan.missing) {
-            (Some((_, tags, mm)), _) => (t!("Blatt erkannt: %{n} von %{all} Markern, ≈ %{mm} mm pro Pixel", n = tags, all = sheet::tags().len(), mm = format!("{mm:.2}")), true),
-            (None, Some(Missing::OneSide)) => (t!("Das Blatt ist nur an einer Seite zu sehen – das ganze Blatt ins Bild bringen"), false),
-            (None, Some(Missing::TooFewTags(_))) | (None, None) => (t!("Kein Kalibrierblatt im Bild – das ganze Blatt von oben ins Bild bringen"), false),
-        },
-    }
 }
 
 #[cfg(test)]

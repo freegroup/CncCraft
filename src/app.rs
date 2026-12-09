@@ -44,7 +44,7 @@ mod guides;
 #[path = "app/tools/vector_ops/mod.rs"]
 mod vector_ops;
 #[path = "dialogs/mod.rs"]
-mod dialogs;
+pub(crate) mod dialogs;
 use dialogs::{dialog_buttons, dialog_group};
 mod fields;
 mod gcode_highlight;

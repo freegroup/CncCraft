@@ -455,18 +455,18 @@ solange sie einrasten würde.</p></div>
         "lead_en": "Take an object’s outline with the camera, true to size – for a shadow board, say.",
         "body_en": """
 <p><strong>Scan outline</strong> (next to the DXF and SVG import) takes the outline of anything flat enough to lie on a sheet of paper – a tool, a template, a part – with a webcam: the object lies on a printed sheet, the camera looks down on it, and one click puts the outline into the drawing. A <strong>shadow board</strong>, holding every tool in a pocket of its own shape, is the classic use.</p>
-<p>The window leads through three steps.</p>
-<h2>1. What it does</h2>
-<p>A short overview: print the sheet, place the camera, lay the object down.</p>
-<h2>2. Sheet and camera</h2>
+<p>The window leads through two steps.</p>
+<h2>1. Setting up</h2>
+<p>The first page says what it is for and shows how it is set up: the camera on an arm, <strong>40–60 cm above the table, looking straight down</strong>, so that the whole sheet is in the picture.</p>
 <ol>
-<li><strong>Save calibration sheet (A4)</strong> and print it at <strong>actual size (100 %)</strong>. Measure the 100 mm bar: if it is not 100 mm, the printer scaled the page.</li>
-<li>Fix the camera <strong>40–60 cm above the table, looking straight down</strong>, so that the whole sheet is in the picture. A drawing shows it from the side and from above.</li>
+<li>Click <strong>calibration sheet</strong> in the text (the link with the download mark) to save it as a PDF, and print it at <strong>actual size (100 %)</strong>. Measure the 100 mm bar: if it is not 100 mm, the printer scaled the page.</li>
+<li>Fix the camera as in the picture.</li>
 <li>Lay <strong>one object</strong> on the sheet, near the light grey cross in the middle. The markers round the edge must stay free.</li>
 </ol>
 <p><strong>Start camera</strong> leads to the scan; the camera only runs from there on.</p>
-<h2>3. Scan</h2>
-<p>The markers tell where the sheet is: the slant of the camera and the bending of its lens are worked out from them, so the outline comes out in millimetres. About ±1 mm is to be expected with a webcam; the window shows how many millimetres a pixel covers.</p>
+<h2>2. Scan</h2>
+<p>The picture of the set-up stays at the bottom right while scanning.</p>
+<p>The markers tell where the sheet lies and how large a millimetre is: the slant of the camera and the bending of its lens are worked out from them, so the outline comes out in millimetres. About ±1 mm is to be expected with a webcam; the window shows how many millimetres a pixel covers.</p>
 <p>Once the sheet is found, the window shows it straight from above with the outline found on it and its width and height. The sliders take effect at once:</p>
 <table>
 <tr><th>Slider</th><th>Effect</th></tr>
@@ -482,18 +482,18 @@ solange sie einrasten würde.</p></div>
 """,
         "body": """
 <p><strong>Kontur scannen</strong> (neben dem DXF- und SVG-Import) holt den Umriss von allem, was flach genug auf einem Blatt Papier liegt – ein Werkzeug, eine Schablone, ein Bauteil – mit einer Webcam: Der Gegenstand liegt auf einem gedruckten Blatt, die Kamera schaut von oben darauf, und ein Klick legt den Umriss in die Zeichnung. Klassisch ist ein <strong>Shadowboard</strong>, das jedes Werkzeug in einer Tasche seiner eigenen Form hält.</p>
-<p>Das Fenster führt in drei Schritten.</p>
-<h2>1. Was es tut</h2>
-<p>Ein kurzer Überblick: Blatt drucken, Kamera aufstellen, Gegenstand auflegen.</p>
-<h2>2. Blatt und Kamera</h2>
+<p>Das Fenster führt in zwei Schritten.</p>
+<h2>1. Einrichten</h2>
+<p>Die erste Seite sagt, wofür es da ist, und zeigt den Aufbau: die Kamera an einem Arm, <strong>40–60 cm über dem Tisch, senkrecht nach unten</strong>, sodass das ganze Blatt im Bild ist.</p>
 <ol>
-<li>Das <strong>Kalibrierblatt (A4) speichern</strong> und in <strong>Originalgröße (100 %)</strong> drucken. Den 100-mm-Strich nachmessen: Ist er nicht 100 mm lang, hat der Drucker die Seite skaliert.</li>
-<li>Die Kamera <strong>40–60 cm über dem Tisch senkrecht nach unten</strong> ausrichten, sodass das ganze Blatt im Bild ist. Eine Zeichnung zeigt es von der Seite und von oben.</li>
+<li>Im Text auf <strong>Kalibrierblatt</strong> klicken (der Link mit dem Download-Zeichen), als PDF speichern und in <strong>Originalgröße (100 %)</strong> drucken. Den 100-mm-Strich nachmessen: Ist er nicht 100 mm lang, hat der Drucker die Seite skaliert.</li>
+<li>Die Kamera wie im Bild aufstellen.</li>
 <li><strong>Einen Gegenstand</strong> auf das Blatt legen, nahe dem hellgrauen Kreuz in der Mitte. Die Marker am Rand bleiben frei.</li>
 </ol>
 <p><strong>Kamera starten</strong> führt zum Scan; erst ab dort läuft die Kamera.</p>
-<h2>3. Scannen</h2>
-<p>Die Marker sagen, wo das Blatt liegt: Schräglage der Kamera und Verzeichnung ihrer Linse werden daraus herausgerechnet, der Umriss kommt in Millimetern. Mit einer Webcam ist etwa ±1 mm zu erwarten; das Fenster zeigt, wie viele Millimeter ein Pixel abdeckt.</p>
+<h2>2. Scannen</h2>
+<p>Das Bild vom Aufbau bleibt beim Scannen unten rechts stehen.</p>
+<p>Die Marker sagen, wo das Blatt liegt und wie groß ein Millimeter ist: Schräglage der Kamera und Verzeichnung ihrer Linse werden daraus herausgerechnet, der Umriss kommt in Millimetern. Mit einer Webcam ist etwa ±1 mm zu erwarten; das Fenster zeigt, wie viele Millimeter ein Pixel abdeckt.</p>
 <p>Sobald das Blatt erkannt ist, zeigt das Fenster es gerade von oben, mit dem gefundenen Umriss und seiner Breite und Höhe. Die Regler wirken sofort:</p>
 <table>
 <tr><th>Regler</th><th>Wirkung</th></tr>

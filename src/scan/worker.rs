@@ -1,7 +1,7 @@
 //! Finding the sheet in a camera picture and drawing it straight takes a while for every picture,
 //! so it is done on a thread of its own; the window only ever takes the latest result.
 
-use cnc_vision::view::{Finder, Missing};
+use cnc_vision::view::Finder;
 use cnc_vision::{sheet, Gray};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
@@ -14,8 +14,8 @@ pub(super) const PER_MM: f64 = 4.0;
 pub(super) enum Seen {
     /// The sheet, drawn straight: the free area inside its frame of tags ([`sheet::inner`]).
     Sheet { flat: Arc<Gray>, tags: usize, mm_per_pixel: f64 },
-    /// No sheet, and why.
-    NoSheet(Missing),
+    /// No sheet in the picture (too few markers, or all on one side).
+    NoSheet,
 }
 
 /// The thread that finds the sheet in the camera's pictures and draws it straight.
@@ -45,7 +45,7 @@ impl Worker {
                 let Some(finder) = finder.as_mut() else { continue };
                 let seen = match finder.find(&grey) {
                     Ok(view) => Seen::Sheet { flat: Arc::new(cnc_vision::view::rectify(&grey, &view, sheet::inner(), PER_MM)), tags: view.tags, mm_per_pixel: view.mm_per_pixel() },
-                    Err(why) => Seen::NoSheet(why),
+                    Err(_) => Seen::NoSheet,
                 };
                 if outbox.send(seen).is_err() {
                     break;
