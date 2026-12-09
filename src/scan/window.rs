@@ -104,6 +104,8 @@ pub struct ScanWindow {
     shaped_from: Option<((u64, Settings, f64), cnc_tracecraft::Settings, Vec<Mm>)>,
     as_plugin: bool,
     name: String,
+    /// The plugin's name field was left empty: it says it is needed until something is typed.
+    name_missed: bool,
     texture: Option<(egui::TextureHandle, u64)>,
     camera_texture: Option<(egui::TextureHandle, u64)>,
 }
@@ -134,6 +136,7 @@ impl ScanWindow {
             shaped_from: None,
             as_plugin: false,
             name: String::new(),
+            name_missed: false,
             texture: None,
             camera_texture: None,
         }
@@ -526,6 +529,20 @@ impl ScanWindow {
             // WHY: switched on, the name is what is wanted next
             if switched_on {
                 field.request_focus();
+                self.name_missed = false;
+            }
+            // WHY only once left: while it is first being typed into, "required" would only nag
+            // as it is now, typed into this frame or not
+            let empty = self.name.trim().is_empty();
+            if field.lost_focus() && empty {
+                self.name_missed = true;
+            }
+            if !empty {
+                self.name_missed = false;
+            }
+            if self.name_missed {
+                ui.painter().rect_stroke(field.rect, 3.0, Stroke::new(1.5_f32, crate::theme::error()));
+                ui.label(egui::RichText::new(t!("Pflichtfeld")).small().color(crate::theme::error()));
             }
             if replaces {
                 ui.label(egui::RichText::new(t!("Ein Plugin dieses Namens gibt es schon – es wird ersetzt.")).small().color(crate::theme::error()));
