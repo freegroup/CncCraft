@@ -39,6 +39,25 @@ impl Gray {
         Some((top * (1.0 - fy) + bottom * fy).round() as u8)
     }
 
+    /// Turned by `degrees` (clockwise as seen, y down) about `about` (pixels from the top left
+    /// corner), the same size: each pixel takes the grey of the point it came from; what came
+    /// from outside the picture is white, as the paper.
+    pub fn turned(&self, about: [f64; 2], degrees: f64) -> Gray {
+        let mut pixels = vec![255u8; self.pixels.len()];
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let from = outline::turn([x as f64 + 0.5, y as f64 + 0.5], about, -degrees);
+                // WHY the hair of room: sin and cos are not exact, so a pixel at the edge turned a
+                // quarter lands a hair outside the picture and would be lost to white
+                let near = |v: f64, size: usize| (v > -1e-6 && v < size as f64 - 1.0 + 1e-6).then(|| v.clamp(0.0, size as f64 - 1.0));
+                if let Some(g) = near(from[0] - 0.5, self.width).zip(near(from[1] - 0.5, self.height)).and_then(|(sx, sy)| self.sample(sx, sy)) {
+                    pixels[y * self.width + x] = g;
+                }
+            }
+        }
+        Gray { width: self.width, height: self.height, pixels }
+    }
+
     /// The part `w` × `h` pixels from (`x`, `y`) on; what lies outside the picture is white.
     pub fn crop(&self, x: usize, y: usize, w: usize, h: usize) -> Gray {
         let mut pixels = vec![255u8; w * h];
@@ -48,5 +67,20 @@ impl Gray {
             pixels[row * w..row * w + n].copy_from_slice(&self.pixels[from..from + n]);
         }
         Gray { width: w, height: h, pixels }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_turned_a_quarter_clockwise_has_its_top_left_at_the_top_right() {
+        // 2 × 2, dark only at the top left
+        let g = Gray { width: 2, height: 2, pixels: vec![0, 255, 255, 255] };
+        assert_eq!(g.turned([1.0, 1.0], 90.0).pixels, vec![255, 0, 255, 255]);
+        // a turn takes in white from outside, never the picture's own edge again
+        let t = Gray { width: 3, height: 1, pixels: vec![0; 3] }.turned([1.5, 0.5], 90.0);
+        assert_eq!(t.pixels, vec![255, 0, 255]);
     }
 }

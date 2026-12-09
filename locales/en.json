@@ -1543,7 +1543,7 @@
  "Kamera starten": "Start the camera",
  "Kontur scannen": "Scan outline",
  "Dunkler als dieser Wert ist Gegenstand, heller ist Papier. Höher nehmen, wenn helle Stellen des Gegenstands fehlen; niedriger, wenn Schatten mitgenommen werden.": "Darker than this is the object, lighter is paper. Raise it when bright parts of the object are missing; lower it when shadows are taken along.",
- "Dreht den Umriss, falls der Gegenstand nicht ganz gerade lag.": "Turns the outline, in case the object did not lie quite straight.",
+ "Dreht das Bild, falls der Gegenstand nicht ganz gerade lag. Der Umriss wird aus dem gedrehten Bild genommen.": "Turns the picture, in case the object did not lie quite straight. The outline is taken from the turned picture.",
  "Kein Gegenstand erkannt": "No object found",
  "Der Umriss wird ein Plugin: Es steht danach in der Plugin-Liste für jede Zeichnung bereit und hat immer die Größe des Gegenstands.": "The outline becomes a plugin: it is then in the plugin list for every drawing, always the size of the object.",
  "Gegenstand mittig hinlegen": "Lay the object in the middle",

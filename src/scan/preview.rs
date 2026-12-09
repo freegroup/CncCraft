@@ -1,24 +1,38 @@
-//! The picture in the scan window: the sheet drawn straight with the outline over it (turned as it
-//! will be taken), the holes taken out dashed, and the outline's box with its width and height.
+//! The picture in the scan window: the sheet drawn straight and turned, with the outline traced
+//! on it over it, the holes taken out dashed, and the outline's box with its width and height.
 
 use crate::theme::ACCENT;
 use cnc_vision::outline::{self, Outline};
 use cnc_vision::Mm;
 use egui::{Color32, Pos2, Rect, Stroke};
 
-/// The outline `o` (sheet mm, turned) over the picture; `all` is the outline as traced, unturned,
-/// with the turn and the points of the holes taken out, to show those dashed.
-pub(super) fn paint_outline(painter: &egui::Painter, o: &Outline, to_screen: &dyn Fn(Mm) -> Pos2, all: Option<(&Outline, f64, &[Mm])>) {
+/// The picture `tex`, filling `shown` (`k` screen points to a mm, its top left at sheet mm `lo`),
+/// turned by `degrees` (clockwise) about sheet mm `about`; the caller's painter clips what sticks out.
+pub(super) fn paint_turned(painter: &egui::Painter, tex: egui::TextureId, shown: Rect, k: f32, about: Mm, lo: Mm, degrees: f64) {
+    let c = Pos2::new(shown.left() + (about[0] - lo[0]) as f32 * k, shown.top() + (about[1] - lo[1]) as f32 * k);
+    let (s, co) = (degrees.to_radians() as f32).sin_cos();
+    let at = |p: Pos2| Pos2::new(c.x + (p.x - c.x) * co - (p.y - c.y) * s, c.y + (p.x - c.x) * s + (p.y - c.y) * co);
+    let mut mesh = egui::Mesh::with_texture(tex);
+    for (corner, uv) in [(shown.left_top(), (0.0, 0.0)), (shown.right_top(), (1.0, 0.0)), (shown.right_bottom(), (1.0, 1.0)), (shown.left_bottom(), (0.0, 1.0))] {
+        mesh.vertices.push(egui::epaint::Vertex { pos: at(corner), uv: Pos2::new(uv.0, uv.1), color: Color32::WHITE });
+    }
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    painter.add(mesh);
+}
+
+/// The outline `o` (sheet mm, as traced on the turned picture) over the picture; `all` is it with
+/// the holes taken out still in, and the points of those (turned with the picture), to show them dashed.
+pub(super) fn paint_outline(painter: &egui::Painter, o: &Outline, to_screen: &dyn Fn(Mm) -> Pos2, all: Option<(&Outline, Vec<Mm>)>) {
     let line = Stroke::new(2.0_f32, ACCENT);
     let ring = |r: &[Mm]| r.iter().map(|p| to_screen(*p)).collect::<Vec<_>>();
     painter.add(egui::Shape::closed_line(ring(&o.outer), line));
     for h in &o.holes {
         painter.add(egui::Shape::closed_line(ring(h), line));
     }
-    if let Some((all, turn, removed)) = all {
-        let c = all.middle();
+    if let Some((all, removed)) = all {
         for h in all.holes.iter().filter(|h| removed.iter().any(|p| outline::contains(h, *p))) {
-            let mut pts: Vec<Pos2> = h.iter().map(|p| to_screen(outline::turn(*p, c, turn))).collect();
+            let mut pts: Vec<Pos2> = h.iter().map(|p| to_screen(*p)).collect();
             pts.extend(pts.first().copied());
             painter.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.0_f32, crate::theme::muted()), 4.0, 3.0));
         }

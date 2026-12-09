@@ -79,14 +79,15 @@ pub struct ScanWindow {
     /// How many pictures of the sheet came so far: each gets the next number.
     shots: u64,
     settings: Settings,
-    /// How far the outline is turned (degrees, clockwise as the sheet is seen).
+    /// How far the picture is turned, and the outline traced on it with it (degrees, clockwise as
+    /// the sheet is seen, about the sheet's middle).
     turn: f64,
-    /// Points (sheet mm, the outline unturned) of the holes taken out: a hole with one of them
+    /// Points (sheet mm, the picture unturned) of the holes taken out: a hole with one of them
     /// in it is left out. Points, not hole numbers: a slider moved finds the holes anew.
     removed: Vec<Mm>,
     /// The outline traced, and what it was traced from (the picture's number and the settings).
     traced: Option<Outline>,
-    traced_from: Option<(u64, Settings)>,
+    traced_from: Option<(u64, Settings, f64)>,
     as_plugin: bool,
     name: String,
     texture: Option<(egui::TextureHandle, u64)>,
@@ -200,29 +201,43 @@ impl ScanWindow {
         }
     }
 
-    /// The outline as it is taken, unturned: traced anew when its picture or a slider changed,
-    /// without the holes taken out.
+    /// The outline as it is taken: traced anew on the turned picture when its picture, a slider or
+    /// the turn changed, without the holes taken out.
     fn outline(&mut self) -> Option<Outline> {
         let picture = self.picture()?.clone();
-        let from = (picture.number, self.settings);
+        let from = (picture.number, self.settings, self.turn);
         if self.traced_from != Some(from) {
-            self.traced = outline::trace(&inner_of(&picture.gray), sheet::inner().0, PER_MM, &self.settings);
+            // WHY the picture is turned and not the outline: the person sees what is traced, the
+            // tags turning with it, and the outline comes straight from what is shown. Only the
+            // inner area is turned, so no tag is turned into where the outline is looked for.
+            let mut flat = inner_of(&picture.gray);
+            if self.turn != 0.0 {
+                flat = flat.turned([flat.width as f64 / 2.0, flat.height as f64 / 2.0], self.turn);
+            }
+            self.traced = outline::trace(&flat, sheet::inner().0, PER_MM, &self.settings);
             self.traced_from = Some(from);
         }
         let mut o = self.traced.clone()?;
-        o.holes.retain(|h| !self.removed.iter().any(|p| outline::contains(h, *p)));
+        let removed = self.removed_turned();
+        o.holes.retain(|h| !removed.iter().any(|p| outline::contains(h, *p)));
         Some(o)
     }
 
-    /// A click at `p` (sheet mm, the outline as shown, turned) on a hole: out, or back in when it was out.
+    /// The points of the holes taken out, where they are in the turned picture.
+    fn removed_turned(&self) -> Vec<Mm> {
+        self.removed.iter().map(|p| outline::turn(*p, sheet::middle(), self.turn)).collect()
+    }
+
+    /// A click at `p` (sheet mm, in the turned picture) on a hole: out, or back in when it was out.
     fn click_hole(&mut self, p: Mm) {
         let Some(all) = self.traced.clone() else { return };
-        let p = outline::turn(p, all.middle(), -self.turn);
         let Some(hole) = all.holes.iter().find(|h| outline::contains(h, p)) else { return };
+        // WHY kept unturned: the hole stays out when the turn is changed afterwards
+        let (middle, turn) = (sheet::middle(), self.turn);
         let before = self.removed.len();
-        self.removed.retain(|r| !outline::contains(hole, *r));
+        self.removed.retain(|r| !outline::contains(hole, outline::turn(*r, middle, turn)));
         if self.removed.len() == before {
-            self.removed.push(p);
+            self.removed.push(outline::turn(p, middle, -turn));
         }
     }
 
@@ -235,7 +250,7 @@ impl ScanWindow {
     /// of its buttons.
     fn body(&mut self, ui: &mut egui::Ui, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) -> Asked {
         let mut asked = Asked::Nothing;
-        let outline = if self.step == Step::Scan { self.outline().map(|o| o.turned(self.turn)) } else { None };
+        let outline = if self.step == Step::Scan { self.outline() } else { None };
         egui::TopBottomPanel::bottom("scan_buttons").show_separator_line(false).frame(egui::Frame::none().inner_margin(egui::Margin::symmetric(0.0, 6.0))).show_inside(ui, |ui| {
             crate::app::dialogs::dialog_buttons(ui, |ui| asked = self.buttons_ui(ui, outline.as_ref(), has_plugin));
         });
@@ -320,10 +335,10 @@ impl ScanWindow {
             let tex = preview::texture(&ctx, &mut self.texture, "scan_sheet", picture.number, || egui::ColorImage::from_gray([picture.gray.width, picture.gray.height], &picture.gray.pixels));
             let (lo, hi) = sheet::page();
             let (shown, k) = preview::fit(rect, [(hi[0] - lo[0]) as f32, (hi[1] - lo[1]) as f32]);
-            ui.painter().image(tex, shown, whole, Color32::WHITE);
+            preview::paint_turned(&ui.painter().with_clip_rect(rect), tex, shown, k, sheet::middle(), lo, self.turn);
             let to_screen = |p: Mm| Pos2::new(shown.left() + (p[0] - lo[0]) as f32 * k, shown.top() + (p[1] - lo[1]) as f32 * k);
             if let Some(o) = outline {
-                preview::paint_outline(ui.painter(), o, &to_screen, self.traced.as_ref().map(|t| (t, self.turn, self.removed.as_slice())));
+                preview::paint_outline(ui.painter(), o, &to_screen, self.traced.as_ref().map(|t| (t, self.removed_turned())));
             }
             if resp.clicked() && self.still.is_some() {
                 if let Some(at) = resp.interact_pointer_pos() {
@@ -372,7 +387,7 @@ impl ScanWindow {
         slider(ui, t!("Schwelle"), t!("Dunkler als dieser Wert ist Gegenstand, heller ist Papier. Höher nehmen, wenn helle Stellen des Gegenstands fehlen; niedriger, wenn Schatten mitgenommen werden."), egui::Slider::new(&mut self.settings.threshold, 0..=255));
         slider(ui, t!("Minimale Fläche"), t!("Flächen und Löcher, die kleiner sind, werden übergangen: Krümel, Staub, Reste eines Schattens."), egui::Slider::new(&mut self.settings.min_area, 0.0..=500.0).logarithmic(true).suffix(" mm²").max_decimals(0));
         slider(ui, t!("Glättung"), t!("Wie stark der Rand geglättet wird: Zacken, die kürzer sind, verschwinden. Mehr Glättung, weniger Knoten."), egui::Slider::new(&mut self.settings.smoothing, 0.0..=5.0).suffix(" mm").max_decimals(1));
-        slider(ui, t!("Drehung"), t!("Dreht den Umriss, falls der Gegenstand nicht ganz gerade lag."), egui::Slider::new(&mut self.turn, -180.0..=180.0).suffix(" °").max_decimals(1));
+        slider(ui, t!("Drehung"), t!("Dreht das Bild, falls der Gegenstand nicht ganz gerade lag. Der Umriss wird aus dem gedrehten Bild genommen."), egui::Slider::new(&mut self.turn, -180.0..=180.0).suffix(" °").max_decimals(1));
         ui.add_space(6.0);
         match outline {
             Some(o) => {
