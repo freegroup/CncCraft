@@ -119,7 +119,7 @@ impl App {
             if !tp.moves.iter().any(|m| !m.rapid) {
                 out.push(t!("%{name}: wird nicht exportiert (kein Schnitt)", name = tp.name));
             }
-            if let Some(w) = &tp.warning {
+            for w in &tp.problems {
                 out.push(format!("{}: {w}", tp.name));
             }
         }

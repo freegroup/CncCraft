@@ -212,8 +212,9 @@ pub struct Toolpath {
     pub ramp_angle: f64,
     #[serde(skip)]
     pub moves: Vec<Move>,
+    /// What is wrong with it, as worked out: each step of the computation adds what it finds.
     #[serde(skip)]
-    pub warning: Option<String>,
+    pub problems: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -324,7 +325,7 @@ impl Toolpath {
     }
 
     pub fn compute(&mut self, job: &Job, shapes: &[Item]) {
-        self.warning = None;
+        self.problems.clear();
         // WHY: drilling goes by what a shape means, not its traced outline: a circle's centre. The
         // middle of any other area was a guess (a "C" drilled outside itself, a washer twice), so
         // such outlines are left out and named.
@@ -342,20 +343,34 @@ impl Toolpath {
         // next, is the first move of the next one, at safe_z (the job's hooks put the machine at home
         // height at the start and at safe_z between toolpaths and tools).
         let mut out = Out { moves: vec![], job, ramp_tan: self.ramp_angle.clamp(0.0, 89.0).to_radians().tan(), top: 0.0, start_top: -self.start_depth, ring_end: None };
+        self.problems.extend(missing);
         if contours.is_empty() && skipped > 0 {
-            self.warning = Some(t!("Bohren braucht Kreise"));
+            self.problems.push(t!("Bohren braucht Kreise"));
         } else if contours.is_empty() {
-            self.warning = Some(t!("Keine Vektoren gewählt"));
+            self.problems.push(t!("Keine Vektoren gewählt"));
         } else {
             let cx = CutContext { tool: &self.tool, start_depth: self.start_depth, cut_depth: self.cut_depth, contours: &contours };
-            if let Some(w) = self.strategy.kind().cut(&mut out, &cx) {
-                self.warning = Some(w);
-            }
+            self.problems.extend(self.strategy.kind().cut(&mut out, &cx));
         }
-        self.warning = missing.or(self.warning.take()).or(not_drilled);
+        self.problems.extend(not_drilled);
+        self.problems.extend(self.too_deep(job));
         out.retract();
         self.moves = out.moves;
         self.keep_above_cut_depth();
+    }
+
+    /// What to say when it cuts deeper than the material is thick, more than a through cut needs:
+    /// into the spoilboard, or with Z zero on the bed, into the machine's table (#23).
+    fn too_deep(&self, job: &Job) -> Option<String> {
+        // WHY 0.5 mm: a through cut goes a little below the stock to cut it free for sure
+        const THROUGH_CUT: f64 = 0.5;
+        (self.cut_depth > job.thickness + THROUGH_CUT + 1e-9).then(|| {
+            let (depth, thickness) = (format!("{:.1}", self.cut_depth), format!("{:.1}", job.thickness));
+            match job.z_zero {
+                ZZero::MaterialSurface => t!("Schnitttiefe %{depth} mm ist tiefer als das Material (%{thickness} mm): der Fräser schneidet in die Opferplatte", depth = depth, thickness = thickness),
+                ZZero::MachineBed => t!("Schnitttiefe %{depth} mm ist tiefer als das Material (%{thickness} mm): Z-Null ist der Maschinentisch, der Fräser schneidet in den Tisch", depth = depth, thickness = thickness),
+            }
+        })
     }
 
     /// The set depth is a hard limit: whatever a strategy works out (a V-bit's depth from the
@@ -387,7 +402,7 @@ impl Toolpath {
 
     /// The same toolpath with other moves (for carving a part of it).
     pub fn with_moves(&self, moves: Vec<Move>) -> Toolpath {
-        Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: None, cut_expr: None, shape_ids: vec![], parts: vec![], visible: self.visible, ramp_angle: self.ramp_angle, moves, warning: None }
+        Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: None, cut_expr: None, shape_ids: vec![], parts: vec![], visible: self.visible, ramp_angle: self.ramp_angle, moves, problems: vec![] }
     }
 
     /// A clone without the computed moves (cheap to send to a background thread).
@@ -398,7 +413,7 @@ impl Toolpath {
     }
 
     pub fn without_moves(&self) -> Toolpath {
-        Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: self.start_expr.clone(), cut_expr: self.cut_expr.clone(), shape_ids: self.shape_ids.clone(), parts: self.parts.clone(), visible: self.visible, ramp_angle: self.ramp_angle, moves: vec![], warning: None }
+        Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: self.start_expr.clone(), cut_expr: self.cut_expr.clone(), shape_ids: self.shape_ids.clone(), parts: self.parts.clone(), visible: self.visible, ramp_angle: self.ramp_angle, moves: vec![], problems: vec![] }
     }
 
     pub fn stats(&self) -> Stats {
@@ -891,7 +906,7 @@ pub fn default_toolpath(kind: &str, lib: &ToolLibrary, job: &Job, ids: Vec<Guid>
         "cutout" => t!("Ausschnitt").to_string(),
         _ => strategy.label(),
     };
-    Toolpath { name, strategy, tool, start_depth: 0.0, cut_depth: depth, start_expr: None, cut_expr: None, shape_ids: ids, parts: vec![], visible: true, ramp_angle: RAMP_ANGLE, moves: vec![], warning: None }
+    Toolpath { name, strategy, tool, start_depth: 0.0, cut_depth: depth, start_expr: None, cut_expr: None, shape_ids: ids, parts: vec![], visible: true, ramp_angle: RAMP_ANGLE, moves: vec![], problems: vec![] }
 }
 
 #[cfg(test)]
@@ -1294,7 +1309,7 @@ mod linking_tests {
         let h = holes(&tp);
         assert_eq!(h.len(), 1, "{h:?}");
         assert!(dist(h[0], [50.0, 50.0]) < 1e-6);
-        assert!(tp.warning.is_none(), "{:?}", tp.warning);
+        assert!(tp.problems.is_empty(), "{:?}", tp.problems);
     }
 
     #[test]
@@ -1321,7 +1336,27 @@ mod linking_tests {
         let h = holes(&tp);
         assert_eq!(h.len(), 1, "only the circle: {h:?}");
         assert!(dist(h[0], [50.0, 50.0]) < 1e-6);
-        assert!(tp.warning.as_deref().is_some_and(|w| w.starts_with('2')), "the rectangle and the line are named: {:?}", tp.warning);
+        assert!(tp.problems.iter().any(|w| w.starts_with('2')), "the rectangle and the line are named: {:?}", tp.problems);
+    }
+
+    #[test]
+    fn a_cut_deeper_than_the_material_is_named_a_through_cut_is_not() {
+        let mut job = Job::default();
+        job.thickness = 18.0;
+        let square = [Item::new(Guid::from(1), Shape::Rect(Rect::new([100.0, 100.0], 40.0, 40.0)))];
+        let problems = |job: &Job, depth: f64| {
+            let mut tp = default_toolpath("profile", &ToolLibrary::load(), job, vec![Guid::from(1)]);
+            tp.cut_depth = depth;
+            tp.compute(job, &square);
+            tp.problems
+        };
+        assert!(problems(&job, 18.0).is_empty());
+        assert!(problems(&job, 18.5).is_empty(), "a through cut");
+        let deep = problems(&job, 20.0);
+        assert_eq!(deep.len(), 1, "{deep:?}");
+        assert!(deep[0].contains("20.0") && deep[0].contains("18.0") && deep[0].contains("Opferplatte"), "{deep:?}");
+        job.z_zero = ZZero::MachineBed;
+        assert!(problems(&job, 20.0)[0].contains("Maschinentisch"));
     }
 }
 

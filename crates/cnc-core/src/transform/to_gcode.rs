@@ -579,7 +579,7 @@ mod tests {
                 Move { to: [0.0, 0.0, 5.0], rapid: true },
                 Move { to: [0.0, 0.0, 10.0], rapid: true },
             ],
-            warning: None,
+            problems: vec![],
         }
     }
 

@@ -115,7 +115,7 @@ impl Document {
     pub fn restore(&mut self, mut state: Document) {
         for (i, tp) in state.toolpaths.iter_mut().enumerate() {
             if let Some(old) = self.toolpaths.get(i).filter(|old| old.settings_key() == tp.settings_key()) {
-                (tp.moves, tp.warning) = (old.moves.clone(), old.warning.clone());
+                (tp.moves, tp.problems) = (old.moves.clone(), old.problems.clone());
             }
         }
         state.derived = std::mem::take(&mut self.derived);

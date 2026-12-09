@@ -2624,7 +2624,7 @@ fn layer_hidden(app: &mut App) -> (Vec<Event>, Check) {
     let check: Check = Box::new(move |app| {
         let hidden = app.doc.shapes.iter().find(|s| s.id == text.id).is_some_and(|s| s.hidden);
         let picked = app.edit.selection.contains(&text.id);
-        let empty = app.doc.toolpaths.iter().filter(|t| t.shape_ids.contains(&text.id) && t.shape_ids.len() == 1).all(|t| t.warning.is_some());
+        let empty = app.doc.toolpaths.iter().filter(|t| t.shape_ids.contains(&text.id) && t.shape_ids.len() == 1).all(|t| !t.problems.is_empty());
         let msg = format!("ausgeblendet: {hidden}, angeklickt gewählt: {picked}, Werkzeugweg leer: {empty}");
         if hidden && !picked && empty {
             Ok(msg)

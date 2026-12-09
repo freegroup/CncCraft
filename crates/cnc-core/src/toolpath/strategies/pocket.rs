@@ -279,7 +279,7 @@ mod tests {
         tp.cut_depth = 1.0;
         tp.compute(&job, &[Item::new(Guid::from(1), Rect::new([50.0, 50.0], 40.0, 4.0))]);
         let c = cuts(&tp);
-        assert!(!c.is_empty(), "the stroke is cut: {:?}", tp.warning);
+        assert!(!c.is_empty(), "the stroke is cut: {:?}", tp.problems);
         let floor: Vec<_> = c.iter().filter(|p| (p[2] + 1.0).abs() < 1e-6).collect();
         assert!(!floor.is_empty(), "down to the full depth");
         assert!(c.iter().all(|p| p[1] > 49.0 - 1e-3 && p[1] < 51.0 + 1e-3), "the cone never cuts past the outline");

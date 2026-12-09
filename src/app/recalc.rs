@@ -46,7 +46,7 @@ struct Snapshot {
 /// One finished computation: per toolpath key its moves, warning and band area.
 struct Outcome {
     seq: u64,
-    paths: HashMap<String, (Vec<Move>, Option<String>, Option<BandArea>)>,
+    paths: HashMap<String, (Vec<Move>, Vec<String>, Option<BandArea>)>,
 }
 
 /// The service's state on the app side: the event queue to the worker, the answers coming back, and
@@ -140,12 +140,12 @@ fn worker(events: mpsc::Receiver<Snapshot>, answers: mpsc::Sender<Outcome>, ctx:
             }));
             let band = computed.unwrap_or_else(|_| {
                 tp.moves.clear();
-                tp.warning = Some(t!("Berechnung fehlgeschlagen"));
+                tp.problems = vec![t!("Berechnung fehlgeschlagen")];
                 None
             });
             let moves_ms = t.elapsed().as_secs_f64() * 1000.0;
             trace_compute(|| format!("  {:?}: {} moves and band in {moves_ms:.1} ms", tp.name, tp.moves.len()));
-            paths.insert(key, (tp.moves, tp.warning, band));
+            paths.insert(key, (tp.moves, tp.problems, band));
         }
         trace_compute(|| format!("recalc #{} done in {:.1} ms", snap.seq, started.elapsed().as_secs_f64() * 1000.0));
         if answers.send(Outcome { seq: snap.seq, paths }).is_err() {
@@ -177,7 +177,7 @@ impl App {
         for i in 0..self.doc.toolpaths.len() {
             let mut copy = self.with_pattern_children(self.doc.toolpaths[i].without_moves());
             copy.compute(&job, &shapes);
-            (self.doc.toolpaths[i].moves, self.doc.toolpaths[i].warning) = (copy.moves, copy.warning);
+            (self.doc.toolpaths[i].moves, self.doc.toolpaths[i].problems) = (copy.moves, copy.problems);
         }
     }
 
@@ -188,7 +188,7 @@ impl App {
     pub(super) fn compute_in_background(&mut self, mut tp: Toolpath, index: Option<usize>, _ctx: &egui::Context) {
         trace_compute(|| format!("toolpath {:?} {}", tp.name, if index.is_some() { "edited" } else { "added" }));
         tp.moves.clear();
-        tp.warning = None;
+        tp.problems.clear();
         self.push_undo();
         let i = match index {
             Some(i) if i < self.doc.toolpaths.len() => {
@@ -289,10 +289,10 @@ impl App {
         let mut bands = HashMap::new();
         for tp in &mut self.doc.toolpaths {
             let key = compute_key(tp);
-            let Some((moves, warning, band)) = outcome.paths.get(&key) else { continue };
-            if tp.moves != *moves || tp.warning != *warning {
+            let Some((moves, problems, band)) = outcome.paths.get(&key) else { continue };
+            if tp.moves != *moves || tp.problems != *problems {
                 tp.moves = moves.clone();
-                tp.warning = warning.clone();
+                tp.problems = problems.clone();
                 changed = true;
             }
             if let Some(band) = band {

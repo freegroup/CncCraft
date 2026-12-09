@@ -546,6 +546,8 @@ pub struct App {
     tp_selected: Option<usize>,
     /// The toolpath whose row the pointer is over: the 3D view shows the outlines it cuts.
     tp_hovered: Option<usize>,
+    /// The toolpath whose problems are shown in their window.
+    tp_problems: Option<usize>,
     preview_scope: PreviewScope,
     output_scope: OutputScope,
     /// What was copied with ⌘C: shapes, their own constraints and the toolpaths that cut them.
@@ -859,6 +861,7 @@ impl App {
             opacity_before_drag: None,
             tp_selected: None,
             tp_hovered: None,
+            tp_problems: None,
             preview_scope: cc.storage.and_then(|s| s.get_string("cnccraft_preview_scope")).map_or(PreviewScope::Visible, |v| match v.as_str() {
                 "All" => PreviewScope::All,
                 _ => PreviewScope::Visible,
@@ -3247,6 +3250,7 @@ impl eframe::App for App {
         self.import_missing_ui(ctx);
         self.plugins_missing_ui(ctx);
         self.open_failed_ui(ctx);
+        self.problems_ui(ctx);
         self.pp_dialog_ui(ctx);
         self.tool_dialog_ui(ctx);
         self.material_dialog_ui(ctx);

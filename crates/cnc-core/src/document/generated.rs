@@ -469,7 +469,7 @@ mod tests {
         for kind in ["profile", "cutout", "pocket", "drill"] {
             let mut tp = crate::toolpath::default_toolpath(kind, &crate::tools::ToolLibrary::load(), &doc.job, vec![id]);
             tp.compute(&doc.job, &doc.shapes);
-            assert!(tp.moves.iter().any(|m| !m.rapid), "{kind}: {:?}", tp.warning);
+            assert!(tp.moves.iter().any(|m| !m.rapid), "{kind}: {:?}", tp.problems);
         }
     }
 
@@ -492,8 +492,8 @@ mod tests {
             doc.toolpaths.iter().map(|tp| {
                 let mut tp = tp.clone();
                 tp.compute(&doc.job, &doc.shapes);
-                assert!(!tp.moves.is_empty(), "{:?}", tp.warning);
-                (tp.warning.clone(), tp.moves.iter().map(|m| (m.to.map(|v| (v * 1e6).round() as i64), m.rapid)).collect::<Vec<_>>())
+                assert!(!tp.moves.is_empty(), "{:?}", tp.problems);
+                (tp.problems.clone(), tp.moves.iter().map(|m| (m.to.map(|v| (v * 1e6).round() as i64), m.rapid)).collect::<Vec<_>>())
             }).collect::<Vec<_>>()
         };
         let before = moves(&doc);
@@ -578,7 +578,7 @@ mod tests {
         assert_eq!(places(&cut(&doc, &path("drill", &["hole 2"]))), [[150, 80]]);
         let whole = cut(&doc, &path("drill", &[]));
         assert_eq!(places(&whole).len(), 4, "without a choice the whole shape: its holes, not the plate's middle");
-        assert!(whole.warning.is_some(), "the plate is named as not drilled");
+        assert!(!whole.problems.is_empty(), "the plate is named as not drilled");
         let around = cut(&doc, &path("cutout", &["plate"]));
         let to_a_hole = |p: &[i64; 2]| (((p[0] - 100).abs() - 50) as f64).hypot(((p[1] - 100).abs() - 20) as f64);
         assert!(places(&around).len() > 20 && places(&around).iter().all(|p| to_a_hole(p) > 9.0), "only round the plate");
@@ -589,12 +589,12 @@ mod tests {
         doc.set_generated_values(id, Values::from([("holes".to_string(), Value::Text("two".into()))])).unwrap();
         let two = cut(&doc, &holes);
         assert_eq!(places(&two), [[50, 100], [150, 100]]);
-        assert!(two.warning.as_deref().is_some_and(|w| w.contains("hole 3, hole 4")), "{:?}", two.warning);
+        assert!(two.problems.iter().any(|w| w.contains("hole 3, hole 4")), "{:?}", two.problems);
         let mut curves = doc.shapes.clone();
         curves[0].shape = curves[0].shape.to_curves();
         let mut lost = holes.clone();
         lost.compute(&doc.job, &curves);
-        assert!(places(&lost).is_empty() && lost.warning.is_some(), "never the whole shape instead");
+        assert!(places(&lost).is_empty() && !lost.problems.is_empty(), "never the whole shape instead");
         // a pattern's copies are cut at the same outlines
         let group = Guid::new();
         doc.shapes[0].groups.push(group);

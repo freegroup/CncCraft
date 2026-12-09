@@ -327,6 +327,7 @@ impl App {
         let mut scrolled = false;
         // a toolpath shown or hidden, as an undo step once the list is drawn (it is borrowed here)
         let mut eye_clicked = None;
+        let mut show_problems = None;
         for (i, tp) in self.doc.toolpaths.iter_mut().enumerate() {
             if tool_entries[i] {
                 ui.horizontal(|ui| {
@@ -384,6 +385,22 @@ impl App {
                     let (pic, pic_resp) = ui.allocate_exact_size(Vec2::new(22.0, 18.0), Sense::hover());
                     crate::app::icons::operation_icon(ui.painter(), pic.center(), &tp.strategy, 22.0);
                     pic_resp.tip(&tip);
+                    // what is wrong with it: a red badge on its picture with how many; the pointer on
+                    // it names them, a click opens them in a window
+                    if !tp.problems.is_empty() {
+                        let badge = egui::Rect::from_center_size(pic.right_top() + Vec2::new(-1.0, 3.0), Vec2::splat(13.0));
+                        let resp = ui.interact(badge, ui.id().with(("tp_problems", i)), Sense::click());
+                        ui.painter().circle_filled(badge.center(), 6.5, crate::theme::error());
+                        ui.painter().circle_stroke(badge.center(), 6.5, Stroke::new(1.0_f32, crate::theme::row()));
+                        let count = if tp.problems.len() > 9 { "9+".to_string() } else { tp.problems.len().to_string() };
+                        ui.painter().text(badge.center(), egui::Align2::CENTER_CENTER, count, egui::FontId::proportional(9.5), Color32::WHITE);
+                        let list = tp.problems.iter().map(|p| format!("• {p}")).collect::<Vec<_>>().join("\n");
+                        let title = if tp.problems.len() == 1 { t!("1 Problem") } else { t!("%{n} Probleme", n = tp.problems.len()) };
+                        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).tip(&Tip::new(title, format!("{list}\n\n{}", t!("Klick: alle anzeigen"))));
+                        if resp.clicked() {
+                            show_problems = Some(i);
+                        }
+                    }
                     let name = ui.add(egui::Label::new(egui::RichText::new(&tp.name).italics().color(ink())).sense(Sense::click()).truncate()).tip(&tip);
                     if name.double_clicked() {
                         edit = Some(i);
@@ -424,9 +441,6 @@ impl App {
                         }
                     });
                 });
-                if let Some(w) = &tp.warning {
-                    ui.label(egui::RichText::new(format!("⚠ {w}")).small().color(crate::theme::warning()));
-                }
             });
             rows.push(row.response.rect);
             if ui.rect_contains_pointer(row.response.rect) {
@@ -438,6 +452,9 @@ impl App {
             }
         }
         self.tp_hovered = hovered_row;
+        if show_problems.is_some() {
+            self.tp_problems = show_problems;
+        }
         if let Some(i) = eye_clicked {
             self.change(|doc| doc.toolpaths[i].visible = !doc.toolpaths[i].visible);
         }

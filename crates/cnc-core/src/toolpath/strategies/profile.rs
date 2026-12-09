@@ -76,7 +76,7 @@ mod tests {
             tp.strategy = Strategy::Profile { side: Side::Outside, climb: true, tabs: true, tab_count: 4 };
             tp.tool.diameter = 6.0;
             tp.compute(&job, &[Item::new(Guid::from(1), Rect::new([100.0, 100.0], size, size))]);
-            tp.warning
+            tp.problems.first().cloned()
         };
         assert!(warning(10.0).is_some(), "four tabs do not fit round 10 x 10");
         assert!(warning(150.0).is_none());

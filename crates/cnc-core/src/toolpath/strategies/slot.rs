@@ -267,7 +267,7 @@ mod tests {
         tp.strategy = Strategy::Slot { side: Side::On, climb: true, caps: Cap::Inner };
         tp.tool.diameter = 6.0;
         tp.compute(&job, &[shape_edit::Item::new(Guid::from(1), shape_edit::Path::new(vec![[10.0, 10.0], [14.0, 10.0]], false))]);
-        assert!(tp.warning.is_some());
+        assert!(!tp.problems.is_empty());
         assert!(tp.moves.is_empty(), "{:?}", tp.moves);
     }
 }
