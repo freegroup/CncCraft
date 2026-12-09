@@ -308,6 +308,11 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
 
     let mut first = true;
     let mut last_nr: Option<u32> = None;
+    // WHY the height is tracked here, over all toolpaths, and starts unknown: before the first
+    // move nothing in the file says where the cutter is — most likely where it was zeroed, on the
+    // stock — and a post-processor's job start may be empty. So the first move is Z alone (#3).
+    let mut z_at: Option<f64> = None;
+    let lift = job.home_height() + dz;
     for (tp, &nr) in paths.iter().zip(&numbers) {
         let ctx = HookCtx { tool_number: nr, rpm: tp.tool.rpm, safe_z: job.safe_z + dz, home_z: job.home_height() + dz, k };
 
@@ -344,6 +349,17 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
         let mut prev = [f64::NAN; 3];
         for m in &tp.moves {
             let p = [m.to[0] + dx, m.to[1] + dy, m.to[2] + dz];
+            if z_at.is_none() {
+                s.push_str(&format!("G0 Z{}\n", f(lift)));
+                (z_at, prev[2]) = (Some(lift), lift);
+            }
+            // a rapid that goes sideways and down at once: sideways first at the height it is at,
+            // then down — never a slanted rapid towards the stock
+            let sideways = (0..2).any(|i| prev[i].is_nan() || (prev[i] - p[i]).abs() > 1e-6);
+            if m.rapid && sideways && z_at.is_some_and(|z| p[2] < z - 1e-6) {
+                s.push_str(&format!("G0 X{} Y{}\n", f(p[0]), f(p[1])));
+                (prev[0], prev[1]) = (p[0], p[1]);
+            }
             let mut line = String::from(if m.rapid { "G0" } else { "G1" });
             for (i, a) in ["X", "Y", "Z"].iter().enumerate() {
                 if prev[i].is_nan() || (prev[i] - p[i]).abs() > 1e-6 {
@@ -363,6 +379,7 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
             s.push_str(&line);
             s.push('\n');
             prev = p;
+            z_at = Some(p[2]);
         }
 
         let block = expand(&pp.after_path, &ctx);
@@ -492,7 +509,9 @@ mod tests {
         assert!(!code.contains("X0.000 Y0.000"), "{code}");
         let lines: Vec<&str> = code.lines().collect();
         let travel = lines.iter().position(|l| l.starts_with("G0 X")).expect("a first travel move");
-        assert!(lines[travel].contains(&format!("Z{:.3}", j.safe_z)), "home to the first toolpath runs at safe_z: {}", lines[travel]);
+        // home height first, then over the first toolpath at it (#3), then down to safe_z
+        assert!(!lines[travel].contains('Z'), "home to the first toolpath runs at home height: {}", lines[travel]);
+        assert_eq!(lines[travel + 1], format!("G0 Z{:.3}", j.safe_z), "then down to safe_z");
         let home = lines.iter().position(|l| l.starts_with(&format!("G0 Z{:.3}", j.home_z))).expect("the start hook goes to home height");
         assert!(home < travel, "home height first, then the travel to the first toolpath");
     }
@@ -509,10 +528,12 @@ mod tests {
         assert!(code.lines().nth(sections[1]).is_some_and(|l| l.starts_with("; Profil")), "the section starts at the toolpath's own comment");
 
         let steps = trace_job(&code, &j);
-        // the first move: from home (work origin, home height) at safe_z to the first cut
-        let first = steps[0];
+        // the first move: from home (work origin, home height) over the first cut at home height,
+        // then straight down to safe_z (#3)
+        let (first, down) = (steps[0], steps[1]);
         assert_eq!((first.kind, first.from), (Kind::Rapid, [0.0, 0.0, j.home_z]));
-        assert!((first.to[2] - j.safe_z).abs() < 1e-9 && first.to[0].hypot(first.to[1]) > 1.0, "{first:?}");
+        assert!((first.to[2] - j.home_z).abs() < 1e-9 && first.to[0].hypot(first.to[1]) > 1.0, "{first:?}");
+        assert!(down.kind == Kind::Rapid && down.from == first.to && down.to[..2] == first.to[..2] && (down.to[2] - j.safe_z).abs() < 1e-9, "{down:?}");
         // travelling sideways never happens below safe_z
         for s in steps.iter().filter(|s| s.kind == Kind::Rapid && (s.from[..2] != s.to[..2])) {
             assert!(s.from[2] >= j.safe_z - 1e-9 && s.to[2] >= j.safe_z - 1e-9, "{s:?}");
@@ -569,6 +590,38 @@ mod tests {
             assert!(code.is_ascii(), "{code}");
             assert!(code.contains("; Aerger - suess \"90deg\" ?"), "{code}");
         }
+    }
+
+    /// The motion lines of `code` (G0/G1 with an axis), in order.
+    fn motion_lines(code: &str) -> Vec<&str> {
+        // without a trailing comment: the built-in posts explain their lines
+        code.lines().map(|l| l.split(';').next().unwrap_or("").trim_end()).filter(|l| (l.starts_with("G0 ") || l.starts_with("G1 ")) && l.contains(['X', 'Y', 'Z'])).collect()
+    }
+
+    #[test]
+    fn with_an_empty_job_start_the_machine_first_lifts_alone_then_travels_then_comes_down() {
+        // a post-processor of one's own: nothing in its job start lifts the cutter, which stands
+        // where it was zeroed, on the stock
+        let j = job();
+        let mut pp = builtins()[0].clone();
+        pp.job_start = String::new();
+        let code = write(&j, &[&simple_toolpath()], &pp);
+        let lines = motion_lines(&code);
+        let home = format!("Z{:.3}", j.home_height());
+        assert_eq!(lines[0], format!("G0 {home}"), "first Z alone, up to home height:\n{code}");
+        assert!(lines[1].starts_with("G0 X") && !lines[1].contains('Z'), "then over the first cut at that height: {}", lines[1]);
+        assert_eq!(lines[2], format!("G0 Z{:.3}", j.safe_z), "then down to safe height");
+    }
+
+    #[test]
+    fn the_built_in_posts_lift_only_once_more_at_the_start() {
+        // their job start goes to home height already: one more Z-only line, nothing else changes
+        let j = job();
+        let code = write(&j, &[&simple_toolpath()], &builtins()[0]);
+        let lines = motion_lines(&code);
+        let home = format!("G0 Z{:.3}", j.home_height());
+        assert_eq!(lines.iter().take_while(|l| **l == home).count(), 2, "{code}");
+        assert!(lines[2].starts_with("G0 X") && !lines[2].contains('Z'), "{}", lines[2]);
     }
 
     #[test]
