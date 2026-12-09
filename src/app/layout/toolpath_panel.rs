@@ -394,7 +394,7 @@ impl App {
                         ui.painter().circle_stroke(badge.center(), 6.5, Stroke::new(1.0_f32, crate::theme::row()));
                         let count = if tp.problems.len() > 9 { "9+".to_string() } else { tp.problems.len().to_string() };
                         ui.painter().text(badge.center(), egui::Align2::CENTER_CENTER, count, egui::FontId::proportional(9.5), Color32::WHITE);
-                        let list = tp.problems.iter().map(|p| format!("• {p}")).collect::<Vec<_>>().join("\n");
+                        let list = tp.problems.iter().map(|p| format!("– {p}")).collect::<Vec<_>>().join("\n");
                         let title = if tp.problems.len() == 1 { t!("1 Problem") } else { t!("%{n} Probleme", n = tp.problems.len()) };
                         let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).tip(&Tip::new(title, format!("{list}\n\n{}", t!("Klick: alle anzeigen"))));
                         if resp.clicked() {

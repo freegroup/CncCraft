@@ -19,7 +19,10 @@ impl App {
             }
             for p in &problems {
                 ui.horizontal_top(|ui| {
-                    ui.label(egui::RichText::new("●").color(crate::theme::error()));
+                    // WHY drawn: the interface font has no bullet glyph and shows a box instead
+                    let height = ui.text_style_height(&egui::TextStyle::Body);
+                    let (dot, _) = ui.allocate_exact_size(Vec2::new(10.0, height), egui::Sense::hover());
+                    ui.painter().circle_filled(dot.center(), 3.5, crate::theme::error());
                     ui.add(egui::Label::new(egui::RichText::new(p).color(ink())).wrap());
                 });
                 ui.add_space(2.0);
