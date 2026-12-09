@@ -36,6 +36,7 @@ mod postprocs;
 mod safefile;
 mod scan;
 mod decorations;
+mod desktop;
 mod sim;
 mod theme;
 mod view3d;

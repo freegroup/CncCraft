@@ -459,7 +459,7 @@ solange sie einrasten würde.</p></div>
 <h2>1. Setting up</h2>
 <p>The first page says what it is for and shows how it is set up: the camera on an arm, <strong>40–60 cm above the table, looking straight down</strong>, so that the whole sheet is in the picture.</p>
 <ol>
-<li>Click <strong>calibration sheet</strong> in the text (the link with the download mark) to save it as a PDF, and print it at <strong>actual size (100 %)</strong>. Measure the 100 mm bar: if it is not 100 mm, the printer scaled the page.</li>
+<li>Click <strong>calibration sheet</strong> in the text (the link with the download mark): it opens as a PDF in the system’s viewer (Preview on a Mac); print it from there at <strong>actual size (100 %)</strong>. Measure the 100 mm bar: if it is not 100 mm, the printer scaled the page.</li>
 <li>Fix the camera as in the picture.</li>
 <li>Lay <strong>one object</strong> on the sheet, near the light grey cross in the middle. The markers round the edge must stay free.</li>
 </ol>
@@ -486,7 +486,7 @@ solange sie einrasten würde.</p></div>
 <h2>1. Einrichten</h2>
 <p>Die erste Seite sagt, wofür es da ist, und zeigt den Aufbau: die Kamera an einem Arm, <strong>40–60 cm über dem Tisch, senkrecht nach unten</strong>, sodass das ganze Blatt im Bild ist.</p>
 <ol>
-<li>Im Text auf <strong>Kalibrierblatt</strong> klicken (der Link mit dem Download-Zeichen), als PDF speichern und in <strong>Originalgröße (100 %)</strong> drucken. Den 100-mm-Strich nachmessen: Ist er nicht 100 mm lang, hat der Drucker die Seite skaliert.</li>
+<li>Im Text auf <strong>Kalibrierblatt</strong> klicken (der Link mit dem Download-Zeichen): Es öffnet sich als PDF im Programm des Systems (auf dem Mac in Vorschau); von dort in <strong>Originalgröße (100 %)</strong> drucken. Den 100-mm-Strich nachmessen: Ist er nicht 100 mm lang, hat der Drucker die Seite skaliert.</li>
 <li>Die Kamera wie im Bild aufstellen.</li>
 <li><strong>Einen Gegenstand</strong> auf das Blatt legen, nahe dem hellgrauen Kreuz in der Mitte. Die Marker am Rand bleiben frei.</li>
 </ol>

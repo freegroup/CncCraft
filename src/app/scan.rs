@@ -1,5 +1,5 @@
 //! The scan window ([`crate::scan`]) in the app: it is opened from the tool column, and what the
-//! person asks for in it is done here — the calibration sheet saved, the outline put into the
+//! person asks for in it is done here — the calibration sheet shown, the outline put into the
 //! drawing (kept as a plugin, when so asked).
 
 use super::*;
@@ -21,7 +21,7 @@ impl App {
         match scan.show(ctx, window.can_save(), &|key| window.has(key)) {
             Asked::Nothing => {}
             Asked::Close => self.scan = None,
-            Asked::SaveSheet => self.save_calibration_sheet(),
+            Asked::ShowSheet => self.show_calibration_sheet(),
             Asked::Take(taken) => {
                 if self.take_scan(taken) {
                     self.scan = None;
@@ -30,16 +30,15 @@ impl App {
         }
     }
 
-    /// Ask where, and write the calibration sheet there as a PDF.
-    fn save_calibration_sheet(&mut self) {
-        let dialog = rfd::FileDialog::new().set_file_name(format!("{}.pdf", t!("Kalibrierblatt"))).add_filter("PDF", &["pdf"]);
-        self.ask_file(dialog, super::file_ask::Ask::Save, |app, path| {
-            let words = sheet::Words { title: t!("CncCraft – Kalibrierblatt"), print: t!("In Originalgröße (100 %) drucken, nicht „An Seite anpassen“"), bar: t!("100 mm – nachmessen"), middle: t!("Gegenstand mittig hinlegen") };
-            app.status = match crate::safefile::write(&path, &sheet::pdf(&words)) {
-                Ok(()) => t!("Kalibrierblatt gespeichert: %{file}", file = path.display()),
-                Err(e) => t!("Kalibrierblatt nicht gespeichert: %{e}", e = e),
-            };
-        });
+    /// Show the calibration sheet: written as a PDF into the temporary folder and opened in the
+    /// system's program for PDFs, to be printed (or kept) from there.
+    fn show_calibration_sheet(&mut self) {
+        let words = sheet::Words { title: t!("CncCraft – Kalibrierblatt"), print: t!("In Originalgröße (100 %) drucken, nicht „An Seite anpassen“"), bar: t!("100 mm – nachmessen"), middle: t!("Gegenstand mittig hinlegen") };
+        let path = std::env::temp_dir().join(format!("{}.pdf", t!("Kalibrierblatt")));
+        self.status = match crate::safefile::write(&path, &sheet::pdf(&words)).and_then(|()| crate::desktop::open(&path)) {
+            Ok(()) => t!("Kalibrierblatt geöffnet – in Originalgröße (100 %) drucken"),
+            Err(e) => t!("Kalibrierblatt nicht geöffnet: %{e}", e = e),
+        };
     }
 
     /// Put the scanned outline into the middle of the drawing (as a plugin shape, when it is kept

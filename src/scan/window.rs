@@ -2,7 +2,7 @@
 //! drawing and made large; the camera picture grows with it. Where the system has no separate
 //! windows, a movable window inside the main one.
 //!
-//! It goes in two steps ([`Step`]): what it is for, with the calibration sheet to save and a
+//! It goes in two steps ([`Step`]): what it is for, with the calibration sheet to open and a
 //! picture of how it is set up; and the scan itself. Every button is in the bar at the bottom.
 //! The camera starts only for the scan (and so the system's question whether the program may use
 //! it comes only then).
@@ -26,8 +26,8 @@ const SIDE: f32 = 260.0;
 pub enum Asked {
     Nothing,
     Close,
-    /// Write the calibration sheet somewhere.
-    SaveSheet,
+    /// Show the calibration sheet, to be printed.
+    ShowSheet,
     /// Put the outline into the drawing.
     Take(Taken),
 }
@@ -43,7 +43,7 @@ pub struct Taken {
 /// The step the window is at.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Step {
-    /// What it is for and how it goes, the sheet to save, a picture of the set-up.
+    /// What it is for and how it goes, the sheet to open, a picture of the set-up.
     Intro,
     /// The camera's picture, the outline, taking it.
     Scan,
@@ -232,7 +232,7 @@ impl ScanWindow {
         egui::CentralPanel::default().frame(egui::Frame::none()).show_inside(ui, |ui| match self.step {
             Step::Intro => {
                 if intro_ui(ui) {
-                    asked = Asked::SaveSheet;
+                    asked = Asked::ShowSheet;
                 }
             }
             Step::Scan => self.scan_ui(ui, outline.as_ref(), can_save_plugins, has_plugin),
@@ -403,7 +403,7 @@ fn intro_ui(ui: &mut egui::Ui) -> bool {
     ui.add_space(6.0);
     ui.label(egui::RichText::new(t!("Vom Gegenstand zur Kontur")).size(26.0).strong().color(ink()));
     ui.add_space(6.0);
-    let tip = Tip::new(t!("Kalibrierblatt"), t!("Als PDF speichern und in Originalgröße (100 %) drucken, nicht „An Seite anpassen“. Seine Marker sagen der Kamera, wo das Blatt liegt und wie groß ein Millimeter ist."));
+    let tip = Tip::new(t!("Kalibrierblatt"), t!("Öffnet das Blatt als PDF. In Originalgröße (100 %) drucken, nicht „An Seite anpassen“. Seine Marker sagen der Kamera, wo das Blatt liegt und wie groß ein Millimeter ist."));
     let sheet = rich(ui, &t!("Für ein **Shadowboard** oder einen **Werkzeughalter**, für eine Schablone oder ein Ersatzteil: Den Gegenstand auf das [[Kalibrierblatt]] legen, die Kamera holt seinen Umriss – in Originalgröße, bereit zum Fräsen."), 15.0, &tip);
     ui.add_space(20.0);
     flow(ui, &[t!("Scannen"), t!("Kontur"), t!("Fräsen")]);

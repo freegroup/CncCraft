@@ -1529,8 +1529,6 @@
  "Glättung": "Smoothing",
  "Hält ein Standbild fest (das Mittel aus einigen Bildern, gegen das Rauschen der Kamera). Darauf lassen sich Löcher herausnehmen.": "Holds a still picture (the mean of a few, against the camera’s noise). On it, holes can be taken out.",
  "In Originalgröße (100 %) drucken, nicht „An Seite anpassen“": "Print at actual size (100 %), not “fit to page”",
- "Kalibrierblatt gespeichert: %{file}": "Calibration sheet saved: %{file}",
- "Kalibrierblatt nicht gespeichert: %{e}": "Calibration sheet not saved: %{e}",
  "Kalibrierblatt": "Calibration sheet",
  "Kamera": "Camera",
  "Legt den Umriss in Originalgröße in die Mitte der Zeichnung.": "Puts the outline, true to size, into the middle of the drawing.",
@@ -1556,6 +1554,8 @@
  "Holt den Umriss eines Gegenstands mit der Kamera, in Originalgröße – etwa für ein Shadowboard. Der Gegenstand liegt dazu auf dem Kalibrierblatt, die Kamera schaut von oben darauf.": "Takes an object’s outline with the camera, true to size – for a shadow board, say. The object lies on the calibration sheet, the camera looks down on it.",
  "Kontur": "Outline",
  "Scannen": "Scan",
- "Als PDF speichern und in Originalgröße (100 %) drucken, nicht „An Seite anpassen“. Seine Marker sagen der Kamera, wo das Blatt liegt und wie groß ein Millimeter ist.": "Save it as a PDF and print it at actual size (100 %), not “Fit to page”. Its markers tell the camera where the sheet lies and how large a millimetre is.",
- "Für ein **Shadowboard** oder einen **Werkzeughalter**, für eine Schablone oder ein Ersatzteil: Den Gegenstand auf das [[Kalibrierblatt]] legen, die Kamera holt seinen Umriss – in Originalgröße, bereit zum Fräsen.": "For a **shadow board** or a **tool holder**, for a template or a spare part: lay the object on the [[calibration sheet]], and the camera takes its outline – true to size, ready to mill."
+ "Für ein **Shadowboard** oder einen **Werkzeughalter**, für eine Schablone oder ein Ersatzteil: Den Gegenstand auf das [[Kalibrierblatt]] legen, die Kamera holt seinen Umriss – in Originalgröße, bereit zum Fräsen.": "For a **shadow board** or a **tool holder**, for a template or a spare part: lay the object on the [[calibration sheet]], and the camera takes its outline – true to size, ready to mill.",
+ "Öffnet das Blatt als PDF. In Originalgröße (100 %) drucken, nicht „An Seite anpassen“. Seine Marker sagen der Kamera, wo das Blatt liegt und wie groß ein Millimeter ist.": "Opens the sheet as a PDF. Print it at actual size (100 %), not “Fit to page”. Its markers tell the camera where the sheet lies and how large a millimetre is.",
+ "Kalibrierblatt geöffnet – in Originalgröße (100 %) drucken": "Calibration sheet opened – print it at actual size (100 %)",
+ "Kalibrierblatt nicht geöffnet: %{e}": "Calibration sheet not opened: %{e}"
 }
