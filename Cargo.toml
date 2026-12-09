@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [workspace]
 members = [".", "crates/cnc-core", "crates/cnc-plugins", "crates/cnc-vision", "crates/shape-edit"]
+exclude = ["vendor/block"]
 
 [dependencies]
 cnc-core = { path = "crates/cnc-core" }
@@ -68,3 +69,9 @@ opt-level = 2
 
 [profile.dev.package."*"]
 opt-level = 3
+
+# WHY: block 0.1.6 (unmaintained, last release; pulled in by nokhwa-bindings-macos via cocoa/metal)
+# declares an extern static of an uninhabited type, which rustc warns will become a hard error.
+# vendor/block is 0.1.6 with only that type made an opaque struct.
+[patch.crates-io]
+block = { path = "vendor/block" }
