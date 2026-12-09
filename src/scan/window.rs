@@ -19,6 +19,9 @@ use std::sync::Arc;
 
 /// How many pictures "Erfassen" takes the mean of.
 const STILL_OF: usize = 5;
+/// The window's least size, and how much smaller than the main window it opens when that is larger.
+const LEAST: Vec2 = Vec2::new(800.0, 660.0);
+const SMALLER: f32 = 50.0;
 /// The width of the column of settings beside the picture.
 const SIDE: f32 = 260.0;
 
@@ -58,6 +61,8 @@ struct Shot {
 
 /// The open scan window.
 pub struct ScanWindow {
+    /// Where it opens and how large: over the main window, a little smaller (see [`placement`]).
+    place: (Option<Pos2>, Vec2),
     step: Step,
     cameras: Vec<String>,
     camera: u32,
@@ -92,6 +97,7 @@ impl ScanWindow {
     /// Open the window, at its first step.
     pub fn new(ctx: &egui::Context) -> ScanWindow {
         ScanWindow {
+            place: placement(ctx),
             step: Step::Intro,
             cameras: Vec::new(),
             camera: 0,
@@ -119,13 +125,17 @@ impl ScanWindow {
     pub fn show(&mut self, ctx: &egui::Context, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) -> Asked {
         self.pump();
         let title = t!("Kontur scannen");
-        let builder = egui::ViewportBuilder::default().with_title(&title).with_inner_size([800.0, 660.0]).with_min_inner_size([620.0, 480.0]);
+        let (at, size) = self.place;
+        let mut builder = egui::ViewportBuilder::default().with_title(&title).with_inner_size(size).with_min_inner_size([620.0, 480.0]);
+        if let Some(at) = at {
+            builder = builder.with_position(at);
+        }
         let mut asked = Asked::Nothing;
         ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("scan_window"), builder, |ctx, class| {
             let frame = egui::Frame::central_panel(&ctx.style()).fill(crate::theme::panel()).inner_margin(egui::Margin::same(20.0));
             if class == egui::ViewportClass::Embedded {
                 let mut open = true;
-                egui::Window::new(&title).id(egui::Id::new("scan_window_embedded")).open(&mut open).resizable(true).default_size([780.0, 620.0]).frame(frame).show(ctx, |ui| asked = self.body(ui, can_save_plugins, has_plugin));
+                egui::Window::new(&title).id(egui::Id::new("scan_window_embedded")).open(&mut open).resizable(true).default_size(size).frame(frame).show(ctx, |ui| asked = self.body(ui, can_save_plugins, has_plugin));
                 if !open {
                     asked = Asked::Close;
                 }
@@ -489,6 +499,17 @@ fn flow(ui: &mut egui::Ui, words: &[String]) {
 /// The button that leads on, as in every dialog: the accent, outermost in the bar.
 fn main_button(text: String) -> egui::Button<'static> {
     egui::Button::new(egui::RichText::new(text).strong().color(crate::theme::INK)).fill(crate::theme::ACCENT).min_size(Vec2::new(80.0, 30.0)).rounding(4.0)
+}
+
+/// Where the window opens and how large: as the main window less [`SMALLER`] all round, in its
+/// middle, but never smaller than [`LEAST`]. Taken once, when it opens: the main window resized
+/// later does not resize this one.
+fn placement(ctx: &egui::Context) -> (Option<Pos2>, Vec2) {
+    let (inner, outer) = ctx.input(|i| (i.viewport().inner_rect, i.viewport().outer_rect));
+    let size = inner.map_or(LEAST, |r| (r.size() - Vec2::splat(SMALLER)).max(LEAST));
+    // WHY not left of or above the main window: larger than it (the least size), it would start off the screen
+    let at = outer.or(inner).map(|r| (r.center() - size / 2.0).max(r.min));
+    (at, size)
 }
 
 /// The pixel-by-pixel mean of pictures of one size.
