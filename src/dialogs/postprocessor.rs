@@ -152,10 +152,12 @@ impl App {
                     editing: crate::gcode::PostProcessor {
                         name: t!("Neuer Postprozessor"),
                         ext: "nc".into(), tool_change: true,
-                        job_start: crate::gcode::INIT_BLOCK.into(), job_end: String::new(),
+                        job_start: crate::gcode::INIT_BLOCK_EXPLAINED.into(), job_end: String::new(),
                         on_tool_change: "G0 Z{safe_z}\nM5\nT{tool_number} M6\nM0 ; Werkzeugwechsel – weiter mit Cycle Start".into(),
                         before_path: String::new(), after_path: String::new(),
                         builtin: false,
+                        document: true,
+                        compress: false,
                         version: crate::gcode::VERSION,
                     },
                     index: None,
@@ -218,6 +220,16 @@ impl App {
             egui::TextEdit::singleline(&mut pp.ext).desired_width(60.0).show(ui);
         });
         ui.checkbox(&mut pp.tool_change, t!("Werkzeugwechsel unterstützt"));
+        ui.checkbox(&mut pp.document, t!("G-Code dokumentieren")).tip(&Tip::new(
+            t!("G-Code dokumentieren"),
+            t!("Kopf mit Werkstück, Werkzeugen und Werkzeugwegen, Kommentare und Leerzeilen. Aus: nur Befehle, für Steuerungen, die über alles andere stolpern."),
+        ));
+        // WHY the example follows the box: it shows a line as it is written now
+        let example = if pp.compress { "G0X0.000Y0.000" } else { "G0 X0.000 Y0.000" };
+        ui.checkbox(&mut pp.compress, t!("Zeilen komprimieren (z. B. %{line})", line = example)).tip(&Tip::new(
+            t!("Zeilen komprimieren"),
+            t!("Schreibt jede Zeile ohne Leerzeichen, wie es manche Steuerungen erwarten."),
+        ));
         ui.add_space(6.0);
 
         const TABS: &[(crate::lang::Tr, crate::lang::Tr)] = &[

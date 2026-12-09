@@ -438,7 +438,44 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
     }
 
     s.push_str("M30\n");
-    (ascii(&s), sections)
+    let code = finish(&ascii(&s), &mut sections, pp);
+    (code, sections)
+}
+
+/// `text` as the post-processor wants it: without comments and blank lines unless it documents,
+/// without spaces when it compresses, every line ended by CR LF. `sections` (lines of `text`)
+/// are moved to where those lines are now.
+// WHY CR LF always: the hand-held controls (RichAuto, #140) read DOS files, and every other
+// control and G-code sender takes CR LF as well
+fn finish(text: &str, sections: &mut [usize], pp: &PostProcessor) -> String {
+    let mut out = String::with_capacity(text.len() + text.len() / 16);
+    // for each line of `text`, the number of lines kept before it
+    let mut kept_before = Vec::new();
+    let mut kept = 0;
+    for line in text.lines() {
+        kept_before.push(kept);
+        let (code, comment) = match line.find(';') {
+            Some(i) => (line[..i].trim_end(), Some(&line[i..])),
+            None => (line, None),
+        };
+        let code = if pp.compress { code.split_whitespace().collect::<String>() } else { code.to_string() };
+        let line = match comment {
+            Some(c) if pp.document && code.is_empty() => c.to_string(),
+            Some(c) if pp.document => format!("{code} {c}"),
+            _ => code,
+        };
+        if !pp.document && line.is_empty() {
+            continue;
+        }
+        out.push_str(&line);
+        out.push_str("\r\n");
+        kept += 1;
+    }
+    kept_before.push(kept);
+    for at in sections {
+        *at = kept_before[(*at).min(kept_before.len() - 1)];
+    }
+    out
 }
 
 /// The text in plain ASCII: GRBL takes every byte from 0x80 up as a realtime command (feed and
@@ -611,7 +648,7 @@ mod tests {
         for needle in ["https://github.com/freegroup/CncCraft", env!("CNCCRAFT_VERSION"), "Erstellt", "300.0 x 200.0 x 18.0 mm", "Mitte", "T1", "Drehzahl", "18000", "1 von 2", "Sichtbare Werkzeugwege (1)"] {
             assert!(code.contains(needle), "header lacks {needle}:\n{code}");
         }
-        assert!(code.contains("M8 ; Kuehlung") && code.contains("\n; Vor dem Weg\n"), "{code}");
+        assert!(code.contains("M8 ; Kuehlung") && code.contains("\r\n; Vor dem Weg\r\n"), "{code}");
     }
 
     #[test]
@@ -633,6 +670,44 @@ mod tests {
     }
 
     #[test]
+    fn every_line_ends_with_cr_lf() {
+        let code = write(&job(), &[&simple_toolpath()], &builtins()[0]);
+        assert!(code.ends_with("M30\r\n"));
+        assert_eq!(code.matches('\n').count(), code.matches("\r\n").count());
+    }
+
+    #[test]
+    fn undocumented_and_compressed_the_file_is_commands_only_without_spaces() {
+        let mut pp = builtins()[0].clone();
+        (pp.document, pp.compress) = (false, true);
+        pp.before_path = "M8 ; Kühlung an\n\n(Kommentar)".into();
+        let j = job();
+        let (code, sections) = write_with_sections(&j, &[&simple_toolpath(), &simple_toolpath()], &pp);
+        for l in code.lines() {
+            assert!(!l.is_empty() && !l.contains([';', '(', ' ']), "{l:?} in\n{code}");
+        }
+        assert!(code.lines().any(|l| l.starts_with("G1X") || l.starts_with("G0X")), "{code}");
+        // each toolpath's part still starts at its S … M3 (its name went with the comments)
+        let lines: Vec<&str> = code.lines().collect();
+        for at in sections {
+            assert!(lines[at].starts_with('S') && lines[at].ends_with("M3"), "{:?}", lines[at]);
+        }
+        // read back, the moves are those of the file written with spaces and comments
+        let plain = write(&j, &[&simple_toolpath(), &simple_toolpath()], &builtins()[0]);
+        let ends = |c: &str| crate::transform::from_gcode::trace(c).iter().map(|s| s.to).collect::<Vec<_>>();
+        assert_eq!(ends(&code), ends(&plain));
+    }
+
+    #[test]
+    fn documented_and_compressed_only_the_commands_lose_their_spaces() {
+        let mut pp = builtins()[0].clone();
+        pp.compress = true;
+        let code = write(&job(), &[&simple_toolpath()], &pp);
+        assert!(code.lines().any(|l| l.starts_with(";   CncCraft ")), "the header keeps its spaces");
+        assert!(code.lines().any(|l| l.starts_with("G54 ; ")), "{code}");
+    }
+
+    #[test]
     fn several_commands_in_a_line_go_on_lines_of_their_own_and_a_command_keeps_its_words() {
         assert_eq!(one_command_a_line("G90 G17 G40"), ["G90", "G17", "G40"]);
         assert_eq!(one_command_a_line("G90G17"), ["G90", "G17"]);
@@ -648,14 +723,16 @@ mod tests {
     fn the_set_up_comes_from_the_job_start_one_command_a_line() {
         let j = job();
         let code = write(&j, &[&simple_toolpath()], &builtins()[0]);
-        assert!(!code.lines().any(|l| l.starts_with("G90 ")), "{code}");
-        let at = code.lines().position(|l| l == "G90").expect("G90 alone");
-        assert_eq!(code.lines().skip(at).take(6).collect::<Vec<_>>(), ["G90", "G17", "G40", "G49", "G80", "G94"]);
+        let commands: Vec<&str> = code.lines().map(|l| l.split(';').next().unwrap().trim()).collect();
+        let at = commands.iter().position(|l| *l == "G90").expect("G90 alone");
+        assert_eq!(commands[at..at + 6], ["G90", "G17", "G40", "G49", "G80", "G94"]);
+        // the built-in posts explain each line
+        assert!(code.lines().any(|l| l.starts_with("G17 ") && l.contains("; ")), "{code}");
         // and a job start written in one line is still split
         let mut pp = builtins()[0].clone();
         pp.job_start = "G90 G17 G21".into();
         let code = write(&j, &[&simple_toolpath()], &pp);
-        assert!(code.contains("\nG90\nG17\nG21\n"), "{code}");
+        assert!(code.contains("\nG90\r\nG17\r\nG21\r\n"), "{code}");
     }
 
     /// The motion lines of `code` (G0/G1 with an axis), in order.
@@ -726,8 +803,8 @@ mod tests {
         let j = job();
         let tp = simple_toolpath();
         let code = write(&j, &[&tp], &builtins()[0]);
-        assert!(code.contains("G0 Z5.000\n"), "must lower to safe_z first");
-        assert!(code.contains("G0 X50.000 Y30.000\n"), "then travel XY at safe_z");
+        assert!(code.contains("G0 Z5.000\r\n"), "must lower to safe_z first");
+        assert!(code.contains("G0 X50.000 Y30.000\r\n"), "then travel XY at safe_z");
     }
     #[test]
     fn header_warns_when_feeding_faster_or_cutting_deeper_than_the_material_takes() {

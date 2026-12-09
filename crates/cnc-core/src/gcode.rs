@@ -24,6 +24,13 @@ pub struct PostProcessor {
     pub after_path: String,
     #[serde(default)]
     pub builtin: bool,
+    /// The file explains itself: the header, the comments and the blank lines between its parts.
+    /// Off: commands only, for controls that stumble over anything else.
+    #[serde(default = "yes")]
+    pub document: bool,
+    /// Every line without spaces (`G0X1.000Y2.000`), as some controls write and expect.
+    #[serde(default)]
+    pub compress: bool,
     /// Which layout of the post-processor this is ([`VERSION`]): an older one is brought up to
     /// date when it is read.
     #[serde(default)]
@@ -37,6 +44,15 @@ pub const VERSION: u32 = 1;
 /// The modal set-up at the start of a program: absolute, XY plane, no cutter compensation, no
 /// length offset, no canned cycle, feed per minute. One command a line.
 pub const INIT_BLOCK: &str = "G90\nG17\nG40\nG49\nG80\nG94";
+
+/// [`INIT_BLOCK`] with a comment on each line, for posts whose control takes comments.
+pub const INIT_BLOCK_EXPLAINED: &str = "\
+G90              ; Absolute Koordinaten
+G17              ; Arbeitsebene XY
+G40              ; Keine Fräserradiuskorrektur
+G49              ; Keine Werkzeuglängenkorrektur
+G80              ; Kein Bohrzyklus aktiv
+G94              ; Vorschub in mm/min";
 
 /// A post-processor as it is read: the fields as stored, of whatever layout.
 #[derive(Deserialize)]
@@ -58,8 +74,16 @@ struct Stored {
     after_path: String,
     #[serde(default)]
     builtin: bool,
+    #[serde(default = "yes")]
+    document: bool,
+    #[serde(default)]
+    compress: bool,
     #[serde(default)]
     version: u32,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl From<Stored> for PostProcessor {
@@ -80,6 +104,8 @@ impl From<Stored> for PostProcessor {
             before_path: s.before_path,
             after_path: s.after_path,
             builtin: s.builtin,
+            document: s.document,
+            compress: s.compress,
             version: VERSION,
         }
     }
@@ -129,25 +155,29 @@ pub fn builtins() -> Vec<PostProcessor> {
             name: "G-Code".into(),
             ext: "nc".into(),
             tool_change: true,
-            job_start: format!("{INIT_BLOCK}\nG54              ; Werkstück-Koordinatensystem 1\nG0 Z{{home_z}}     ; Eilgang zur Referenzhöhe"),
+            job_start: format!("{INIT_BLOCK_EXPLAINED}\nG54              ; Werkstück-Koordinatensystem 1\nG0 Z{{home_z}}     ; Eilgang zur Referenzhöhe"),
             job_end: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe\nM5               ; Spindel AUS\nM9               ; Kühlmittel AUS".into(),
             on_tool_change: "G0 Z{safe_z}       ; Eilgang zur Sicherheitshöhe\nM5                 ; Spindel AUS\nT{tool_number} M6  ; Werkzeugwechsel\nM0                 ; Halt – weiter mit Cycle Start".into(),
             before_path: String::new(),
             after_path: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe".into(),
             builtin: true,
+            document: true,
+            compress: false,
             version: VERSION,
         },
         PostProcessor {
             name: "GRBL".into(),
             ext: "gcode".into(),
             tool_change: false,
-            job_start: format!("{INIT_BLOCK}\nG54              ; Werkstück-Koordinatensystem 1\nG0 Z{{home_z}}     ; Eilgang zur Referenzhöhe"),
+            job_start: format!("{INIT_BLOCK_EXPLAINED}\nG54              ; Werkstück-Koordinatensystem 1\nG0 Z{{home_z}}     ; Eilgang zur Referenzhöhe"),
             job_end: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe\nM5               ; Spindel AUS".into(),
             on_tool_change: String::new(),
             // G4 counts in seconds on GRBL; other controls differ, so only here
             before_path: "G4 P3            ; Warten, bis die Spindel dreht".into(),
             after_path: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe".into(),
             builtin: true,
+            document: true,
+            compress: false,
             version: VERSION,
         },
     ]
