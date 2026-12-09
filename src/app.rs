@@ -723,6 +723,9 @@ pub struct App {
     /// What the person chose: follow the system, light or dark (as in the original).
     theme_choice: crate::theme::Choice,
     lang: crate::lang::Lang,
+    /// The user picked the language: it is remembered. Until then the system's is taken at every
+    /// start.
+    lang_chosen: bool,
 }
 
 impl App {
@@ -735,10 +738,13 @@ impl App {
         };
         // the review runs read German unless CNCCRAFT_LANG says otherwise; else the remembered
         // language, else the system's
-        let lang = if shot.is_some() || selftest {
-            std::env::var("CNCCRAFT_LANG").ok().and_then(|c| crate::lang::Lang::from_code(&c)).unwrap_or(crate::lang::Lang::De)
+        let (lang, lang_chosen) = if shot.is_some() || selftest {
+            (std::env::var("CNCCRAFT_LANG").ok().and_then(|c| crate::lang::Lang::from_code(&c)).unwrap_or(crate::lang::Lang::De), false)
         } else {
-            cc.storage.and_then(|s| s.get_string("cnccraft_lang")).and_then(|c| crate::lang::Lang::from_code(&c)).unwrap_or_else(crate::lang::Lang::system)
+            match cc.storage.and_then(|s| s.get_string("cnccraft_lang")).and_then(|c| crate::lang::Lang::from_code(&c)) {
+                Some(l) => (l, true),
+                None => (crate::lang::Lang::system(), false),
+            }
         };
         lang.apply();
         if shot.is_none() && !selftest {
@@ -944,6 +950,7 @@ impl App {
             dark,
             theme_choice,
             lang,
+            lang_chosen,
             layer_dialog: None,
             layer_open: false,
             last_layer_image: cc.storage.and_then(|s| s.get_string("cnccraft_layer_type")).is_some_and(|v| v == "image"),
@@ -3040,7 +3047,10 @@ impl App {
 impl eframe::App for App {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         storage.set_string("cnccraft_theme", self.theme_choice.key().to_string());
-        storage.set_string("cnccraft_lang", self.lang.code().to_string());
+        // WHY only a language picked: one taken from the system follows the system at the next start
+        if self.lang_chosen {
+            storage.set_string("cnccraft_lang", self.lang.code().to_string());
+        }
         storage.set_string("cnccraft_post_idx", self.post_idx.to_string());
         storage.set_string("cnccraft_gcode_in_3d", self.paths_in_3d.to_string());
         // the script survives a restart, so a demo being written is not lost
@@ -3425,6 +3435,7 @@ impl App {
     /// Switch the interface language; it takes effect with the next frame.
     pub(super) fn set_lang(&mut self, ctx: &egui::Context, lang: crate::lang::Lang) {
         self.lang = lang;
+        self.lang_chosen = true;
         lang.apply();
         ctx.request_repaint();
     }

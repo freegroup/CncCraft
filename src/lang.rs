@@ -31,9 +31,15 @@ impl Lang {
         Lang::ALL.into_iter().find(|l| l.code() == base)
     }
 
-    /// The language of the operating system when it is one of ours, else German.
+    /// The language of the operating system when it is one of ours, else English.
     pub fn system() -> Lang {
-        sys_locale::get_locale().and_then(|c| Lang::from_code(&c)).unwrap_or(Lang::De)
+        Lang::of_locale(sys_locale::get_locale().as_deref())
+    }
+
+    /// The language for a system locale such as `de-AT` or `en_US`: ours when we have it, else
+    /// English (more people read it than German).
+    pub fn of_locale(locale: Option<&str>) -> Lang {
+        locale.and_then(Lang::from_code).unwrap_or(Lang::En)
     }
 
     /// The language the interface is shown in right now.
@@ -117,6 +123,14 @@ mod tests {
         let page = "hilfe/Help/page/home/index.html";
         assert_eq!(Lang::De.site_url(page), "https://freegroup.github.io/CncCraft/de/hilfe/Help/page/home/index.html");
         assert_eq!(Lang::En.site_url(page), "https://freegroup.github.io/CncCraft/hilfe/Help/page/home/index.html");
+    }
+
+    #[test]
+    fn the_system_language_is_taken_when_it_is_ours_else_english() {
+        assert_eq!(Lang::of_locale(Some("de-AT")), Lang::De);
+        assert_eq!(Lang::of_locale(Some("en_US")), Lang::En);
+        assert_eq!(Lang::of_locale(Some("fr-FR")), Lang::En);
+        assert_eq!(Lang::of_locale(None), Lang::En);
     }
 
     /// The keys of locales/en.json.
