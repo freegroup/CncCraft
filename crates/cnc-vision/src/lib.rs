@@ -38,4 +38,15 @@ impl Gray {
         let bottom = at(x0, y1) * (1.0 - fx) + at(x1, y1) * fx;
         Some((top * (1.0 - fy) + bottom * fy).round() as u8)
     }
+
+    /// The part `w` × `h` pixels from (`x`, `y`) on; what lies outside the picture is white.
+    pub fn crop(&self, x: usize, y: usize, w: usize, h: usize) -> Gray {
+        let mut pixels = vec![255u8; w * h];
+        for row in 0..h.min(self.height.saturating_sub(y)) {
+            let n = w.min(self.width.saturating_sub(x));
+            let from = (y + row) * self.width + x;
+            pixels[row * w..row * w + n].copy_from_slice(&self.pixels[from..from + n]);
+        }
+        Gray { width: w, height: h, pixels }
+    }
 }

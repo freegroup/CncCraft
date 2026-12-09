@@ -8,7 +8,7 @@
 //! it comes only then).
 
 use super::{illustration, preview};
-use super::worker::{Seen, Worker, PER_MM};
+use super::worker::{inner_of, Seen, Worker, PER_MM};
 use crate::app::tooltip::{Tip, WithTip};
 use crate::camera::{CameraFeed, FeedState, Purpose};
 use crate::theme::{ink, muted};
@@ -206,7 +206,7 @@ impl ScanWindow {
         let picture = self.picture()?.clone();
         let from = (picture.number, self.settings);
         if self.traced_from != Some(from) {
-            self.traced = outline::trace(&picture.gray, sheet::inner().0, PER_MM, &self.settings);
+            self.traced = outline::trace(&inner_of(&picture.gray), sheet::inner().0, PER_MM, &self.settings);
             self.traced_from = Some(from);
         }
         let mut o = self.traced.clone()?;
@@ -318,7 +318,7 @@ impl ScanWindow {
         let whole = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
         if let Some(picture) = self.picture().cloned() {
             let tex = preview::texture(&ctx, &mut self.texture, "scan_sheet", picture.number, || egui::ColorImage::from_gray([picture.gray.width, picture.gray.height], &picture.gray.pixels));
-            let (lo, hi) = sheet::inner();
+            let (lo, hi) = sheet::page();
             let (shown, k) = preview::fit(rect, [(hi[0] - lo[0]) as f32, (hi[1] - lo[1]) as f32]);
             ui.painter().image(tex, shown, whole, Color32::WHITE);
             let to_screen = |p: Mm| Pos2::new(shown.left() + (p[0] - lo[0]) as f32 * k, shown.top() + (p[1] - lo[1]) as f32 * k);

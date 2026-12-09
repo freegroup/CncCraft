@@ -24,6 +24,11 @@ const DOWN: usize = 7;
 /// The grey of the cross, the bar and the words: plainly seen, but far lighter than any tool.
 pub const LIGHT_GREY: f64 = 0.78;
 
+/// The whole page, edge to edge (top left and bottom right corner, mm).
+pub fn page() -> (Mm, Mm) {
+    ([0.0, 0.0], [WIDTH, HEIGHT])
+}
+
 /// Where the tool may lie: inside the frame of tags, with a little room to them.
 pub fn inner() -> (Mm, Mm) {
     let inset = MARGIN + TAG + 2.0;

@@ -10,9 +10,19 @@ use std::sync::Arc;
 /// any webcam sees the sheet from half a metre, so nothing of the picture is lost.
 pub(super) const PER_MM: f64 = 4.0;
 
+// WHY the whole page and not only the inner area: the person should see the tags in the picture,
+// to know the sheet lies whole in view. The outline is still traced on the inner area only
+// ([`inner_of`]), so the tags never count as part of the tool.
+/// The inner area ([`sheet::inner`]) of a picture of the whole page drawn at [`PER_MM`].
+pub(super) fn inner_of(page: &Gray) -> Gray {
+    let ((lo, hi), (o, _)) = (sheet::inner(), sheet::page());
+    let px = |mm: f64| (mm * PER_MM).round() as usize;
+    page.crop(px(lo[0] - o[0]), px(lo[1] - o[1]), px(hi[0] - lo[0]).max(1), px(hi[1] - lo[1]).max(1))
+}
+
 /// What the worker made of one camera picture.
 pub(super) enum Seen {
-    /// The sheet, drawn straight: the free area inside its frame of tags ([`sheet::inner`]).
+    /// The sheet, drawn straight: the whole page with its tags ([`sheet::page`]).
     Sheet { flat: Arc<Gray>, tags: usize, mm_per_pixel: f64 },
     /// No sheet in the picture (too few markers, or all on one side).
     NoSheet,
@@ -44,7 +54,7 @@ impl Worker {
                 }
                 let Some(finder) = finder.as_mut() else { continue };
                 let seen = match finder.find(&grey) {
-                    Ok(view) => Seen::Sheet { flat: Arc::new(cnc_vision::view::rectify(&grey, &view, sheet::inner(), PER_MM)), tags: view.tags, mm_per_pixel: view.mm_per_pixel() },
+                    Ok(view) => Seen::Sheet { flat: Arc::new(cnc_vision::view::rectify(&grey, &view, sheet::page(), PER_MM)), tags: view.tags, mm_per_pixel: view.mm_per_pixel() },
                     Err(_) => Seen::NoSheet,
                 };
                 if outbox.send(seen).is_err() {
