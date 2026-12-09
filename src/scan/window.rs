@@ -405,7 +405,7 @@ fn intro_ui(ui: &mut egui::Ui) -> bool {
     ui.add_space(6.0);
     let tip = Tip::new(t!("Kalibrierblatt"), t!("Öffnet das Blatt als PDF. In Originalgröße (100 %) drucken, nicht „An Seite anpassen“. Seine Marker sagen der Kamera, wo das Blatt liegt und wie groß ein Millimeter ist."));
     let sheet = rich(ui, &t!("Für ein **Shadowboard** oder einen **Werkzeughalter**, für eine Schablone oder ein Ersatzteil: Den Gegenstand auf das [[Kalibrierblatt]] legen, die Kamera holt seinen Umriss – in Originalgröße, bereit zum Fräsen."), 15.0, &tip);
-    ui.add_space(20.0);
+    ui.add_space(40.0);
     flow(ui, &[t!("Scannen"), t!("Kontur"), t!("Fräsen")]);
     ui.add_space(8.0);
     let (rect, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
