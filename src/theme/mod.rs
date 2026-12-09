@@ -156,6 +156,19 @@ impl Choice {
 
 /// Activate the theme for `dark` and configure egui's visuals and style. Call at start-up and
 /// whenever the choice changes.
+/// The interface's fonts: egui's own, then Noto Sans SC for Chinese (the interface in Chinese, and
+/// Chinese names in any language). Once, at the start.
+// WHY shipped and not taken from the system: Linux often has no Chinese font, and every glyph
+// missing shows as a box. A subset (tools/fonts/subset_cjk.py) keeps it at 2 MB
+pub fn install_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert("noto_sans_sc".into(), egui::FontData::from_static(include_bytes!("../../assets/fonts/NotoSansSC-Subset.otf")));
+    for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+        fonts.families.entry(family).or_default().push("noto_sans_sc".into());
+    }
+    ctx.set_fonts(fonts);
+}
+
 pub fn apply(ctx: &egui::Context, dark: bool) {
     let key = if dark { "dark" } else { "light" };
     let pal = THEMES.iter().find(|t| t.key == key).map(|t| (t.build)()).unwrap_or_else(light::palette);
@@ -285,5 +298,16 @@ mod tests {
     fn contrast_of_white_on_white_is_one() {
         assert!((contrast(Color32::WHITE, Color32::WHITE) - 1.0).abs() < 1e-6);
         assert!(contrast(Color32::BLACK, Color32::WHITE) > 20.0);
+    }
+}
+
+#[cfg(test)]
+mod font_tests {
+    #[test]
+    fn the_chinese_font_has_the_characters_of_the_chinese_interface() {
+        let face = ttf_parser::Face::parse(include_bytes!("../../assets/fonts/NotoSansSC-Subset.otf"), 0).expect("a font");
+        for c in "铣刀刀具路径保存取消".chars() {
+            assert!(face.glyph_index(c).is_some(), "{c}");
+        }
     }
 }

@@ -751,6 +751,7 @@ impl App {
             crate::quit::install(&cc.egui_ctx);
         }
         let dark = theme_choice.dark(cc.egui_ctx.system_theme());
+        crate::theme::install_fonts(&cc.egui_ctx);
         crate::theme::apply(&cc.egui_ctx, dark);
         // a desktop CNC program has no "press and hold for a context menu": on a touchscreen egui
         // treats a held press as a long-touch and paints a filling progress bar on the field under
