@@ -1,3 +1,18 @@
+# [2.22.0](https://github.com/freegroup/CncCraft/compare/v2.21.0...v2.22.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* a post-processor's file extension is taken without a leading dot and only of letters, digits, _ and -; the dialog frames a wrong one red, says why and does not save it (Closes [#41](https://github.com/freegroup/CncCraft/issues/41)) ([e1d7169](https://github.com/freegroup/CncCraft/commit/e1d71699f0f120fd822e085ce9017f90c33018b3))
+* the G-code's first move lifts Z alone to home height before going sideways, whatever the post-processor's job start holds, and a rapid never goes sideways and down at once (Closes [#3](https://github.com/freegroup/CncCraft/issues/3)) ([708838e](https://github.com/freegroup/CncCraft/commit/708838e9f102448d6aeff5c5877b886048ced149))
+
+
+### Features
+
+* a built-in post-processor for the RichAuto DSP (A11) writes .tap files as ArtCAM does: commands only, one a line, without spaces; shipped posts of before get the set-up with its comments ([#140](https://github.com/freegroup/CncCraft/issues/140)) ([4fc2912](https://github.com/freegroup/CncCraft/commit/4fc2912c3bc4b0abd8781cf9699d194d63642a62))
+* a post-processor can leave out the header, comments and blank lines and write its lines without spaces; every line of a G-code file ends with CR LF, and the built-in posts explain each line of the set-up ([#140](https://github.com/freegroup/CncCraft/issues/140)) ([b41d9ce](https://github.com/freegroup/CncCraft/commit/b41d9cefd66dc8121ff3b8da139a3eba07b4335f))
+* the modal set-up (G90 G17 G40 G49 G80 G94) is part of the post-processor's job start, one command a line; posts of before get it once when read, and the writer puts every control command of a hook on a line of its own ([#140](https://github.com/freegroup/CncCraft/issues/140)) ([6b275a0](https://github.com/freegroup/CncCraft/commit/6b275a0a37e3e5a4f18750e3de4c3a8ec921ce4a))
+
 # [2.21.0](https://github.com/freegroup/CncCraft/compare/v2.20.0...v2.21.0) (2026-12-09)
 
 
