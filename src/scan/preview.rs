@@ -54,6 +54,14 @@ pub(super) fn paint_outline(painter: &egui::Painter, o: &Outline, to_screen: &dy
     tag(Pos2::new(a.x.max(b.x) + 6.0, (a.y + b.y) / 2.0), egui::Align2::LEFT_CENTER, format!("{h:.1} mm"));
 }
 
+/// Where the pieces of a simplified outline meet: a small dot each.
+pub(super) fn paint_joints(painter: &egui::Painter, joints: &[Mm], to_screen: &dyn Fn(Mm) -> Pos2) {
+    for p in joints {
+        let at = to_screen(*p);
+        painter.circle(at, 3.0, ACCENT, Stroke::new(1.0_f32, Color32::from_black_alpha(160)));
+    }
+}
+
 /// What a click on the picture would do, where the pointer is (on the still only).
 pub(super) enum Aim {
     /// Turn the picture so that this edge (sheet mm, as shown) lies level (`level`) or upright.

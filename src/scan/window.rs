@@ -88,9 +88,14 @@ pub struct ScanWindow {
     /// Points (sheet mm, the picture unturned) of the holes taken out: a hole with one of them
     /// in it is left out. Points, not hole numbers: a slider moved finds the holes anew.
     removed: Vec<Mm>,
-    /// The outline traced, and what it was traced from (the picture's number and the settings).
+    /// The outline traced (made of lines and arcs when [`ScanWindow::simplify`] is on), and what it
+    /// was traced from (the picture's number, the settings, the turn, the simplifying).
     traced: Option<Outline>,
-    traced_from: Option<(u64, Settings, f64)>,
+    traced_from: Option<(u64, Settings, f64, Option<cnc_tracecraft::Settings>)>,
+    /// "Vereinfachen": the outline made of straight lines and arcs ([`cnc_tracecraft`]); None when off.
+    simplify: Option<cnc_tracecraft::Settings>,
+    /// What simplifying made of it: lines, arcs, how far it is off the trace at most, and where the pieces meet.
+    simple: Option<Simple>,
     as_plugin: bool,
     name: String,
     texture: Option<(egui::TextureHandle, u64)>,
@@ -118,6 +123,8 @@ impl ScanWindow {
             removed: Vec::new(),
             traced: None,
             traced_from: None,
+            simplify: None,
+            simple: None,
             as_plugin: false,
             name: String::new(),
             texture: None,
@@ -215,7 +222,7 @@ impl ScanWindow {
     /// the turn changed, without the holes taken out.
     fn outline(&mut self) -> Option<Outline> {
         let picture = self.picture()?.clone();
-        let from = (picture.number, self.settings, self.turn);
+        let from = (picture.number, self.settings, self.turn, self.simplify);
         if self.traced_from != Some(from) {
             // WHY the picture is turned and not the outline: the person sees what is traced, the
             // tags turning with it, and the outline comes straight from what is shown. Only the
@@ -225,6 +232,14 @@ impl ScanWindow {
                 flat = flat.turned([flat.width as f64 / 2.0, flat.height as f64 / 2.0], self.turn);
             }
             self.traced = outline::trace(&flat, sheet::inner().0, PER_MM, &self.settings);
+            // WHY a step of its own after the trace, on the outline alone: off, everything is as
+            // it was; on, only the shape changes, and what takes it (holes, edges, the plugin)
+            // works on it as on any outline
+            self.simple = None;
+            if let (Some(s), Some(o)) = (self.simplify, self.traced.take()) {
+                let (o, simple) = simplified(o, &s);
+                (self.traced, self.simple) = (Some(o), Some(simple));
+            }
             self.traced_from = Some(from);
         }
         let mut o = self.traced.clone()?;
@@ -364,6 +379,9 @@ impl ScanWindow {
             let to_screen = |p: Mm| Pos2::new(shown.left() + (p[0] - lo[0]) as f32 * k, shown.top() + (p[1] - lo[1]) as f32 * k);
             if let Some(o) = outline {
                 preview::paint_outline(ui.painter(), o, &to_screen, self.traced.as_ref().map(|t| (t, self.removed_turned())));
+                if let Some(simple) = &self.simple {
+                    preview::paint_joints(ui.painter(), &simple.joints, &to_screen);
+                }
             }
             if self.still.is_some() {
                 let to_sheet = |at: Pos2| [lo[0] + ((at.x - shown.left()) / k) as f64, lo[1] + ((at.y - shown.top()) / k) as f64];
@@ -425,11 +443,22 @@ impl ScanWindow {
         slider(ui, t!("Minimale Fläche"), t!("Flächen und Löcher, die kleiner sind, werden übergangen: Krümel, Staub, Reste eines Schattens."), egui::Slider::new(&mut self.settings.min_area, 0.0..=500.0).logarithmic(true).suffix(" mm²").max_decimals(0));
         slider(ui, t!("Glättung"), t!("Wie stark der Rand geglättet wird: Zacken, die kürzer sind, verschwinden. Mehr Glättung, weniger Knoten."), egui::Slider::new(&mut self.settings.smoothing, 0.0..=5.0).suffix(" mm").max_decimals(1));
         slider(ui, t!("Drehung"), t!("Dreht das Bild, falls der Gegenstand nicht ganz gerade lag. Der Umriss wird aus dem gedrehten Bild genommen."), egui::Slider::new(&mut self.turn, -180.0..=180.0).suffix(" °").max_decimals(1));
+        let mut on = self.simplify.is_some();
+        let tip = Tip::new(t!("Vereinfachen"), t!("Macht den Umriss aus geraden Linien und Kreisbögen: Was fast gerade ist, wird gerade, was fast rund ist, ein Bogen. Die Punkte zeigen, wo die Stücke aneinanderstoßen."));
+        if ui.checkbox(&mut on, t!("Vereinfachen")).tip(&tip).changed() {
+            self.simplify = on.then(cnc_tracecraft::Settings::default);
+        }
+        if let Some(s) = &mut self.simplify {
+            slider(ui, t!("Toleranz"), t!("Wie weit die Linien und Bögen höchstens vom gescannten Umriss abweichen dürfen. Größer: weniger, gröbere Stücke; kleiner: mehr Stücke, näher am Scan."), egui::Slider::new(&mut s.tolerance, 0.05..=2.0).logarithmic(true).suffix(" mm").max_decimals(2));
+        }
         ui.add_space(6.0);
         match outline {
             Some(o) => {
                 let [w, h] = o.size();
-                ui.label(egui::RichText::new(t!("%{w} × %{h} mm, %{n} Knoten", w = format!("{w:.1}"), h = format!("{h:.1}"), n = o.points())).color(muted()));
+                match &self.simple {
+                    Some(s) => drop(ui.label(egui::RichText::new(t!("%{w} × %{h} mm, %{l} Linien, %{a} Bögen, höchstens %{d} mm vom Scan", w = format!("{w:.1}"), h = format!("{h:.1}"), l = s.lines, a = s.arcs, d = format!("{:.2}", s.deviation))).color(muted()))),
+                    None => drop(ui.label(egui::RichText::new(t!("%{w} × %{h} mm, %{n} Knoten", w = format!("{w:.1}"), h = format!("{h:.1}"), n = o.points())).color(muted()))),
+                }
             }
             None if self.picture().is_some() => drop(ui.label(egui::RichText::new(t!("Kein Gegenstand erkannt")).color(muted()))),
             None => {}
@@ -567,6 +596,40 @@ fn placement(ctx: &egui::Context) -> (Option<Pos2>, Vec2) {
 }
 
 /// The pixel-by-pixel mean of pictures of one size.
+/// What simplifying made of an outline.
+struct Simple {
+    lines: usize,
+    arcs: usize,
+    /// How far it is off the outline traced at most, mm.
+    deviation: f64,
+    /// Where its pieces meet (sheet mm).
+    joints: Vec<Mm>,
+}
+
+/// How finely the arcs are given as points again (mm a chord may be off its arc): far below what
+/// a cutter makes of it.
+const ARC_CHORD_ERROR: f64 = 0.01;
+
+/// `o` with each ring made of lines and arcs ([`cnc_tracecraft::simplify`]), as points again; a
+/// ring too small for it stays as it was.
+fn simplified(o: Outline, settings: &cnc_tracecraft::Settings) -> (Outline, Simple) {
+    let mut simple = Simple { lines: 0, arcs: 0, deviation: 0.0, joints: Vec::new() };
+    let mut ring = |r: Vec<Mm>| match cnc_tracecraft::simplify(&r, settings) {
+        Some(c) => {
+            let (lines, arcs) = c.counts();
+            simple.lines += lines;
+            simple.arcs += arcs;
+            simple.deviation = simple.deviation.max(c.deviation(&r));
+            simple.joints.extend(c.vertices.iter().map(|v| v.p));
+            c.points(ARC_CHORD_ERROR)
+        }
+        None => r,
+    };
+    let outer = ring(o.outer);
+    let holes = o.holes.into_iter().map(&mut ring).collect();
+    (Outline { outer, holes }, simple)
+}
+
 /// How near the outline the pointer is to take its edge (screen points).
 const EDGE_REACH: f32 = 8.0;
 /// How far an edge's points may be off its straight line (mm): above the outline's own wobble

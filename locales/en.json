@@ -1,4 +1,9 @@
 {
+ "Vereinfachen": "Simplify",
+ "Macht den Umriss aus geraden Linien und Kreisbögen: Was fast gerade ist, wird gerade, was fast rund ist, ein Bogen. Die Punkte zeigen, wo die Stücke aneinanderstoßen.": "Makes the outline of straight lines and circular arcs: what is almost straight becomes straight, what is almost round an arc. The dots show where the pieces meet.",
+ "Toleranz": "Tolerance",
+ "Wie weit die Linien und Bögen höchstens vom gescannten Umriss abweichen dürfen. Größer: weniger, gröbere Stücke; kleiner: mehr Stücke, näher am Scan.": "How far the lines and arcs may be off the scanned outline at most. Larger: fewer, coarser pieces; smaller: more pieces, closer to the scan.",
+ "%{w} × %{h} mm, %{l} Linien, %{a} Bögen, höchstens %{d} mm vom Scan": "%{w} × %{h} mm, %{l} lines, %{a} arcs, at most %{d} mm off the scan",
  "Kante liegt waagerecht": "Edge lies level",
  "Kante liegt senkrecht": "Edge lies upright",
  "Kante waagerecht ausrichten": "Set edge level",

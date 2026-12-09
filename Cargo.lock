@@ -760,6 +760,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "cnc-tracecraft"
+version = "0.1.0"
+
+[[package]]
 name = "cnc-vision"
 version = "0.1.0"
 dependencies = [
@@ -778,6 +782,7 @@ dependencies = [
  "chrono",
  "cnc-core",
  "cnc-plugins",
+ "cnc-tracecraft",
  "cnc-vision",
  "core-graphics 0.23.2",
  "cpal",

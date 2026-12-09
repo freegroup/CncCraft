@@ -1,0 +1,7 @@
+[package]
+name = "cnc-tracecraft"
+version = "0.1.0"
+edition = "2021"
+description = "A traced outline made clean: a closed ring of points split into straight lines and circular arcs, kept as a bulge polyline. Pure geometry, no UI."
+
+[dependencies]
