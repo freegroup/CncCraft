@@ -70,6 +70,8 @@ pub(super) struct Aim {
     pub edge: Option<(Edge, bool)>,
     /// Right: take this hole out, or back in when it is out already (`true`).
     pub hole: Option<(Vec<Mm>, bool)>,
+    /// Right, before the hole: take out this point where two pieces of the simplified outline meet.
+    pub joint: Option<Mm>,
 }
 
 impl Aim {
@@ -106,7 +108,9 @@ impl Aim {
             };
             lines.push(t!("Linksklick: %{what}", what = what));
         }
-        if let Some((_, out)) = &self.hole {
+        if self.joint.is_some() {
+            lines.push(t!("Rechtsklick: %{what}", what = t!("Punkt entfernen")));
+        } else if let Some((_, out)) = &self.hole {
             let what = if *out { t!("Loch wieder aufnehmen") } else { t!("Loch herausnehmen") };
             lines.push(t!("Rechtsklick: %{what}", what = what));
         }
@@ -119,7 +123,7 @@ impl Aim {
 pub(super) fn paint_aim(painter: &egui::Painter, aim: &Aim, to_screen: &dyn Fn(Mm) -> Pos2, at: Pos2) {
     let under = Stroke::new(7.0_f32, Color32::from_black_alpha(140));
     let over = Stroke::new(4.0_f32, Color32::WHITE);
-    if let Some((ring, _)) = &aim.hole {
+    if let (Some((ring, _)), None) = (&aim.hole, &aim.joint) {
         // the hole lighter, so that an edge of it drawn over it still stands out
         let pts: Vec<Pos2> = ring.iter().map(|p| to_screen(*p)).collect();
         painter.add(egui::Shape::closed_line(pts.clone(), Stroke::new(6.0_f32, Color32::from_black_alpha(110))));
@@ -129,6 +133,11 @@ pub(super) fn paint_aim(painter: &egui::Painter, aim: &Aim, to_screen: &dyn Fn(M
         let (a, b) = (to_screen(edge.from), to_screen(edge.to));
         painter.line_segment([a, b], under);
         painter.line_segment([a, b], over);
+    }
+    if let Some(p) = aim.joint {
+        let at = to_screen(p);
+        painter.circle_stroke(at, 7.0, Stroke::new(4.0_f32, Color32::from_black_alpha(140)));
+        painter.circle_stroke(at, 7.0, Stroke::new(2.0_f32, Color32::WHITE));
     }
     let galley = painter.layout_no_wrap(aim.hint(), egui::FontId::proportional(13.0), Color32::WHITE);
     let r = egui::Align2::LEFT_TOP.anchor_size(at + egui::vec2(16.0, 18.0), galley.size());

@@ -1,4 +1,5 @@
 {
+ "Punkt entfernen": "Remove point",
  "Linksklick: %{what}": "Left click: %{what}",
  "Rechtsklick: %{what}": "Right click: %{what}",
  "Pflichtfeld": "Required",
@@ -1529,7 +1530,7 @@
  "Blatt erkannt: %{n} von %{all} Markern, ≈ %{mm} mm pro Pixel": "Sheet found: %{n} of %{all} markers, ≈ %{mm} mm per pixel",
  "CncCraft – Kalibrierblatt": "CncCraft – calibration sheet",
  "Das Blatt, auf das das Werkzeug gelegt wird. In Originalgröße (100 %) drucken und den 100-mm-Strich nachmessen. Die Kamera schaut aus 40–60 cm senkrecht von oben darauf.": "The sheet the tool is laid on. Print it at actual size (100 %) and measure the 100 mm bar. The camera looks straight down on it from 40–60 cm.",
- "Linksklick auf eine gerade Kante dreht das Bild, bis sie waagerecht oder senkrecht liegt. Rechtsklick in ein Loch oder auf seinen Rand nimmt es heraus, ein zweiter holt es zurück.": "A left click on a straight edge turns the picture until it lies level or upright. A right click in a hole or on its edge takes it out, a second one brings it back.",
+ "Linksklick auf eine gerade Kante dreht das Bild, bis sie waagerecht oder senkrecht liegt. Rechtsklick in ein Loch oder auf seinen Rand nimmt es heraus, ein zweiter holt es zurück. Rechtsklick auf einen Punkt entfernt ihn.": "A left click on a straight edge turns the picture until it lies level or upright. A right click in a hole or on its edge takes it out, a second one brings it back. A right click on a point removes it.",
  "Ein Plugin dieses Namens gibt es schon – es wird ersetzt.": "A plugin of this name exists – it will be replaced.",
  "Erfasse …": "Capturing …",
  "Erfassen": "Capture",

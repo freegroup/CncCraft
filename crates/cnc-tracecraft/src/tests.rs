@@ -184,3 +184,18 @@ fn a_short_arc_whose_ends_passed_its_middle_still_goes_the_short_way() {
         assert!(p[0] > 499.0, "{p:?}");
     }
 }
+
+#[test]
+fn a_vertex_taken_out_joins_its_two_pieces_into_one() {
+    // the phone: 4 sides and 4 corner arcs; the vertex where the right side meets its upper arc out
+    let ring = rounded_rect(70.0, 150.0, 8.0, 0.05, 0.0);
+    let s = Settings::default();
+    let all = simplify(&ring, &s).expect("a contour");
+    assert_eq!(all.vertices.len(), 8);
+    let at = all.vertices.iter().map(|v| v.p).find(|p| (p[0] - 70.0).abs() < 0.5 && (p[1] - 8.0).abs() < 1.0).expect("the vertex at (70, 8)");
+    let fewer = simplify_dropping(&ring, &s, &[at], 1.0).expect("a contour");
+    assert_eq!(fewer.vertices.len(), 7);
+    assert!(fewer.vertices.iter().all(|v| dist(v.p, at) > 0.5), "that vertex is gone");
+    // a point near no vertex changes nothing
+    assert_eq!(simplify_dropping(&ring, &s, &[[35.0, 75.0]], 1.0), Some(all));
+}

@@ -158,6 +158,13 @@ struct Span {
 /// `ring` (closed, the first point not repeated) as lines and arcs within `settings.tolerance`.
 /// None when it is too small to say anything of (fewer than a handful of points' worth).
 pub fn simplify(ring: &[P], settings: &Settings) -> Option<Contour> {
+    simplify_dropping(ring, settings, &[], 0.0)
+}
+
+/// As [`simplify`], with the vertices the person took out left out: for each point of `drop`,
+/// the vertex within `reach` mm of it is taken away and the two pieces it joined become one,
+/// fitted anew to all their points (within the tolerance or not). One piece is never split.
+pub fn simplify_dropping(ring: &[P], settings: &Settings, drop: &[P], reach: f64) -> Option<Contour> {
     let tol = settings.tolerance.max(0.01);
     // WHY a step of a third of the tolerance (at most ¼ mm): fine enough that the fits see the
     // shape of the ring between its own points, which the trace keeps spare.
@@ -187,6 +194,9 @@ pub fn simplify(ring: &[P], settings: &Settings) -> Option<Contour> {
         }
     }
     ctx.merge(&mut spans);
+    for d in drop {
+        ctx.drop_joint(&mut spans, *d, reach);
+    }
     Some(ctx.contour(&spans))
 }
 
@@ -268,7 +278,7 @@ impl Ctx<'_> {
                     return;
                 }
                 // too short to split: the better of the two, even off the tolerance
-                fit::line(&points).map(Shape::Line).or_else(|| fit::circle(&points).map(Shape::Arc)).unwrap_or(Shape::Line(Line::through(self.at(from), self.at(to))))
+                self.closest(&points, from, to)
             }
         };
         out.push(Span { from, to, corner_from, corner_to, shape });
@@ -304,6 +314,36 @@ impl Ctx<'_> {
             if !joined {
                 return;
             }
+        }
+    }
+
+    /// The joint (as [`Ctx::contour`] puts it) within `reach` of `d` taken out: the two spans it
+    /// joins become one. // WHY not below 3 spans: two, joined, would be one piece meeting itself.
+    fn drop_joint(&self, spans: &mut Vec<Span>, d: P, reach: f64) {
+        let n = spans.len();
+        if n < 3 {
+            return;
+        }
+        let Some((k, _)) = (0..n).map(|k| (k, dist(self.joint(&spans[(k + n - 1) % n], &spans[k]), d))).filter(|(_, e)| *e <= reach).min_by(|a, b| a.1.total_cmp(&b.1)) else { return };
+        let i = (k + n - 1) % n;
+        let (a, b) = (spans[i], spans[k]);
+        // round the ring, as in `merge`: joined with the first, the last span's end runs past the ring's
+        let to = if k == 0 { b.to + self.pts.len() } else { b.to };
+        let points = self.fitted(a.from, to, a.corner_from, b.corner_to);
+        let shape = self.choose(&points).unwrap_or_else(|_| self.closest(&points, a.from, to));
+        spans[i] = Span { from: a.from, to, corner_from: a.corner_from, corner_to: b.corner_to, shape };
+        spans.remove(k);
+    }
+
+    /// Of a line and an arc, the one nearer `points` at their worst, kept to or not.
+    fn closest(&self, points: &[P], from: usize, to: usize) -> Shape {
+        let line = fit::line(points).map(|l| (l.max_error(points), Shape::Line(l)));
+        let arc = fit::circle(points).filter(|c| c.radius < LARGEST_RADIUS).map(|c| (c.max_error(points), Shape::Arc(c)));
+        match (line, arc) {
+            (Some(l), Some(c)) => if c.0 < l.0 { c.1 } else { l.1 },
+            (Some(l), None) => l.1,
+            (None, Some(c)) => c.1,
+            (None, None) => Shape::Line(Line::through(self.at(from), self.at(to))),
         }
     }
 

@@ -93,6 +93,9 @@ pub struct ScanWindow {
     /// Points (sheet mm, the picture unturned) of the holes taken out: a hole with one of them
     /// in it is left out. Points, not hole numbers: a slider moved finds the holes anew.
     removed: Vec<Mm>,
+    /// Points (sheet mm, the picture unturned) of the joints of the simplified outline taken out
+    /// with a right click: the joint nearest each is left out ([`cnc_tracecraft::simplify_dropping`]).
+    dropped: Vec<Mm>,
     /// The outline traced, and what it was traced from (the picture's number, the settings, the turn).
     traced: Option<Outline>,
     traced_from: Option<(u64, Settings, f64)>,
@@ -101,7 +104,7 @@ pub struct ScanWindow {
     /// The traced outline simplified, and what simplifying made of it; with what it was made from
     /// (the trace's, the simplifying's settings, the points of the holes taken out).
     shaped: Option<(Outline, Simple)>,
-    shaped_from: Option<((u64, Settings, f64), cnc_tracecraft::Settings, Vec<Mm>)>,
+    shaped_from: Option<((u64, Settings, f64), cnc_tracecraft::Settings, Vec<Mm>, Vec<Mm>)>,
     as_plugin: bool,
     name: String,
     /// The plugin's name field was left empty: it says it is needed until something is typed.
@@ -129,6 +132,7 @@ impl ScanWindow {
             settings: Settings::default(),
             turn: 0.0,
             removed: Vec::new(),
+            dropped: Vec::new(),
             traced: None,
             traced_from: None,
             simplify: cnc_tracecraft::Settings::default(),
@@ -251,9 +255,10 @@ impl ScanWindow {
         if self.step == Step::Post {
             let s = self.simplify;
             let removed = self.removed_turned();
-            let shaped_from = (from, s, removed.clone());
+            let dropped = self.turned_points(&self.dropped);
+            let shaped_from = (from, s, removed.clone(), dropped.clone());
             if self.shaped_from.as_ref() != Some(&shaped_from) {
-                self.shaped = self.traced.clone().map(|o| simplified(o, &s, &removed));
+                self.shaped = self.traced.clone().map(|o| simplified(o, &s, &removed, &dropped));
                 self.shaped_from = Some(shaped_from);
             }
         }
@@ -277,6 +282,11 @@ impl ScanWindow {
         (self.step == Step::Post).then_some(self.shaped.as_ref()).flatten().map(|(_, s)| s)
     }
 
+    /// `points` (sheet mm, the picture unturned) where they are in the turned picture.
+    fn turned_points(&self, points: &[Mm]) -> Vec<Mm> {
+        points.iter().map(|p| outline::turn(*p, sheet::middle(), self.turn)).collect()
+    }
+
     /// The points of the holes taken out, where they are in the turned picture.
     fn removed_turned(&self) -> Vec<Mm> {
         self.removed.iter().map(|p| outline::turn(*p, sheet::middle(), self.turn)).collect()
@@ -294,7 +304,8 @@ impl ScanWindow {
             let out = self.removed_turned().iter().any(|r| outline::contains(h, *r));
             (h.clone(), out)
         });
-        (edge.is_some() || hole.is_some()).then(|| Aim { edge: edge.map(|e| (e, Aim::level(&e))), hole })
+        let joint = self.simple().and_then(|s| s.joints.iter().copied().map(|j| (j, (j[0] - p[0]).hypot(j[1] - p[1]))).filter(|(_, d)| *d <= reach).min_by(|a, b| a.1.total_cmp(&b.1))).map(|(j, _)| j);
+        (edge.is_some() || hole.is_some() || joint.is_some()).then(|| Aim { edge: edge.map(|e| (e, Aim::level(&e))), hole, joint })
     }
 
     /// The hole `hole` (as in [`ScanWindow::all`]) out, or back in when it was out.
@@ -370,7 +381,7 @@ impl ScanWindow {
                 }
                 if step_button(ui, true, t!("Zurück"), Way::Back, false).tip(&Tip::new(t!("Zurück"), t!("Zurück zum Live-Bild, um neu zu erfassen"))).clicked() {
                     // WHY the turn too: the live picture has no slider to turn it back
-                    (self.still, self.removed, self.turn) = (None, Vec::new(), 0.0);
+                    (self.still, self.removed, self.dropped, self.turn) = (None, Vec::new(), Vec::new(), 0.0);
                     self.step = Step::Preview;
                 }
             }
@@ -389,7 +400,7 @@ impl ScanWindow {
             // WHY under the picture, in the accent: it says what a click on the picture does, so
             // it belongs where the eye is when clicking, and only on the still, where clicks work
             let footer = (self.step == Step::Post).then(|| {
-                let text = t!("Linksklick auf eine gerade Kante dreht das Bild, bis sie waagerecht oder senkrecht liegt. Rechtsklick in ein Loch oder auf seinen Rand nimmt es heraus, ein zweiter holt es zurück.");
+                let text = t!("Linksklick auf eine gerade Kante dreht das Bild, bis sie waagerecht oder senkrecht liegt. Rechtsklick in ein Loch oder auf seinen Rand nimmt es heraus, ein zweiter holt es zurück. Rechtsklick auf einen Punkt entfernt ihn.");
                 ui.painter().layout(text, egui::FontId::proportional(13.0), crate::theme::ACCENT, width - 16.0)
             });
             let below = footer.as_ref().map_or(0.0, |g| g.size().y + 12.0);
@@ -438,8 +449,13 @@ impl ScanWindow {
                     if let (true, Some((edge, _))) = (resp.clicked(), &aim.edge) {
                         self.turn = wrapped(self.turn + Aim::correction(edge));
                     }
-                    if let (true, Some((ring, _))) = (resp.secondary_clicked(), &aim.hole) {
-                        self.toggle_hole(ring);
+                    if resp.secondary_clicked() {
+                        // WHY the point first: it is the smaller, more exact aim of the two
+                        match (aim.joint, &aim.hole) {
+                            (Some(j), _) => self.dropped.push(outline::turn(j, sheet::middle(), -self.turn)),
+                            (None, Some((ring, _))) => self.toggle_hole(ring),
+                            _ => {}
+                        }
                     }
                 }
             }
@@ -712,9 +728,9 @@ const ARC_CHORD_ERROR: f64 = 0.01;
 // WHY a hole taken out is left as traced: it is no part of the shape, so its pieces would only
 // count where they don't belong (the numbers, the deviation, the dots); it is still drawn, grey,
 // to be clicked back in
-fn simplified(o: Outline, settings: &cnc_tracecraft::Settings, removed: &[Mm]) -> (Outline, Simple) {
+fn simplified(o: Outline, settings: &cnc_tracecraft::Settings, removed: &[Mm], dropped: &[Mm]) -> (Outline, Simple) {
     let mut simple = Simple { joints: Vec::new() };
-    let mut ring = |r: Vec<Mm>| match cnc_tracecraft::simplify(&r, settings) {
+    let mut ring = |r: Vec<Mm>| match cnc_tracecraft::simplify_dropping(&r, settings, dropped, DROP_REACH) {
         Some(c) => {
             simple.joints.extend(c.vertices.iter().map(|v| v.p));
             c.points(ARC_CHORD_ERROR)
@@ -725,6 +741,10 @@ fn simplified(o: Outline, settings: &cnc_tracecraft::Settings, removed: &[Mm]) -
     let holes = o.holes.into_iter().map(|h| if removed.iter().any(|p| outline::contains(&h, *p)) { h } else { ring(h) }).collect();
     (Outline { outer, holes }, simple)
 }
+
+/// How near a joint taken out its point must still be to take it out again after the outline is
+/// simplified anew (mm): joints move a little when the picture or a slider changes.
+const DROP_REACH: f64 = 1.5;
 
 /// How near the outline the pointer is to take its edge (screen points).
 const EDGE_REACH: f32 = 8.0;
@@ -806,6 +826,14 @@ mod tests {
         assert_eq!(window.outline().expect("found").holes.len(), 0);
         assert_eq!(window.simple().map(|s| s.joints.len()), Some(4));
         assert_eq!(window.all().map(|o| o.holes[0].clone()), window.traced.as_ref().map(|o| o.holes[0].clone()));
+        // a corner of the block taken out with a right click: three left, kept on a slider's change
+        let corner = window.simple().unwrap().joints.iter().copied().min_by(|a, b| (a[0] + a[1]).total_cmp(&(b[0] + b[1]))).unwrap();
+        window.dropped.push(corner);
+        window.outline();
+        assert_eq!(window.simple().map(|s| s.joints.len()), Some(3));
+        window.simplify.tolerance = 0.4;
+        window.outline();
+        assert_eq!(window.simple().map(|s| s.joints.len()), Some(3));
     }
 
     #[test]
