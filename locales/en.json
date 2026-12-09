@@ -559,6 +559,8 @@
  "Neuen Postprozessor anlegen": "Create new post-processor",
  "Ausgewählten Postprozessor löschen": "Delete selected post-processor",
  "Dateiendung:": "File extension:",
+ "Nur Buchstaben, Ziffern, _ und -": "Letters, digits, _ and - only",
+ "Die Dateiendung ist ungültig": "The file extension is not valid",
  "Werkzeugwechsel unterstützt": "Tool change supported",
  "G-Code dokumentieren": "Document G-code",
  "Kopf mit Werkstück, Werkzeugen und Werkzeugwegen, Kommentare und Leerzeilen. Aus: nur Befehle, für Steuerungen, die über alles andere stolpern.": "Header with workpiece, tools and toolpaths, comments and blank lines. Off: commands only, for controls that stumble over anything else.",

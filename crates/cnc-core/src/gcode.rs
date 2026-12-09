@@ -96,7 +96,8 @@ impl From<Stored> for PostProcessor {
         }
         PostProcessor {
             name: s.name,
-            ext: s.ext,
+            // WHY: a file edited by hand may hold any extension; one that cannot be used falls back
+            ext: clean_ext(&s.ext).unwrap_or_else(default_ext),
             tool_change: s.tool_change,
             job_start,
             job_end: s.job_end,
@@ -109,6 +110,14 @@ impl From<Stored> for PostProcessor {
             version: VERSION,
         }
     }
+}
+
+/// `ext` as a file extension: without a leading `*.` or `.`, as it is often typed; None when
+/// nothing is left or it holds anything but letters, digits, `_` and `-` (a `/` would make a
+/// folder of it).
+pub fn clean_ext(ext: &str) -> Option<String> {
+    let ext = ext.trim().trim_start_matches(['*', '.']);
+    (!ext.is_empty() && ext.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')).then(|| ext.to_string())
 }
 
 fn default_ext() -> String {
@@ -283,5 +292,19 @@ mod tests {
         assert_eq!(PostProcessor::from_file(&p.to_file()).unwrap(), p);
         // one that had no job start gets just the set-up
         assert_eq!(PostProcessor::from_file(r#"{"name": "Leer"}"#).unwrap().job_start, INIT_BLOCK);
+    }
+
+    #[test]
+    fn a_file_extension_is_taken_without_its_dot_and_only_of_letters_digits_and_dashes() {
+        assert_eq!(clean_ext("gcode").as_deref(), Some("gcode"));
+        assert_eq!(clean_ext(".nc").as_deref(), Some("nc"));
+        assert_eq!(clean_ext(" *.tap ").as_deref(), Some("tap"));
+        assert_eq!(clean_ext("my_post-1").as_deref(), Some("my_post-1"));
+        for bad in ["", ".", "a/b", "a b", "n\\c", "ä"] {
+            assert_eq!(clean_ext(bad), None, "{bad:?}");
+        }
+        // one read from a file that cannot be used falls back
+        assert_eq!(PostProcessor::from_file(r#"{"name": "X", "ext": "a/b"}"#).unwrap().ext, "nc");
+        assert_eq!(PostProcessor::from_file(r#"{"name": "X", "ext": ".tap"}"#).unwrap().ext, "tap");
     }
 }

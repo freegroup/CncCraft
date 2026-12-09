@@ -94,7 +94,8 @@ impl App {
                     import = ui.add(egui::Button::new(t!("Importieren…")).min_size(Vec2::new(0.0, 30.0)).rounding(4.0)).tip(&Tip::new(t!("Importieren…"), tip)).clicked();
                     export = ui.add_enabled(dlg.index.is_some(), egui::Button::new(t!("Exportieren…")).min_size(Vec2::new(0.0, 30.0)).rounding(4.0)).tip(&Tip::new(t!("Exportieren…"), t!("Den gewählten Postprozessor als Datei speichern, z. B. zum Weitergeben"))).clicked();
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(egui::Button::new(egui::RichText::new(t!("Speichern")).strong().color(crate::app::INK)).fill(crate::app::ACCENT).min_size(Vec2::new(100.0, 30.0)).rounding(4.0)).clicked() {
+                        let valid = crate::gcode::clean_ext(&dlg.editing.ext).is_some();
+                        if ui.add_enabled(valid, egui::Button::new(egui::RichText::new(t!("Speichern")).strong().color(crate::app::INK)).fill(crate::app::ACCENT).min_size(Vec2::new(100.0, 30.0)).rounding(4.0)).tip(&Tip::new(t!("Speichern"), "").when_disabled(t!("Die Dateiendung ist ungültig"))).clicked() {
                             save = true;
                         }
                         ui.add_space(4.0);
@@ -174,7 +175,10 @@ impl App {
         }
 
         if save {
-            if let Some(dlg) = self.pp_dialog.take() {
+            if let Some(mut dlg) = self.pp_dialog.take() {
+                if let Some(ext) = crate::gcode::clean_ext(&dlg.editing.ext) {
+                    dlg.editing.ext = ext;
+                }
                 if let Some(idx) = dlg.index {
                     if idx < self.postprocs.len() {
                         self.postprocs[idx] = dlg.editing;
@@ -217,7 +221,18 @@ impl App {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             ui.label(t!("Dateiendung:"));
-            egui::TextEdit::singleline(&mut pp.ext).desired_width(60.0).show(ui);
+            let field = egui::TextEdit::singleline(&mut pp.ext).desired_width(60.0).show(ui).response;
+            let problem = if pp.ext.trim().trim_start_matches(['*', '.']).is_empty() {
+                Some(t!("Pflichtfeld"))
+            } else if crate::gcode::clean_ext(&pp.ext).is_none() {
+                Some(t!("Nur Buchstaben, Ziffern, _ und -"))
+            } else {
+                None
+            };
+            if let Some(problem) = problem {
+                ui.painter().rect_stroke(field.rect, 3.0, egui::Stroke::new(1.5_f32, crate::theme::error()));
+                ui.label(egui::RichText::new(problem).small().color(crate::theme::error()));
+            }
         });
         ui.checkbox(&mut pp.tool_change, t!("Werkzeugwechsel unterstützt"));
         ui.checkbox(&mut pp.document, t!("G-Code dokumentieren")).tip(&Tip::new(
