@@ -46,11 +46,16 @@ pub struct Taken {
 
 /// The step the window is at.
 #[derive(Clone, Copy, PartialEq, Eq)]
+// WHY three steps, each with only its own controls: what the person sets at a time is what
+// matters then (the camera and the threshold while looking, the shape on the still), so nothing
+// is there to be turned that does nothing yet, or no more.
 enum Step {
     /// What it is for and how it goes, the sheet to open, a picture of the set-up.
     Intro,
-    /// The camera's picture, the outline, taking it.
-    Scan,
+    /// The camera's live picture and the outline found on it: the camera and the threshold.
+    Preview,
+    /// The still: the outline made clean (area, smoothing, turn, simplifying), and saving it.
+    Post,
 }
 
 /// A picture of the sheet drawn straight, with its number (a new picture, a new number).
@@ -91,8 +96,8 @@ pub struct ScanWindow {
     /// The outline traced, and what it was traced from (the picture's number, the settings, the turn).
     traced: Option<Outline>,
     traced_from: Option<(u64, Settings, f64)>,
-    /// "Vereinfachen": the outline made of straight lines and arcs ([`cnc_tracecraft`]); None when off.
-    simplify: Option<cnc_tracecraft::Settings>,
+    /// How the outline is made of straight lines and arcs on the still ([`cnc_tracecraft`]).
+    simplify: cnc_tracecraft::Settings,
     /// The traced outline simplified, and what simplifying made of it; with what it was made from
     /// (the trace's, the simplifying's settings, the points of the holes taken out).
     shaped: Option<(Outline, Simple)>,
@@ -124,7 +129,7 @@ impl ScanWindow {
             removed: Vec::new(),
             traced: None,
             traced_from: None,
-            simplify: None,
+            simplify: cnc_tracecraft::Settings::default(),
             shaped: None,
             shaped_from: None,
             as_plugin: false,
@@ -173,9 +178,9 @@ impl ScanWindow {
         &self.choices
     }
 
-    /// On to the scan: the camera starts.
+    /// On to the preview: the camera starts.
     fn start_scan(&mut self, ctx: &egui::Context) {
-        self.step = Step::Scan;
+        self.step = Step::Preview;
         if self.feed.is_none() {
             self.cameras = crate::camera::camera_names();
             self.camera = self.choices.pick(&self.cameras).unwrap_or(0) as u32;
@@ -205,6 +210,7 @@ impl ScanWindow {
                             let still = Arc::new(mean(g));
                             self.gathering = None;
                             self.still = Some(self.shot(still));
+                            self.step = Step::Post;
                         }
                     }
                     let shot = self.shot(flat);
@@ -239,7 +245,8 @@ impl ScanWindow {
         // WHY a step of its own after the trace, on the outline alone: off, everything is as it
         // was; on, only the shape changes, and what takes it (holes, edges, the plugin) works on
         // it as on any outline
-        if let Some(s) = self.simplify {
+        if self.step == Step::Post {
+            let s = self.simplify;
             let removed = self.removed_turned();
             let shaped_from = (from, s, removed.clone());
             if self.shaped_from.as_ref() != Some(&shaped_from) {
@@ -253,17 +260,18 @@ impl ScanWindow {
         Some(o)
     }
 
-    /// The outline with all its holes, the ones taken out too: simplified when that is on.
+    /// The outline with all its holes, the ones taken out too: on the still simplified, in the
+    /// preview as traced.
     fn all(&self) -> Option<&Outline> {
-        match (&self.simplify, &self.shaped) {
-            (Some(_), Some((o, _))) => Some(o),
+        match (self.step, &self.shaped) {
+            (Step::Post, Some((o, _))) => Some(o),
             _ => self.traced.as_ref(),
         }
     }
 
-    /// What simplifying made of the outline, when it is on.
+    /// What simplifying made of the outline, on the still.
     fn simple(&self) -> Option<&Simple> {
-        self.simplify.and(self.shaped.as_ref()).map(|(_, s)| s)
+        (self.step == Step::Post).then_some(self.shaped.as_ref()).flatten().map(|(_, s)| s)
     }
 
     /// The points of the holes taken out, where they are in the turned picture.
@@ -308,7 +316,7 @@ impl ScanWindow {
     /// of its buttons.
     fn body(&mut self, ui: &mut egui::Ui, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) -> Asked {
         let mut asked = Asked::Nothing;
-        let outline = if self.step == Step::Scan { self.outline() } else { None };
+        let outline = if self.step == Step::Intro { None } else { self.outline() };
         egui::TopBottomPanel::bottom("scan_buttons").show_separator_line(false).frame(egui::Frame::none().inner_margin(egui::Margin::symmetric(0.0, 6.0))).show_inside(ui, |ui| {
             crate::app::dialogs::dialog_buttons(ui, |ui| asked = self.buttons_ui(ui, outline.as_ref(), has_plugin));
         });
@@ -318,7 +326,7 @@ impl ScanWindow {
                     asked = Asked::ShowSheet;
                 }
             }
-            Step::Scan => self.scan_ui(ui, outline.as_ref(), can_save_plugins, has_plugin),
+            Step::Preview | Step::Post => self.scan_ui(ui, outline.as_ref(), can_save_plugins, has_plugin),
         });
         asked
     }
@@ -328,37 +336,38 @@ impl ScanWindow {
         let mut asked = Asked::Nothing;
         match self.step {
             Step::Intro => {
-                if ui.add(main_button(t!("Kamera starten"))).clicked() {
+                if ui.add(main_button(t!("Weiter"))).clicked() {
                     self.start_scan(ui.ctx());
                 }
             }
-            Step::Scan => {
+            Step::Preview => {
+                let ready = self.flat.is_some() && self.gathering.is_none();
+                let text = if self.gathering.is_some() { t!("Erfasse …") } else { t!("Weiter") };
+                let tip = Tip::new(t!("Erfassen"), t!("Hält ein Standbild fest (das Mittel aus einigen Bildern, gegen das Rauschen der Kamera). Darauf lassen sich Kanten ausrichten und Löcher herausnehmen.")).when_disabled(t!("Erst das Kalibrierblatt ins Bild bringen"));
+                if ui.add_enabled(ready, main_button(text)).tip(&tip).clicked() {
+                    self.gathering = Some(Vec::new());
+                }
+                if ui.button(t!("Zurück")).clicked() {
+                    self.step = Step::Intro;
+                }
+            }
+            Step::Post => {
                 let named = !self.name.trim().is_empty();
                 let replaces = self.as_plugin && named && has_plugin(&self.key());
-                let ready = self.still.is_some() && outline.is_some() && (!self.as_plugin || named);
-                let why = if self.still.is_none() { t!("Erst erfassen") } else if outline.is_none() { t!("Kein Gegenstand erkannt") } else { t!("Erst einen Namen für das Plugin eingeben") };
-                let label = if replaces { t!("Ersetzen und übernehmen") } else { t!("Übernehmen") };
-                let tip = Tip::new(t!("Übernehmen"), t!("Legt den Umriss in Originalgröße in die Mitte der Zeichnung.")).when_disabled(why);
+                let ready = outline.is_some() && (!self.as_plugin || named);
+                let why = if outline.is_none() { t!("Kein Gegenstand erkannt") } else { t!("Erst einen Namen für das Plugin eingeben") };
+                let label = if replaces { t!("Ersetzen und speichern") } else { t!("Speichern") };
+                let tip = Tip::new(t!("Speichern"), t!("Legt den Umriss in Originalgröße in die Mitte der Zeichnung.")).when_disabled(why);
                 if ui.add_enabled(ready, main_button(label)).tip(&tip).clicked() {
                     if let Some(o) = outline {
                         let plugin = self.as_plugin.then(|| (self.name.trim().to_string(), self.key()));
                         asked = Asked::Take(Taken { drawing: o.for_drawing(), plugin });
                     }
                 }
-                if self.still.is_some() {
-                    if ui.button(t!("Neu erfassen")).tip(&Tip::new(t!("Neu erfassen"), t!("Zurück zum Live-Bild"))).clicked() {
-                        (self.still, self.removed) = (None, Vec::new());
-                    }
-                } else {
-                    let ready = self.flat.is_some() && self.gathering.is_none();
-                    let text = if self.gathering.is_some() { t!("Erfasse …") } else { t!("Erfassen") };
-                    let tip = Tip::new(t!("Erfassen"), t!("Hält ein Standbild fest (das Mittel aus einigen Bildern, gegen das Rauschen der Kamera). Darauf lassen sich Kanten ausrichten und Löcher herausnehmen.")).when_disabled(t!("Erst das Kalibrierblatt ins Bild bringen"));
-                    if ui.add_enabled(ready, egui::Button::new(text)).tip(&tip).clicked() {
-                        self.gathering = Some(Vec::new());
-                    }
-                }
-                if ui.button(t!("Zurück")).clicked() {
-                    self.step = Step::Intro;
+                if ui.button(t!("Zurück")).tip(&Tip::new(t!("Zurück"), t!("Zurück zum Live-Bild, um neu zu erfassen"))).clicked() {
+                    // WHY the turn too: the live picture has no slider to turn it back
+                    (self.still, self.removed, self.turn) = (None, Vec::new(), 0.0);
+                    self.step = Step::Preview;
                 }
             }
         }
@@ -430,8 +439,31 @@ impl ScanWindow {
         }
     }
 
-    /// The column beside the picture: what the camera sees, the sliders, the plugin's name.
+    /// The column beside the picture, as the step has it: in the preview what the camera sees,
+    /// the camera and the threshold; on the still the sliders that make the shape, and the plugin.
     fn settings_ui(&mut self, ui: &mut egui::Ui, outline: Option<&Outline>, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) {
+        let full = ui.available_width();
+        let slider = |ui: &mut egui::Ui, label: String, help: String, add: egui::Slider| {
+            crate::props::label(ui, &label).tip(&Tip::new(label.clone(), help.clone()));
+            // WHY 90: the value box beside the slider, with a unit, takes about that
+            ui.spacing_mut().slider_width = full - 90.0;
+            ui.add(add).tip(&Tip::new(label, help));
+        };
+        if self.step == Step::Post {
+            self.post_settings_ui(ui, outline, can_save_plugins, has_plugin, &slider);
+        } else {
+            self.preview_settings_ui(ui, outline, &slider);
+        }
+        // the set-up in the room left below: how the camera is to stand over the sheet
+        ui.add_space(12.0);
+        let (room, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ui.available_height().max(0.0)), Sense::hover());
+        if room.height() > 80.0 {
+            illustration::paint(ui.painter(), room, egui::Align::Max);
+        }
+    }
+
+    /// Step 2's column: the sheet found, the camera, the threshold, what is found.
+    fn preview_settings_ui(&mut self, ui: &mut egui::Ui, outline: Option<&Outline>, slider: &dyn Fn(&mut egui::Ui, String, String, egui::Slider)) {
         if let Some((_, tags, mm)) = &self.flat {
             ui.label(egui::RichText::new(t!("Blatt erkannt: %{n} von %{all} Markern, ≈ %{mm} mm pro Pixel", n = tags, all = sheet::tags().len(), mm = format!("{mm:.2}"))).small().color(muted()));
         }
@@ -450,41 +482,28 @@ impl ScanWindow {
                 (self.flat, self.still, self.gathering, self.sent) = (None, None, None, 0);
             }
         }
-        let full = ui.available_width();
-        let slider = |ui: &mut egui::Ui, label: String, help: String, add: egui::Slider| {
-            crate::props::label(ui, &label).tip(&Tip::new(label.clone(), help.clone()));
-            // WHY 90: the value box beside the slider, with a unit, takes about that
-            ui.spacing_mut().slider_width = full - 90.0;
-            ui.add(add).tip(&Tip::new(label, help));
-        };
         slider(ui, t!("Schwelle"), t!("Dunkler als dieser Wert ist Gegenstand, heller ist Papier. Höher nehmen, wenn helle Stellen des Gegenstands fehlen; niedriger, wenn Schatten mitgenommen werden."), egui::Slider::new(&mut self.settings.threshold, 0..=255));
+        self.nothing_found_ui(ui, outline);
+    }
+
+    /// A word when the sheet is seen but no object on it. // WHY no more than that: its size is
+    /// on the picture already, beside the outline.
+    fn nothing_found_ui(&self, ui: &mut egui::Ui, outline: Option<&Outline>) {
+        if outline.is_none() && self.picture().is_some() {
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new(t!("Kein Gegenstand erkannt")).color(muted()));
+        }
+    }
+
+    /// Step 3's column: the sliders that make the shape on the still, what it is, the plugin.
+    fn post_settings_ui(&mut self, ui: &mut egui::Ui, outline: Option<&Outline>, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool, slider: &dyn Fn(&mut egui::Ui, String, String, egui::Slider)) {
         slider(ui, t!("Minimale Fläche"), t!("Flächen und Löcher, die kleiner sind, werden übergangen: Krümel, Staub, Reste eines Schattens."), egui::Slider::new(&mut self.settings.min_area, 0.0..=500.0).logarithmic(true).suffix(" mm²").max_decimals(0));
         slider(ui, t!("Glättung"), t!("Wie stark der Rand geglättet wird: Zacken, die kürzer sind, verschwinden. Mehr Glättung, weniger Knoten."), egui::Slider::new(&mut self.settings.smoothing, 0.0..=5.0).suffix(" mm").max_decimals(1));
         slider(ui, t!("Drehung"), t!("Dreht das Bild, falls der Gegenstand nicht ganz gerade lag. Der Umriss wird aus dem gedrehten Bild genommen."), egui::Slider::new(&mut self.turn, -180.0..=180.0).suffix(" °").max_decimals(1));
-        let mut on = self.simplify.is_some();
-        let tip = Tip::new(t!("Vereinfachen"), t!("Macht den Umriss aus geraden Linien und Kreisbögen: Was fast gerade ist, wird gerade, was fast rund ist, ein Bogen. Die Punkte zeigen, wo die Stücke aneinanderstoßen."));
-        if ui.checkbox(&mut on, t!("Vereinfachen")).tip(&tip).changed() {
-            self.simplify = on.then(cnc_tracecraft::Settings::default);
-        }
-        if let Some(s) = &mut self.simplify {
-            slider(ui, t!("Toleranz"), t!("Wie weit die Linien und Bögen höchstens vom gescannten Umriss abweichen dürfen. Größer: weniger, gröbere Stücke; kleiner: mehr Stücke, näher am Scan."), egui::Slider::new(&mut s.tolerance, 0.05..=2.0).logarithmic(true).suffix(" mm").max_decimals(2));
-        }
+        slider(ui, t!("Vereinfachen"), t!("Macht den Umriss aus geraden Linien und Kreisbögen: Was fast gerade ist, wird gerade, was fast rund ist, ein Bogen. Der Wert ist, wie weit sie höchstens vom gescannten Umriss abweichen dürfen: größer, weniger und gröbere Stücke; kleiner, mehr Stücke, näher am Scan. Die Punkte zeigen, wo die Stücke aneinanderstoßen."), egui::Slider::new(&mut self.simplify.tolerance, 0.05..=2.0).logarithmic(true).suffix(" mm").max_decimals(2));
+        self.nothing_found_ui(ui, outline);
         ui.add_space(6.0);
-        match outline {
-            Some(o) => {
-                let [w, h] = o.size();
-                match self.simple() {
-                    Some(s) => drop(ui.label(egui::RichText::new(t!("%{w} × %{h} mm, %{l} Linien, %{a} Bögen, höchstens %{d} mm vom Scan", w = format!("{w:.1}"), h = format!("{h:.1}"), l = s.lines, a = s.arcs, d = format!("{:.2}", s.deviation))).color(muted()))),
-                    None => drop(ui.label(egui::RichText::new(t!("%{w} × %{h} mm, %{n} Knoten", w = format!("{w:.1}"), h = format!("{h:.1}"), n = o.points())).color(muted()))),
-                }
-            }
-            None if self.picture().is_some() => drop(ui.label(egui::RichText::new(t!("Kein Gegenstand erkannt")).color(muted()))),
-            None => {}
-        }
-        if self.still.is_some() {
-            ui.add_space(6.0);
-            ui.label(egui::RichText::new(t!("Ein Klick auf eine gerade Kante dreht das Bild, bis sie waagerecht oder senkrecht liegt. Ein Klick in ein Loch nimmt es heraus, ein zweiter holt es zurück.")).small().color(muted()));
-        }
+        ui.label(egui::RichText::new(t!("Ein Klick auf eine gerade Kante dreht das Bild, bis sie waagerecht oder senkrecht liegt. Ein Klick in ein Loch nimmt es heraus, ein zweiter holt es zurück.")).small().color(muted()));
         ui.add_space(8.0);
         let tip = Tip::new(t!("Als Plugin speichern"), t!("Der Umriss wird ein Plugin: Es steht danach in der Plugin-Liste für jede Zeichnung bereit und hat immer die Größe des Gegenstands."));
         let tip = if can_save_plugins { tip } else { tip.when_disabled(t!("Kein Plugin-Ordner")) };
@@ -497,11 +516,6 @@ impl ScanWindow {
             if replaces {
                 ui.label(egui::RichText::new(t!("Ein Plugin dieses Namens gibt es schon – es wird ersetzt.")).small().color(crate::theme::error()));
             }
-        }        // the set-up in the room left below: how the camera is to stand over the sheet
-        ui.add_space(12.0);
-        let (room, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ui.available_height().max(0.0)), Sense::hover());
-        if room.height() > 80.0 {
-            illustration::paint(ui.painter(), room, egui::Align::Max);
         }
     }
 }
@@ -614,13 +628,8 @@ fn placement(ctx: &egui::Context) -> (Option<Pos2>, Vec2) {
 }
 
 /// The pixel-by-pixel mean of pictures of one size.
-/// What simplifying made of an outline.
+/// What simplifying made of an outline, beside the outline: where its pieces meet (sheet mm).
 struct Simple {
-    lines: usize,
-    arcs: usize,
-    /// How far it is off the outline traced at most, mm.
-    deviation: f64,
-    /// Where its pieces meet (sheet mm).
     joints: Vec<Mm>,
 }
 
@@ -635,13 +644,9 @@ const ARC_CHORD_ERROR: f64 = 0.01;
 // count where they don't belong (the numbers, the deviation, the dots); it is still drawn, grey,
 // to be clicked back in
 fn simplified(o: Outline, settings: &cnc_tracecraft::Settings, removed: &[Mm]) -> (Outline, Simple) {
-    let mut simple = Simple { lines: 0, arcs: 0, deviation: 0.0, joints: Vec::new() };
+    let mut simple = Simple { joints: Vec::new() };
     let mut ring = |r: Vec<Mm>| match cnc_tracecraft::simplify(&r, settings) {
         Some(c) => {
-            let (lines, arcs) = c.counts();
-            simple.lines += lines;
-            simple.arcs += arcs;
-            simple.deviation = simple.deviation.max(c.deviation(&r));
             simple.joints.extend(c.vertices.iter().map(|v| v.p));
             c.points(ARC_CHORD_ERROR)
         }
@@ -676,7 +681,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_outline_is_found_on_the_live_picture_whether_simplified_or_not() {
+    fn the_outline_is_found_live_and_simplified_on_the_still() {
         // the whole page drawn straight, white, with a dark 60 × 120 mm block in the middle
         let (w, h) = ((sheet::WIDTH * PER_MM).round() as usize, (sheet::HEIGHT * PER_MM).round() as usize);
         let mut page = Gray { width: w, height: h, pixels: vec![240; w * h] };
@@ -693,15 +698,17 @@ mod tests {
         }
         let mut window = ScanWindow::new(&egui::Context::default(), Default::default());
         window.flat = Some((Shot { number: 1, gray: Arc::new(page) }, 20, 0.3));
-        let [ow, oh] = window.outline().expect("found, not simplified").size();
+        window.step = Step::Preview;
+        let [ow, oh] = window.outline().expect("found live").size();
         assert!((ow - 60.0).abs() < 1.0 && (oh - 120.0).abs() < 1.0, "{ow} × {oh}");
-        window.simplify = Some(cnc_tracecraft::Settings::default());
+        assert!(window.simple().is_none(), "live, the outline as traced");
+        window.step = Step::Post;
         assert_eq!(window.outline().expect("found, simplified").holes.len(), 1);
-        assert_eq!(window.simple().map(|s| (s.lines, s.arcs)), Some((8, 0)), "the block and its hole");
-        // the hole taken out: left as traced, and not counted
+        assert_eq!(window.simple().map(|s| s.joints.len()), Some(8), "the block's corners and its hole's");
+        // the hole taken out: left as traced, no corners of it
         window.removed.push([105.0, 140.0]);
         assert_eq!(window.outline().expect("found").holes.len(), 0);
-        assert_eq!(window.simple().map(|s| (s.lines, s.arcs)), Some((4, 0)));
+        assert_eq!(window.simple().map(|s| s.joints.len()), Some(4));
         assert_eq!(window.all().map(|o| o.holes[0].clone()), window.traced.as_ref().map(|o| o.holes[0].clone()));
     }
 

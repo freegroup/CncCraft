@@ -1,8 +1,10 @@
 //! "Kontur scannen": an object's outline from the camera (a tool for a shadow board, say). It lies on the
-//! printed calibration sheet ([`cnc_vision::sheet`]) under a camera looking down on it. Live, the
-//! window shows the sheet seen straight from above with the outline found on it, its width and
-//! height, and the sliders take effect at once; "Erfassen" holds a still picture (the mean of a few,
-//! against the camera's noise), on which holes are taken out (or back) with a click.
+//! printed calibration sheet ([`cnc_vision::sheet`]) under a camera looking down on it. Three
+//! steps, each with only its own controls: what it is for and how it goes; the live picture of the
+//! sheet seen straight from above with the outline found on it (the camera, the threshold), where
+//! "Weiter" holds a still (the mean of a few pictures, against the camera's noise); and on the
+//! still the outline made clean (area, smoothing, turn, simplifying; edges set straight and holes
+//! taken out with a click) and saved.
 //!
 //! This module is the window and what it needs ([`ScanWindow`]): it knows nothing of the drawing
 //! and only says what the person asked for ([`Asked`]); the app puts the outline into the drawing.
