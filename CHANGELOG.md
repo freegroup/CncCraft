@@ -1,3 +1,19 @@
+# [2.23.0](https://github.com/freegroup/CncCraft/compare/v2.22.1...v2.23.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* a pocket whose stepover is larger than the cutter is named as a problem, as ridges stay standing between its passes; the stepover itself is left as set (Closes [#20](https://github.com/freegroup/CncCraft/issues/20)) ([f026f7a](https://github.com/freegroup/CncCraft/commit/f026f7aebb4302660e4d57d92865f273ead03cce))
+* no rapid goes below the safe height: a rapid down is fast to the safe height and fed from there, a move across below it is fed; only straight up out of a cut stays a rapid (Closes [#32](https://github.com/freegroup/CncCraft/issues/32)) ([7f1536c](https://github.com/freegroup/CncCraft/commit/7f1536c847f1a4c3be06cc48f0f92851511c1205))
+
+
+### Features
+
+* a G-code file's comments are written in the interface's language when its letters are Latin, else in English, so they stay readable as plain ASCII ([ee1095b](https://github.com/freegroup/CncCraft/commit/ee1095b63dfe0a72e80849cdd92b5bb2321cba82))
+* the interface ships Noto Sans SC (a 2 MB subset of the common simplified Chinese characters, SIL Open Font License) as a fallback font, so Chinese text never shows as boxes ([d9a834c](https://github.com/freegroup/CncCraft/commit/d9a834c8434cbaa18339d984d917916046688c07))
+* the interface speaks Simplified Chinese, chosen by itself on a Chinese system (zh-CN, zh-SG, zh-Hans); traditional Chinese systems get English ([#139](https://github.com/freegroup/CncCraft/issues/139)) ([d96c922](https://github.com/freegroup/CncCraft/commit/d96c922a5e4f116482ccc569d7584101ffaeef56))
+* until the user picks a language the interface follows the system's at every start, English when it is none of ours; only a language picked is remembered ([5d529b7](https://github.com/freegroup/CncCraft/commit/5d529b79be602c6ce9e088d2b1605f274d4769c6))
+
 ## [2.22.1](https://github.com/freegroup/CncCraft/compare/v2.22.0...v2.22.1) (2026-12-09)
 
 
