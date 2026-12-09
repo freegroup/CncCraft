@@ -714,6 +714,8 @@ pub struct App {
     calibrate_mode: Option<image_tools::CalibrateMode>,
     /// The scan dialog ("Werkzeug scannen"), while it is open: its camera runs as long.
     scan: Option<crate::scan::ScanWindow>,
+    /// The camera the scan window starts with, for each set of cameras ([`crate::scan::CameraChoices`]).
+    camera_choices: crate::scan::CameraChoices,
     /// The dark colours are in use right now.
     dark: bool,
     /// What the person chose: follow the system, light or dark (as in the original).
@@ -945,6 +947,7 @@ impl App {
             image_textures: HashMap::new(),
             calibrate_mode: None,
             scan: None,
+            camera_choices: cc.storage.and_then(|s| s.get_string("cnccraft_scan_cameras")).map(|j| crate::scan::CameraChoices::from_json(&j)).unwrap_or_default(),
         };
         app.doc.derived.plugins = std::sync::Arc::new(app.plugin_window.plugins());
         // the toolpaths are worked out again whenever the history tells of a change
@@ -3058,6 +3061,7 @@ impl eframe::App for App {
         storage.set_string("cnccraft_preview_scope", format!("{:?}", self.preview_scope));
         storage.set_string("cnccraft_output_scope", format!("{:?}", self.output_scope));
         storage.set_string("cnccraft_export_per_tool", self.export_per_tool.to_string());
+        storage.set_string("cnccraft_scan_cameras", self.camera_choices.to_json());
         storage.set_string("cnccraft_update_on_start", self.update_on_start.to_string());
         storage.set_string("cnccraft_cam_perspective", self.cam.perspective.to_string());
         storage.set_string("cnccraft_layer_type", (if self.last_layer_image { "image" } else { "vector" }).into());

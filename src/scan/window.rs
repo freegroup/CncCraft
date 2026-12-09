@@ -66,6 +66,8 @@ pub struct ScanWindow {
     step: Step,
     cameras: Vec<String>,
     camera: u32,
+    /// The camera chosen last for each set of cameras: the one to start with, kept anew on a change.
+    choices: super::CameraChoices,
     /// The camera, from the scan step on.
     feed: Option<CameraFeed>,
     worker: Worker,
@@ -96,12 +98,13 @@ pub struct ScanWindow {
 
 impl ScanWindow {
     /// Open the window, at its first step.
-    pub fn new(ctx: &egui::Context) -> ScanWindow {
+    pub fn new(ctx: &egui::Context, choices: super::CameraChoices) -> ScanWindow {
         ScanWindow {
             place: placement(ctx),
             step: Step::Intro,
             cameras: Vec::new(),
             camera: 0,
+            choices,
             feed: None,
             worker: Worker::start(ctx.clone()),
             sent: 0,
@@ -155,11 +158,17 @@ impl ScanWindow {
         self.feed.as_ref().map_or(FeedState::Starting, CameraFeed::state)
     }
 
+    /// The camera chosen for each set of cameras, with the person's choices in this window.
+    pub fn camera_choices(&self) -> &super::CameraChoices {
+        &self.choices
+    }
+
     /// On to the scan: the camera starts.
     fn start_scan(&mut self, ctx: &egui::Context) {
         self.step = Step::Scan;
         if self.feed.is_none() {
             self.cameras = crate::camera::camera_names();
+            self.camera = self.choices.pick(&self.cameras).unwrap_or(0) as u32;
             self.feed = Some(CameraFeed::start(ctx.clone(), self.camera, Purpose::Scan));
         }
     }
@@ -373,6 +382,7 @@ impl ScanWindow {
             });
             if chosen != self.camera {
                 self.camera = chosen;
+                self.choices.remember(&self.cameras, chosen as usize);
                 self.feed = Some(CameraFeed::start(ui.ctx().clone(), chosen, Purpose::Scan));
                 (self.flat, self.still, self.gathering, self.sent) = (None, None, None, 0);
             }

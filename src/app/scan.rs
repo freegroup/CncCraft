@@ -10,13 +10,16 @@ impl App {
     /// Open the scan window (the camera starts).
     pub(super) fn open_scan(&mut self, ctx: &egui::Context) {
         if self.scan.is_none() {
-            self.scan = Some(ScanWindow::new(ctx));
+            self.scan = Some(ScanWindow::new(ctx, self.camera_choices.clone()));
         }
     }
 
     /// The scan window, while it is open.
     pub(super) fn scan_window_ui(&mut self, ctx: &egui::Context) {
         let Some(scan) = &mut self.scan else { return };
+        if scan.camera_choices() != &self.camera_choices {
+            self.camera_choices = scan.camera_choices().clone();
+        }
         let window = &self.plugin_window;
         match scan.show(ctx, window.can_save(), &|key| window.has(key)) {
             Asked::Nothing => {}
