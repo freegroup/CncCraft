@@ -665,7 +665,8 @@ mod tests {
         for pp in builtins() {
             let code = write(&job(), &[&tp], &pp);
             assert!(code.is_ascii(), "{code}");
-            assert!(code.contains("; Aerger - suess \"90deg\" ?"), "{code}");
+            // the name goes with the comments of a post that does not document
+            assert!(!pp.document || code.contains("; Aerger - suess \"90deg\" ?"), "{code}");
         }
     }
 
@@ -705,6 +706,22 @@ mod tests {
         let code = write(&job(), &[&simple_toolpath()], &pp);
         assert!(code.lines().any(|l| l.starts_with(";   CncCraft ")), "the header keeps its spaces");
         assert!(code.lines().any(|l| l.starts_with("G54 ; ")), "{code}");
+    }
+
+    #[test]
+    fn the_richauto_file_holds_commands_only_one_a_line_without_spaces() {
+        let pp = builtins().into_iter().find(|p| p.name.starts_with("RichAuto")).unwrap();
+        assert_eq!(pp.ext, "tap");
+        let code = write(&job(), &[&simple_toolpath(), &simple_toolpath()], &pp);
+        let lines: Vec<&str> = code.lines().collect();
+        assert_eq!(lines[..4], ["G21", "G90", "G17", "T1M6"], "{code}");
+        assert!(lines[4].starts_with("G0Z"), "{code}");
+        assert!(code.ends_with("G0X0.000Y0.000\r\nM30\r\n"), "{code}");
+        for l in &lines {
+            assert!(!l.is_empty() && !l.contains([';', '(', ' ']), "{l:?}");
+            // one G or M command a line
+            assert!(l.matches(['G', 'M']).count() <= 1, "{l:?}");
+        }
     }
 
     #[test]

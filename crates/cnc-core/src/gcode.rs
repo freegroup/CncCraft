@@ -92,7 +92,9 @@ impl From<Stored> for PostProcessor {
         // WHY: up to layout 1 the writer put the set-up in front of every job start; now the
         // post-processor writes it, so one of before gets it once, and its files stay the same
         if s.version < 1 {
-            job_start = if job_start.trim().is_empty() { INIT_BLOCK.to_string() } else { format!("{INIT_BLOCK}\n{job_start}") };
+            // the shipped ones (G-Code, GRBL) take comments and explain each line, as they do now
+            let init = if s.builtin { INIT_BLOCK_EXPLAINED } else { INIT_BLOCK };
+            job_start = if job_start.trim().is_empty() { init.to_string() } else { format!("{init}\n{job_start}") };
         }
         PostProcessor {
             name: s.name,
@@ -187,6 +189,23 @@ pub fn builtins() -> Vec<PostProcessor> {
             builtin: true,
             document: true,
             compress: false,
+            version: VERSION,
+        },
+        // WHY so bare: the RichAuto DSP (A11) hand-held control freezes on what ArtCAM's .tap files
+        // do not hold — comments, blank lines, several commands in a line (#140)
+        PostProcessor {
+            name: "RichAuto DSP (A11)".into(),
+            ext: "tap".into(),
+            tool_change: false,
+            // T…M6 as the .tap files that run on it start
+            job_start: "G90\nG17\nT{tool_number}M6\nG0Z{home_z}".into(),
+            job_end: "G0Z{home_z}\nG0X0.000Y0.000".into(),
+            on_tool_change: String::new(),
+            before_path: String::new(),
+            after_path: "G0Z{safe_z}".into(),
+            builtin: true,
+            document: false,
+            compress: true,
             version: VERSION,
         },
     ]
@@ -306,5 +325,11 @@ mod tests {
         // one read from a file that cannot be used falls back
         assert_eq!(PostProcessor::from_file(r#"{"name": "X", "ext": "a/b"}"#).unwrap().ext, "nc");
         assert_eq!(PostProcessor::from_file(r#"{"name": "X", "ext": ".tap"}"#).unwrap().ext, "tap");
+    }
+
+    #[test]
+    fn a_shipped_post_processor_of_before_gets_the_set_up_with_its_comments() {
+        let old = r#"{"name": "GRBL", "builtin": true, "job_start": "G54"}"#;
+        assert_eq!(PostProcessor::from_file(old).unwrap().job_start, format!("{INIT_BLOCK_EXPLAINED}\nG54"));
     }
 }
