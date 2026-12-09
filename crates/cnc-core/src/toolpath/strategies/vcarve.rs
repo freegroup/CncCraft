@@ -138,7 +138,7 @@ pub(super) mod tests {
     }
 
     pub(in crate::toolpath::strategies) fn cuts(tp: &Toolpath) -> Vec<[f64; 3]> {
-        tp.moves.iter().filter(|m| !m.rapid).map(|m| m.to).collect()
+        crate::toolpath::cutting_points(&tp.moves)
     }
 
     #[test]

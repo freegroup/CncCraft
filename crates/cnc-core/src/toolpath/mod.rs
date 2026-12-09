@@ -172,6 +172,76 @@ impl CutContext<'_> {
     }
 }
 
+/// `moves` with no rapid below `safe` (#32): a rapid that goes below it is split where it crosses
+/// it, the part above stays a rapid, the part below is fed (straight down at the plunge feed,
+/// across at the cutting feed). Only straight up out of a cut stays a rapid: the cutter goes back
+/// the way it just came.
+// WHY: below the safe height there may be material the program does not know of (warped stock,
+// a clamp, a zero a little off); a rapid into it breaks the cutter, a feed only cuts it
+/// The ends of the moves that cut: feeds, but not those on the way down only (a feed straight down
+/// that another move down follows: through the air to just over the material, before its ramp or
+/// plunge). For tests.
+#[cfg(test)]
+pub fn cutting_points(moves: &[Move]) -> Vec<[f64; 3]> {
+    (0..moves.len()).filter(|&i| !moves[i].rapid && !on_the_way_down(moves, i)).map(|i| moves[i].to).collect()
+}
+
+/// Move `i` is a feed straight down into the material (below the surface), not only on the way
+/// down to a ramp. For tests.
+#[cfg(test)]
+pub fn plunges(moves: &[Move], i: usize) -> bool {
+    let (a, b) = (moves[i - 1].to, moves[i].to);
+    !moves[i].rapid && b[2] < a[2] - 1e-6 && b[2] < -1e-6 && (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6 && !on_the_way_down(moves, i)
+}
+
+/// Move `i` is a feed straight down that is followed by another move down. For tests.
+#[cfg(test)]
+pub fn on_the_way_down(moves: &[Move], i: usize) -> bool {
+    let (Some(a), Some(b), Some(c)) = (i.checked_sub(1).map(|p| moves[p].to), moves.get(i).map(|m| m.to), moves.get(i + 1).map(|m| m.to)) else { return false };
+    let upright = (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6;
+    upright && b[2] < a[2] && c[2] < b[2] - 1e-9
+}
+
+pub fn slow_below_safe(moves: Vec<Move>, safe: f64) -> Vec<Move> {
+    let mut out = Vec::with_capacity(moves.len());
+    let mut prev: Option<[f64; 3]> = None;
+    for m in moves {
+        let below = |z: f64| z < safe - 1e-9;
+        let Some(a) = prev.replace(m.to) else {
+            out.push(Move { rapid: m.rapid && !below(m.to[2]), ..m });
+            continue;
+        };
+        let b = m.to;
+        let upright = (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6;
+        if !m.rapid || !(below(a[2]) || below(b[2])) || (upright && b[2] >= a[2]) {
+            out.push(m);
+            continue;
+        }
+        // where the move crosses the safe height, if it does
+        let crossing = (below(a[2]) != below(b[2])).then(|| {
+            let t = (safe - a[2]) / (b[2] - a[2]);
+            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, safe]
+        });
+        match crossing {
+            // coming down: fast to the safe height, then slowly
+            Some(c) if below(b[2]) => {
+                // from the safe height itself there is no fast part
+                if (a[2] - safe).abs() > 1e-9 {
+                    out.push(Move { to: c, rapid: true });
+                }
+                out.push(Move { to: b, rapid: false });
+            }
+            // going up and across: slowly up to the safe height, then fast
+            Some(c) => {
+                out.push(Move { to: c, rapid: false });
+                out.push(Move { to: b, rapid: true });
+            }
+            None => out.push(Move { to: b, rapid: false }),
+        }
+    }
+    out
+}
+
 /// One cutting strategy. Each tool class implements this; the big match is gone.
 pub trait ToolpathKind {
     /// Short name shown in the UI.
@@ -358,6 +428,7 @@ impl Toolpath {
         out.retract();
         self.moves = out.moves;
         self.keep_above_cut_depth();
+        self.moves = slow_below_safe(std::mem::take(&mut self.moves), job.safe_z);
     }
 
     /// What to say when it cuts deeper than the material is thick, more than a through cut needs:
@@ -995,7 +1066,7 @@ mod ramp_tests {
 
     /// Feed moves that go down without moving sideways.
     fn straight_plunges_into_material(tp: &Toolpath) -> usize {
-        tp.moves.windows(2).filter(|w| !w[1].rapid && w[1].to[2] < w[0].to[2] - 1e-6 && w[1].to[2] < -1e-6 && dist([w[0].to[0], w[0].to[1]], [w[1].to[0], w[1].to[1]]) < 1e-6).count()
+        (1..tp.moves.len()).filter(|&i| plunges(&tp.moves, i)).count()
     }
 
     #[test]
@@ -1006,7 +1077,7 @@ mod ramp_tests {
         assert_eq!(straight_plunges_into_material(&ramped), 0);
         // no move goes down more steeply than the ramp angle
         let tan = 5.0_f64.to_radians().tan();
-        for w in ramped.moves.windows(2).filter(|w| !w[1].rapid && w[1].to[2] < w[0].to[2] - 1e-9) {
+        for (_, w) in ramped.moves.windows(2).enumerate().filter(|(i, w)| !w[1].rapid && w[1].to[2] < w[0].to[2] - 1e-9 && !on_the_way_down(&ramped.moves, i + 1)) {
             let run = dist([w[0].to[0], w[0].to[1]], [w[1].to[0], w[1].to[1]]);
             assert!(w[0].to[2] - w[1].to[2] <= run * tan + 1e-6, "{w:?}");
         }
@@ -1019,7 +1090,7 @@ mod ramp_tests {
     fn the_passes_follow_on_without_lifting_and_the_tabs_stay() {
         let (tp, job) = cut(5.0, true);
         // one lift to safe height at the end only: the passes on the same ring follow on
-        let lifts = tp.moves.iter().filter(|m| m.rapid && (m.to[2] - job.safe_z).abs() < 1e-9).count();
+        let lifts = tp.moves.windows(2).filter(|w| w[1].rapid && (w[1].to[2] - job.safe_z).abs() < 1e-9 && w[0].to[2] < w[1].to[2]).count();
         assert!(lifts <= 2, "{lifts} lifts");
         // the tabs keep their height: some moves at the last pass stay at the tab top
         let tab_top = -(6.0 - TAB_THICKNESS);
@@ -1088,7 +1159,7 @@ mod linking_tests {
         tp.compute(&job, &[Item::new(Guid::from(1), Shape::Path(shape_edit::Path::new(vec![[10.0, 10.0], [80.0, 10.0]], false)))]);
         assert_eq!(lifts(&tp), 1, "only at the very end");
         // it ramps in: no feed straight down into the material
-        let straight = tp.moves.windows(2).filter(|w| !w[1].rapid && w[1].to[2] < w[0].to[2] - 1e-6 && w[1].to[2] < -1e-6 && dist([w[0].to[0], w[0].to[1]], [w[1].to[0], w[1].to[1]]) < 1e-6).count();
+        let straight = (1..tp.moves.len()).filter(|&i| plunges(&tp.moves, i)).count();
         assert_eq!(straight, 0);
     }
 
@@ -1172,7 +1243,7 @@ mod linking_tests {
     #[test]
     fn a_raster_pocket_ramps_in_instead_of_plunging() {
         let (tp, _) = pocket(Clearing::Raster);
-        let straight = tp.moves.windows(2).filter(|w| !w[1].rapid && w[1].to[2] < w[0].to[2] - 1e-6 && w[1].to[2] < -1e-6 && dist([w[0].to[0], w[0].to[1]], [w[1].to[0], w[1].to[1]]) < 1e-6).count();
+        let straight = (1..tp.moves.len()).filter(|&i| plunges(&tp.moves, i)).count();
         assert_eq!(straight, 0, "every entry ramps");
     }
 
@@ -1347,6 +1418,44 @@ mod linking_tests {
         assert_eq!(h.len(), 1, "only the circle: {h:?}");
         assert!(dist(h[0], [50.0, 50.0]) < 1e-6);
         assert!(tp.problems.iter().any(|w| w.starts_with('2')), "the rectangle and the line are named: {:?}", tp.problems);
+    }
+
+    #[test]
+    fn no_rapid_goes_below_the_safe_height_only_straight_up_out_of_a_cut() {
+        let job = Job::default();
+        let shapes = [Item::new(Guid::from(1), Shape::Rect(Rect::new([50.0, 50.0], 20.0, 20.0))), Item::new(Guid::from(2), Shape::Rect(Rect::new([90.0, 50.0], 10.0, 10.0)))];
+        for kind in ["pocket", "profile", "slot", "drill", "vcarve"] {
+            let mut tp = default_toolpath(kind, &ToolLibrary::load(), &job, vec![Guid::from(1), Guid::from(2)]);
+            tp.cut_depth = 4.0;
+            tp.compute(&job, &shapes);
+            for w in tp.moves.windows(2) {
+                let (a, b) = (w[0].to, w[1].to);
+                if w[1].rapid && (a[2] < job.safe_z - 1e-9 || b[2] < job.safe_z - 1e-9) {
+                    let up = (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6 && b[2] >= a[2];
+                    assert!(up, "{kind}: a rapid below safe height from {a:?} to {b:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_rapid_is_split_where_it_crosses_the_safe_height() {
+        let r = |to: [f64; 3]| Move { to, rapid: true };
+        let moves = slow_below_safe(vec![r([0.0, 0.0, 10.0]), r([0.0, 0.0, 0.5]), r([0.0, 0.0, 5.0]), r([0.0, 0.0, 0.5]), r([4.0, 0.0, 0.5]), r([8.0, 0.0, 10.0])], 5.0);
+        let got: Vec<([f64; 3], bool)> = moves.iter().map(|m| (m.to, m.rapid)).collect();
+        assert_eq!(
+            got,
+            [
+                ([0.0, 0.0, 10.0], true),
+                ([0.0, 0.0, 5.0], true),
+                ([0.0, 0.0, 0.5], false),
+                ([0.0, 0.0, 5.0], true),
+                ([0.0, 0.0, 0.5], false),
+                ([4.0, 0.0, 0.5], false),
+                ([4.0 + 4.0 * 4.5 / 9.5, 0.0, 5.0], false),
+                ([8.0, 0.0, 10.0], true),
+            ]
+        );
     }
 
     #[test]
