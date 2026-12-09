@@ -8,6 +8,7 @@
 //! it comes only then).
 
 use super::{illustration, preview};
+use super::preview::Aim;
 use super::worker::{inner_of, Seen, Worker, PER_MM};
 use crate::app::tooltip::{Tip, WithTip};
 use crate::camera::{CameraFeed, FeedState, Purpose};
@@ -237,6 +238,21 @@ impl ScanWindow {
         self.removed.iter().map(|p| outline::turn(*p, sheet::middle(), self.turn)).collect()
     }
 
+    /// What a click at `p` (sheet mm, in the turned picture) would do: near a line of the outline
+    /// (within `reach` mm) where it runs straight, that edge set level or upright; else inside a
+    /// hole, the hole out or back in.
+    fn aim_at(&self, p: Mm, reach: f64, shown: Option<&Outline>) -> Option<Aim> {
+        if let Some(o) = shown {
+            let near = std::iter::once(&o.outer).chain(&o.holes).map(|r| (outline::distance_to(r, p), r)).filter(|(d, _)| *d <= reach).min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some(edge) = near.and_then(|(_, ring)| outline::edge_at(ring, p, EDGE_TOLERANCE, EDGE_LEAST)) {
+                return Some(Aim::edge(edge));
+            }
+        }
+        let hole = self.traced.as_ref()?.holes.iter().find(|h| outline::contains(h, p))?;
+        let out = self.removed_turned().iter().any(|r| outline::contains(hole, *r));
+        Some(Aim::Hole { ring: hole.clone(), out })
+    }
+
     /// A click at `p` (sheet mm, in the turned picture) on a hole: out, or back in when it was out.
     fn click_hole(&mut self, p: Mm) {
         let Some(all) = self.traced.clone() else { return };
@@ -303,7 +319,7 @@ impl ScanWindow {
                 } else {
                     let ready = self.flat.is_some() && self.gathering.is_none();
                     let text = if self.gathering.is_some() { t!("Erfasse …") } else { t!("Erfassen") };
-                    let tip = Tip::new(t!("Erfassen"), t!("Hält ein Standbild fest (das Mittel aus einigen Bildern, gegen das Rauschen der Kamera). Darauf lassen sich Löcher herausnehmen.")).when_disabled(t!("Erst das Kalibrierblatt ins Bild bringen"));
+                    let tip = Tip::new(t!("Erfassen"), t!("Hält ein Standbild fest (das Mittel aus einigen Bildern, gegen das Rauschen der Kamera). Darauf lassen sich Kanten ausrichten und Löcher herausnehmen.")).when_disabled(t!("Erst das Kalibrierblatt ins Bild bringen"));
                     if ui.add_enabled(ready, egui::Button::new(text)).tip(&tip).clicked() {
                         self.gathering = Some(Vec::new());
                     }
@@ -349,9 +365,20 @@ impl ScanWindow {
             if let Some(o) = outline {
                 preview::paint_outline(ui.painter(), o, &to_screen, self.traced.as_ref().map(|t| (t, self.removed_turned())));
             }
-            if resp.clicked() && self.still.is_some() {
-                if let Some(at) = resp.interact_pointer_pos() {
-                    self.click_hole([lo[0] + ((at.x - shown.left()) / k) as f64, lo[1] + ((at.y - shown.top()) / k) as f64]);
+            if self.still.is_some() {
+                let to_sheet = |at: Pos2| [lo[0] + ((at.x - shown.left()) / k) as f64, lo[1] + ((at.y - shown.top()) / k) as f64];
+                let hover = resp.hover_pos();
+                let aim = hover.and_then(|at| self.aim_at(to_sheet(at), (EDGE_REACH / k) as f64, outline));
+                if let (Some(aim), Some(at)) = (&aim, hover) {
+                    preview::paint_aim(&ui.painter().with_clip_rect(rect), aim, &to_screen, at);
+                    ctx.set_cursor_icon(aim.cursor());
+                }
+                if resp.clicked() {
+                    match (aim, resp.interact_pointer_pos()) {
+                        (Some(Aim::Edge { edge, .. }), _) => self.turn = wrapped(self.turn + Aim::correction(&edge)),
+                        (Some(Aim::Hole { .. }), Some(at)) => self.click_hole(to_sheet(at)),
+                        _ => {}
+                    }
                 }
             }
         } else {
@@ -409,7 +436,7 @@ impl ScanWindow {
         }
         if self.still.is_some() {
             ui.add_space(6.0);
-            ui.label(egui::RichText::new(t!("Ein Klick auf ein Loch nimmt es heraus, ein zweiter holt es zurück.")).small().color(muted()));
+            ui.label(egui::RichText::new(t!("Ein Klick auf eine gerade Kante dreht das Bild, bis sie waagerecht oder senkrecht liegt. Ein Klick in ein Loch nimmt es heraus, ein zweiter holt es zurück.")).small().color(muted()));
         }
         ui.add_space(8.0);
         let tip = Tip::new(t!("Als Plugin speichern"), t!("Der Umriss wird ein Plugin: Es steht danach in der Plugin-Liste für jede Zeichnung bereit und hat immer die Größe des Gegenstands."));
@@ -540,6 +567,19 @@ fn placement(ctx: &egui::Context) -> (Option<Pos2>, Vec2) {
 }
 
 /// The pixel-by-pixel mean of pictures of one size.
+/// How near the outline the pointer is to take its edge (screen points).
+const EDGE_REACH: f32 = 8.0;
+/// How far an edge's points may be off its straight line (mm): above the outline's own wobble
+/// (a quarter mm to a pixel, smoothed), below a corner's rounding.
+const EDGE_TOLERANCE: f64 = 0.4;
+/// The shortest edge (mm): shorter, the line through it says too little of how the object lies.
+const EDGE_LEAST: f64 = 5.0;
+
+/// `degrees` as the turn slider has it, -180 to 180.
+fn wrapped(degrees: f64) -> f64 {
+    (degrees + 180.0).rem_euclid(360.0) - 180.0
+}
+
 fn mean(pictures: &[Arc<Gray>]) -> Gray {
     let first = &pictures[0];
     let pixels = (0..first.pixels.len()).map(|i| (pictures.iter().map(|g| g.pixels.get(i).copied().unwrap_or(255) as u32).sum::<u32>() / pictures.len() as u32) as u8).collect();

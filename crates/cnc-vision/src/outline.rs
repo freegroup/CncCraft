@@ -195,6 +195,107 @@ pub fn contains(ring: &[Mm], p: Mm) -> bool {
     inside
 }
 
+/// A straight stretch of a ring: from one end to the other, on the line fitted through it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Edge {
+    pub from: Mm,
+    pub to: Mm,
+    /// Its direction, degrees from the x axis (clockwise as the sheet is seen, y down), in (-90, 90].
+    pub degrees: f64,
+}
+
+/// How far `p` is from `ring` (mm), from its nearest point on any of its lines.
+pub fn distance_to(ring: &[Mm], p: Mm) -> f64 {
+    let n = ring.len();
+    (0..n).map(|i| to_segment(p, ring[i], ring[(i + 1) % n])).fold(f64::MAX, f64::min)
+}
+
+fn to_segment(p: Mm, a: Mm, b: Mm) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 > 0.0 { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
+    (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy)
+}
+
+/// The edge of `ring` at `p`: from the ring's point nearest `p`, the ring followed both ways as
+/// long as it keeps within `tolerance` mm of a straight line, then a line fitted through all of
+/// it. None where the ring is round there (shorter than `least` mm).
+// WHY the edge grows from the click: "an edge" is not in the outline (it is a ring of points),
+// so the straight stretch round the place clicked is taken, ended by a corner or a curve.
+pub fn edge_at(ring: &[Mm], p: Mm, tolerance: f64, least: f64) -> Option<Edge> {
+    let pts = resampled(ring, (tolerance / 2.0).max(0.05));
+    let n = pts.len();
+    if n < 3 {
+        return None;
+    }
+    let dist2 = |q: Mm| (q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2);
+    let start = (0..n).min_by(|&a, &b| dist2(pts[a]).total_cmp(&dist2(pts[b])))?;
+    // the stretch is pts[start - back ..= start + ahead], round the ring
+    let at = |i: isize| pts[i.rem_euclid(n as isize) as usize];
+    let straight = |lo: isize, hi: isize| (lo..=hi).all(|i| to_line(at(i), at(lo), at(hi)) <= tolerance);
+    let (mut back, mut ahead) = (0isize, 0isize);
+    let (mut grows_back, mut grows_ahead) = (true, true);
+    while (grows_back || grows_ahead) && back + ahead + 1 < n as isize {
+        if grows_ahead {
+            grows_ahead = straight(start as isize - back, start as isize + ahead + 1);
+            ahead += grows_ahead as isize;
+        }
+        if grows_back && back + ahead + 1 < n as isize {
+            grows_back = straight(start as isize - back - 1, start as isize + ahead);
+            back += grows_back as isize;
+        }
+    }
+    let stretch: Vec<Mm> = (start as isize - back..=start as isize + ahead).map(at).collect();
+    // the line through them, least squares (its direction the main axis of their spread)
+    let m = stretch.len() as f64;
+    let c = [stretch.iter().map(|q| q[0]).sum::<f64>() / m, stretch.iter().map(|q| q[1]).sum::<f64>() / m];
+    let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
+    for q in &stretch {
+        let (dx, dy) = (q[0] - c[0], q[1] - c[1]);
+        (sxx, syy, sxy) = (sxx + dx * dx, syy + dy * dy, sxy + dx * dy);
+    }
+    let angle = 0.5 * (2.0 * sxy).atan2(sxx - syy);
+    let d = [angle.cos(), angle.sin()];
+    let along = |q: Mm| (q[0] - c[0]) * d[0] + (q[1] - c[1]) * d[1];
+    let (a, b) = (along(stretch[0]), along(stretch[stretch.len() - 1]));
+    if (b - a).abs() < least {
+        return None;
+    }
+    let mut degrees = angle.to_degrees();
+    if degrees <= -90.0 {
+        degrees += 180.0;
+    } else if degrees > 90.0 {
+        degrees -= 180.0;
+    }
+    Some(Edge { from: [c[0] + a * d[0], c[1] + a * d[1]], to: [c[0] + b * d[0], c[1] + b * d[1]], degrees })
+}
+
+/// How far `p` is from the line through `a` and `b`.
+fn to_line(p: Mm, a: Mm, b: Mm) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let len = dx.hypot(dy);
+    if len == 0.0 {
+        return (p[0] - a[0]).hypot(p[1] - a[1]);
+    }
+    ((p[0] - a[0]) * dy - (p[1] - a[1]) * dx).abs() / len
+}
+
+/// `ring` with a point every `step` mm or closer along it (its own points kept), for a ring
+/// spare of points has long lines.
+fn resampled(ring: &[Mm], step: f64) -> Vec<Mm> {
+    let n = ring.len();
+    let mut out = Vec::new();
+    for i in 0..n {
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        let parts = (((b[0] - a[0]).hypot(b[1] - a[1]) / step).ceil() as usize).max(1);
+        out.extend((0..parts).map(|j| {
+            let t = j as f64 / parts as f64;
+            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+        }));
+    }
+    out
+}
+
 /// `ring` smoothed over `amount` mm — each point the mean of the ring within that distance along
 /// it — and then spared of points that the shape doesn't need (none more than a tenth of a pixel,
 /// at least a twentieth of a mm, off the edge, more for more smoothing).
@@ -324,5 +425,28 @@ mod tests {
         assert_eq!(areas.len(), 2);
         assert!(areas[0] < 0.0 && areas[1] > 0.0, "a hole one way, the shape the other: {areas:?}");
         assert!((areas[1] - 16.0).abs() < 1.5 && (areas[0] + 4.0).abs() < 1.5, "{areas:?}");
+    }
+
+    #[test]
+    fn the_edge_clicked_is_the_straight_stretch_round_it_up_to_the_corners() {
+        // a phone, 70 × 150 mm, turned 4°: rounded corners of 8 mm
+        let mut ring = Vec::new();
+        let (w, h, r) = (70.0, 150.0, 8.0);
+        for (cx, cy, from) in [(w - r, r, -90.0), (w - r, h - r, 0.0), (r, h - r, 90.0), (r, r, 180.0)] {
+            for k in 0..=12 {
+                let a: f64 = (from + 90.0 * k as f64 / 12.0_f64).to_radians();
+                ring.push([cx + r * a.cos(), cy + r * a.sin()]);
+            }
+        }
+        let ring: Vec<Mm> = ring.into_iter().map(|p| turn(p, [35.0, 75.0], 4.0)).collect();
+        // the long right side, clicked a little beside it
+        let e = edge_at(&ring, turn([70.5, 60.0], [35.0, 75.0], 4.0), 0.3, 5.0).expect("a straight side");
+        assert!((e.degrees - 94.0 + 180.0).abs() < 0.1 || (e.degrees - 94.0).abs() < 0.1 || (e.degrees + 86.0).abs() < 0.1, "{}", e.degrees);
+        let len = (e.to[0] - e.from[0]).hypot(e.to[1] - e.from[1]);
+        // 134 mm straight, and a hair into each rounding, which keeps within the tolerance there
+        assert!(len > 132.0 && len < 140.0, "up to where the corners begin: {len}");
+        // on a rounded corner there is no edge
+        assert!(edge_at(&ring, turn([w - r + r * 0.7071, r - r * 0.7071], [35.0, 75.0], 4.0), 0.3, 5.0).is_none());
+        assert!(distance_to(&ring, turn([70.5, 60.0], [35.0, 75.0], 4.0)) < 0.6);
     }
 }
