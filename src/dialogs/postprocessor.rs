@@ -152,10 +152,11 @@ impl App {
                     editing: crate::gcode::PostProcessor {
                         name: t!("Neuer Postprozessor"),
                         ext: "nc".into(), tool_change: true,
-                        job_start: String::new(), job_end: String::new(),
+                        job_start: crate::gcode::INIT_BLOCK.into(), job_end: String::new(),
                         on_tool_change: "G0 Z{safe_z}\nM5\nT{tool_number} M6\nM0 ; Werkzeugwechsel – weiter mit Cycle Start".into(),
                         before_path: String::new(), after_path: String::new(),
                         builtin: false,
+                        version: crate::gcode::VERSION,
                     },
                     index: None,
                     hook_tab: 0,

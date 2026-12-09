@@ -18,11 +18,52 @@ fn expand(s: &str, ctx: &HookCtx) -> String {
     for line in out.lines() {
         let trimmed = line.trim();
         if !trimmed.is_empty() {
-            result.push_str(&semicolon_comments(line.trim_start()));
-            result.push('\n');
+            for one in one_command_a_line(&semicolon_comments(line.trim_start())) {
+                result.push_str(&one);
+                result.push('\n');
+            }
         }
     }
     result
+}
+
+/// `line` (its comment after a `;`) with each command on a line of its own: a new line starts at
+/// every G or M word that follows another G or M word; the words without a command of their own
+/// (coordinates, F, S, T, P …) stay with the one before. `G90 G17` becomes two lines, `T1 M6`,
+/// `S18000 M3`, `G4 P3` and `G0 X1 Y2` stay one. The comment stays with the last.
+// WHY: some controls (RichAuto A11, #140) freeze on several commands in one line; one a line is
+// read by every control
+fn one_command_a_line(line: &str) -> Vec<String> {
+    let (code, comment) = match line.find(';') {
+        Some(i) => (&line[..i], Some(&line[i..])),
+        None => (line, None),
+    };
+    // WHY left as it is: a parameter or an expression ([…], #1) is no plain word to be split at
+    if code.contains(['[', '#', '(']) {
+        return vec![line.to_string()];
+    }
+    let mut words: Vec<String> = Vec::new();
+    for c in code.chars().filter(|c| !c.is_whitespace()) {
+        match words.last_mut() {
+            Some(w) if !c.is_ascii_alphabetic() => w.push(c),
+            _ => words.push(c.to_string()),
+        }
+    }
+    let command = |w: &str| w.starts_with(['G', 'g', 'M', 'm']);
+    let mut lines: Vec<Vec<String>> = Vec::new();
+    for w in words {
+        match lines.last_mut() {
+            Some(l) if !(command(&w) && l.iter().any(|x| command(x))) => l.push(w),
+            _ => lines.push(vec![w]),
+        }
+    }
+    let mut out: Vec<String> = lines.into_iter().map(|l| l.join(" ")).collect();
+    match (out.last_mut(), comment) {
+        (Some(last), Some(c)) => *last = format!("{last} {c}"),
+        (None, Some(c)) => out.push(c.to_string()),
+        _ => {}
+    }
+    out
 }
 
 /// A line with every comment written after a semicolon: a `(comment)` in the post-processor's own
@@ -295,7 +336,6 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
     s.push_str(&header(job, paths, pp, meta));
     s.push('\n');
     s.push_str(if job.inches { "G20\n" } else { "G21\n" });
-    s.push_str("G90 G17 G40 G49 G80 G94\n");
 
     if let Some(first) = paths.first() {
         let ctx = HookCtx { tool_number: numbers[0], rpm: first.tool.rpm, safe_z: job.safe_z + dz, home_z: job.home_height() + dz, k };
@@ -590,6 +630,32 @@ mod tests {
             assert!(code.is_ascii(), "{code}");
             assert!(code.contains("; Aerger - suess \"90deg\" ?"), "{code}");
         }
+    }
+
+    #[test]
+    fn several_commands_in_a_line_go_on_lines_of_their_own_and_a_command_keeps_its_words() {
+        assert_eq!(one_command_a_line("G90 G17 G40"), ["G90", "G17", "G40"]);
+        assert_eq!(one_command_a_line("G90G17"), ["G90", "G17"]);
+        assert_eq!(one_command_a_line("T1 M6"), ["T1 M6"]);
+        assert_eq!(one_command_a_line("S18000 M3 M8 ; an"), ["S18000 M3", "M8 ; an"]);
+        assert_eq!(one_command_a_line("G0 X1.000 Y2.000"), ["G0 X1.000 Y2.000"]);
+        assert_eq!(one_command_a_line("G4 P3"), ["G4 P3"]);
+        assert_eq!(one_command_a_line("; nur ein Kommentar"), ["; nur ein Kommentar"]);
+        assert_eq!(one_command_a_line("G0 Z[#1 + 2]"), ["G0 Z[#1 + 2]"]);
+    }
+
+    #[test]
+    fn the_set_up_comes_from_the_job_start_one_command_a_line() {
+        let j = job();
+        let code = write(&j, &[&simple_toolpath()], &builtins()[0]);
+        assert!(!code.lines().any(|l| l.starts_with("G90 ")), "{code}");
+        let at = code.lines().position(|l| l == "G90").expect("G90 alone");
+        assert_eq!(code.lines().skip(at).take(6).collect::<Vec<_>>(), ["G90", "G17", "G40", "G49", "G80", "G94"]);
+        // and a job start written in one line is still split
+        let mut pp = builtins()[0].clone();
+        pp.job_start = "G90 G17 G21".into();
+        let code = write(&j, &[&simple_toolpath()], &pp);
+        assert!(code.contains("\nG90\nG17\nG21\n"), "{code}");
     }
 
     /// The motion lines of `code` (G0/G1 with an axis), in order.

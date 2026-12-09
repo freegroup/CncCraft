@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 /// A complete post-processor definition: dialect settings plus injectable G-code hooks.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(from = "Stored")]
 pub struct PostProcessor {
     pub name: String,
     #[serde(default = "default_ext")]
@@ -23,6 +24,65 @@ pub struct PostProcessor {
     pub after_path: String,
     #[serde(default)]
     pub builtin: bool,
+    /// Which layout of the post-processor this is ([`VERSION`]): an older one is brought up to
+    /// date when it is read.
+    #[serde(default)]
+    pub version: u32,
+}
+
+/// The layout of post-processors this program writes. 1: the job start holds the modal set-up
+/// ([`INIT_BLOCK`]), which the G-code writer wrote itself before.
+pub const VERSION: u32 = 1;
+
+/// The modal set-up at the start of a program: absolute, XY plane, no cutter compensation, no
+/// length offset, no canned cycle, feed per minute. One command a line.
+pub const INIT_BLOCK: &str = "G90\nG17\nG40\nG49\nG80\nG94";
+
+/// A post-processor as it is read: the fields as stored, of whatever layout.
+#[derive(Deserialize)]
+struct Stored {
+    name: String,
+    #[serde(default = "default_ext")]
+    ext: String,
+    #[serde(default)]
+    tool_change: bool,
+    #[serde(default)]
+    job_start: String,
+    #[serde(default)]
+    job_end: String,
+    #[serde(default)]
+    on_tool_change: String,
+    #[serde(default)]
+    before_path: String,
+    #[serde(default)]
+    after_path: String,
+    #[serde(default)]
+    builtin: bool,
+    #[serde(default)]
+    version: u32,
+}
+
+impl From<Stored> for PostProcessor {
+    fn from(s: Stored) -> PostProcessor {
+        let mut job_start = s.job_start;
+        // WHY: up to layout 1 the writer put the set-up in front of every job start; now the
+        // post-processor writes it, so one of before gets it once, and its files stay the same
+        if s.version < 1 {
+            job_start = if job_start.trim().is_empty() { INIT_BLOCK.to_string() } else { format!("{INIT_BLOCK}\n{job_start}") };
+        }
+        PostProcessor {
+            name: s.name,
+            ext: s.ext,
+            tool_change: s.tool_change,
+            job_start,
+            job_end: s.job_end,
+            on_tool_change: s.on_tool_change,
+            before_path: s.before_path,
+            after_path: s.after_path,
+            builtin: s.builtin,
+            version: VERSION,
+        }
+    }
 }
 
 fn default_ext() -> String {
@@ -69,24 +129,26 @@ pub fn builtins() -> Vec<PostProcessor> {
             name: "G-Code".into(),
             ext: "nc".into(),
             tool_change: true,
-            job_start: "G54              ; Werkstück-Koordinatensystem 1\nG0 Z{home_z}     ; Eilgang zur Referenzhöhe".into(),
+            job_start: format!("{INIT_BLOCK}\nG54              ; Werkstück-Koordinatensystem 1\nG0 Z{{home_z}}     ; Eilgang zur Referenzhöhe"),
             job_end: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe\nM5               ; Spindel AUS\nM9               ; Kühlmittel AUS".into(),
             on_tool_change: "G0 Z{safe_z}       ; Eilgang zur Sicherheitshöhe\nM5                 ; Spindel AUS\nT{tool_number} M6  ; Werkzeugwechsel\nM0                 ; Halt – weiter mit Cycle Start".into(),
             before_path: String::new(),
             after_path: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe".into(),
             builtin: true,
+            version: VERSION,
         },
         PostProcessor {
             name: "GRBL".into(),
             ext: "gcode".into(),
             tool_change: false,
-            job_start: "G54              ; Werkstück-Koordinatensystem 1\nG0 Z{home_z}     ; Eilgang zur Referenzhöhe".into(),
+            job_start: format!("{INIT_BLOCK}\nG54              ; Werkstück-Koordinatensystem 1\nG0 Z{{home_z}}     ; Eilgang zur Referenzhöhe"),
             job_end: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe\nM5               ; Spindel AUS".into(),
             on_tool_change: String::new(),
             // G4 counts in seconds on GRBL; other controls differ, so only here
             before_path: "G4 P3            ; Warten, bis die Spindel dreht".into(),
             after_path: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe".into(),
             builtin: true,
+            version: VERSION,
         },
     ]
 }
@@ -179,5 +241,17 @@ mod tests {
         let b = builtins();
         assert!(b[0].tool_change);
         assert!(!b[1].tool_change);
+    }
+
+    #[test]
+    fn a_post_processor_of_before_gets_the_set_up_in_front_of_its_job_start_once() {
+        let old = r#"{"name": "Alt", "job_start": "G54\nG0 Z{home_z}"}"#;
+        let p = PostProcessor::from_file(old).unwrap();
+        assert_eq!(p.job_start, format!("{INIT_BLOCK}\nG54\nG0 Z{{home_z}}"));
+        assert_eq!(p.version, VERSION);
+        // written and read again, it is not given the set-up a second time
+        assert_eq!(PostProcessor::from_file(&p.to_file()).unwrap(), p);
+        // one that had no job start gets just the set-up
+        assert_eq!(PostProcessor::from_file(r#"{"name": "Leer"}"#).unwrap().job_start, INIT_BLOCK);
     }
 }
