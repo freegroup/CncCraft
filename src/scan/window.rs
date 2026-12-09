@@ -381,9 +381,21 @@ impl ScanWindow {
     fn scan_ui(&mut self, ui: &mut egui::Ui, outline: Option<&Outline>, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool) {
         let state = self.feed_state();
         ui.horizontal_top(|ui| {
-            let room = Vec2::new((ui.available_width() - SIDE - 14.0).max(200.0), ui.available_height().max(200.0));
+            let width = (ui.available_width() - SIDE - 14.0).max(200.0);
+            // WHY under the picture, in the accent: it says what a click on the picture does, so
+            // it belongs where the eye is when clicking, and only on the still, where clicks work
+            let footer = (self.step == Step::Post).then(|| {
+                let text = t!("Ein Klick auf eine gerade Kante dreht das Bild, bis sie waagerecht oder senkrecht liegt. Ein Klick in ein Loch nimmt es heraus, ein zweiter holt es zurück.");
+                ui.painter().layout(text, egui::FontId::proportional(13.0), crate::theme::ACCENT, width - 16.0)
+            });
+            let below = footer.as_ref().map_or(0.0, |g| g.size().y + 12.0);
+            let room = Vec2::new(width, (ui.available_height() - below).max(200.0));
             let (rect, resp) = ui.allocate_exact_size(room, Sense::click());
             self.picture_ui(ui, rect, &resp, &state, outline);
+            if let Some(galley) = footer {
+                let at = Pos2::new(rect.center().x - galley.size().x / 2.0, rect.bottom() + 8.0);
+                ui.painter().galley(at, galley, crate::theme::ACCENT);
+            }
             ui.add_space(14.0);
             ui.vertical(|ui| {
                 ui.set_width(SIDE);
@@ -502,8 +514,6 @@ impl ScanWindow {
         slider(ui, t!("Drehung"), t!("Dreht das Bild, falls der Gegenstand nicht ganz gerade lag. Der Umriss wird aus dem gedrehten Bild genommen."), egui::Slider::new(&mut self.turn, -180.0..=180.0).suffix(" °").max_decimals(1));
         slider(ui, t!("Vereinfachen"), t!("Macht den Umriss aus geraden Linien und Kreisbögen: Was fast gerade ist, wird gerade, was fast rund ist, ein Bogen. Der Wert ist, wie weit sie höchstens vom gescannten Umriss abweichen dürfen: größer, weniger und gröbere Stücke; kleiner, mehr Stücke, näher am Scan. Die Punkte zeigen, wo die Stücke aneinanderstoßen."), egui::Slider::new(&mut self.simplify.tolerance, 0.05..=2.0).logarithmic(true).suffix(" mm").max_decimals(2));
         self.nothing_found_ui(ui, outline);
-        ui.add_space(6.0);
-        ui.label(egui::RichText::new(t!("Ein Klick auf eine gerade Kante dreht das Bild, bis sie waagerecht oder senkrecht liegt. Ein Klick in ein Loch nimmt es heraus, ein zweiter holt es zurück.")).small().color(muted()));
         ui.add_space(8.0);
         let tip = Tip::new(t!("Als Plugin speichern"), t!("Der Umriss wird ein Plugin: Es steht danach in der Plugin-Liste für jede Zeichnung bereit und hat immer die Größe des Gegenstands."));
         let tip = if can_save_plugins { tip } else { tip.when_disabled(t!("Kein Plugin-Ordner")) };
