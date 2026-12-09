@@ -80,7 +80,8 @@ impl Import {
     }
 
     fn fetch(&mut self, ctx: &egui::Context) {
-        let english = crate::lang::Lang::current() == crate::lang::Lang::En;
+        // WHY: the gallery is German and English only; every other language reads the English
+        let english = crate::lang::Lang::current() != crate::lang::Lang::De;
         self.state = State::Loading(fetch(Some(ctx.clone()), move |data| Ok(offers(data, english))));
     }
 

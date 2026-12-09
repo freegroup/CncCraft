@@ -6,15 +6,27 @@
 pub enum Lang {
     De,
     En,
+    /// Simplified Chinese.
+    Zh,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 2] = [Lang::De, Lang::En];
+    pub const ALL: [Lang; 3] = [Lang::De, Lang::En, Lang::Zh];
 
     pub fn code(self) -> &'static str {
         match self {
             Lang::De => "de",
             Lang::En => "en",
+            Lang::Zh => "zh-CN",
+        }
+    }
+
+    /// The short name in the title bar.
+    pub fn short(self) -> &'static str {
+        match self {
+            Lang::De => "DE",
+            Lang::En => "EN",
+            Lang::Zh => "中文",
         }
     }
 
@@ -23,11 +35,19 @@ impl Lang {
         match self {
             Lang::De => "Deutsch",
             Lang::En => "English",
+            Lang::Zh => "简体中文",
         }
     }
 
     pub fn from_code(code: &str) -> Option<Lang> {
-        let base = code.split(['-', '_']).next().unwrap_or("").to_ascii_lowercase();
+        let code = code.to_ascii_lowercase().replace('_', "-");
+        let base = code.split('-').next().unwrap_or("");
+        if base == "zh" {
+            // WHY: Taiwan, Hong Kong and Macao write traditional characters, which our simplified
+            // texts are not; English serves them better
+            let traditional = ["hant", "tw", "hk", "mo"].iter().any(|t| code.split('-').skip(1).any(|p| p == *t));
+            return (!traditional).then_some(Lang::Zh);
+        }
         Lang::ALL.into_iter().find(|l| l.code() == base)
     }
 
@@ -53,7 +73,8 @@ impl Lang {
         // WHY: the English site is the root, the German one is the same tree under `de/`
         let prefix = match self {
             Lang::De => "de/",
-            Lang::En => "",
+            // WHY: the website has no Chinese pages; the English ones are the nearest
+            Lang::En | Lang::Zh => "",
         };
         format!("https://freegroup.github.io/CncCraft/{prefix}{path}")
     }
@@ -131,6 +152,51 @@ mod tests {
         assert_eq!(Lang::of_locale(Some("en_US")), Lang::En);
         assert_eq!(Lang::of_locale(Some("fr-FR")), Lang::En);
         assert_eq!(Lang::of_locale(None), Lang::En);
+        assert_eq!(Lang::of_locale(Some("zh-CN")), Lang::Zh);
+        assert_eq!(Lang::of_locale(Some("zh_Hans_CN")), Lang::Zh);
+        assert_eq!(Lang::of_locale(Some("zh-SG")), Lang::Zh);
+        assert_eq!(Lang::of_locale(Some("zh")), Lang::Zh);
+        assert_eq!(Lang::of_locale(Some("zh-TW")), Lang::En);
+        assert_eq!(Lang::of_locale(Some("zh-Hant-HK")), Lang::En);
+    }
+
+    #[test]
+    fn a_language_is_found_again_by_its_code() {
+        for lang in Lang::ALL {
+            assert_eq!(Lang::from_code(lang.code()), Some(lang));
+        }
+    }
+
+    /// The translations in locales/<code>.json, without `_version`.
+    fn translations(code: &str) -> serde_json::Map<String, serde_json::Value> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("locales/{code}.json"));
+        let mut json: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        json.remove("_version");
+        json
+    }
+
+    /// The `%{name}` placeholders of a text, sorted.
+    fn placeholders(text: &str) -> Vec<&str> {
+        let mut out: Vec<&str> = text.match_indices("%{").filter_map(|(at, _)| text[at..].find('}').map(|end| &text[at..at + end + 1])).collect();
+        out.sort();
+        out
+    }
+
+    #[test]
+    fn chinese_has_every_text_english_has_with_the_same_placeholders() {
+        let english = translations("en");
+        let chinese = translations("zh-CN");
+        let mut wrong: Vec<String> = english
+            .keys()
+            .filter_map(|key| match chinese.get(key).and_then(|v| v.as_str()) {
+                None => Some(format!("missing: {key:?}")),
+                Some(zh) if placeholders(zh) != placeholders(key) => Some(format!("placeholders: {key:?} -> {zh:?}")),
+                Some(zh) if key.ends_with('\n') != zh.ends_with('\n') => Some(format!("line end: {key:?} -> {zh:?}")),
+                _ => None,
+            })
+            .collect();
+        wrong.sort();
+        assert!(wrong.is_empty(), "{} Chinese texts wrong:\n{}", wrong.len(), wrong.join("\n"));
     }
 
     /// The keys of locales/en.json.

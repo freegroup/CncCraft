@@ -67,7 +67,7 @@ impl App {
             if lang_resp.hovered() {
                 ui.painter().rect_filled(lang_slot, 5.0, crate::theme::hover());
             }
-            ui.painter().text(lang_slot.center(), Align2::CENTER_CENTER, self.lang.code().to_uppercase(), FontId::proportional(13.0), crate::theme::icon_line());
+            ui.painter().text(lang_slot.center(), Align2::CENTER_CENTER, self.lang.short(), FontId::proportional(13.0), crate::theme::icon_line());
             let popup_id = egui::Id::new("lang_popup");
             if lang_resp.clone().tip(&Tip::new(t!("Sprache wählen"), "")).clicked() {
                 ui.memory_mut(|m| m.toggle_popup(popup_id));

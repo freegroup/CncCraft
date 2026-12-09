@@ -37,7 +37,8 @@ def main(source: str) -> None:
     zh = ROOT / "locales/zh-CN.json"
     if zh.exists():
         for text in json.loads(zh.read_text(encoding="utf-8")).values():
-            chars |= set(text)
+            if isinstance(text, str):  # not `_version`
+                chars |= set(text)
     chars = {c for c in chars if ord(c) > 0x7F}  # Latin comes from the interface's own font
     options = subset.Options()
     options.layout_features = ["*"]

@@ -306,8 +306,12 @@ mod font_tests {
     #[test]
     fn the_chinese_font_has_the_characters_of_the_chinese_interface() {
         let face = ttf_parser::Face::parse(include_bytes!("../../assets/fonts/NotoSansSC-Subset.otf"), 0).expect("a font");
-        for c in "铣刀刀具路径保存取消".chars() {
-            assert!(face.glyph_index(c).is_some(), "{c}");
-        }
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("locales/zh-CN.json");
+        let texts: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        // WHY: Latin and the symbols come from egui's own fonts; only the CJK range must be ours
+        let mut missing: Vec<char> = texts.values().filter_map(|v| v.as_str()).flat_map(str::chars).filter(|&c| ('\u{3000}'..='\u{9FFF}').contains(&c) || ('\u{FF00}'..='\u{FFEF}').contains(&c)).filter(|&c| face.glyph_index(c).is_none()).collect();
+        missing.sort();
+        missing.dedup();
+        assert!(missing.is_empty(), "not in the font (run tools/fonts/subset_cjk.py): {}", missing.iter().collect::<String>());
     }
 }
