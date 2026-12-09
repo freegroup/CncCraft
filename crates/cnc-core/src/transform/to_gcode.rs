@@ -123,6 +123,35 @@ impl HookCtx {
     }
 }
 
+/// The cutter's height (mm, as the moves have it) after `block`, a hook's lines as written, when
+/// it was `z_at` before. Unknown after anything that hands the machine to the operator — a pause
+/// (M0, M1) or a tool change (M6), after which Z is often zeroed anew — or switches to relative
+/// moves (G91); the last Z the block goes to when it names one; else as before.
+// WHY (#4): after a tool change the next toolpath's first rapid went X, Y and Z at once from a
+// height nothing in the file knew
+fn height_after(block: &str, mut z_at: Option<f64>, k: f64) -> Option<f64> {
+    for line in block.lines() {
+        let code = line.split(';').next().unwrap_or("").to_ascii_uppercase();
+        let mut words: Vec<(char, String)> = Vec::new();
+        for c in code.chars().filter(|c| !c.is_whitespace()) {
+            match words.last_mut() {
+                Some((_, n)) if !c.is_ascii_alphabetic() => n.push(c),
+                _ => words.push((c, String::new())),
+            }
+        }
+        let number = |n: &str| n.parse::<f64>().ok();
+        for (letter, n) in &words {
+            match (letter, number(n)) {
+                ('M', Some(v)) if [0.0, 1.0, 6.0].contains(&v) => z_at = None,
+                ('G', Some(v)) if v == 91.0 => return None,
+                ('Z', Some(v)) => z_at = Some(v / k),
+                _ => {}
+            }
+        }
+    }
+    z_at
+}
+
 /// A coordinate as written: millimetres with three decimals, inches (`k` < 1) with four.
 fn coord(v: f64, k: f64) -> String {
     let digits = if k < 1.0 { 4 } else { 3 };
@@ -364,9 +393,11 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
             if !block.is_empty() {
                 s.push_str(&t!("; -- Werkzeugwechsel --\n"));
                 s.push_str(&block);
+                z_at = height_after(&block, z_at, k);
             } else {
                 s.push_str("M5\n");
                 s.push_str(&format!("T{nr} M6\n"));
+                z_at = None;
             }
         } else if first && pp.tool_change {
             s.push_str(&format!("T{nr} M6\n"));
@@ -382,6 +413,7 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
         let block = expand(&pp.before_path, &ctx);
         if !block.is_empty() {
             s.push_str(&block);
+            z_at = height_after(&block, z_at, k);
         }
 
         first = false;
@@ -425,6 +457,7 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
         let block = expand(&pp.after_path, &ctx);
         if !block.is_empty() {
             s.push_str(&block);
+            z_at = height_after(&block, z_at, k);
         }
     }
 
@@ -782,6 +815,59 @@ mod tests {
         let home = format!("G0 Z{:.3}", j.home_height());
         assert_eq!(lines.iter().take_while(|l| **l == home).count(), 2, "{code}");
         assert!(lines[2].starts_with("G0 X") && !lines[2].contains('Z'), "{}", lines[2]);
+    }
+
+    fn two_tools() -> (Toolpath, Toolpath) {
+        let a = simple_toolpath();
+        let mut b = simple_toolpath();
+        b.tool.name = "Zweiter".into();
+        b.tool.diameter = 3.0;
+        (a, b)
+    }
+
+    #[test]
+    fn after_a_tool_change_the_machine_first_lifts_alone_then_travels() {
+        let j = job();
+        let (a, b) = two_tools();
+        let code = write(&j, &[&a, &b], &builtins()[0]);
+        let lines: Vec<&str> = code.lines().map(|l| l.split(';').next().unwrap().trim_end()).collect();
+        let m0 = lines.iter().position(|l| *l == "M0").expect("a pause at the tool change");
+        let after = motion_lines(&code[code.find("\nM0").unwrap()..]);
+        assert_eq!(after[0], format!("G0 Z{:.3}", j.home_height()), "{code}");
+        assert!(after[1].starts_with("G0 X") && !after[1].contains('Z'), "{}", after[1]);
+        assert!(m0 > 0);
+        // so too where the post has no hook of its own and the writer changes the tool
+        let mut pp = builtins()[0].clone();
+        pp.on_tool_change.clear();
+        let code = write(&j, &[&a, &b], &pp);
+        let after = motion_lines(&code[code.rfind("M6").unwrap()..]);
+        assert_eq!(after[0], format!("G0 Z{:.3}", j.home_height()), "{code}");
+    }
+
+    #[test]
+    fn a_hook_that_pauses_makes_the_height_unknown_one_that_only_waits_does_not() {
+        let j = job();
+        let (a, _) = two_tools();
+        let lifts = |pp: &PostProcessor| {
+            let code = write(&j, &[&a, &a], pp);
+            motion_lines(&code).iter().filter(|l| **l == format!("G0 Z{:.3}", j.home_height())).count()
+        };
+        let mut pp = builtins()[1].clone();
+        let waits = lifts(&pp);
+        pp.before_path = "M0 ; Spannung prüfen".into();
+        assert_eq!(lifts(&pp), waits + 1, "the second toolpath starts with a lift of its own");
+    }
+
+    #[test]
+    fn the_height_after_a_hook() {
+        assert_eq!(height_after("G0 Z5.000", None, 1.0), Some(5.0));
+        assert_eq!(height_after("G0Z5.000\nM0", Some(5.0), 1.0), None);
+        assert_eq!(height_after("T2 M6", Some(5.0), 1.0), None);
+        assert_eq!(height_after("M6 T2\nG0 Z20.000", Some(5.0), 1.0), Some(20.0));
+        assert_eq!(height_after("G4 P3 ; M0 im Kommentar", Some(5.0), 1.0), Some(5.0));
+        assert_eq!(height_after("M5\nM9", Some(5.0), 1.0), Some(5.0));
+        assert_eq!(height_after("G91\nG0 Z5", Some(5.0), 1.0), None);
+        assert_eq!(height_after("G0 Z0.2000", None, 1.0 / 25.4), Some(0.2 * 25.4));
     }
 
     #[test]
