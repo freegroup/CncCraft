@@ -146,3 +146,27 @@ fn a_slot_becomes_two_lines_and_two_half_circles() {
     }
     assert!(c.deviation(&ring) < s.tolerance + 0.1, "off by {}", c.deviation(&ring));
 }
+
+#[test]
+fn any_ring_is_simplified_without_failing_wherever_it_starts() {
+    // an ellipse (no corners, no one circle) and a lumpy blob, each started at many points
+    let ellipse: Vec<P> = (0..900).map(|i| (i as f64 / 900.0 * std::f64::consts::TAU).sin_cos()).map(|(s, c)| [50.0 * c, 20.0 * s]).collect();
+    let blob: Vec<P> = (0..900)
+        .map(|i| {
+            let a = i as f64 / 900.0 * std::f64::consts::TAU;
+            let r = 30.0 + 4.0 * (3.0 * a).sin() + 2.0 * (7.0 * a).cos();
+            [r * a.cos(), r * a.sin()]
+        })
+        .collect();
+    for ring in [ellipse, blob, rounded_rect(70.0, 150.0, 8.0, 0.08, 3.0)] {
+        let ring = shaken(ring, 0.05, 0.0);
+        for start in (0..ring.len()).step_by(37) {
+            let mut r = ring.clone();
+            r.rotate_left(start);
+            for tolerance in [0.05, 0.3, 1.0] {
+                let c = simplify(&r, &Settings { tolerance, ..Settings::default() }).expect("a contour");
+                assert!(c.vertices.len() >= 2);
+            }
+        }
+    }
+}

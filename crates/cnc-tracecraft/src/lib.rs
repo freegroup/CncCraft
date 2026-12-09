@@ -290,8 +290,10 @@ impl Ctx<'_> {
                         spans[i] = Span { from: a.from, to, corner_from: a.corner_from, corner_to: b.corner_to, shape };
                         spans.remove(j);
                         if j == 0 {
-                            // the joined span now holds the ring's start: keep it first
-                            spans.rotate_right(1);
+                            // WHY it stays last, its end past the ring's: moved first, its start
+                            // would lie after the next span's end, and every span needs from <= to.
+                            // The ring now starts where the next first span does.
+                            i -= 1;
                         }
                         joined = true;
                         continue;

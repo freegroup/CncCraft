@@ -236,9 +236,11 @@ impl ScanWindow {
             // it was; on, only the shape changes, and what takes it (holes, edges, the plugin)
             // works on it as on any outline
             self.simple = None;
-            if let (Some(s), Some(o)) = (self.simplify, self.traced.take()) {
-                let (o, simple) = simplified(o, &s);
-                (self.traced, self.simple) = (Some(o), Some(simple));
+            if let Some(s) = self.simplify {
+                if let Some(o) = self.traced.take() {
+                    let (o, simple) = simplified(o, &s);
+                    (self.traced, self.simple) = (Some(o), Some(simple));
+                }
             }
             self.traced_from = Some(from);
         }
@@ -652,6 +654,25 @@ fn mean(pictures: &[Arc<Gray>]) -> Gray {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_outline_is_found_on_the_live_picture_whether_simplified_or_not() {
+        // the whole page drawn straight, white, with a dark 60 × 120 mm block in the middle
+        let (w, h) = ((sheet::WIDTH * PER_MM).round() as usize, (sheet::HEIGHT * PER_MM).round() as usize);
+        let mut page = Gray { width: w, height: h, pixels: vec![240; w * h] };
+        for y in (88.5 * PER_MM) as usize..(208.5 * PER_MM) as usize {
+            for x in (75.0 * PER_MM) as usize..(135.0 * PER_MM) as usize {
+                page.pixels[y * w + x] = 40;
+            }
+        }
+        let mut window = ScanWindow::new(&egui::Context::default(), Default::default());
+        window.flat = Some((Shot { number: 1, gray: Arc::new(page) }, 20, 0.3));
+        let [ow, oh] = window.outline().expect("found, not simplified").size();
+        assert!((ow - 60.0).abs() < 1.0 && (oh - 120.0).abs() < 1.0, "{ow} × {oh}");
+        window.simplify = Some(cnc_tracecraft::Settings::default());
+        assert!(window.outline().is_some(), "found, simplified");
+        assert_eq!(window.simple.as_ref().map(|s| (s.lines, s.arcs)), Some((4, 0)));
+    }
 
     #[test]
     fn the_still_is_the_mean_of_the_pictures_against_the_cameras_noise() {
