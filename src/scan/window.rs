@@ -507,12 +507,16 @@ impl ScanWindow {
         ui.add_space(8.0);
         let tip = Tip::new(t!("Als Plugin speichern"), t!("Der Umriss wird ein Plugin: Es steht danach in der Plugin-Liste für jede Zeichnung bereit und hat immer die Größe des Gegenstands."));
         let tip = if can_save_plugins { tip } else { tip.when_disabled(t!("Kein Plugin-Ordner")) };
-        ui.add_enabled(can_save_plugins, egui::Checkbox::new(&mut self.as_plugin, t!("Als Plugin speichern"))).tip(&tip);
+        let switched_on = ui.add_enabled(can_save_plugins, egui::Checkbox::new(&mut self.as_plugin, t!("Als Plugin speichern"))).tip(&tip).changed() && self.as_plugin;
         let named = !self.name.trim().is_empty();
         let replaces = self.as_plugin && named && has_plugin(&self.key());
         if self.as_plugin {
             crate::props::label(ui, &t!("Name"));
-            ui.add(egui::TextEdit::singleline(&mut self.name).desired_width(f32::INFINITY).hint_text(t!("z. B. Maulschlüssel 13")));
+            let field = ui.add(egui::TextEdit::singleline(&mut self.name).desired_width(f32::INFINITY).hint_text(t!("z. B. Maulschlüssel 13")));
+            // WHY: switched on, the name is what is wanted next
+            if switched_on {
+                field.request_focus();
+            }
             if replaces {
                 ui.label(egui::RichText::new(t!("Ein Plugin dieses Namens gibt es schon – es wird ersetzt.")).small().color(crate::theme::error()));
             }
