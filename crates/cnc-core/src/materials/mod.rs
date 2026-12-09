@@ -60,6 +60,15 @@ impl Material {
         self.shown(&self.name)
     }
 
+    /// [`Self::shown_name`] in the language `locale`.
+    pub fn shown_name_in(&self, locale: &str) -> String {
+        if self.builtin {
+            t!(&self.name, locale = locale)
+        } else {
+            self.name.clone()
+        }
+    }
+
     pub fn shown_description(&self) -> String {
         self.shown(&self.description)
     }

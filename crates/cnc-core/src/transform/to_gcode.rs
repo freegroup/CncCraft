@@ -199,6 +199,25 @@ fn minutes_text(min: f64) -> String {
     }
 }
 
+/// The language the file's comments are written in: the interface's when its letters are Latin,
+/// else English.
+// WHY: `ascii` turns every other letter into '?' (GRBL takes the bytes from 0x80 up as realtime
+// commands), so a Chinese header would be nothing but question marks
+fn comment_locale() -> String {
+    let current = rust_i18n::locale().to_string();
+    if matches!(current.as_str(), "de" | "en") { current } else { "en".into() }
+}
+
+/// [`t!`] in the language of the file's comments ([`comment_locale`]).
+macro_rules! ct {
+    ($key:expr) => {
+        t!($key, locale = &comment_locale())
+    };
+    ($key:expr, $($name:ident = $value:expr),+ $(,)?) => {
+        t!($key, locale = &comment_locale(), $($name = $value),+)
+    };
+}
+
 /// The comment block at the top of every file: where it comes from, the workpiece, the tools
 /// with all their settings and the toolpaths. Every line is a `;` comment.
 fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) -> String {
@@ -217,41 +236,41 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
     h.push_str(&rule);
 
     h.push_str(";\n");
-    h.push_str(&format!(";   {}\n", t!("DATEI")));
+    h.push_str(&format!(";   {}\n", ct!("DATEI")));
     h.push_str(&thin);
-    h.push_str(&row(t!("Erstellt"), chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string()));
-    h.push_str(&row(t!("Postprozessor"), pp.label()));
+    h.push_str(&row(ct!("Erstellt"), chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string()));
+    h.push_str(&row(ct!("Postprozessor"), pp.label()));
     if let Some(scope) = &meta.scope {
-        h.push_str(&row(t!("Export"), scope.clone()));
+        h.push_str(&row(ct!("Export"), scope.clone()));
     }
     if let Some((n, m)) = meta.file {
-        h.push_str(&row(t!("Datei"), t!("%{n} von %{m}", n = n, m = m)));
+        h.push_str(&row(ct!("Datei"), ct!("%{n} von %{m}", n = n, m = m)));
     }
 
     h.push_str(";\n");
-    h.push_str(&format!(";   {}\n", t!("WERKSTÜCK")));
+    h.push_str(&format!(";   {}\n", ct!("WERKSTÜCK")));
     h.push_str(&thin);
-    h.push_str(&row(t!("Größe (X × Y × Z)"), format!("{:.1} × {:.1} × {:.1} mm", job.width, job.height, job.thickness)));
-    h.push_str(&row(t!("Material"), meta.material.as_ref().map_or_else(|| job.material.clone(), |m| m.shown_name())));
+    h.push_str(&row(ct!("Größe (X × Y × Z)"), format!("{:.1} × {:.1} × {:.1} mm", job.width, job.height, job.thickness)));
+    h.push_str(&row(ct!("Material"), meta.material.as_ref().map_or_else(|| job.material.clone(), |m| m.shown_name_in(&comment_locale()))));
     h.push_str(&row(
-        t!("Nullpunkt XY"),
+        ct!("Nullpunkt XY"),
         match job.datum {
-            crate::toolpath::Datum::LowerLeft => t!("unten links"),
-            crate::toolpath::Datum::Center => t!("Mitte"),
+            crate::toolpath::Datum::LowerLeft => ct!("unten links"),
+            crate::toolpath::Datum::Center => ct!("Mitte"),
         },
     ));
     h.push_str(&row(
-        t!("Nullpunkt Z"),
+        ct!("Nullpunkt Z"),
         match job.z_zero {
-            crate::toolpath::ZZero::MaterialSurface => t!("Materialoberfläche"),
-            crate::toolpath::ZZero::MachineBed => t!("Maschinentisch"),
+            crate::toolpath::ZZero::MaterialSurface => ct!("Materialoberfläche"),
+            crate::toolpath::ZZero::MachineBed => ct!("Maschinentisch"),
         },
     ));
-    h.push_str(&row(t!("Sichere Höhe"), mm(job.safe_z)));
-    h.push_str(&row(t!("Referenzhöhe"), mm(job.home_height())));
-    h.push_str(&row(t!("Einheiten"), if job.inches { t!("Zoll (G20)") } else { t!("Millimeter (G21)") }));
+    h.push_str(&row(ct!("Sichere Höhe"), mm(job.safe_z)));
+    h.push_str(&row(ct!("Referenzhöhe"), mm(job.home_height())));
+    h.push_str(&row(ct!("Einheiten"), if job.inches { ct!("Zoll (G20)") } else { ct!("Millimeter (G21)") }));
     if job.inches {
-        h.push_str(&row(String::new(), t!("Maße in diesem Kopf in mm")));
+        h.push_str(&row(String::new(), ct!("Maße in diesem Kopf in mm")));
     }
 
     // every tool once, in the order it is first used, with its number
@@ -263,35 +282,35 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
         }
     }
     h.push_str(";\n");
-    h.push_str(&format!(";   {}\n", t!("WERKZEUGE")));
+    h.push_str(&format!(";   {}\n", ct!("WERKZEUGE")));
     h.push_str(&thin);
     for (n, (nr, tool)) in tools.iter().enumerate() {
         if n > 0 {
             h.push_str(";\n");
         }
-        h.push_str(&format!(";     T{nr}  {}\n", gcode_comment(&crate::tools::shown_name(&tool.name))));
-        h.push_str(&sub(t!("Typ"), tool.kind.group()));
-        h.push_str(&sub(t!("Durchmesser"), mm(tool.diameter)));
+        h.push_str(&format!(";     T{nr}  {}\n", gcode_comment(&crate::tools::shown_name_in(&tool.name, &comment_locale()))));
+        h.push_str(&sub(ct!("Typ"), ct!(tool.kind.german_group())));
+        h.push_str(&sub(ct!("Durchmesser"), mm(tool.diameter)));
         if matches!(tool.kind, crate::tools::ToolKind::VBit | crate::tools::ToolKind::Drill) {
-            h.push_str(&sub(t!("Spitzenwinkel"), format!("{:.0}°", tool.angle)));
+            h.push_str(&sub(ct!("Spitzenwinkel"), format!("{:.0}°", tool.angle)));
         }
-        h.push_str(&sub(t!("Drehzahl"), format!("{} {}", tool.rpm, t!("U/min"))));
-        h.push_str(&sub(t!("Vorschub"), format!("{:.0} mm/min", tool.feed)));
-        h.push_str(&sub(t!("Eintauchen"), format!("{:.0} mm/min", tool.plunge)));
-        h.push_str(&sub(t!("Zustellung"), mm(tool.stepdown)));
-        h.push_str(&sub(t!("Querzustellung"), mm(tool.stepover)));
+        h.push_str(&sub(ct!("Drehzahl"), format!("{} {}", tool.rpm, ct!("U/min"))));
+        h.push_str(&sub(ct!("Vorschub"), format!("{:.0} mm/min", tool.feed)));
+        h.push_str(&sub(ct!("Eintauchen"), format!("{:.0} mm/min", tool.plunge)));
+        h.push_str(&sub(ct!("Zustellung"), mm(tool.stepdown)));
+        h.push_str(&sub(ct!("Querzustellung"), mm(tool.stepover)));
     }
 
     h.push_str(";\n");
-    h.push_str(&format!(";   {}\n", t!("WERKZEUGWEGE")));
+    h.push_str(&format!(";   {}\n", ct!("WERKZEUGWEGE")));
     h.push_str(&thin);
     // a table: one line for each toolpath, the columns as wide as their longest entry
-    let mut table: Vec<[String; 6]> = vec![[t!("Nr."), t!("Name"), t!("Strategie"), t!("Werkzeug"), t!("Tiefe (Start → Schnitt)"), t!("Zeit")]];
+    let mut table: Vec<[String; 6]> = vec![[ct!("Nr."), ct!("Name"), ct!("Strategie"), ct!("Werkzeug"), ct!("Tiefe (Start → Schnitt)"), ct!("Zeit")]];
     let mut total = 0.0;
     for (n, (tp, nr)) in paths.iter().zip(&numbers).enumerate() {
         let minutes = tp.stats().minutes;
         total += minutes;
-        table.push([(n + 1).to_string(), gcode_comment(&tp.name), tp.strategy.label(), format!("T{nr}"), format!("{:.1} → {:.1} mm", tp.start_depth, tp.cut_depth), minutes_text(minutes)]);
+        table.push([(n + 1).to_string(), gcode_comment(&tp.name), ct!(tp.strategy.label_key()).to_string(), format!("T{nr}"), format!("{:.1} → {:.1} mm", tp.start_depth, tp.cut_depth), minutes_text(minutes)]);
     }
     let widths: Vec<usize> = (0..6).map(|c| table.iter().map(|r| r[c].chars().count()).max().unwrap_or(0)).collect();
     for (i, r) in table.iter().enumerate() {
@@ -302,16 +321,16 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
         }
     }
     h.push_str(";\n");
-    h.push_str(&format!(";     {}  {}\n", t!("Gesamte Fräszeit:"), minutes_text(total)));
+    h.push_str(&format!(";     {}  {}\n", ct!("Gesamte Fräszeit:"), minutes_text(total)));
     if let Some(material) = &meta.material {
         let warnings = beyond_material(paths, material);
         if !warnings.is_empty() {
             h.push_str(";\n");
-            h.push_str(&format!(";   {}\n", t!("ACHTUNG: ZU SCHNELL ODER ZU TIEF FÜR DAS MATERIAL")));
+            h.push_str(&format!(";   {}\n", ct!("ACHTUNG: ZU SCHNELL ODER ZU TIEF FÜR DAS MATERIAL")));
             h.push_str(&thin);
             h.push_str(&format!(
                 ";     {}\n",
-                gcode_comment(&t!("%{material} verträgt höchstens %{max} mm/min und %{pct} % des Fräser-Ø je Durchgang.", material = material.shown_name(), max = format!("{:.0}", material.max_feed), pct = format!("{:.0}", material.depth_ratio * 100.0)))
+                gcode_comment(&ct!("%{material} verträgt höchstens %{max} mm/min und %{pct} % des Fräser-Ø je Durchgang.", material = material.shown_name_in(&comment_locale()), max = format!("{:.0}", material.max_feed), pct = format!("{:.0}", material.depth_ratio * 100.0)))
             ));
             for w in warnings {
                 h.push_str(&format!(";     {w}\n"));
@@ -329,19 +348,19 @@ fn beyond_material(paths: &[&Toolpath], material: &crate::materials::Material) -
     for (n, tp) in paths.iter().enumerate() {
         let mut what = vec![];
         if material.feed_exceeded(tp.tool.feed).is_some() {
-            what.push(t!("Vorschub %{v} mm/min", v = format!("{:.0}", tp.tool.feed)));
+            what.push(ct!("Vorschub %{v} mm/min", v = format!("{:.0}", tp.tool.feed)));
         }
         if material.feed_exceeded(tp.tool.plunge).is_some() {
-            what.push(t!("Eintauchen %{v} mm/min", v = format!("{:.0}", tp.tool.plunge)));
+            what.push(ct!("Eintauchen %{v} mm/min", v = format!("{:.0}", tp.tool.plunge)));
         }
         // a drill's depth per stroke is not a cut along the material
         if tp.tool.kind != crate::tools::ToolKind::Drill {
             if let Some(max) = material.depth_exceeded(tp.tool.stepdown, tp.tool.diameter) {
-                what.push(t!("Zustellung %{v} mm (höchstens %{max} mm)", v = format!("{:.1}", tp.tool.stepdown), max = format!("{:.1}", max)));
+                what.push(ct!("Zustellung %{v} mm (höchstens %{max} mm)", v = format!("{:.1}", tp.tool.stepdown), max = format!("{:.1}", max)));
             }
         }
         if !what.is_empty() {
-            out.push(format!("{} {} „{}“: {}", t!("Nr."), n + 1, gcode_comment(&tp.name), what.join(", ")));
+            out.push(format!("{} {} „{}“: {}", ct!("Nr."), n + 1, gcode_comment(&tp.name), what.join(", ")));
         }
     }
     out
@@ -370,7 +389,7 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
         let ctx = HookCtx { tool_number: numbers[0], rpm: first.tool.rpm, safe_z: job.safe_z + dz, home_z: job.home_height() + dz, k };
         let block = expand(&pp.job_start, &ctx);
         if !block.is_empty() {
-            s.push_str(&t!("; -- Job Start --\n"));
+            s.push_str(&ct!("; -- Job Start --\n"));
             s.push_str(&block);
         }
     }
@@ -391,7 +410,7 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
         if !first && pp.tool_change && tool_changed {
             let block = expand(&pp.on_tool_change, &ctx);
             if !block.is_empty() {
-                s.push_str(&t!("; -- Werkzeugwechsel --\n"));
+                s.push_str(&ct!("; -- Werkzeugwechsel --\n"));
                 s.push_str(&block);
                 z_at = height_after(&block, z_at, k);
             } else {
@@ -407,7 +426,7 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
         sections.push(s.bytes().filter(|b| *b == b'\n').count());
         // the name goes out as a G-code comment: strip anything that could end the comment or start
         // a new line, so a crafted name (e.g. "Profil\nG0 X999") cannot inject an executable move
-        s.push_str(&format!("; {} – {}\n", gcode_comment(&tp.name), gcode_comment(&crate::tools::shown_name(&tp.tool.name))));
+        s.push_str(&format!("; {} – {}\n", gcode_comment(&tp.name), gcode_comment(&crate::tools::shown_name_in(&tp.tool.name, &comment_locale()))));
         s.push_str(&format!("S{} M3\n", tp.tool.rpm));
 
         let block = expand(&pp.before_path, &ctx);
@@ -465,7 +484,7 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
         let ctx = HookCtx { tool_number: numbers[numbers.len() - 1], rpm: last.tool.rpm, safe_z: job.safe_z + dz, home_z: job.home_height() + dz, k };
         let block = expand(&pp.job_end, &ctx);
         if !block.is_empty() {
-            s.push_str(&t!("; -- Job Ende --\n"));
+            s.push_str(&ct!("; -- Job Ende --\n"));
             s.push_str(&block);
         }
     }

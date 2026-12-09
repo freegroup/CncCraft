@@ -124,6 +124,17 @@ impl Strategy {
         self.kind().label()
     }
 
+    /// Its name as the source writes it (German): the key of its translations.
+    pub fn label_key(&self) -> &'static str {
+        match self {
+            Strategy::Profile { .. } => "Profil",
+            Strategy::Pocket { .. } => "Tasche",
+            Strategy::Drill => "Bohren",
+            Strategy::VCarve { .. } => "V-Carving",
+            Strategy::Slot { .. } => "Nut",
+        }
+    }
+
     /// The tool class that computes this strategy.
     pub fn kind(&self) -> Box<dyn ToolpathKind> {
         match *self {

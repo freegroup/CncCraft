@@ -49,7 +49,8 @@ impl ToolKind {
             _ => None,
         }
     }
-    fn german_group(&self) -> &'static str {
+    /// The group's name as the source writes it (German): the key of its translations.
+    pub fn german_group(&self) -> &'static str {
         match self {
             ToolKind::EndMill => "Schaftfräser",
             ToolKind::BallNose => "Kugelfräser",
@@ -112,11 +113,16 @@ pub struct ToolEntry {
 /// A tool's name as shown: the standard names start with the cutter's kind ("Schaftfräser (6 mm)"),
 /// and that kind is translated; a name the person typed stays as it is.
 pub fn shown_name(name: &str) -> String {
+    shown_name_in(name, &rust_i18n::locale())
+}
+
+/// [`shown_name`] in the language `locale`.
+pub fn shown_name_in(name: &str, locale: &str) -> String {
     for kind in ToolKind::all() {
         let german = kind.german_group();
         if let Some(rest) = name.strip_prefix(german) {
             if rest.is_empty() || rest.starts_with(' ') {
-                return format!("{}{rest}", kind.group());
+                return format!("{}{rest}", t!(german, locale = locale));
             }
         }
     }
