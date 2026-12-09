@@ -1,3 +1,28 @@
+# [2.21.0](https://github.com/freegroup/CncCraft/compare/v2.20.0...v2.21.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* a short arc of the simplified outline no longer goes the long way round a large circle, drawn as a stray line across the picture ([4ecf8bb](https://github.com/freegroup/CncCraft/commit/4ecf8bb8a8540358ae8baddbd1c0c0e697652dce))
+* on the still, the hint on clicking edges and holes stands under the picture in the accent colour, not in the column beside it ([c37a5ea](https://github.com/freegroup/CncCraft/commit/c37a5ea1717a5cb1c821124996c9877d414a09da))
+* Simplify leaves the holes taken out as traced, so they no longer count in its lines, arcs and deviation ([1656d5d](https://github.com/freegroup/CncCraft/commit/1656d5d30442c7ac0c1f69f9d7874f5ce15ce37e))
+* switching on Save as plugin puts the cursor into the plugin's name ([945d53b](https://github.com/freegroup/CncCraft/commit/945d53bf3b15a99b855125ce37897d228a3416d4))
+* the plugin's name field, left empty, is framed red and says it is required until a name is typed ([d9005de](https://github.com/freegroup/CncCraft/commit/d9005de1aa8b4417233f64c431c521c2011a8ee0))
+* the scan window shows the live outline again with Simplify off, and Simplify no longer crashes when pieces are joined across the start of the ring ([f95937c](https://github.com/freegroup/CncCraft/commit/f95937c929aa78ce48e3b768bd835cf245d49482))
+* the scan window shows the whole calibration sheet with its tags, the outline still traced inside the frame only ([24bb618](https://github.com/freegroup/CncCraft/commit/24bb6188dacb5dea19c382de958a36b4d0fc4b7d))
+* the scan window turns the picture of the sheet, tags and all, and traces the outline from the turned picture ([fd72952](https://github.com/freegroup/CncCraft/commit/fd729520bb7ff3cef969f1cf839bceae058baf4d))
+
+
+### Features
+
+* on the still, a click on a straight edge turns the picture until it lies level or upright; edges and holes light up under the pointer with a cursor and a word for what a click does, and holes taken out show solid grey ([d985cba](https://github.com/freegroup/CncCraft/commit/d985cba9987eda22a07883f3c54a93d5b3b74a56))
+* on the still, a left click sets an edge straight and a right click takes a hole out or back in, also on the hole's edge; the hint beside the pointer says what each button does ([3c6e5f0](https://github.com/freegroup/CncCraft/commit/3c6e5f0b478bb089688d3ba39bae4a5cca3b1405))
+* on the still, a right click on a point of the simplified outline removes it, its two pieces fitted anew as one, and it stays removed when a slider moves ([336a47e](https://github.com/freegroup/CncCraft/commit/336a47e34e9f5f9162df491c6ea64e5c0fee60eb))
+* the scan window can simplify the outline into straight lines and circular arcs within a tolerance, in a new cnc-tracecraft crate kept apart from the trace ([a4d1a1d](https://github.com/freegroup/CncCraft/commit/a4d1a1d0671d928768bc199738b7469156868e19))
+* the scan window goes in three steps, each with only its own controls: the intro, the live preview with camera and threshold, and the still with the shape's sliders, simplifying always on, and saving ([b36dfba](https://github.com/freegroup/CncCraft/commit/b36dfbaf4b3b49f9333958e426e189637d908e2d))
+* the scan window remembers the camera chosen from each set of cameras by name and starts with it when that set is there again ([d2ef6ce](https://github.com/freegroup/CncCraft/commit/d2ef6ceb932f04bfe5a88cb91138b1409f6cd224))
+* the scan window's Continue and Back buttons carry a drawn double chevron, after and before their words ([fcb6ea2](https://github.com/freegroup/CncCraft/commit/fcb6ea27bdc7a85be4ffc8303b8be76b3d158549))
+
 # [2.20.0](https://github.com/freegroup/CncCraft/compare/v2.19.3...v2.20.0) (2026-12-09)
 
 
