@@ -322,7 +322,7 @@ impl Ctx<'_> {
                 let (a, b) = (joints[k], joints[(k + 1) % n]);
                 let bulge = match spans[k].shape {
                     Shape::Line(_) => 0.0,
-                    Shape::Arc(c) => c.bulge(a, b, c.project(self.at((spans[k].from + spans[k].to) / 2))),
+                    Shape::Arc(c) => c.bulge(a, b, &(spans[k].from..=spans[k].to).map(|i| self.at(i)).collect::<Vec<_>>()),
                 };
                 Vertex { p: a, bulge }
             })

@@ -170,3 +170,17 @@ fn any_ring_is_simplified_without_failing_wherever_it_starts() {
         }
     }
 }
+
+#[test]
+fn a_short_arc_whose_ends_passed_its_middle_still_goes_the_short_way() {
+    // a large circle, a short arc of it; its end moved back past the arc's middle point
+    let c = Circle { centre: [0.0, 0.0], radius: 500.0 };
+    let along: Vec<P> = (0..=10).map(|i| (i as f64 * 0.0004).sin_cos()).map(|(s, k)| [500.0 * k, 500.0 * s]).collect();
+    let (a, b) = (along[0], [500.0 * (0.0015_f64).cos(), 500.0 * (0.0015_f64).sin()]);
+    let bulge = c.bulge(a, b, &along);
+    assert!(bulge.abs() < 0.01, "short, not round the circle: {bulge}");
+    // a whole contour of the arc stays near it, not out round the circle
+    for p in (Contour { vertices: vec![Vertex { p: a, bulge }, Vertex { p: b, bulge: 0.0 }] }).points(0.01) {
+        assert!(p[0] > 499.0, "{p:?}");
+    }
+}

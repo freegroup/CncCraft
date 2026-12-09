@@ -80,14 +80,19 @@ impl Circle {
         [self.centre[0] + dx / d * self.radius, self.centre[1] + dy / d * self.radius]
     }
 
-    /// The bulge of the arc of it from `a` to `b` that passes `via` (all three about on it).
-    pub fn bulge(&self, a: P, b: P, via: P) -> f64 {
+    /// The bulge of the arc of it from `a` to `b` (both about on it) that turns as `along` (the
+    /// ring's points it was fitted to, in order) does.
+    // WHY the turn of all the points and not one point between a and b: a and b are where the
+    // pieces meet, moved off the points a little; on a short arc one may pass the point between,
+    // and the arc would go the long way round a large circle
+    pub fn bulge(&self, a: P, b: P, along: &[P]) -> f64 {
         let angle = |p: P| (p[1] - self.centre[1]).atan2(p[0] - self.centre[0]);
-        let tau = std::f64::consts::TAU;
-        let (fa, fb, fv) = (angle(a), angle(b), angle(via));
-        let ahead = (fb - fa).rem_euclid(tau);
-        // the way round from a that meets `via` before b
-        let sweep = if (fv - fa).rem_euclid(tau) < ahead { ahead } else { ahead - tau };
+        let (pi, tau) = (std::f64::consts::PI, std::f64::consts::TAU);
+        let wrap = |d: f64| (d + pi).rem_euclid(tau) - pi;
+        let turned: f64 = along.windows(2).map(|w| wrap(angle(w[1]) - angle(w[0]))).sum();
+        // from a to b the short way, then as many whole turns as the points made
+        let short = wrap(angle(b) - angle(a));
+        let sweep = short + tau * ((turned - short) / tau).round();
         (sweep / 4.0).tan()
     }
 }
