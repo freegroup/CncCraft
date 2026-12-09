@@ -88,14 +88,15 @@ pub struct ScanWindow {
     /// Points (sheet mm, the picture unturned) of the holes taken out: a hole with one of them
     /// in it is left out. Points, not hole numbers: a slider moved finds the holes anew.
     removed: Vec<Mm>,
-    /// The outline traced (made of lines and arcs when [`ScanWindow::simplify`] is on), and what it
-    /// was traced from (the picture's number, the settings, the turn, the simplifying).
+    /// The outline traced, and what it was traced from (the picture's number, the settings, the turn).
     traced: Option<Outline>,
-    traced_from: Option<(u64, Settings, f64, Option<cnc_tracecraft::Settings>)>,
+    traced_from: Option<(u64, Settings, f64)>,
     /// "Vereinfachen": the outline made of straight lines and arcs ([`cnc_tracecraft`]); None when off.
     simplify: Option<cnc_tracecraft::Settings>,
-    /// What simplifying made of it: lines, arcs, how far it is off the trace at most, and where the pieces meet.
-    simple: Option<Simple>,
+    /// The traced outline simplified, and what simplifying made of it; with what it was made from
+    /// (the trace's, the simplifying's settings, the points of the holes taken out).
+    shaped: Option<(Outline, Simple)>,
+    shaped_from: Option<((u64, Settings, f64), cnc_tracecraft::Settings, Vec<Mm>)>,
     as_plugin: bool,
     name: String,
     texture: Option<(egui::TextureHandle, u64)>,
@@ -124,7 +125,8 @@ impl ScanWindow {
             traced: None,
             traced_from: None,
             simplify: None,
-            simple: None,
+            shaped: None,
+            shaped_from: None,
             as_plugin: false,
             name: String::new(),
             texture: None,
@@ -222,7 +224,7 @@ impl ScanWindow {
     /// the turn changed, without the holes taken out.
     fn outline(&mut self) -> Option<Outline> {
         let picture = self.picture()?.clone();
-        let from = (picture.number, self.settings, self.turn, self.simplify);
+        let from = (picture.number, self.settings, self.turn);
         if self.traced_from != Some(from) {
             // WHY the picture is turned and not the outline: the person sees what is traced, the
             // tags turning with it, and the outline comes straight from what is shown. Only the
@@ -232,22 +234,36 @@ impl ScanWindow {
                 flat = flat.turned([flat.width as f64 / 2.0, flat.height as f64 / 2.0], self.turn);
             }
             self.traced = outline::trace(&flat, sheet::inner().0, PER_MM, &self.settings);
-            // WHY a step of its own after the trace, on the outline alone: off, everything is as
-            // it was; on, only the shape changes, and what takes it (holes, edges, the plugin)
-            // works on it as on any outline
-            self.simple = None;
-            if let Some(s) = self.simplify {
-                if let Some(o) = self.traced.take() {
-                    let (o, simple) = simplified(o, &s);
-                    (self.traced, self.simple) = (Some(o), Some(simple));
-                }
-            }
             self.traced_from = Some(from);
         }
-        let mut o = self.traced.clone()?;
+        // WHY a step of its own after the trace, on the outline alone: off, everything is as it
+        // was; on, only the shape changes, and what takes it (holes, edges, the plugin) works on
+        // it as on any outline
+        if let Some(s) = self.simplify {
+            let removed = self.removed_turned();
+            let shaped_from = (from, s, removed.clone());
+            if self.shaped_from.as_ref() != Some(&shaped_from) {
+                self.shaped = self.traced.clone().map(|o| simplified(o, &s, &removed));
+                self.shaped_from = Some(shaped_from);
+            }
+        }
+        let mut o = self.all()?.clone();
         let removed = self.removed_turned();
         o.holes.retain(|h| !removed.iter().any(|p| outline::contains(h, *p)));
         Some(o)
+    }
+
+    /// The outline with all its holes, the ones taken out too: simplified when that is on.
+    fn all(&self) -> Option<&Outline> {
+        match (&self.simplify, &self.shaped) {
+            (Some(_), Some((o, _))) => Some(o),
+            _ => self.traced.as_ref(),
+        }
+    }
+
+    /// What simplifying made of the outline, when it is on.
+    fn simple(&self) -> Option<&Simple> {
+        self.simplify.and(self.shaped.as_ref()).map(|(_, s)| s)
     }
 
     /// The points of the holes taken out, where they are in the turned picture.
@@ -265,14 +281,14 @@ impl ScanWindow {
                 return Some(Aim::edge(edge));
             }
         }
-        let hole = self.traced.as_ref()?.holes.iter().find(|h| outline::contains(h, p))?;
+        let hole = self.all()?.holes.iter().find(|h| outline::contains(h, p))?;
         let out = self.removed_turned().iter().any(|r| outline::contains(hole, *r));
         Some(Aim::Hole { ring: hole.clone(), out })
     }
 
     /// A click at `p` (sheet mm, in the turned picture) on a hole: out, or back in when it was out.
     fn click_hole(&mut self, p: Mm) {
-        let Some(all) = self.traced.clone() else { return };
+        let Some(all) = self.all().cloned() else { return };
         let Some(hole) = all.holes.iter().find(|h| outline::contains(h, p)) else { return };
         // WHY kept unturned: the hole stays out when the turn is changed afterwards
         let (middle, turn) = (sheet::middle(), self.turn);
@@ -380,8 +396,8 @@ impl ScanWindow {
             preview::paint_turned(&ui.painter().with_clip_rect(rect), tex, shown, k, sheet::middle(), lo, self.turn);
             let to_screen = |p: Mm| Pos2::new(shown.left() + (p[0] - lo[0]) as f32 * k, shown.top() + (p[1] - lo[1]) as f32 * k);
             if let Some(o) = outline {
-                preview::paint_outline(ui.painter(), o, &to_screen, self.traced.as_ref().map(|t| (t, self.removed_turned())));
-                if let Some(simple) = &self.simple {
+                preview::paint_outline(ui.painter(), o, &to_screen, self.all().map(|t| (t, self.removed_turned())));
+                if let Some(simple) = self.simple() {
                     preview::paint_joints(ui.painter(), &simple.joints, &to_screen);
                 }
             }
@@ -457,7 +473,7 @@ impl ScanWindow {
         match outline {
             Some(o) => {
                 let [w, h] = o.size();
-                match &self.simple {
+                match self.simple() {
                     Some(s) => drop(ui.label(egui::RichText::new(t!("%{w} × %{h} mm, %{l} Linien, %{a} Bögen, höchstens %{d} mm vom Scan", w = format!("{w:.1}"), h = format!("{h:.1}"), l = s.lines, a = s.arcs, d = format!("{:.2}", s.deviation))).color(muted()))),
                     None => drop(ui.label(egui::RichText::new(t!("%{w} × %{h} mm, %{n} Knoten", w = format!("{w:.1}"), h = format!("{h:.1}"), n = o.points())).color(muted()))),
                 }
@@ -613,8 +629,12 @@ struct Simple {
 const ARC_CHORD_ERROR: f64 = 0.01;
 
 /// `o` with each ring made of lines and arcs ([`cnc_tracecraft::simplify`]), as points again; a
-/// ring too small for it stays as it was.
-fn simplified(o: Outline, settings: &cnc_tracecraft::Settings) -> (Outline, Simple) {
+/// ring too small for it stays as it was, and so does a hole taken out (one with a point of
+/// `removed` in it).
+// WHY a hole taken out is left as traced: it is no part of the shape, so its pieces would only
+// count where they don't belong (the numbers, the deviation, the dots); it is still drawn, grey,
+// to be clicked back in
+fn simplified(o: Outline, settings: &cnc_tracecraft::Settings, removed: &[Mm]) -> (Outline, Simple) {
     let mut simple = Simple { lines: 0, arcs: 0, deviation: 0.0, joints: Vec::new() };
     let mut ring = |r: Vec<Mm>| match cnc_tracecraft::simplify(&r, settings) {
         Some(c) => {
@@ -628,7 +648,7 @@ fn simplified(o: Outline, settings: &cnc_tracecraft::Settings) -> (Outline, Simp
         None => r,
     };
     let outer = ring(o.outer);
-    let holes = o.holes.into_iter().map(&mut ring).collect();
+    let holes = o.holes.into_iter().map(|h| if removed.iter().any(|p| outline::contains(&h, *p)) { h } else { ring(h) }).collect();
     (Outline { outer, holes }, simple)
 }
 
@@ -665,13 +685,24 @@ mod tests {
                 page.pixels[y * w + x] = 40;
             }
         }
+        // and a square hole of 20 mm in it
+        for y in (130.0 * PER_MM) as usize..(150.0 * PER_MM) as usize {
+            for x in (95.0 * PER_MM) as usize..(115.0 * PER_MM) as usize {
+                page.pixels[y * w + x] = 240;
+            }
+        }
         let mut window = ScanWindow::new(&egui::Context::default(), Default::default());
         window.flat = Some((Shot { number: 1, gray: Arc::new(page) }, 20, 0.3));
         let [ow, oh] = window.outline().expect("found, not simplified").size();
         assert!((ow - 60.0).abs() < 1.0 && (oh - 120.0).abs() < 1.0, "{ow} × {oh}");
         window.simplify = Some(cnc_tracecraft::Settings::default());
-        assert!(window.outline().is_some(), "found, simplified");
-        assert_eq!(window.simple.as_ref().map(|s| (s.lines, s.arcs)), Some((4, 0)));
+        assert_eq!(window.outline().expect("found, simplified").holes.len(), 1);
+        assert_eq!(window.simple().map(|s| (s.lines, s.arcs)), Some((8, 0)), "the block and its hole");
+        // the hole taken out: left as traced, and not counted
+        window.removed.push([105.0, 140.0]);
+        assert_eq!(window.outline().expect("found").holes.len(), 0);
+        assert_eq!(window.simple().map(|s| (s.lines, s.arcs)), Some((4, 0)));
+        assert_eq!(window.all().map(|o| o.holes[0].clone()), window.traced.as_ref().map(|o| o.holes[0].clone()));
     }
 
     #[test]
