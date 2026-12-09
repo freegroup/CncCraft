@@ -1,3 +1,30 @@
+# [2.20.0](https://github.com/freegroup/CncCraft/compare/v2.19.3...v2.20.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* a scan opens the camera in the format the avatar takes, as larger ones a camera offers on a Mac (a C920's 800 × 600, a FaceTime camera's 1552 × 1552) send no picture ([a023a99](https://github.com/freegroup/CncCraft/commit/a023a9964feaeaf1ff0089e434fe585f0c3be187))
+* a scan opens the camera in the sharpest smooth format, as the slow sharp ones of a webcam like the C920 send no picture on a Mac ([295862e](https://github.com/freegroup/CncCraft/commit/295862e33baaefd017ec3336e0df67ad2a5a7337))
+* more room between the scan window's text and the line of how it goes ([bb7e151](https://github.com/freegroup/CncCraft/commit/bb7e1518428cb2afe04b89608c29afbb67035ebe))
+* the calibration sheet link opens the sheet as a PDF in the system's viewer, to be printed from there, instead of asking where to save it ([1bc6d40](https://github.com/freegroup/CncCraft/commit/1bc6d40f7a52a853bffd2eec7198ad57931da170))
+* the scan speaks of an object and its outline instead of a tool, and its set-up drawing shows the camera on a clamped arm over the sheet in one scene, in fixed colours ([aace03a](https://github.com/freegroup/CncCraft/commit/aace03a12fca3b5a3ff498fad855ad3f495db25d))
+* the scan window goes in three steps – what it does, the sheet and the camera made ready with a drawing of how, then the scan – and starts the camera only for the scan ([d2d6bb9](https://github.com/freegroup/CncCraft/commit/d2d6bb95dd996760c365e6cae25dcab60ba959ea))
+* the scan window goes in two steps: a first page with a picture of the set-up and the calibration sheet as a link in its text, then the scan with the picture beside it; every button sits in the bar at the bottom, and a missing sheet is no longer shown as an alarm ([c1d61e7](https://github.com/freegroup/CncCraft/commit/c1d61e72e731956218e97073c85820d62107778c))
+* the scan window is a window of its own that can be moved and made large, its picture growing with it; its code lives under src/scan ([7e6095f](https://github.com/freegroup/CncCraft/commit/7e6095f01f1010994b8e83990719a7828f4141ea))
+* the scan window opens over the main window, as large as it less 50 px, and never smaller than before ([b2d3751](https://github.com/freegroup/CncCraft/commit/b2d37515e9ed03746ed9f3ffd8228bc68e283d97))
+* the scan window's first page is headed "Kontur eines Gegenstands importieren" ([a5c4c6f](https://github.com/freegroup/CncCraft/commit/a5c4c6fc2622f006b95c5657f359d0739478b1a7))
+* the scan window's first page says to place the camera and scan, and that outlines kept as plugins make a library of one's own ([b76be2f](https://github.com/freegroup/CncCraft/commit/b76be2f391345a3cbb8703d74fad113173284adb))
+* the scan window's set-up step shows a picture of the camera on a clamped arm over the sheet, with the height laid over it ([7712c1f](https://github.com/freegroup/CncCraft/commit/7712c1f12ffe71f43c06efa4dc4e1cb582a3fcab))
+* vendor block 0.1.6 with an opaque Class type so the build no longer warns about a future hard error ([60c422f](https://github.com/freegroup/CncCraft/commit/60c422f2e83417b764b1212773191bb95f69a4f8))
+
+
+### Features
+
+* a calibration sheet for scanning tools: an A4 page with a frame of AprilTags, a light grey cross for the middle and a 100 mm bar, written as a true-to-size PDF ([8904f49](https://github.com/freegroup/CncCraft/commit/8904f49df76a367ff5c6460462a64bfce648bbfb))
+* Scan tool takes a tool's outline with the camera, true to size, from the calibration sheet: live with its width and height, threshold, least area, smoothing and turning, a captured still to take holes out, and inserted as an outline or kept as a plugin ([c3244e3](https://github.com/freegroup/CncCraft/commit/c3244e33c0849e8c64c32491dcece51eb54a2a51))
+* the calibration sheet is found in a camera picture and the picture is drawn again as the sheet seen straight from above, in millimetres, with the perspective and the lens's bending worked out from its tags ([23a020d](https://github.com/freegroup/CncCraft/commit/23a020d266e4642111c18771122d91e77baf1002))
+* the tool's outline and its holes are traced on the rectified sheet, finer than a pixel, with a threshold, a least area and smoothing, and can be turned ([5f9a5ef](https://github.com/freegroup/CncCraft/commit/5f9a5ef71b18834b2bdf2bd40c076c12b16a8ed0))
+
 ## [2.19.3](https://github.com/freegroup/CncCraft/compare/v2.19.2...v2.19.3) (2026-12-08)
 
 
