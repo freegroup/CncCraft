@@ -282,31 +282,32 @@ impl ScanWindow {
         self.removed.iter().map(|p| outline::turn(*p, sheet::middle(), self.turn)).collect()
     }
 
-    /// What a click at `p` (sheet mm, in the turned picture) would do: near a line of the outline
-    /// (within `reach` mm) where it runs straight, that edge set level or upright; else inside a
-    /// hole, the hole out or back in.
+    /// What the buttons would do at `p` (sheet mm, in the turned picture): left, near a line of
+    /// the outline (within `reach` mm) where it runs straight, set that edge level or upright;
+    /// right, in a hole or near its line, take the hole out or back in. None when neither.
     fn aim_at(&self, p: Mm, reach: f64, shown: Option<&Outline>) -> Option<Aim> {
-        if let Some(o) = shown {
+        let edge = shown.and_then(|o| {
             let near = std::iter::once(&o.outer).chain(&o.holes).map(|r| (outline::distance_to(r, p), r)).filter(|(d, _)| *d <= reach).min_by(|a, b| a.0.total_cmp(&b.0));
-            if let Some(edge) = near.and_then(|(_, ring)| outline::edge_at(ring, p, EDGE_TOLERANCE, EDGE_LEAST)) {
-                return Some(Aim::edge(edge));
-            }
-        }
-        let hole = self.all()?.holes.iter().find(|h| outline::contains(h, p))?;
-        let out = self.removed_turned().iter().any(|r| outline::contains(hole, *r));
-        Some(Aim::Hole { ring: hole.clone(), out })
+            near.and_then(|(_, ring)| outline::edge_at(ring, p, EDGE_TOLERANCE, EDGE_LEAST))
+        });
+        let hole = self.all().and_then(|o| o.holes.iter().find(|h| outline::contains(h, p) || outline::distance_to(h, p) <= reach)).map(|h| {
+            let out = self.removed_turned().iter().any(|r| outline::contains(h, *r));
+            (h.clone(), out)
+        });
+        (edge.is_some() || hole.is_some()).then(|| Aim { edge: edge.map(|e| (e, Aim::level(&e))), hole })
     }
 
-    /// A click at `p` (sheet mm, in the turned picture) on a hole: out, or back in when it was out.
-    fn click_hole(&mut self, p: Mm) {
-        let Some(all) = self.all().cloned() else { return };
-        let Some(hole) = all.holes.iter().find(|h| outline::contains(h, p)) else { return };
-        // WHY kept unturned: the hole stays out when the turn is changed afterwards
+    /// The hole `hole` (as in [`ScanWindow::all`]) out, or back in when it was out.
+    fn toggle_hole(&mut self, hole: &[Mm]) {
         let (middle, turn) = (sheet::middle(), self.turn);
         let before = self.removed.len();
         self.removed.retain(|r| !outline::contains(hole, outline::turn(*r, middle, turn)));
         if self.removed.len() == before {
-            self.removed.push(outline::turn(p, middle, -turn));
+            // WHY a point inside it, kept unturned: a right click may be on its line, just outside;
+            // and unturned, the hole stays out when the turn is changed afterwards
+            if let Some(p) = inside(hole) {
+                self.removed.push(outline::turn(p, middle, -turn));
+            }
         }
     }
 
@@ -388,7 +389,7 @@ impl ScanWindow {
             // WHY under the picture, in the accent: it says what a click on the picture does, so
             // it belongs where the eye is when clicking, and only on the still, where clicks work
             let footer = (self.step == Step::Post).then(|| {
-                let text = t!("Ein Klick auf eine gerade Kante dreht das Bild, bis sie waagerecht oder senkrecht liegt. Ein Klick in ein Loch nimmt es heraus, ein zweiter holt es zurück.");
+                let text = t!("Linksklick auf eine gerade Kante dreht das Bild, bis sie waagerecht oder senkrecht liegt. Rechtsklick in ein Loch oder auf seinen Rand nimmt es heraus, ein zweiter holt es zurück.");
                 ui.painter().layout(text, egui::FontId::proportional(13.0), crate::theme::ACCENT, width - 16.0)
             });
             let below = footer.as_ref().map_or(0.0, |g| g.size().y + 12.0);
@@ -433,11 +434,12 @@ impl ScanWindow {
                     preview::paint_aim(&ui.painter().with_clip_rect(rect), aim, &to_screen, at);
                     ctx.set_cursor_icon(aim.cursor());
                 }
-                if resp.clicked() {
-                    match (aim, resp.interact_pointer_pos()) {
-                        (Some(Aim::Edge { edge, .. }), _) => self.turn = wrapped(self.turn + Aim::correction(&edge)),
-                        (Some(Aim::Hole { .. }), Some(at)) => self.click_hole(to_sheet(at)),
-                        _ => {}
+                if let Some(aim) = aim {
+                    if let (true, Some((edge, _))) = (resp.clicked(), &aim.edge) {
+                        self.turn = wrapped(self.turn + Aim::correction(edge));
+                    }
+                    if let (true, Some((ring, _))) = (resp.secondary_clicked(), &aim.hole) {
+                        self.toggle_hole(ring);
                     }
                 }
             }
@@ -732,6 +734,19 @@ const EDGE_TOLERANCE: f64 = 0.4;
 /// The shortest edge (mm): shorter, the line through it says too little of how the object lies.
 const EDGE_LEAST: f64 = 5.0;
 
+/// A point surely inside `ring`: its middle when that is in it, else the middle between one of
+/// its points and the one across (a ring bent round its middle, like a C, has that outside).
+fn inside(ring: &[Mm]) -> Option<Mm> {
+    let n = ring.len();
+    let m = [ring.iter().map(|p| p[0]).sum::<f64>() / n as f64, ring.iter().map(|p| p[1]).sum::<f64>() / n as f64];
+    std::iter::once(m)
+        .chain((0..n).map(|i| {
+            let (a, b) = (ring[i], ring[(i + n / 2) % n]);
+            [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]
+        }))
+        .find(|p| outline::contains(ring, *p))
+}
+
 /// `degrees` as the turn slider has it, -180 to 180.
 fn wrapped(degrees: f64) -> f64 {
     (degrees + 180.0).rem_euclid(360.0) - 180.0
@@ -746,6 +761,20 @@ fn mean(pictures: &[Arc<Gray>]) -> Gray {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hole_toggled_from_its_edge_is_marked_inside_even_when_its_middle_is_not() {
+        // a C: a 30 mm square less its middle and right part, the middle of it outside
+        let c: Vec<Mm> = vec![[0.0, 0.0], [30.0, 0.0], [30.0, 10.0], [10.0, 10.0], [10.0, 20.0], [30.0, 20.0], [30.0, 30.0], [0.0, 30.0]];
+        let p = inside(&c).expect("a point inside");
+        assert!(outline::contains(&c, p), "{p:?}");
+        let mut window = ScanWindow::new(&egui::Context::default(), Default::default());
+        window.toggle_hole(&c);
+        assert_eq!(window.removed.len(), 1);
+        assert!(outline::contains(&c, window.removed[0]));
+        window.toggle_hole(&c);
+        assert!(window.removed.is_empty(), "a second time, back in");
+    }
 
     #[test]
     fn the_outline_is_found_live_and_simplified_on_the_still() {

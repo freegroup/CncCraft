@@ -62,18 +62,20 @@ pub(super) fn paint_joints(painter: &egui::Painter, joints: &[Mm], to_screen: &d
     }
 }
 
-/// What a click on the picture would do, where the pointer is (on the still only).
-pub(super) enum Aim {
-    /// Turn the picture so that this edge (sheet mm, as shown) lies level (`level`) or upright.
-    Edge { edge: Edge, level: bool },
-    /// Take this hole out, or back in when it is `out` already.
-    Hole { ring: Vec<Mm>, out: bool },
+/// What the mouse buttons would do where the pointer is (on the still only).
+// WHY a button for each: left sets an edge straight, right takes a hole out (or back), so both
+// can be had at a hole's straight edge, and neither is done by a click meant for the other
+pub(super) struct Aim {
+    /// Left: turn the picture so that this edge (sheet mm, as shown) lies level (`true`) or upright.
+    pub edge: Option<(Edge, bool)>,
+    /// Right: take this hole out, or back in when it is out already (`true`).
+    pub hole: Option<(Vec<Mm>, bool)>,
 }
 
 impl Aim {
     /// Of the edge `edge`: level or upright, whichever it is nearer.
-    pub(super) fn edge(edge: Edge) -> Aim {
-        Aim::Edge { edge, level: edge.degrees.abs() < 45.0 }
+    pub(super) fn level(edge: &Edge) -> bool {
+        edge.degrees.abs() < 45.0
     }
 
     /// How far the picture is to be turned for the edge to lie level or upright (degrees).
@@ -81,45 +83,52 @@ impl Aim {
         -(edge.degrees - 90.0 * (edge.degrees / 90.0).round())
     }
 
-    /// What the pointer turns into: the way the edge will lie, or a hand on a hole.
+    /// What the pointer turns into: the way the edge will lie, else a hand on a hole.
     pub(super) fn cursor(&self) -> egui::CursorIcon {
-        match self {
-            Aim::Edge { level: true, .. } => egui::CursorIcon::ResizeHorizontal,
-            Aim::Edge { level: false, .. } => egui::CursorIcon::ResizeVertical,
-            Aim::Hole { .. } => egui::CursorIcon::PointingHand,
+        match (&self.edge, &self.hole) {
+            (Some((_, true)), _) => egui::CursorIcon::ResizeHorizontal,
+            (Some((_, false)), _) => egui::CursorIcon::ResizeVertical,
+            _ => egui::CursorIcon::PointingHand,
         }
     }
 
-    /// What a click does, in words beside the pointer.
+    /// What each button does, in words beside the pointer, a line each.
     pub(super) fn hint(&self) -> String {
-        match self {
+        let mut lines = Vec::new();
+        if let Some((edge, level)) = &self.edge {
             // WHY a word when it lies so already: a click would do next to nothing, and the
             // person sees that the edge is right
-            Aim::Edge { edge, level } if Aim::correction(edge).abs() < 0.05 => if *level { t!("Kante liegt waagerecht") } else { t!("Kante liegt senkrecht") },
-            Aim::Edge { level: true, .. } => t!("Kante waagerecht ausrichten"),
-            Aim::Edge { level: false, .. } => t!("Kante senkrecht ausrichten"),
-            Aim::Hole { out: false, .. } => t!("Loch herausnehmen"),
-            Aim::Hole { out: true, .. } => t!("Loch wieder aufnehmen"),
+            let what = match (Aim::correction(edge).abs() < 0.05, level) {
+                (true, true) => t!("Kante liegt waagerecht"),
+                (true, false) => t!("Kante liegt senkrecht"),
+                (false, true) => t!("Kante waagerecht ausrichten"),
+                (false, false) => t!("Kante senkrecht ausrichten"),
+            };
+            lines.push(t!("Linksklick: %{what}", what = what));
         }
+        if let Some((_, out)) = &self.hole {
+            let what = if *out { t!("Loch wieder aufnehmen") } else { t!("Loch herausnehmen") };
+            lines.push(t!("Rechtsklick: %{what}", what = what));
+        }
+        lines.join("\n")
     }
 }
 
-/// `aim` over the picture: the edge or the hole drawn thick, and beside the pointer `at` what a
-/// click does.
+/// `aim` over the picture: the hole and the edge drawn thick (the edge over it), and beside the
+/// pointer `at` what each button does.
 pub(super) fn paint_aim(painter: &egui::Painter, aim: &Aim, to_screen: &dyn Fn(Mm) -> Pos2, at: Pos2) {
     let under = Stroke::new(7.0_f32, Color32::from_black_alpha(140));
     let over = Stroke::new(4.0_f32, Color32::WHITE);
-    match aim {
-        Aim::Edge { edge, .. } => {
-            let (a, b) = (to_screen(edge.from), to_screen(edge.to));
-            painter.line_segment([a, b], under);
-            painter.line_segment([a, b], over);
-        }
-        Aim::Hole { ring, .. } => {
-            let pts: Vec<Pos2> = ring.iter().map(|p| to_screen(*p)).collect();
-            painter.add(egui::Shape::closed_line(pts.clone(), under));
-            painter.add(egui::Shape::closed_line(pts, over));
-        }
+    if let Some((ring, _)) = &aim.hole {
+        // the hole lighter, so that an edge of it drawn over it still stands out
+        let pts: Vec<Pos2> = ring.iter().map(|p| to_screen(*p)).collect();
+        painter.add(egui::Shape::closed_line(pts.clone(), Stroke::new(6.0_f32, Color32::from_black_alpha(110))));
+        painter.add(egui::Shape::closed_line(pts, Stroke::new(3.0_f32, Color32::from_white_alpha(170))));
+    }
+    if let Some((edge, _)) = &aim.edge {
+        let (a, b) = (to_screen(edge.from), to_screen(edge.to));
+        painter.line_segment([a, b], under);
+        painter.line_segment([a, b], over);
     }
     let galley = painter.layout_no_wrap(aim.hint(), egui::FontId::proportional(13.0), Color32::WHITE);
     let r = egui::Align2::LEFT_TOP.anchor_size(at + egui::vec2(16.0, 18.0), galley.size());

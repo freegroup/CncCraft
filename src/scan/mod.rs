@@ -3,8 +3,8 @@
 //! steps, each with only its own controls: what it is for and how it goes; the live picture of the
 //! sheet seen straight from above with the outline found on it (the camera, the threshold), where
 //! "Weiter" holds a still (the mean of a few pictures, against the camera's noise); and on the
-//! still the outline made clean (area, smoothing, turn, simplifying; edges set straight and holes
-//! taken out with a click) and saved.
+//! still the outline made clean (area, smoothing, turn, simplifying; edges set straight with a left
+//! click, holes taken out with a right one) and saved.
 //!
 //! This module is the window and what it needs ([`ScanWindow`]): it knows nothing of the drawing
 //! and only says what the person asked for ([`Asked`]); the app puts the outline into the drawing.
