@@ -1,3 +1,12 @@
+## [2.22.1](https://github.com/freegroup/CncCraft/compare/v2.22.0...v2.22.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* a toolpath cutting more than 0.5 mm deeper than the material is named as a problem, into the spoilboard or, with Z zero on the bed, into the bed; each toolpath keeps a list of problems that every step adds to, shown as a red badge with their count on its row, named on hover and listed in a window on a click (Closes [#23](https://github.com/freegroup/CncCraft/issues/23)) ([0e04b5a](https://github.com/freegroup/CncCraft/commit/0e04b5a85fc51907530c6239ba5c4a5a12a68ccf))
+* after a tool change or a hook that pauses the machine the height is unknown, so the next toolpath first lifts Z alone to home height before going sideways (Closes [#4](https://github.com/freegroup/CncCraft/issues/4)) ([eea1ef2](https://github.com/freegroup/CncCraft/commit/eea1ef25c1e30160471594d59ddb4d4a5e4d61e0))
+* the problems window draws its red dots instead of a bullet the font lacks, and the badge's hover lists them with dashes ([e887416](https://github.com/freegroup/CncCraft/commit/e88741672fa7be7b9f50d5aa331a1b5885ea57f1))
+
 # [2.22.0](https://github.com/freegroup/CncCraft/compare/v2.21.0...v2.22.0) (2026-12-09)
 
 
