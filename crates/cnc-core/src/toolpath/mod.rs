@@ -354,6 +354,7 @@ impl Toolpath {
         }
         self.problems.extend(not_drilled);
         self.problems.extend(self.too_deep(job));
+        self.problems.extend(self.stepover_too_wide());
         out.retract();
         self.moves = out.moves;
         self.keep_above_cut_depth();
@@ -370,6 +371,15 @@ impl Toolpath {
                 ZZero::MaterialSurface => t!("Schnitttiefe %{depth} mm ist tiefer als das Material (%{thickness} mm): der Fräser schneidet in die Opferplatte", depth = depth, thickness = thickness),
                 ZZero::MachineBed => t!("Schnitttiefe %{depth} mm ist tiefer als das Material (%{thickness} mm): Z-Null ist der Maschinentisch, der Fräser schneidet in den Tisch", depth = depth, thickness = thickness),
             }
+        })
+    }
+
+    /// What to say when a pocket's passes lie further apart than the cutter is wide: ridges stay
+    /// standing between them (#20). Only said, not changed: the user decides.
+    fn stepover_too_wide(&self) -> Option<String> {
+        let pocket = matches!(self.strategy, Strategy::Pocket { .. });
+        (pocket && self.tool.stepover > self.tool.diameter + 1e-9).then(|| {
+            t!("Querzustellung %{stepover} mm ist größer als der Fräser (%{diameter} mm): zwischen den Bahnen bleiben Grate stehen", stepover = format!("{:.1}", self.tool.stepover), diameter = format!("{:.1}", self.tool.diameter))
         })
     }
 
@@ -1337,6 +1347,24 @@ mod linking_tests {
         assert_eq!(h.len(), 1, "only the circle: {h:?}");
         assert!(dist(h[0], [50.0, 50.0]) < 1e-6);
         assert!(tp.problems.iter().any(|w| w.starts_with('2')), "the rectangle and the line are named: {:?}", tp.problems);
+    }
+
+    #[test]
+    fn a_pocket_whose_passes_lie_further_apart_than_the_cutter_is_wide_is_named() {
+        let job = Job::default();
+        let square = [Item::new(Guid::from(1), Shape::Rect(Rect::new([100.0, 100.0], 40.0, 40.0)))];
+        let problems = |kind: &str, stepover: f64| {
+            let mut tp = default_toolpath(kind, &ToolLibrary::load(), &job, vec![Guid::from(1)]);
+            (tp.tool.diameter, tp.tool.stepover, tp.cut_depth) = (6.0, stepover, 2.0);
+            tp.compute(&job, &square);
+            tp.problems
+        };
+        assert!(problems("pocket", 6.0).is_empty(), "as wide as the cutter");
+        let wide = problems("pocket", 7.0);
+        assert_eq!(wide.len(), 1, "{wide:?}");
+        assert!(wide[0].contains("7.0") && wide[0].contains("6.0"), "{wide:?}");
+        // a profile has no passes side by side
+        assert!(problems("profile", 7.0).is_empty());
     }
 
     #[test]

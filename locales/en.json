@@ -6,6 +6,7 @@
  "1 Problem": "1 problem",
  "%{n} Probleme": "%{n} problems",
  "Klick: alle anzeigen": "Click: show all",
+ "Querzustellung %{stepover} mm ist größer als der Fräser (%{diameter} mm): zwischen den Bahnen bleiben Grate stehen": "Stepover %{stepover} mm is larger than the cutter (%{diameter} mm): ridges stay standing between the passes",
  "Schnitttiefe %{depth} mm ist tiefer als das Material (%{thickness} mm): der Fräser schneidet in die Opferplatte": "Cut depth %{depth} mm is deeper than the material (%{thickness} mm): the cutter cuts into the spoilboard",
  "Schnitttiefe %{depth} mm ist tiefer als das Material (%{thickness} mm): Z-Null ist der Maschinentisch, der Fräser schneidet in den Tisch": "Cut depth %{depth} mm is deeper than the material (%{thickness} mm): Z zero is the machine bed, the cutter cuts into the bed",
  "Ersetzen und speichern": "Replace and save",
