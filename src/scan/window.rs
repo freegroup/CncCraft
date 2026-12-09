@@ -15,7 +15,7 @@ use crate::camera::{CameraFeed, FeedState, Purpose};
 use crate::theme::{ink, muted};
 use cnc_vision::outline::{self, Outline, Settings};
 use cnc_vision::{sheet, Gray, Mm};
-use egui::{Color32, Pos2, Rect, Sense, Vec2};
+use egui::{Color32, Pos2, Rect, Sense, Stroke, Vec2};
 use std::sync::Arc;
 
 /// How many pictures "Erfassen" takes the mean of.
@@ -336,7 +336,7 @@ impl ScanWindow {
         let mut asked = Asked::Nothing;
         match self.step {
             Step::Intro => {
-                if ui.add(main_button(t!("Weiter"))).clicked() {
+                if step_button(ui, true, t!("Weiter"), Way::On, true).clicked() {
                     self.start_scan(ui.ctx());
                 }
             }
@@ -344,10 +344,10 @@ impl ScanWindow {
                 let ready = self.flat.is_some() && self.gathering.is_none();
                 let text = if self.gathering.is_some() { t!("Erfasse …") } else { t!("Weiter") };
                 let tip = Tip::new(t!("Erfassen"), t!("Hält ein Standbild fest (das Mittel aus einigen Bildern, gegen das Rauschen der Kamera). Darauf lassen sich Kanten ausrichten und Löcher herausnehmen.")).when_disabled(t!("Erst das Kalibrierblatt ins Bild bringen"));
-                if ui.add_enabled(ready, main_button(text)).tip(&tip).clicked() {
+                if step_button(ui, ready, text, Way::On, true).tip(&tip).clicked() {
                     self.gathering = Some(Vec::new());
                 }
-                if ui.button(t!("Zurück")).clicked() {
+                if step_button(ui, true, t!("Zurück"), Way::Back, false).clicked() {
                     self.step = Step::Intro;
                 }
             }
@@ -364,7 +364,7 @@ impl ScanWindow {
                         asked = Asked::Take(Taken { drawing: o.for_drawing(), plugin });
                     }
                 }
-                if ui.button(t!("Zurück")).tip(&Tip::new(t!("Zurück"), t!("Zurück zum Live-Bild, um neu zu erfassen"))).clicked() {
+                if step_button(ui, true, t!("Zurück"), Way::Back, false).tip(&Tip::new(t!("Zurück"), t!("Zurück zum Live-Bild, um neu zu erfassen"))).clicked() {
                     // WHY the turn too: the live picture has no slider to turn it back
                     (self.still, self.removed, self.turn) = (None, Vec::new(), 0.0);
                     self.step = Step::Preview;
@@ -614,6 +614,42 @@ fn flow(ui: &mut egui::Ui, words: &[String]) {
 /// The button that leads on, as in every dialog: the accent, outermost in the bar.
 fn main_button(text: String) -> egui::Button<'static> {
     egui::Button::new(egui::RichText::new(text).strong().color(crate::theme::INK)).fill(crate::theme::ACCENT).min_size(Vec2::new(80.0, 30.0)).rounding(4.0)
+}
+
+/// Which way a button leads: on to the next step, or back to the one before.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Way {
+    On,
+    Back,
+}
+
+/// A button to the next step (a double chevron after `text`) or the one before (before it); the
+/// yellow main button when `main`.
+// WHY drawn, not « »: in the UI's font those are thin and small beside the words; drawn, they
+// are as crisp as the icons and take the text's colour
+fn step_button(ui: &mut egui::Ui, enabled: bool, text: String, way: Way, main: bool) -> egui::Response {
+    // room for the chevrons, made of spaces in the label so the button grows by it
+    let label = match way {
+        Way::On => format!("{text}      "),
+        Way::Back => format!("      {text}"),
+    };
+    let button = if main { main_button(label) } else { egui::Button::new(label).min_size(Vec2::new(80.0, 30.0)).rounding(4.0) };
+    let resp = ui.add_enabled(enabled, button);
+    let colour = if main { crate::theme::INK } else { ui.style().interact(&resp).fg_stroke.color };
+    let colour = if enabled { colour } else { colour.gamma_multiply(0.4) };
+    let (r, cy) = (resp.rect, resp.rect.center().y);
+    let stroke = Stroke::new(1.8_f32, colour);
+    // two chevrons 5 apart, each 4 wide and 8 high, 11 in from the edge
+    let (first, dir) = match way {
+        Way::On => (r.right() - 11.0 - 9.0, 1.0),
+        Way::Back => (r.left() + 11.0 + 9.0, -1.0),
+    };
+    for k in 0..2 {
+        let tip_x = first + dir * (k as f32 * 5.0);
+        let back_x = tip_x - dir * 4.0;
+        ui.painter().add(egui::Shape::line(vec![Pos2::new(back_x, cy - 4.0), Pos2::new(tip_x, cy), Pos2::new(back_x, cy + 4.0)], stroke));
+    }
+    resp
 }
 
 /// Where the window opens and how large: as the main window less [`SMALLER`] all round, in its
