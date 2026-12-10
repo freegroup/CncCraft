@@ -1,3 +1,10 @@
+## [2.23.3](https://github.com/freegroup/CncCraft/compare/v2.23.2...v2.23.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* G-code never says -0.000, and toolpaths with a number that is NaN or infinite are not exported: the export stops before the file dialog with a message naming the toolpath (Closes [#34](https://github.com/freegroup/CncCraft/issues/34)) ([2e863c9](https://github.com/freegroup/CncCraft/commit/2e863c9bcab72e20b3dd2bcef2e2c98c81105bcf))
+
 ## [2.23.2](https://github.com/freegroup/CncCraft/compare/v2.23.1...v2.23.2) (2026-12-10)
 
 
