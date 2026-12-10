@@ -12,8 +12,9 @@ use shape_edit::ops;
 
 impl App {
     pub(in crate::app) fn join_selection(&mut self) {
-        let shapes = self.selected_shapes();
-        self.replace_selection(shapes.len(), ops::union(&shapes));
+        let ids = self.boolean_inputs();
+        let result = ops::union(&self.shapes_of(&ids));
+        self.replace_shapes(&ids, result);
     }
 
     /// Weld the loose ends of the selected vectors (those within `self.join_dist` of each other) into

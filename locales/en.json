@@ -1512,5 +1512,6 @@
  "In der %{format}-Datei wurde nichts Übernehmbares gefunden": "Nothing usable was found in the %{format} file",
  "Neu laden fehlgeschlagen: %{e}": "Reload failed: %{e}",
  "Die %{format}-Datei enthält nichts Übernehmbares mehr, die Zeichnung blieb unverändert": "The %{format} file no longer holds anything usable; the drawing stays as it was",
- "Bild nicht geladen: %{e}": "Image not loaded: %{e}"
+ "Bild nicht geladen: %{e}": "Image not loaded: %{e}",
+ "Erst mindestens zwei geschlossene Formen auswählen. Offene Linien rechnen nicht mit und bleiben, wie sie sind.": "Select at least two closed shapes first. Open lines don't count and stay as they are."
 }

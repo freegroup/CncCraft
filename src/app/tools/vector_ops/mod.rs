@@ -180,23 +180,39 @@ impl App {
         best.map(|(_, h)| h)
     }
 
-    /// Put `result` (of a boolean operation on `count` selected shapes) in place of the selection,
-    /// selected, as one undo step.
-    fn replace_selection(&mut self, count: usize, result: Option<Shape>) {
-        if count < 2 {
+    /// The selected shapes a boolean operation works on: the closed ones, in the order chosen.
+    pub(in crate::app) fn boolean_inputs(&self) -> Vec<Guid> {
+        closed_of(&self.doc.shapes, &self.edit.selection)
+    }
+
+    /// The shapes of `ids`, in that order.
+    fn shapes_of(&self, ids: &[Guid]) -> Vec<Shape> {
+        ids.iter().filter_map(|id| self.doc.shapes.iter().find(|s| s.id == *id)).map(|s| s.shape.clone()).collect()
+    }
+
+    /// Put `result` (of a boolean operation on the shapes `ids`) in place of them, selected, as one
+    /// undo step. Fewer than two shapes, or no result, change nothing.
+    fn replace_shapes(&mut self, ids: &[Guid], result: Option<Shape>) {
+        if ids.len() < 2 {
             return;
         }
         let Some(result) = result else {
             return;
         };
-        self.put_in_place_of_selection(result);
+        self.put_in_place_of(ids, result);
     }
 
     /// Put `result` in place of the selected shapes, selected, as one undo step.
     fn put_in_place_of_selection(&mut self, result: Shape) {
+        let sel = self.edit.selection.clone();
+        self.put_in_place_of(&sel, result);
+    }
+
+    /// Put `result` in place of the shapes `ids`, selected alone, as one undo step; every other
+    /// shape stays as it was.
+    fn put_in_place_of(&mut self, ids: &[Guid], result: Shape) {
         self.push_undo();
-        let sel = std::mem::take(&mut self.edit.selection);
-        self.doc.shapes.retain(|s| !sel.contains(&s.id));
+        self.doc.shapes.retain(|s| !ids.contains(&s.id));
         let id = self.add_shape(result);
         self.edit.selection = vec![id];
         self.edit.retain_existing(&self.doc.shapes);
@@ -532,5 +548,38 @@ impl App {
     pub(super) fn set_corner_by_id(&mut self, id: Guid, pi: usize, ni: usize, corner: Option<(shape_edit::CornerKind, f64, Option<String>)>) {
         let Some(index) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
         self.set_corner(index, pi, ni, corner);
+    }
+}
+
+/// Of the shapes `chosen` (in that order), those whose outlines are all closed.
+// WHY open ones are left out (#15): a union, difference or intersection is of areas; an open line has
+// none, so it would only vanish from the drawing. It stays where it is, untouched
+fn closed_of(shapes: &[shape_edit::Item], chosen: &[Guid]) -> Vec<Guid> {
+    chosen
+        .iter()
+        .copied()
+        .filter(|id| shapes.iter().find(|s| s.id == *id).is_some_and(|s| {
+            let contours = s.shape.contours();
+            !contours.is_empty() && contours.iter().all(|c| c.closed)
+        }))
+        .collect()
+}
+
+#[cfg(test)]
+mod boolean_input_tests {
+    use super::*;
+    use shape_edit::{Circle, Item, Rect};
+
+    #[test]
+    fn only_closed_shapes_go_into_a_boolean_operation_in_the_order_chosen() {
+        let (rect, line, circle) = (Guid::from(1), Guid::from(2), Guid::from(3));
+        let shapes = vec![
+            Item::new(rect, Rect::new([0.0, 0.0], 20.0, 10.0)),
+            Item::new(line, Path::new(vec![[-5.0, 5.0], [30.0, 5.0]], false)),
+            Item::new(circle, Circle::new([20.0, 5.0], 6.0)),
+        ];
+        // chosen: the circle first, then the open line, then the rectangle
+        assert_eq!(closed_of(&shapes, &[circle, line, rect]), vec![circle, rect]);
+        assert_eq!(closed_of(&shapes, &[line]), Vec::<Guid>::new());
     }
 }

@@ -1512,5 +1512,6 @@
  "In der %{format}-Datei wurde nichts Übernehmbares gefunden": "在 %{format} 文件中没有找到可用的内容",
  "Neu laden fehlgeschlagen: %{e}": "重新加载失败：%{e}",
  "Die %{format}-Datei enthält nichts Übernehmbares mehr, die Zeichnung blieb unverändert": "%{format} 文件中已没有可用的内容，图纸保持不变",
- "Bild nicht geladen: %{e}": "图片未加载：%{e}"
+ "Bild nicht geladen: %{e}": "图片未加载：%{e}",
+ "Erst mindestens zwei geschlossene Formen auswählen. Offene Linien rechnen nicht mit und bleiben, wie sie sind.": "请先选择至少两个闭合图形。开放线条不参与计算，保持原样。"
 }

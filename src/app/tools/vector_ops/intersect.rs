@@ -5,7 +5,8 @@ use shape_edit::ops;
 
 impl App {
     pub(in crate::app) fn intersect_selection(&mut self) {
-        let shapes = self.selected_shapes();
-        self.replace_selection(shapes.len(), ops::intersect(&shapes));
+        let ids = self.boolean_inputs();
+        let result = ops::intersect(&self.shapes_of(&ids));
+        self.replace_shapes(&ids, result);
     }
 }

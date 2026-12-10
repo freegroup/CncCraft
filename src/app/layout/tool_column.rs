@@ -85,6 +85,7 @@ fn cmd(key: &str) -> String {
 pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
     let pick_two = t!("Erst mindestens zwei Formen auswählen.");
     let pick_one = t!("Erst eine Form auswählen.");
+    let pick_two_closed = t!("Erst mindestens zwei geschlossene Formen auswählen. Offene Linien rechnen nicht mit und bleiben, wie sie sind.");
     let tip = match icon {
         Icon::Draw(DrawTool::Select) => Tip::new(t!("Auswählen"), t!("Formen anklicken oder mit einem Rahmen wählen und verschieben. Mit Umschalt kommen weitere dazu.")).shortcut("S"),
         Icon::Draw(DrawTool::NodeEdit) => Tip::new(t!("Knoten bearbeiten"), t!("Die Punkte eines Vektors ziehen. Doppelklick auf eine Linie fügt einen Punkt ein, Entf löscht ihn.")).shortcut("N"),
@@ -114,9 +115,9 @@ pub(in crate::app) fn tool_tip(icon: Icon) -> Tip {
         Icon::RotateLeft => Tip::new(t!("90° nach links drehen"), t!("Eine Form anklicken: Sie dreht sich um ihre Mitte eine Vierteldrehung gegen den Uhrzeigersinn, mit jedem Klick weiter. Kleinere Winkel: die ausgewählte Form noch einmal anklicken und am Griff drehen.")),
         Icon::RotateRight => Tip::new(t!("90° nach rechts drehen"), t!("Eine Form anklicken: Sie dreht sich um ihre Mitte eine Vierteldrehung im Uhrzeigersinn, mit jedem Klick weiter. Kleinere Winkel: die ausgewählte Form noch einmal anklicken und am Griff drehen.")),
         Icon::Curves => Tip::new(t!("In Kurven umwandeln"), t!("Eine Form anklicken: Rechteck, Kreis, Text und Co. werden frei bearbeitbare Vektoren. Ihre Maße lassen sich danach nicht mehr eintippen.")),
-        Icon::Union => Tip::new(t!("Vereinen"), t!("Macht aus sich überlappenden Formen eine gemeinsame Umrissform.")).when_disabled(pick_two),
-        Icon::Subtract => Tip::new(t!("Abziehen"), t!("Die zuerst gewählte Form minus alle anderen.")).when_disabled(pick_two),
-        Icon::Intersect => Tip::new(t!("Schnittmenge"), t!("Behält nur die Fläche, die alle gewählten Formen gemeinsam haben.")).when_disabled(pick_two),
+        Icon::Union => Tip::new(t!("Vereinen"), t!("Macht aus sich überlappenden Formen eine gemeinsame Umrissform.")).when_disabled(pick_two_closed.clone()),
+        Icon::Subtract => Tip::new(t!("Abziehen"), t!("Die zuerst gewählte Form minus alle anderen.")).when_disabled(pick_two_closed.clone()),
+        Icon::Intersect => Tip::new(t!("Schnittmenge"), t!("Behält nur die Fläche, die alle gewählten Formen gemeinsam haben.")).when_disabled(pick_two_closed),
         Icon::Group => Tip::new(t!("Gruppieren"), t!("Die Auswahl wird eine Gruppe: Ein Klick wählt dann alles. Gruppen lassen sich wieder gruppieren.")).shortcut(cmd("G")).when_disabled(pick_two),
         Icon::AlignLeft => Tip::new(t!("Links ausrichten"), t!("Die gewählten Formen und Gruppen rücken mit ihrer linken Kante an die am weitesten links liegende.")).when_disabled(pick_two),
         Icon::AlignRight => Tip::new(t!("Rechts ausrichten"), t!("Die gewählten Formen und Gruppen rücken mit ihrer rechten Kante an die am weitesten rechts liegende.")).when_disabled(pick_two),
@@ -320,7 +321,7 @@ impl App {
             Icon::RotateLeft => (self.tool == DrawTool::RotateLeft, true),
             Icon::RotateRight => (self.tool == DrawTool::RotateRight, true),
             Icon::Curves => (self.tool == DrawTool::Curves, true),
-            Icon::Union | Icon::Subtract | Icon::Intersect => (false, self.edit.selection.len() >= 2),
+            Icon::Union | Icon::Subtract | Icon::Intersect => (false, self.boolean_inputs().len() >= 2),
             Icon::Join => (self.tool_form == Some(ToolForm::Join), !self.edit.selection.is_empty()),
             Icon::Group => (false, self.selection_can_group()),
             Icon::AlignLeft | Icon::AlignRight | Icon::AlignTop | Icon::AlignBottom => (false, self.selection_can_group()),
