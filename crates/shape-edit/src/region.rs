@@ -2,7 +2,7 @@
 //! intersection, xor) and offsetting (expand / shrink).
 
 use crate::forms::{Compound, Path, Shape};
-use crate::geometry::{point_in_ring, Contour};
+use crate::geometry::{bounds_of, point_in_ring, segments_cross, Contour};
 use crate::Pt;
 use geo::{Area, BooleanOps, Buffer, Contains, Coord, LineString, MultiPolygon, Polygon, Simplify};
 
@@ -22,6 +22,31 @@ impl Default for Region {
     fn default() -> Self {
         Region::empty()
     }
+}
+
+/// Whether ring `a` lies wholly inside ring `b` (`ba`, `bb` their bounds): within its bounds,
+/// crossing none of its edges, and most of its corners inside it (corners lying on `b`'s edge, where
+/// two letters touch, count for nothing either way).
+fn ring_inside(a: &Contour, ba: (Pt, Pt), b: &Contour, bb: (Pt, Pt)) -> bool {
+    let eps = 1e-9;
+    if ba.0[0] < bb.0[0] - eps || ba.0[1] < bb.0[1] - eps || ba.1[0] > bb.1[0] + eps || ba.1[1] > bb.1[1] + eps {
+        return false;
+    }
+    for (p, q) in a.segments() {
+        let (lo, hi) = ([p[0].min(q[0]), p[1].min(q[1])], [p[0].max(q[0]), p[1].max(q[1])]);
+        for (u, v) in b.segments() {
+            // WHY the box test first: a letter has hundreds of edges, most nowhere near each other
+            if u[0].max(v[0]) < lo[0] || u[0].min(v[0]) > hi[0] || u[1].max(v[1]) < lo[1] || u[1].min(v[1]) > hi[1] {
+                continue;
+            }
+            if segments_cross(p, q, u, v) {
+                return false;
+            }
+        }
+    }
+    let step = a.pts.len().div_ceil(16).max(1);
+    let (inside, all) = a.pts.iter().step_by(step).fold((0, 0), |(n, m), &p| (n + point_in_ring(p, &b.pts) as usize, m + 1));
+    2 * inside > all
 }
 
 fn line(pts: &[Pt]) -> LineString<f64> {
@@ -52,18 +77,22 @@ impl Region {
 
     /// The area enclosed by the closed contours (open ones are ignored).
     pub fn from_contours(contours: &[Contour]) -> Self {
-        let rings: Vec<&Vec<Pt>> = contours.iter().filter(|c| c.closed && c.pts.len() >= 3).map(|c| &c.pts).collect();
-        // how many other rings surround each ring: even = solid, odd = hole
-        let depth: Vec<usize> = rings.iter().enumerate().map(|(i, r)| rings.iter().enumerate().filter(|(j, o)| *j != i && point_in_ring(r[0], o)).count()).collect();
-        let mut polys: Vec<(usize, Polygon<f64>)> = rings.iter().enumerate().filter(|(i, _)| depth[*i].is_multiple_of(2)).map(|(i, r)| (i, Polygon::new(line(r), vec![]))).collect();
-        for (i, r) in rings.iter().enumerate().filter(|(i, _)| depth[*i] % 2 == 1) {
-            // the hole belongs to the innermost solid ring around it
-            let owner = polys.iter().rposition(|(oi, _)| depth[*oi] + 1 == depth[i] && point_in_ring(r[0], rings[*oi]));
-            if let Some(k) = owner {
-                polys[k].1.interiors_push(line(r));
-            }
-        }
-        polys.into_iter().fold(Region::empty(), |acc, (_, p)| acc.union(&Region(MultiPolygon::new(vec![p]))))
+        let rings: Vec<&Contour> = contours.iter().filter(|c| c.closed && c.pts.len() >= 3).collect();
+        let boxes: Vec<(Pt, Pt)> = rings.iter().filter_map(|r| bounds_of(std::slice::from_ref(*r))).collect();
+        // which rings each ring lies wholly inside
+        // WHY whole rings (#9): judging by the first point alone made two overlapping outlines
+        // (joined script letters, two circles drawn over each other) a shape and its hole, depending
+        // on which point happened to come first. Rings that cross are neither: they are merged below
+        let around: Vec<Vec<usize>> = (0..rings.len())
+            .map(|i| (0..rings.len()).filter(|&j| j != i && ring_inside(rings[i], boxes[i], rings[j], boxes[j])).collect())
+            .collect();
+        // even depth = solid, odd = a hole of the solid ring right around it
+        let polys = (0..rings.len()).filter(|&i| around[i].len().is_multiple_of(2)).map(|i| {
+            let holes = (0..rings.len()).filter(|&h| around[h].len() == around[i].len() + 1 && around[h].contains(&i)).map(|h| line(&rings[h].pts)).collect();
+            Polygon::new(line(&rings[i].pts), holes)
+        });
+        // WHY a real union even for one polygon: it also mends a ring that crosses itself (a figure 8)
+        Region(polys.fold(MultiPolygon::new(vec![]), |acc, p| acc.union(&MultiPolygon::new(vec![p]))))
     }
 
     pub fn of(shape: &Shape) -> Self {
@@ -303,6 +332,59 @@ mod tests {
         assert!(ring.contains([1.0, 1.0]));
         // rebuilt from its own edges it is the same area again (even-odd nesting)
         assert!(near(Region::of(&ring.to_shape().unwrap()).area(), 84.0, 1e-6));
+    }
+
+    /// A closed square ring from (x0, y0) to (x1, y1), starting at `from` (0..4: which corner).
+    fn ring(x0: f64, y0: f64, x1: f64, y1: f64, from: usize) -> Contour {
+        let mut pts = vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+        pts.rotate_left(from);
+        Contour::closed(pts)
+    }
+
+    fn circle_ring(x: f64, y: f64, r: f64) -> Contour {
+        Contour::closed((0..360).map(|i| (i as f64).to_radians()).map(|a| [x + r * a.cos(), y + r * a.sin()]).collect())
+    }
+
+    #[test]
+    fn overlapping_outlines_are_one_area_whichever_point_comes_first() {
+        // two circles r 10, 5 apart: the left one's first point (its rightmost) lies in the right
+        // one, which once made it a hole (#9). Their union is 2πr² less the lens they share
+        let union = 2.0 * std::f64::consts::PI * 100.0 - (200.0 * 0.25_f64.acos() - 2.5 * 375.0_f64.sqrt());
+        let area = Region::from_contours(&[circle_ring(0.0, 0.0, 10.0), circle_ring(5.0, 0.0, 10.0)]).area();
+        assert!(near(area, union, union * 0.01), "{area} vs {union}");
+        // two letters with a counter each, overlapping like joined script ("qd"), each ring starting
+        // inside the other letter: both letters' areas together, each keeping its own counter
+        let q = [ring(0.0, 0.0, 20.0, 20.0, 1), ring(5.0, 5.0, 10.0, 15.0, 0)];
+        let d = [ring(15.0, 0.0, 35.0, 20.0, 0), ring(25.0, 5.0, 30.0, 15.0, 0)];
+        let letter = |r: &[Contour; 2]| Region::from_contours(&r[..1]).difference(&Region::from_contours(&r[1..]));
+        let wanted = letter(&q).union(&letter(&d));
+        let got = Region::from_contours(&[q[0].clone(), q[1].clone(), d[0].clone(), d[1].clone()]);
+        assert!(near(got.area(), wanted.area(), 1e-6), "{} vs {}", got.area(), wanted.area());
+        assert!(near(got.area(), 35.0 * 20.0 - 2.0 * 50.0, 1e-6));
+        assert_eq!(got.rings().iter().filter(|r| r.hole).count(), 2);
+    }
+
+    #[test]
+    fn nested_outlines_still_make_holes_and_islands() {
+        // a washer
+        let washer = Region::from_contours(&[circle_ring(0.0, 0.0, 10.0), circle_ring(0.0, 0.0, 5.0)]);
+        assert!(near(washer.area(), std::f64::consts::PI * 75.0, 1.0));
+        assert_eq!(washer.rings().iter().filter(|r| r.hole).count(), 1);
+        // a plate with two holes
+        let plate = Region::from_contours(&[ring(0.0, 0.0, 100.0, 60.0, 2), circle_ring(20.0, 30.0, 5.0), circle_ring(80.0, 30.0, 5.0)]);
+        assert!(near(plate.area(), 6000.0 - 2.0 * std::f64::consts::PI * 25.0, 1.0));
+        assert_eq!(plate.rings().iter().filter(|r| r.hole).count(), 2);
+        // an island in a hole in a plate
+        let island = Region::from_contours(&[ring(0.0, 0.0, 30.0, 30.0, 0), ring(5.0, 5.0, 25.0, 25.0, 3), ring(10.0, 10.0, 20.0, 20.0, 2)]);
+        assert!(near(island.area(), 900.0 - 400.0 + 100.0, 1e-6));
+    }
+
+    #[test]
+    fn a_figure_eight_is_a_proper_area() {
+        // one ring crossing itself: two triangles meeting at (5, 5)
+        let eight = Region::from_contours(&[Contour::closed(vec![[0.0, 0.0], [10.0, 10.0], [10.0, 0.0], [0.0, 10.0]])]);
+        assert!(near(eight.area(), 50.0, 1e-6), "{}", eight.area());
+        assert_eq!(eight.parts().len(), 2);
     }
 
     #[test]

@@ -77,9 +77,27 @@ pub fn point_in_ring(p: Pt, ring: &[Pt]) -> bool {
     inside
 }
 
+/// Whether the segments `p`–`q` and `u`–`v` cross properly: each one's ends lie strictly on both
+/// sides of the other. Touching at an end, or lying along each other, is no crossing.
+pub fn segments_cross(p: Pt, q: Pt, u: Pt, v: Pt) -> bool {
+    let side = |a: Pt, b: Pt, c: Pt| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    let apart = |d1: f64, d2: f64| (d1 > 1e-12 && d2 < -1e-12) || (d1 < -1e-12 && d2 > 1e-12);
+    apart(side(p, q, u), side(p, q, v)) && apart(side(u, v, p), side(u, v, q))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn segments_cross_only_when_they_pass_through_each_other() {
+        assert!(segments_cross([0.0, 0.0], [2.0, 2.0], [0.0, 2.0], [2.0, 0.0]));
+        // touching at an end, a T, lying along each other, apart
+        assert!(!segments_cross([0.0, 0.0], [1.0, 1.0], [1.0, 1.0], [2.0, 0.0]));
+        assert!(!segments_cross([0.0, 0.0], [2.0, 0.0], [1.0, 0.0], [1.0, 1.0]));
+        assert!(!segments_cross([0.0, 0.0], [2.0, 0.0], [1.0, 0.0], [3.0, 0.0]));
+        assert!(!segments_cross([0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]));
+    }
 
     #[test]
     fn area_perimeter_and_containment() {
