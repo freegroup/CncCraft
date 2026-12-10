@@ -1583,5 +1583,8 @@
  "Die Datei ließe sich nicht wieder öffnen (%{e})": "The file could not be opened again (%{e})",
  "Speichern fehlgeschlagen": "Saving failed",
  "Das Projekt ließ sich nicht als „%{name}“ speichern.": "The project could not be saved as “%{name}”.",
- "Die Datei auf der Festplatte ist unverändert. Die Änderungen sind noch nicht gespeichert.": "The file on disk is unchanged. Your changes are not saved yet."
+ "Die Datei auf der Festplatte ist unverändert. Die Änderungen sind noch nicht gespeichert.": "The file on disk is unchanged. Your changes are not saved yet.",
+ "Der Job enthält eine ungültige Zahl (NaN oder unendlich): nichts exportiert": "The job contains an invalid number (NaN or infinite): nothing exported",
+ "„%{name}“ enthält eine ungültige Zahl (NaN oder unendlich): nichts exportiert": "“%{name}” contains an invalid number (NaN or infinite): nothing exported",
+ "Fehler: %{e}": "Error: %{e}"
 }

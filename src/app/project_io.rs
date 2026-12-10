@@ -111,6 +111,14 @@ impl App {
             };
             return;
         }
+        // an impossible number is found before the file dialog, not after a name was given
+        if let Err(e) = self.export_check(&indices) {
+            if let Some(ctx) = &self.egui_ctx {
+                crate::widgets::toast::post(ctx, e.clone());
+            }
+            self.status = e;
+            return;
+        }
         let per_tool = self.export_choice(&indices) && (self.export_per_tool || !self.pp().tool_change);
         self.write_export(&indices, per_tool);
     }
@@ -170,25 +178,32 @@ impl App {
         // several tools and no tool change in the post-processor: split per tool into a ZIP
         if self.export_choice(&indices) && !self.pp().tool_change {
             let zip = path.with_extension("zip");
-            crate::safefile::write(&zip, &self.export_bytes(&indices, true, &zip)).map_err(|e| e.to_string())?;
+            crate::safefile::write(&zip, &self.export_bytes(&indices, true, &zip)?).map_err(|e| e.to_string())?;
             return Ok(format!("wrote {} files (one per tool) to {}", self.tool_groups(&indices).len(), zip.display()));
         }
-        crate::safefile::write(path, &self.export_bytes(&indices, false, path)).map_err(|e| e.to_string())?;
+        crate::safefile::write(path, &self.export_bytes(&indices, false, path)?).map_err(|e| e.to_string())?;
         Ok(format!("wrote {} toolpath(s) to {}", indices.len(), path.display()))
+    }
+
+    /// Whether the toolpaths `indices` can be written (#34).
+    fn export_check(&self, indices: &[usize]) -> Result<(), String> {
+        let paths: Vec<&Toolpath> = indices.iter().map(|&i| &self.doc.toolpaths[i]).collect();
+        crate::transform::to_gcode::check(&self.doc.job, &paths)
     }
 
     /// What goes into the file at `path`: the G-code of all the toolpaths, or a ZIP with one G-code
     /// file per tool, named after it.
-    fn export_bytes(&self, indices: &[usize], per_tool: bool, path: &std::path::Path) -> Vec<u8> {
+    fn export_bytes(&self, indices: &[usize], per_tool: bool, path: &std::path::Path) -> Result<Vec<u8>, String> {
+        self.export_check(indices)?;
         let paths: Vec<&Toolpath> = indices.iter().map(|&i| &self.doc.toolpaths[i]).collect();
         let meta = self.export_meta(indices.len());
         if !per_tool {
-            return crate::transform::to_gcode::write_with_meta(&self.doc.job, &paths, self.pp(), &meta).into_bytes();
+            return Ok(crate::transform::to_gcode::write_with_meta(&self.doc.job, &paths, self.pp(), &meta).into_bytes());
         }
         let stem = path.file_stem().map(|s| crate::toolgroups::file_part(&s.to_string_lossy())).filter(|s| !s.is_empty()).unwrap_or_else(|| "werkzeugwege".into());
         let files: Vec<(String, Vec<u8>)> = crate::toolgroups::files(&self.doc.job, &paths, self.pp(), &stem, &meta).into_iter().map(|(n, t)| (n, t.into_bytes())).collect();
         let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-        crate::zipfile::stored(&files, seconds)
+        Ok(crate::zipfile::stored(&files, seconds))
     }
 
     fn write_export(&mut self, indices: &[usize], per_tool: bool) {
@@ -206,8 +221,12 @@ impl App {
                 app.status = t!("Werkzeugwege haben sich geändert – bitte erneut exportieren");
                 return;
             }
-            if let Err(e) = crate::safefile::write(&file, &app.export_bytes(&indices, per_tool, &file)) {
-                app.status = format!("Fehler: {e}");
+            let written = app.export_bytes(&indices, per_tool, &file).and_then(|bytes| crate::safefile::write(&file, &bytes).map_err(|e| e.to_string()));
+            if let Err(e) = written {
+                if let Some(ctx) = &app.egui_ctx {
+                    crate::widgets::toast::post(ctx, e.clone());
+                }
+                app.status = t!("Fehler: %{e}", e = e);
             }
         });
     }

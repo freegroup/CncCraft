@@ -155,7 +155,30 @@ fn height_after(block: &str, mut z_at: Option<f64>, k: f64) -> Option<f64> {
 /// A coordinate as written: millimetres with three decimals, inches (`k` < 1) with four.
 fn coord(v: f64, k: f64) -> String {
     let digits = if k < 1.0 { 4 } else { 3 };
-    format!("{:.digits$}", v * k)
+    let text = format!("{:.digits$}", v * k);
+    // WHY: a value a hair below zero (after taking off the centre datum, say) rounds to "-0.000";
+    // it is zero, and a strict controller may refuse the sign
+    match text.strip_prefix('-') {
+        Some(rest) if rest.bytes().all(|b| b == b'0' || b == b'.') => rest.to_string(),
+        _ => text,
+    }
+}
+
+/// Whether the toolpaths can be written: every coordinate, feed and speed, and the job's heights,
+/// must be real numbers. Else why not, naming the toolpath.
+// WHY: NaN or infinity would come out as "XNaN" or "Xinf", which stops the controller in the
+// middle of the file, the cutter in the material
+pub fn check(job: &Job, paths: &[&Toolpath]) -> Result<(), String> {
+    if ![job.width, job.height, job.thickness, job.safe_z, job.home_height()].iter().all(|v| v.is_finite()) {
+        return Err(t!("Der Job enthält eine ungültige Zahl (NaN oder unendlich): nichts exportiert"));
+    }
+    for tp in paths {
+        let tool = [tp.tool.feed, tp.tool.plunge, tp.tool.rpm as f64, tp.tool.diameter];
+        if !tool.iter().chain(tp.moves.iter().flat_map(|m| m.to.iter())).all(|v| v.is_finite()) {
+            return Err(t!("„%{name}“ enthält eine ungültige Zahl (NaN oder unendlich): nichts exportiert", name = tp.name));
+        }
+    }
+    Ok(())
 }
 
 /// What the header of a file says besides the job and the toolpaths.
@@ -710,6 +733,33 @@ mod tests {
         let tp = simple_toolpath();
         let sum: f64 = (0..tp.moves.len()).map(|i| tp.move_seconds(i)).sum();
         assert!(sum > 0.0 && (sum - tp.stats().minutes * 60.0).abs() < 1e-6, "{sum} s against {} min", tp.stats().minutes);
+    }
+
+    #[test]
+    fn a_tiny_negative_number_is_written_as_zero_without_a_sign() {
+        assert_eq!(coord(-1e-5, 1.0), "0.000");
+        assert_eq!(coord(-1e-6, 1.0 / 25.4), "0.0000");
+        assert_eq!(coord(-0.0005, 1.0), "-0.001");
+        assert_eq!(coord(-2.5, 1.0), "-2.500");
+    }
+
+    #[test]
+    fn a_toolpath_with_an_impossible_number_is_not_exported() {
+        let j = job();
+        let good = simple_toolpath();
+        assert_eq!(check(&j, &[&good]), Ok(()));
+        let mut bad = simple_toolpath();
+        bad.name = "Kontur".into();
+        let last = bad.moves.len() - 1;
+        bad.moves[last].to[0] = f64::NAN;
+        let err = check(&j, &[&good, &bad]).expect_err("NaN must stop the export");
+        assert!(err.contains("Kontur"), "the message names the toolpath: {err}");
+        let mut fast = simple_toolpath();
+        fast.tool.feed = f64::INFINITY;
+        assert!(check(&j, &[&fast]).is_err());
+        let mut high = j.clone();
+        high.safe_z = f64::NAN;
+        assert!(check(&high, &[&good]).is_err());
     }
 
     #[test]
