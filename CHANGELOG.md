@@ -1,3 +1,13 @@
+## [2.23.2](https://github.com/freegroup/CncCraft/compare/v2.23.1...v2.23.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* a change is known at once to the question before quitting, not up to half a second later, so Quit or Cmd+Q right after it asks about saving (Closes [#62](https://github.com/freegroup/CncCraft/issues/62)) ([a9bc328](https://github.com/freegroup/CncCraft/commit/a9bc3282bbb63a763bbf95237bef090e4ad23419))
+* a move down never sinks faster than the plunge feed: its feed is the cutting feed capped at plunge feed / sin(angle), so steep ramps on small holes slow down and flat ramps keep the full feed (Closes [#19](https://github.com/freegroup/CncCraft/issues/19)) ([a727a25](https://github.com/freegroup/CncCraft/commit/a727a25c51aa66a8200760eacc06c53a02c9b4ff))
+* a project that could not be read back (a number that is NaN or infinite, or serialisation failing) is not saved: the old file stays, the document stays unsaved and a window says why (Closes [#65](https://github.com/freegroup/CncCraft/issues/65)) ([f2b1952](https://github.com/freegroup/CncCraft/commit/f2b195219ef7a73fc9873954b6e1e065c88d8743))
+* a recent project on the start page and the script command new_job ask about unsaved changes before they replace the drawing; the script is told and its job follows the answer (Closes [#11](https://github.com/freegroup/CncCraft/issues/11)) ([d9baa95](https://github.com/freegroup/CncCraft/commit/d9baa95a9afa77adba7d863024b96384cacc87d7))
+
 ## [2.23.1](https://github.com/freegroup/CncCraft/compare/v2.23.0...v2.23.1) (2026-12-10)
 
 
