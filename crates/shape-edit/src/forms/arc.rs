@@ -1,4 +1,4 @@
-use super::{flip_point, place, scale_point, segments_for, Dim, DimLine, Draw, Ellipse, Flip, Form, Shape};
+use super::{curves_scaled, flip_point, scale_point, segments_for, Dim, DimLine, Draw, Flip, Form, Shape};
 use crate::geometry::Contour;
 use crate::Pt;
 use serde::{Deserialize, Serialize};
@@ -97,10 +97,10 @@ impl Form for Arc {
         if super::is_uniform(sx, sy) {
             Arc { center, radius: self.radius * sx, ..*self }.into()
         } else {
-            // a non-uniform scale is no longer a circle arc: fall back to an ellipse of the bounds
-            let pts = place(self.sample().iter().map(|p| [(p[0] - self.center[0]), (p[1] - self.center[1])]).collect::<Vec<_>>(), center, 0.0);
-            let _ = pts;
-            Ellipse { center, rx: self.radius * sx, ry: self.radius * sy, rotation: 0.0 }.into()
+            // WHY a line, not an ellipse (#14): stretched unevenly (in a group or a selection) it is no
+            // longer a circle arc, but it must stay open with its ends where they were stretched to,
+            // as the other forms bake into curves
+            curves_scaled(self.contours(), anchor, sx, sy)
         }
     }
 
@@ -151,9 +151,24 @@ mod tests {
     fn moving_and_resizing_keep_it_an_arc() {
         let a = Arc::new([0.0, 0.0], 4.0, 0.0, FRAC_PI_2);
         assert_eq!(a.translated(10.0, 0.0).center, [10.0, 0.0]);
-        // a uniform scale keeps the arc (radius doubles); a non-uniform one is no longer a circle arc
+        // a uniform scale keeps the arc (radius doubles)
         assert!(matches!(a.scaled([0.0, 0.0], 2.0, 2.0), Shape::Arc(b) if (b.radius - 8.0).abs() < 1e-9));
-        assert!(matches!(a.scaled([0.0, 0.0], 2.0, 1.0), Shape::Ellipse(_)));
+    }
+
+    #[test]
+    fn a_stretched_arc_stays_open_with_its_ends_stretched() {
+        // 90° from (4, 0) to (0, 4), stretched twice as wide about (1, 0): no longer a circle arc,
+        // but still an open line from (7, 0) to (-1, 4) — never a closed ellipse (#14)
+        let a = Arc::new([0.0, 0.0], 4.0, 0.0, FRAC_PI_2);
+        let s = a.scaled([1.0, 0.0], 2.0, 1.0);
+        let Shape::Path(p) = &s else { panic!("an open path, not {s:?}") };
+        assert!(!p.closed);
+        let c = &s.contours()[0];
+        let (first, last) = (c.pts[0], c.pts[c.pts.len() - 1]);
+        assert!((first[0] - 7.0).abs() < 1e-6 && first[1].abs() < 1e-6, "{first:?}");
+        assert!((last[0] + 1.0).abs() < 1e-6 && (last[1] - 4.0).abs() < 1e-6, "{last:?}");
+        // a whole circle's arc stretched is a closed ring, as a stretched circle is
+        assert!(Arc::new([0.0, 0.0], 3.0, 0.0, 2.0 * PI).scaled([0.0, 0.0], 2.0, 1.0).contours()[0].closed);
     }
 
     #[test]
