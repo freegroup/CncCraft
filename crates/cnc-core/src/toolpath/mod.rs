@@ -13,6 +13,7 @@ use crate::tools::{Tool, ToolKind, ToolLibrary};
 use serde::{Deserialize, Serialize};
 
 pub use strategies::{Cap, Clearing, DrillTool, PocketTool, ProfileTool, SlotTool, VCarveMode, VCarveTool};
+pub use strategies::drill::MIN_PECK;
 
 // Values from MECHANICS.md
 pub const SAFE_Z: f64 = 5.0; // estimated
@@ -926,12 +927,17 @@ pub fn stays_inside(region: &crate::geom::Region, a: Pt, b: Pt) -> bool {
 }
 
 /// The depths of each pass: stepdown increments, last one exactly at `depth`.
+/// The least a cutter goes down per pass: fine enough for engraving, and for aluminium, where
+/// a 3 mm cutter takes well under 0.5 mm.
+pub const MIN_STEPDOWN: f64 = 0.1;
+
 pub fn pass_depths(start: f64, depth: f64, stepdown: f64) -> Vec<f64> {
     let total = (depth - start).max(0.0);
     if total <= 1e-9 {
         return vec![];
     }
-    let n = (total / stepdown.max(0.01) - 1e-9).ceil().max(1.0) as usize;
+    // WHY: a tiny stepdown makes thousands of passes and hangs the app (#5); the dialogs hold it there too
+    let n = (total / stepdown.max(MIN_STEPDOWN) - 1e-9).ceil().max(1.0) as usize;
     (1..=n).map(|i| -(start + total * i as f64 / n as f64)).collect()
 }
 
@@ -1057,6 +1063,18 @@ mod depth_order_tests {
                 assert!(tp.moves.iter().all(|m| m.rapid), "{kind} {start}: cuts {:?}", tp.moves.iter().find(|m| !m.rapid));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod step_floor_tests {
+    use super::*;
+    use crate::toolpath::strategies::peck_depths;
+
+    #[test]
+    fn a_zero_peck_or_stepdown_makes_a_bounded_number_of_steps() {
+        assert_eq!(peck_depths(0.0, 10.0, 0.0).len(), 20);
+        assert_eq!(pass_depths(0.0, 18.0, 0.0).len(), 180);
     }
 }
 

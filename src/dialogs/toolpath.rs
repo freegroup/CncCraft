@@ -188,12 +188,13 @@ impl App {
                         if matches!(tp.strategy, Strategy::Drill) {
                             let tip = Tip::new(t!("Bohrtiefe je Hub"), t!("So tief bohrt der Bohrer auf einmal, dann fährt er ganz aus dem Loch, damit die Späne herauskommen. Die Tiefe wird in gleich große Hübe geteilt.")).icon(Icon::Drill);
                             ui.label(t!("Bohrtiefe je Hub")).tip(&tip);
-                            stepdown_rect = Some(ui.add(mm(&mut tp.tool.stepdown, 50.0)).tip(&tip).rect);
+                            // WHY a floor: a tiny peck hangs the calculation (#5); the field shows the least it takes
+                            stepdown_rect = Some(ui.add(mm(&mut tp.tool.stepdown, 50.0).range(cnc_core::toolpath::MIN_PECK..=50.0)).tip(&tip).rect);
                         } else {
                             let tip = Tip::new(t!("Zustellung"), t!("So tief schneidet der Fräser je Durchgang. Die Zieltiefe wird in gleich große Durchgänge geteilt."));
                             ui.label(t!("Zustellung")).tip(&tip);
                             ui.vertical(|ui| {
-                                stepdown_rect = Some(ui.add(mm(&mut tp.tool.stepdown, 50.0)).tip(&tip).rect);
+                                stepdown_rect = Some(ui.add(mm(&mut tp.tool.stepdown, 50.0).range(cnc_core::toolpath::MIN_STEPDOWN..=50.0)).tip(&tip).rect);
                                 if let Some(m) = &material {
                                     if let Some(max) = m.depth_exceeded(tp.tool.stepdown, tp.tool.diameter) {
                                         limit_note(

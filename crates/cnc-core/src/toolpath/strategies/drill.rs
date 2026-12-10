@@ -57,13 +57,16 @@ fn centre_of(c: &Contour) -> Option<Pt> {
 
 /// A step longer than the peck by less than this share of it doesn't need another step (1 %).
 const PECK_TOLERANCE: f64 = 0.01;
+/// The least a drill goes down per stroke.
+pub const MIN_PECK: f64 = 0.5;
 
 /// The depths below `top` the drill steps to: `total` split into equal steps no longer than about `peck`.
 pub fn peck_depths(top: f64, total: f64, peck: f64) -> Vec<f64> {
     if total <= 1e-9 {
         return vec![];
     }
-    let peck = peck.max(1e-6);
+    // WHY: a tiny peck makes millions of strokes and hangs the app (#5); the dialogs hold it there too
+    let peck = peck.max(MIN_PECK);
     let mut n = ((total / peck + 0.5) as i64).max(1);
     if total - peck * n as f64 > peck * PECK_TOLERANCE {
         n += 1;

@@ -195,7 +195,9 @@ impl App {
             ui.add(egui::DragValue::new(&mut t.plunge).speed(10).range(1.0..=20000.0).suffix(" mm/min"));
             ui.end_row();
             ui.label(if drill { t!("Bohrtiefe je Hub") } else { t!("Zustellung") });
-            ui.add(egui::DragValue::new(&mut t.stepdown).speed(0.05).range(0.01..=50.0).max_decimals(3).suffix(" mm"));
+            // WHY a floor: a tiny peck or stepdown hangs the calculation (#5)
+            let least = if drill { cnc_core::toolpath::MIN_PECK } else { cnc_core::toolpath::MIN_STEPDOWN };
+            ui.add(egui::DragValue::new(&mut t.stepdown).speed(0.05).range(least..=50.0).max_decimals(3).suffix(" mm"));
             ui.end_row();
             if !drill {
                 ui.label(t!("Querzustellung"));
