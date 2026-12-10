@@ -1,7 +1,7 @@
 //! Profile tool: cut along a contour, offset to one side by the tool radius, with optional
 //! holding tabs. Open vectors are cut as a zig-zag.
 
-use crate::toolpath::{ring_dir, tab_spans, CutContext, Out, Side, ToolpathKind, TAB_LENGTH, TAB_THICKNESS};
+use crate::toolpath::{ring_dir, Keep, tab_spans, CutContext, Out, Side, ToolpathKind, TAB_LENGTH, TAB_THICKNESS};
 use crate::geom::{Pt, Region, Ring};
 
 pub struct ProfileTool {
@@ -32,7 +32,8 @@ impl ToolpathKind for ProfileTool {
         }
         let tab_top = -(cx.cut_depth - TAB_THICKNESS.min(cx.cut_depth));
         for ring in &rings {
-            let pts = ring_dir(ring, self.climb);
+            let keep = if self.side == Side::Inside { Keep::Around } else { Keep::Inside };
+            let pts = ring_dir(ring, self.climb, keep);
             let spans = if self.tabs { tab_spans(&pts, self.tab_count, TAB_LENGTH + cx.tool.diameter) } else { vec![] };
             if self.tabs && self.tab_count > 0 && spans.is_empty() {
                 warning = Some(t!("Haltestege passen nicht auf diese Form: das Teil wird ganz freigeschnitten"));

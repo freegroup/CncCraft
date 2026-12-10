@@ -4,7 +4,7 @@
 
 use super::pocket::Pocket;
 use crate::geom::{dist, Pt, Ring};
-use crate::toolpath::{raster_segments, ring_dir, CutContext, Links, Out};
+use crate::toolpath::{raster_segments, ring_dir, Keep, CutContext, Links, Out};
 
 fn rot(p: Pt, s: f64, c: f64) -> Pt {
     [p[0] * c - p[1] * s, p[0] * s + p[1] * c]
@@ -34,7 +34,7 @@ pub(super) fn cut(out: &mut Out, cx: &CutContext, pocket: &Pocket, depths: &[f64
             last = Some(b);
         }
         for ring in &rings {
-            out.cut_ring_linked(&ring_dir(ring, pocket.climb), z, pocket);
+            out.cut_ring_linked(&ring_dir(ring, pocket.climb, Keep::Around), z, pocket);
         }
         out.retract();
     }

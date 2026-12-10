@@ -9,7 +9,7 @@
 
 use super::pocket::Pocket;
 use crate::geom::{dist, perimeter, Pt};
-use crate::toolpath::{ring_dir, start_nearest, CutContext, Out};
+use crate::toolpath::{ring_dir, Keep, start_nearest, CutContext, Out};
 
 pub(super) fn cut(out: &mut Out, cx: &CutContext, pocket: &Pocket, depths: &[f64]) {
     let tree = pocket.offset_tree();
@@ -25,7 +25,7 @@ pub(super) fn cut(out: &mut Out, cx: &CutContext, pocket: &Pocket, depths: &[f64
         run.push(id);
         inner = node.inner.clone();
     }
-    let rings: Vec<Vec<Pt>> = run.iter().map(|&id| ring_dir(&tree.nodes[id].rings[0], pocket.climb)).collect();
+    let rings: Vec<Vec<Pt>> = run.iter().map(|&id| ring_dir(&tree.nodes[id].rings[0], pocket.climb, Keep::Around)).collect();
     for (i, &z) in depths.iter().enumerate() {
         out.set_top(cx.top_of(depths, i));
         tree.cut(out, pocket, &inner, z);

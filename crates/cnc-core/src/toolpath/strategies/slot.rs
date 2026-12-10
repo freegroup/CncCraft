@@ -3,7 +3,7 @@
 //! endpoints (Outer) or stops so its edge meets them (Inner).
 
 use crate::geom::{dist, Pt};
-use crate::toolpath::{ring_dir, CutContext, Out, Side, ToolpathKind};
+use crate::toolpath::{ring_dir, Keep, CutContext, Out, Side, ToolpathKind};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Cap {
@@ -41,7 +41,8 @@ impl ToolpathKind for SlotTool {
             let region = crate::geom::Region::from_contours(&closed);
             let rings = region.offset(off).rings();
             for ring in &rings {
-                let pts = ring_dir(ring, self.climb);
+                let keep = if self.side == Side::Inside { Keep::Around } else { Keep::Inside };
+                let pts = ring_dir(ring, self.climb, keep);
                 for (i, &z) in depths.iter().enumerate() {
                     out.set_top(cx.top_of(&depths, i));
                     out.cut_ring(&pts, z, None);

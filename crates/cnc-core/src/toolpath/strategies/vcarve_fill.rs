@@ -13,7 +13,7 @@
 
 use super::vcarve::Carve;
 use crate::geom::{dist, Contour, Pt, Region};
-use crate::toolpath::{ring_dir, CutContext, Out};
+use crate::toolpath::{ring_dir, Keep, CutContext, Out};
 use shape_edit::medial::{centre_lines, CentreLine};
 
 /// The centre lines are worked out on points about this share of a part's size apart, kept
@@ -57,7 +57,7 @@ fn area(carve: &Carve, out: &mut Out, part: &Region) {
         if rings.is_empty() {
             break;
         }
-        floor.extend(rings.iter().map(|r| ring_dir(r, true)));
+        floor.extend(rings.iter().map(|r| ring_dir(r, true, Keep::Around)));
         d += carve.tool.stepover.max(0.1);
     }
     for (pass, done) in carve.passes() {

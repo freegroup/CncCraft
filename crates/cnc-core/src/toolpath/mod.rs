@@ -948,10 +948,23 @@ fn orient(mut pts: Vec<Pt>, ccw: bool) -> Vec<Pt> {
     pts
 }
 
-/// Ring direction for a cut: with a clockwise spindle, climb milling goes clockwise around
-/// outer boundaries and anticlockwise around holes.
-pub fn ring_dir(r: &Ring, climb: bool) -> Vec<Pt> {
-    let ccw = r.hole == climb;
+/// Which side of the rings a cut follows keeps its material.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Keep {
+    /// The area inside the rings stays: the part of an outside profile or slot.
+    Inside,
+    /// The area inside the rings is cut away and the material around it stays: a pocket, an
+    /// inside profile or slot.
+    Around,
+}
+
+/// Ring direction for a cut. With a clockwise spindle (M3), climb milling has the wall that stays
+/// on the right of the cutter's travel: clockwise round the outer edge of a part that stays,
+/// anticlockwise round its holes, and the other way round where the area is cut away.
+pub fn ring_dir(r: &Ring, climb: bool, keep: Keep) -> Vec<Pt> {
+    // WHY keep: the outer ring of a pocket is its wall, with the material outside it; turning it
+    // like a part's edge milled conventional where climb was chosen, and the other way round (#7)
+    let ccw = (r.hole == climb) == (keep == Keep::Inside);
     orient(r.pts.clone(), ccw)
 }
 
@@ -1075,6 +1088,67 @@ mod step_floor_tests {
     fn a_zero_peck_or_stepdown_makes_a_bounded_number_of_steps() {
         assert_eq!(peck_depths(0.0, 10.0, 0.0).len(), 20);
         assert_eq!(pass_depths(0.0, 18.0, 0.0).len(), 180);
+    }
+}
+
+#[cfg(test)]
+mod direction_tests {
+    use super::*;
+    use shape_edit::{Rect, Shape};
+
+    /// How a toolpath turns along the square ring `band` mm from the centre (Chebyshev distance):
+    /// above 0 anticlockwise, below 0 clockwise, as seen from above (y up).
+    fn turn(tp: &Toolpath, band: f64) -> f64 {
+        let on = |p: [f64; 3]| ((p[0] - 50.0).abs().max((p[1] - 50.0).abs()) - band).abs() < 0.05;
+        tp.moves
+            .windows(2)
+            .filter(|w| !w[1].rapid && (w[0].to[2] - w[1].to[2]).abs() < 1e-9)
+            .map(|w| (w[0].to, w[1].to))
+            .filter(|&(a, b)| on(a) && on(b) && on([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, 0.0]))
+            .map(|(a, b)| (a[0] - 50.0) * (b[1] - 50.0) - (a[1] - 50.0) * (b[0] - 50.0))
+            .sum()
+    }
+
+    #[test]
+    fn climb_keeps_the_wall_that_stays_on_the_right_of_the_cutter() {
+        // a 40 mm square with a 10 mm hole, a 3 mm cutter: with a clockwise spindle (M3), climb
+        // milling has the wall that stays on the right of the travel (#7)
+        let lib = ToolLibrary::load();
+        let job = Job::default();
+        let shapes = [Item::new(Guid::from(1), Shape::Rect(Rect::new([50.0, 50.0], 40.0, 40.0))), Item::new(Guid::from(2), Shape::Rect(Rect::new([50.0, 50.0], 10.0, 10.0)))];
+        // (strategy, the outer ring's band, the hole's band, whether the material inside the outer
+        // ring stays)
+        let cases = |climb: bool| {
+            vec![
+                (Strategy::Profile { side: Side::Outside, climb, tabs: false, tab_count: 0 }, 21.5, 3.5, true),
+                (Strategy::Profile { side: Side::Inside, climb, tabs: false, tab_count: 0 }, 18.5, 6.5, false),
+                (Strategy::Slot { side: Side::Outside, climb, caps: Cap::Outer }, 21.5, 3.5, true),
+                (Strategy::Slot { side: Side::Inside, climb, caps: Cap::Outer }, 18.5, 6.5, false),
+                (Strategy::Pocket { raster: false, climb, raster_angle: 0.0, spiral: false }, 18.5, 6.5, false),
+                (Strategy::Pocket { raster: true, climb, raster_angle: 0.0, spiral: false }, 18.5, 6.5, false),
+                (Strategy::Pocket { raster: false, climb, raster_angle: 0.0, spiral: true }, 18.5, 6.5, false),
+            ]
+        };
+        let mut wrong = vec![];
+        for climb in [true, false] {
+            for (strategy, outer, hole, part) in cases(climb) {
+                let mut tp = default_toolpath("profile", &lib, &job, vec![Guid::from(1), Guid::from(2)]);
+                tp.strategy = strategy.clone();
+                tp.tool.diameter = 3.0;
+                tp.tool.stepover = 1.2;
+                tp.cut_depth = 2.0;
+                tp.ramp_angle = 0.0;
+                tp.compute(&job, &shapes);
+                // the outer ring of a part that stays turns clockwise when climbing, of a wall that
+                // stays around a cleared area anticlockwise; the hole's ring the other way round
+                let outer_clockwise = climb == part;
+                let (o, h) = (turn(&tp, outer), turn(&tp, hole));
+                if o == 0.0 || h == 0.0 || (o < 0.0) != outer_clockwise || (h < 0.0) == outer_clockwise {
+                    wrong.push(format!("{strategy:?}: outer {o:.0}, hole {h:.0}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 }
 

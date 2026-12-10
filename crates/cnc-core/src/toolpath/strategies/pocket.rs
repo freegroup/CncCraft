@@ -10,7 +10,7 @@
 
 use super::{pocket_offset, pocket_raster, pocket_spiral};
 use crate::geom::{dist, Pt, Region, Ring};
-use crate::toolpath::{ring_dir, stays_inside, CutContext, Links, Out, ToolpathKind};
+use crate::toolpath::{ring_dir, Keep, stays_inside, CutContext, Links, Out, ToolpathKind};
 use crate::tools::ToolKind;
 
 /// How a pocket is cleared.
@@ -159,7 +159,7 @@ impl RingTree {
                 while !rings.is_empty() {
                     let c = out.cur();
                     let k = nearest(rings.iter().map(|r| r.pts.as_slice()), [c[0], c[1]]);
-                    out.cut_ring_linked(&ring_dir(rings.swap_remove(k), pocket.climb), z, pocket);
+                    out.cut_ring_linked(&ring_dir(rings.swap_remove(k), pocket.climb, Keep::Around), z, pocket);
                 }
                 continue;
             }
