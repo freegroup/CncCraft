@@ -38,10 +38,7 @@ impl App {
     fn show_calibration_sheet(&mut self) {
         let words = sheet::Words { title: t!("CncCraft – Kalibrierblatt"), print: t!("In Originalgröße (100 %) drucken, nicht „An Seite anpassen“"), bar: t!("100 mm – nachmessen"), middle: t!("Gegenstand mittig hinlegen") };
         let path = std::env::temp_dir().join(format!("{}.pdf", t!("Kalibrierblatt")));
-        self.status = match crate::safefile::write(&path, &sheet::pdf(&words)).and_then(|()| crate::desktop::open(&path)) {
-            Ok(()) => t!("Kalibrierblatt geöffnet – in Originalgröße (100 %) drucken"),
-            Err(e) => t!("Kalibrierblatt nicht geöffnet: %{e}", e = e),
-        };
+        let _ = crate::safefile::write(&path, &sheet::pdf(&words)).and_then(|()| crate::desktop::open(&path));
     }
 
     /// Put the scanned outline into the middle of the drawing (as a plugin shape, when it is kept
@@ -54,17 +51,13 @@ impl App {
         let id = if let Some((name, key)) = &taken.plugin {
             let [w, h] = drawing.size();
             let help = t!("Gescannte Kontur, %{w} × %{h} mm", w = format!("{w:.1}"), h = format!("{h:.1}"));
-            if let Err(e) = self.plugin_window.put(key, &cnc_vision::plugin::source(name, &help, &drawing)) {
-                self.status = t!("Plugin nicht gespeichert: %{e}", e = e);
+            if self.plugin_window.put(key, &cnc_vision::plugin::source(name, &help, &drawing)).is_err() {
                 return false;
             }
             self.plugins_changed(std::slice::from_ref(key));
             match self.doc.add_generated(key, cnc_plugins::Values::new(), at) {
                 Ok(id) => id,
-                Err(problem) => {
-                    self.status = problem.message;
-                    return false;
-                }
+                Err(_) => return false,
             }
         } else {
             let ring = |r: &[Mm]| shape_edit::Path::new(r.iter().map(|p| [p[0] + at[0], p[1] + at[1]]).collect(), true);
@@ -80,10 +73,6 @@ impl App {
         self.start_page = false;
         self.mode = ViewMode::TwoD;
         self.edit.selection = vec![id];
-        self.status = match &taken.plugin {
-            Some((name, _)) => t!("Kontur „%{name}“ gescannt und als Plugin gespeichert", name = name),
-            None => t!("Kontur gescannt"),
-        };
         self.recompute_all();
         true
     }

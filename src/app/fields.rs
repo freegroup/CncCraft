@@ -306,7 +306,6 @@ impl App {
         }
         let touched = vec![false; fields.len()];
         self.dims = Some(DimEdit { id, fields, touched, input: ConstraintInput::selecting(0), rects: vec![], tabs: 0, current: 0, blocked: false, menu_open: false });
-        self.status = "Wert eingeben · Formel eingeben und „=“ drücken · TAB: zum nächsten Feld · ENTER zum Anwenden (oder Klick in die Arbeitsfläche) · ESC zum Abbrechen".into();
     }
 
     /// What is typed in the open size fields, for the self-test's messages.
@@ -367,9 +366,9 @@ impl App {
         Ok(v)
     }
 
-    /// The first field that can't be used yet, with the reason.
-    fn first_invalid(&self, d: &DimEdit) -> Option<(usize, String)> {
-        d.fields.iter().enumerate().find_map(|(i, (dim, text))| self.field_value(*dim, text).err().map(|e| (i, e)))
+    /// The first field that can't be used yet.
+    fn first_invalid(&self, d: &DimEdit) -> Option<usize> {
+        d.fields.iter().position(|(dim, text)| self.field_value(*dim, text).is_err())
     }
 
     /// Apply every field's value (formulas included) to the shape; a field with variables stays a
@@ -416,23 +415,21 @@ impl App {
         if d.menu_open || !canvas.contains(p) || d.rects.iter().any(|r| r.expand(6.0).contains(p)) || d.input.popup.iter().any(|(_, r, _)| r.contains(p)) {
             return false;
         }
-        if let Some((i, why)) = self.first_invalid(d) {
-            self.dims_block(i, &why);
+        if let Some(i) = self.first_invalid(d) {
+            self.dims_block(i);
             return true;
         }
         let d = self.dims.take().expect("checked above");
         self.apply_dims(&d);
-        self.status = "Maße übernommen".into();
         true
     }
 
     /// Keep the fields open because field `i` isn't usable: mark it and put the cursor there.
-    fn dims_block(&mut self, i: usize, why: &str) {
+    fn dims_block(&mut self, i: usize) {
         if let Some(d) = &mut self.dims {
             d.blocked = true;
             d.input.select = Some(i);
         }
-        self.status = format!("Eingabe nicht übernommen: {why}");
     }
 
     /// Dimension lines and fields of the shape being sized.
@@ -590,10 +587,9 @@ impl App {
         if commit {
             // Enter: take the values, but only when every field is usable — otherwise stay open
             match self.first_invalid(&d) {
-                Some((i, why)) => {
+                Some(i) => {
                     d.blocked = true;
                     d.input.select = Some(i);
-                    self.status = format!("Eingabe nicht übernommen: {why}");
                 }
                 None => {
                     self.apply_dims(&d);
@@ -601,9 +597,7 @@ impl App {
                 }
             }
         }
-        if close {
-            self.status = "Maße übernommen".into();
-        } else {
+        if !close {
             if d.blocked && self.first_invalid(&d).is_none() {
                 d.blocked = false;
             }
@@ -644,7 +638,6 @@ impl App {
                 self.push_undo();
                 self.free_sizes_to_turn();
                 self.edit.rotate_selection(&mut self.doc.shapes, turn);
-                self.status = format!("Auf {} ° gedreht", fmt(current + turn));
             }
         } else if text.trim_end().ends_with('=') {
             if let Some(v) = calc::evaluate(&text) {

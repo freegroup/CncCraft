@@ -51,10 +51,8 @@ impl App {
                 self.push_undo_from(before);
                 self.edit.selection = vec![id];
                 self.tool_form = Some(ToolForm::Transform);
-                let name = self.doc.derived.plugins.get(&key).map(|p| t!(p.name.as_str())).unwrap_or_default();
-                self.status = t!("%{name} eingefügt – die Werte stehen unter „Eigenschaften“", name = name);
             }
-            Err(problem) => self.status = problem.message,
+            Err(_) => {}
         }
         self.tool = DrawTool::Select;
     }
@@ -84,11 +82,10 @@ impl App {
             self.push_undo_from(before);
             self.recompute_all();
         }
-        // WHY: a refusal must be seen, the status line alone is not shown (#10)
+        // WHY a toast: a refusal must be seen, and there is no status line to say it (#10)
         if let (Some(why), Some(ctx)) = (&refused, &self.egui_ctx) {
             crate::widgets::toast::post(ctx, why.clone());
         }
-        self.status = refused.unwrap_or_else(|| t!("Vom Plugin gelöst – jetzt normale Formen"));
     }
 
     /// The plugins' buttons in the tool column; returns the one clicked.

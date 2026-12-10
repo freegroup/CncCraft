@@ -36,7 +36,6 @@ impl App {
         if self.on_line_mode.is_some() {
             self.on_line_mode = None;
             self.fix_mode = None;
-            self.status = "Punkt auf Linie beendet".into();
             return;
         }
         self.dims = None;
@@ -51,7 +50,6 @@ impl App {
         self.tool = DrawTool::Select;
         self.tool_form = None;
         self.on_line_mode = Some(OnLineMode::new(self.tool));
-        self.status = "Punkt auf Linie: einen Punkt und eine Linie wählen (beliebige Reihenfolge) · Esc beendet".into();
     }
 
     /// Esc: take back the first pick, then leave the mode. Returns whether it did anything.
@@ -59,13 +57,11 @@ impl App {
         match &mut self.on_line_mode {
             Some(m) if m.first.is_some() => {
                 m.first = None;
-                self.status = "Punkt auf Linie: einen Punkt und eine Linie wählen".into();
                 true
             }
             Some(_) => {
                 self.on_line_mode = None;
                 self.fix_mode = None;
-                self.status = "Punkt auf Linie beendet".into();
                 true
             }
             None => false,
@@ -99,10 +95,6 @@ impl App {
             // nothing picked yet: remember this point or line, wait for the other kind
             (None, _) => {
                 self.on_line_mode.as_mut().expect("checked above").first = Some(h);
-                self.status = match h {
-                    Anchor::Point(..) => "Jetzt die Linie wählen".into(),
-                    Anchor::Edge(..) => "Jetzt den Punkt wählen".into(),
-                };
                 return;
             }
             // the second pick must be the other kind; same kind twice is not a point-on-line
@@ -111,7 +103,6 @@ impl App {
         };
         self.on_line_mode.as_mut().expect("checked above").first = None;
         let Some(ol) = made else {
-            self.status = "Punkt auf Linie braucht einen Punkt und eine Linie, nicht zweimal dasselbe".into();
             return;
         };
         match ol.check(&items) {
@@ -128,12 +119,11 @@ impl App {
                             self.doc.cons.on_lines.push(chosen);
                         }
                         self.apply_constraints();
-                        self.status = "Punkt auf Linie festgelegt (Symbol anklicken und Entf löscht es)".into();
                     }
-                    None => self.status = "Punkt auf Linie nicht möglich: weder der Punkt noch die Linie kann sich dorthin bewegen (andere Constraints halten beide fest)".into(),
+                    None => {}
                 }
             }
-            Err(why) => self.status = why,
+            Err(_) => {}
         }
     }
 

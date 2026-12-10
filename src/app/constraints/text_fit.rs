@@ -51,13 +51,11 @@ impl App {
         self.mode = super::ViewMode::TwoD;
         self.tool = super::DrawTool::Select;
         self.text_fit_pick = Some(text);
-        self.status = t!("Envelope: die Form in der Zeichnung anklicken, in die der Text soll · Esc bricht ab");
     }
 
     /// Esc while picking: stop. Returns whether it did anything.
     pub(super) fn cancel_text_fit_pick(&mut self) -> bool {
         if self.text_fit_pick.take().is_some() {
-            self.status = t!("Abgebrochen");
             true
         } else {
             false
@@ -84,11 +82,9 @@ impl App {
             return;
         }
         let Some(i) = self.text_fit_candidate(m, text) else {
-            self.status = t!("Hier ist keine Form – eine geschlossene Form anklicken (Esc bricht ab)");
             return;
         };
-        if let Err(why) = TextFit::check_outline(&self.doc.shapes[i]) {
-            self.status = why;
+        if TextFit::check_outline(&self.doc.shapes[i]).is_err() {
             return;
         }
         let outline = self.doc.shapes[i].id;
@@ -98,7 +94,6 @@ impl App {
         self.text_fit_pick = None;
         self.edit.selection = vec![text];
         self.apply_text_fits();
-        self.status = t!("Text in die Form gegossen · in den Eigenschaften nimmt „Lösen“ ihn wieder heraus");
     }
 
     /// Take the text `text` out of its outline again: plain text and outline, as before.
@@ -109,7 +104,6 @@ impl App {
         self.push_undo();
         self.doc.cons.text_fits.retain(|f| f.text != text);
         self.apply_text_fits();
-        self.status = t!("Envelope gelöst: Text und Form sind wieder für sich");
     }
 
     /// While picking: ring the shape under the pointer — in the constraint colour when it can take

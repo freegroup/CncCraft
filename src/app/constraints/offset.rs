@@ -52,7 +52,6 @@ impl App {
     pub(in crate::app) fn toggle_offset_mode(&mut self) {
         if self.offset_edit.is_some() {
             self.offset_edit = None;
-            self.status = t!("Versatz beendet");
             return;
         }
         // one picking tool at a time (they are exclusive)
@@ -71,7 +70,6 @@ impl App {
         self.mode = super::ViewMode::TwoD;
         self.tool = DrawTool::Select;
         self.offset_edit = Some(OffsetEdit { stage: Stage::PickSource, text: String::new(), linked: true, rect: Rect::NOTHING, error: None });
-        self.status = t!("Versatz: eine geschlossene Form anklicken · O oder Esc beendet");
     }
 
     /// Esc while placing: back out a step, then leave the tool. Returns whether it did anything.
@@ -80,12 +78,10 @@ impl App {
             Some(e) if matches!(e.stage, Stage::Typing { .. }) => {
                 e.stage = Stage::PickSource;
                 e.error = None;
-                self.status = t!("Versatz: eine geschlossene Form anklicken");
                 true
             }
             Some(_) => {
                 self.offset_edit = None;
-                self.status = t!("Versatz beendet");
                 true
             }
             None => false,
@@ -121,11 +117,9 @@ impl App {
         let pickable = |s: &shape_edit::Item| !s.hidden && !s.frozen && !self.is_offset_ghost(s.id);
         let hit = (0..self.doc.shapes.len()).rev().find(|&i| pickable(&self.doc.shapes[i]) && self.doc.shapes[i].hit(m, tol)).or_else(|| (0..self.doc.shapes.len()).rev().find(|&i| pickable(&self.doc.shapes[i]) && self.doc.shapes[i].contains(m))).map(|i| &self.doc.shapes[i]);
         let Some(item) = hit else {
-            self.status = t!("Hier ist keine Form – eine geschlossene Form anklicken (Esc bricht ab)");
             return;
         };
         if !Offset::can_offset(item) {
-            self.status = t!("Diese Form hat keine Fläche zum Versetzen (offene Linie oder Text)");
             return;
         }
         let source = item.id;
@@ -144,7 +138,6 @@ impl App {
         } else {
             self.offset_edit = Some(OffsetEdit { stage: Stage::Typing { source, index }, text, linked: true, rect: Rect::NOTHING, error: None });
         }
-        self.status = t!("Versatz eingeben (+ außen, − innen) · „Verknüpft“ an = Constraint, aus = freie Kopie · Enter übernimmt");
     }
 
     /// A long-press on an offset's value opens it to change the distance.
@@ -205,13 +198,11 @@ impl App {
                 self.offset_edit = None;
                 self.sync_offsets();
                 self.recompute_all();
-                self.status = t!("Freie Kontur im Versatz angelegt (nicht mit der Form verknüpft)");
                 return Ok(());
             }
         }
         self.offset_edit = None;
         self.sync_offsets();
-        self.status = t!("Versatz gesetzt (Wert gedrückt halten ändert ihn, Rechtsklick löscht)");
         Ok(())
     }
 
@@ -227,7 +218,6 @@ impl App {
         self.edit.selection.retain(|id| *id != ghost);
         self.sync_offsets();
         self.recompute_all();
-        self.status = t!("Versatz gelöscht");
     }
 
     /// See [`cnc_core::document::Document::sync_offsets`].
@@ -311,7 +301,6 @@ impl App {
                 if let Some(e) = &mut self.offset_edit {
                     e.error = Some(why.clone());
                 }
-                self.status = format!("{}: {why}", t!("Eingabe nicht übernommen"));
             }
         }
     }

@@ -121,9 +121,9 @@ impl App {
                 return Err(format!("the {} button is not on screen", switch.name()));
             }
             let script = super::agent_script::Script::new().move_to_control(switch.control()).click().act(move |app, _| {
-                // the click is what switches it; if it did not, say so rather than go on as if
+                // the click is what switches it; if it did not, stop rather than go on as if
                 if app.switch_on(switch) != on {
-                    app.abort_script(format!("{}: the click on its button did not switch it", switch.name()));
+                    app.abort_script();
                 }
             });
             self.run_script(script);

@@ -33,7 +33,6 @@ impl App {
     pub(super) fn toggle_align_mode(&mut self) {
         if self.align_mode.is_some() {
             self.align_mode = None;
-            self.status = "Waagrecht/Senkrecht beendet".into();
             return;
         }
         self.dims = None;
@@ -50,7 +49,6 @@ impl App {
         self.tool = DrawTool::Select;
         self.tool_form = None;
         self.align_mode = Some(AlignMode::new(self.tool));
-        self.status = "Waagrecht/Senkrecht: eine Linie wählen, oder zwei Punkte · S oder Esc beendet".into();
     }
 
     /// Esc: take back the first point, then leave the mode. Returns whether it did anything.
@@ -58,12 +56,10 @@ impl App {
         match &mut self.align_mode {
             Some(m) if m.first.is_some() => {
                 m.first = None;
-                self.status = "Waagrecht/Senkrecht: eine Linie wählen, oder zwei Punkte".into();
                 true
             }
             Some(_) => {
                 self.align_mode = None;
-                self.status = "Waagrecht/Senkrecht beendet".into();
                 true
             }
             None => false,
@@ -97,7 +93,6 @@ impl App {
             (None, Anchor::Edge(..)) => Align::along(&items, h),
             (None, Anchor::Point(..)) => {
                 self.align_mode.as_mut().expect("checked above").first = Some(h);
-                self.status = "Zweiten Punkt wählen".into();
                 return;
             }
             (Some(f), Anchor::Point(..)) if f != h => {
@@ -107,13 +102,11 @@ impl App {
             }
             (Some(_), Anchor::Point(..)) => return,
             (Some(_), Anchor::Edge(..)) => {
-                self.status = "Zwei Punkte wählen (oder ESC und eine Linie)".into();
                 return;
             }
         };
         self.align_mode.as_mut().expect("checked above").first = None;
         let Some(al) = made else {
-            self.status = "Diese Linie lässt sich nicht festlegen".into();
             return;
         };
         match al.check(&items) {
@@ -123,9 +116,8 @@ impl App {
                     self.doc.cons.aligns.push(al.clone());
                 }
                 self.apply_constraints();
-                self.status = format!("{} festgelegt (Symbol anklicken und Entf löscht es)", if al.orient == Orient::Horizontal { "Waagrecht" } else { "Senkrecht" });
             }
-            Err(why) => self.status = why,
+            Err(_) => {}
         }
     }
 

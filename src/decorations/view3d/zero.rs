@@ -39,7 +39,7 @@ impl ViewDecoration for ZeroCross {
         "Nullpunkt-Achsenkreuz"
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, view: &mut View3dContext) -> Option<String> {
+    fn show(&mut self, ui: &mut egui::Ui, view: &mut View3dContext) {
         let painter = ui.painter_at(view.area);
         let origin = view.proj.to_screen(view.zero);
         let len = view.arrow_length;
@@ -61,7 +61,6 @@ impl ViewDecoration for ZeroCross {
             painter.text(badge, Align2::CENTER_CENTER, name, FontId::proportional(11.0), Color32::WHITE);
         }
         painter.circle(origin, 3.5, Color32::WHITE, Stroke::new(1.8_f32, crate::theme::INK));
-        None
     }
 }
 

@@ -67,13 +67,6 @@ impl App {
         if self.tool != DrawTool::Select || self.edit.style(&self.doc.shapes) != SelectionStyle::Polyline {
             return;
         }
-        self.status = if self.edit.active_node.is_some() {
-            "Punkt gewählt: ziehen bewegt ihn frei · Pfeiltasten schieben · Entf löscht ihn".into()
-        } else if self.edit.active_segment.is_some() {
-            "Linie gewählt: ziehen verschiebt sie parallel · eine andere Linie ziehen wählt und verschiebt nur diese · nochmal klicken dreht das Ganze".into()
-        } else {
-            "Linienzug ganz gewählt: ziehen bewegt alles · nochmal klicken dreht · Punkte ziehen frei".into()
-        };
     }
 }
 

@@ -483,11 +483,9 @@ impl App {
     }
 
     pub(in crate::app) fn delete_layer(&mut self, id: u32, leftovers: Leftovers) {
-        let name = self.doc.layers.name(id).to_string();
         self.change(|doc| doc.layers.delete(id, leftovers, &mut doc.shapes));
         self.image_textures.remove(&id);
         self.edit.retain_existing(&self.doc.shapes);
         self.recompute_all();
-        self.status = format!("Ebene \u{201e}{}\u{201c} gelöscht", name);
     }
 }

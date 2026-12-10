@@ -677,7 +677,7 @@ fn vars_typed(app: &mut App) -> (Vec<Event>, Check) {
     let check: Check = Box::new(move |app| {
         let Some(it) = app.doc.shapes.iter().find(|s| s.id == id) else { return Err("Rechteck fehlt".into()) };
         let (lo, hi) = it.bounds().unwrap_or_default();
-        let msg = format!("{} Constraints, Ecke {:.1}/{:.1}, Größe {:.1}×{:.1}, Felder offen: {} {:?} ({})", own_distances(app, id).len(), lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1], app.dims.is_some(), app.dims_texts(), app.status);
+        let msg = format!("{} Constraints, Ecke {:.1}/{:.1}, Größe {:.1}×{:.1}, Felder offen: {} {:?}", own_distances(app, id).len(), lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1], app.dims.is_some(), app.dims_texts());
         if own_distances(app, id).len() == 2 && near(lo[0], 90.0, 1e-6) && near(lo[1], 95.0, 1e-6) && near(hi[0] - lo[0], 60.0, 1e-6) && near(hi[1] - lo[1], 25.0, 1e-6) && app.dims.is_none() {
             Ok(msg)
         } else {
@@ -731,8 +731,8 @@ fn vars_invalid_stays_open(app: &mut App) -> (Vec<Event>, Check) {
     let check: Check = Box::new(move |app| {
         let Some(it) = app.doc.shapes.iter().find(|s| s.id == id) else { return Err("Rechteck fehlt".into()) };
         let (lo, hi) = it.bounds().unwrap_or_default();
-        let msg = format!("Felder offen: {}, Breite {:.1}, Meldung: {}", app.dims.is_some(), hi[0] - lo[0], app.status);
-        if app.dims.is_some() && near(hi[0] - lo[0], 100.0, 1e-6) && app.status.contains("nicht übernommen") {
+        let msg = format!("Felder offen: {}, Breite {:.1}", app.dims.is_some(), hi[0] - lo[0]);
+        if app.dims.is_some() && near(hi[0] - lo[0], 100.0, 1e-6) {
             Ok(msg)
         } else {
             Err(msg)
@@ -1270,7 +1270,7 @@ fn distance_line_length(app: &mut App) -> (Vec<Event>, Check) {
     events.push(key(egui::Key::Enter));
     let check: Check = Box::new(move |app| {
         let Some((lo, hi)) = app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.bounds()) else { return Err("Rechteck fehlt".into()) };
-        let msg = format!("{} Abstände {:?}, Breite {:.2}, Status: {}, Feld: {}", app.doc.cons.distances.len(), app.doc.cons.distances.iter().map(|c| (c.from, c.to, c.expr.clone())).collect::<Vec<_>>(), hi[0] - lo[0], app.status, app.distance_edit.is_some());
+        let msg = format!("{} Abstände {:?}, Breite {:.2}, Feld: {}", app.doc.cons.distances.len(), app.doc.cons.distances.iter().map(|c| (c.from, c.to, c.expr.clone())).collect::<Vec<_>>(), hi[0] - lo[0], app.distance_edit.is_some());
         if near(hi[0] - lo[0], 60.0, 1e-9) {
             Ok(msg)
         } else {
@@ -1439,7 +1439,7 @@ fn align_line(app: &mut App) -> (Vec<Event>, Check) {
     let on_segment = app.to_screen([115.0, 162.0]);
     let check: Check = Box::new(move |app| {
         let nodes = app.doc.shapes.iter().find(|s| s.id == id).and_then(|s| s.nodes()).unwrap_or_default();
-        let msg = format!("{} Waagrecht/Senkrecht, Knoten {nodes:?}, Status: {}, Modus: {:?}, pick {:?}", app.doc.cons.aligns.len(), app.status, app.align_mode.is_some(), { let mut items = app.doc.shapes.clone(); items.push(shape_edit::constraints::plate_item(app.doc.job.width, app.doc.job.height)); shape_edit::constraints::pick(&items, [45.0, 162.0], 4.0) });
+        let msg = format!("{} Waagrecht/Senkrecht, Knoten {nodes:?}, Modus: {:?}, pick {:?}", app.doc.cons.aligns.len(), app.align_mode.is_some(), { let mut items = app.doc.shapes.clone(); items.push(shape_edit::constraints::plate_item(app.doc.job.width, app.doc.job.height)); shape_edit::constraints::pick(&items, [45.0, 162.0], 4.0) });
         if app.doc.cons.aligns.len() == 1 && nodes.len() == 3 && near(nodes[1][1], nodes[0][1], 1e-6) && near(nodes[0][1], 160.0, 1e-6) && near(nodes[1][0], 160.0, 1e-6) {
             Ok(msg)
         } else {
@@ -2062,7 +2062,7 @@ fn fix_by_click(app: &mut App) -> (Vec<Event>, Check) {
     let at = app.to_screen([130.0, 90.0]);
     let check: Check = Box::new(move |app| {
         let fix = app.doc.cons.fixes.iter().find(|f| f.point.shape() == id);
-        let msg = format!("Fixierungen {}, an {:?}, Status: {}", app.doc.cons.fixes.len(), fix.map(|f| f.at), app.status);
+        let msg = format!("Fixierungen {}, an {:?}", app.doc.cons.fixes.len(), fix.map(|f| f.at));
         if fix.is_some_and(|f| f.at == [130.0, 90.0]) { Ok(msg) } else { Err(msg) }
     });
     let events = vec![Event::PointerMoved(at), Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }];
@@ -2083,7 +2083,7 @@ fn circle_pattern_picks_centre(app: &mut App) -> (Vec<Event>, Check) {
     events.extend(click(app.to_screen([200.0, 60.0])));
     let check: Check = Box::new(move |app| {
         let c = app.pattern_form.as_ref().and_then(|d| d.circular.as_ref().map(|c| (d.source, c.center)));
-        let msg = format!("Muster für {:?}, Status: {}", c, app.status);
+        let msg = format!("Muster für {:?}", c);
         if c.is_some_and(|(s, at)| s == id && (at[0] - 200.0).abs() < 0.6 && (at[1] - 60.0).abs() < 0.6) { Ok(msg) } else { Err(msg) }
     });
     (events, check)
@@ -2134,7 +2134,7 @@ fn circle_pattern_chosen(app: &mut App) -> (Vec<Event>, Check) {
     let at = app.to_screen([200.0, 60.0]);
     let events = vec![Event::PointerMoved(at), Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::default() }, Event::PointerButton { pos: at, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::default() }];
     let check: Check = Box::new(move |app| {
-        let msg = format!("gewählt: {}, Status: {}", app.selected_constraint.is_some(), app.status);
+        let msg = format!("gewählt: {}", app.selected_constraint.is_some());
         if matches!(app.selected_constraint, Some(super::distance::LabelTarget::Pattern(g)) if g == group) { Ok(msg) } else { Err(msg) }
     });
     (events, check)
@@ -2180,7 +2180,7 @@ fn circle_centre_x_beside_its_y_line(app: &mut App) -> (Vec<Event>, Check) {
     let check: Check = Box::new(move |app| {
         let centre = app.doc.patterns.iter().find(|p| p.group == group).and_then(|p| p.circular.as_ref()).map(|c| c.center);
         let ds: Vec<_> = app.doc.cons.distances.iter().map(|c| (c.from, c.to, c.expr.clone())).collect();
-        let msg = format!("Mittelpunkt {centre:?}, Maße {ds:?}, Wahl {:?}, gewähltes Constraint {:?}, Feld offen {}, Status: {}", app.dim_mode.as_ref().map(|m| (m.first, m.second)), app.selected_constraint.is_some(), app.distance_edit.is_some(), app.status);
+        let msg = format!("Mittelpunkt {centre:?}, Maße {ds:?}, Wahl {:?}, gewähltes Constraint {:?}, Feld offen {}", app.dim_mode.as_ref().map(|m| (m.first, m.second)), app.selected_constraint.is_some(), app.distance_edit.is_some());
         if centre.is_some_and(|c| near(c[0], 60.0, 1e-6) && near(c[1], 100.0, 1e-6)) && ds.len() == 2 { Ok(msg) } else { Err(msg) }
     });
     (events, check)
@@ -2217,7 +2217,7 @@ fn circle_centre_second_dimension(app: &mut App) -> (Vec<Event>, Check) {
         let c = app.to_screen([260.0, 40.0]);
         let labels: Vec<bool> = app.distance_labels.iter().map(|(_, r)| r.contains(c)).collect();
         let lines: Vec<f32> = app.distance_lines.iter().map(|(_, [a, b])| (*a - c).length().min((*b - c).length())).collect();
-        let msg = format!("Mittelpunkt {centre:?}, Urform-Mitte {source:?}, {to_centre} Maße am Mittelpunkt, Label am Zentrum {labels:?}, Linienenden {lines:?}, pick am Zentrum {at:?}, Zentrum-Element {centre_item:?}, Wahl {picks:?}, Feld offen: {}, Status: {}", app.distance_edit.is_some(), app.status);
+        let msg = format!("Mittelpunkt {centre:?}, Urform-Mitte {source:?}, {to_centre} Maße am Mittelpunkt, Label am Zentrum {labels:?}, Linienenden {lines:?}, pick am Zentrum {at:?}, Zentrum-Element {centre_item:?}, Wahl {picks:?}, Feld offen: {}", app.distance_edit.is_some());
         // x now 50 (the new distance), y still 40 (the first), the source went along at its radius
         let held = centre.is_some_and(|c| near(c[0], 50.0, 1e-6) && near(c[1], 40.0, 1e-6)) && source.is_some_and(|s| near(s[0], 90.0, 1e-6) && near(s[1], 40.0, 1e-6));
         if to_centre == 2 && held && app.distance_edit.is_none() && picks.is_none_or(|(f, _)| f.is_none()) { Ok(msg) } else { Err(msg) }
@@ -3258,13 +3258,12 @@ fn dimension_command_edges(app: &mut App) -> (Vec<Event>, Check) {
         use shape_edit::Anchor::Edge;
         let made = app.doc.cons.distances.iter().any(|c| c.from == Edge(a, 1) && c.to == Edge(b, 3) && c.expr == "30");
         let msg = format!(
-            "abgelehnt {refused:?}, nichts eingereiht {nothing_queued}, Antwort {result:?}, Constraint {made}, Lücke {:.2}, B unten {:.2} (vorher {y_before:?}), Modus an {}, Feld offen {}, Skript läuft {}, Status {:?}",
+            "abgelehnt {refused:?}, nichts eingereiht {nothing_queued}, Antwort {result:?}, Constraint {made}, Lücke {:.2}, B unten {:.2} (vorher {y_before:?}), Modus an {}, Feld offen {}, Skript läuft {}",
             lb[0] - ha[0],
             lb[1],
             app.dim_mode.is_some(),
             app.distance_edit.is_some(),
             app.script_busy(),
-            app.status
         );
         let ok = refused.iter().all(|r| *r) && nothing_queued && result.is_ok() && made && near(lb[0] - ha[0], 30.0, 1e-6) && y_before.is_some_and(|y| near(lb[1], y, 1e-9)) && app.dim_mode.is_none() && app.distance_edit.is_none() && !app.script_busy();
         if ok {
@@ -3289,7 +3288,7 @@ fn dimension_command_plate(app: &mut App) -> (Vec<Event>, Check) {
         use shape_edit::constraints::PLATE;
         use shape_edit::Anchor::{Edge, Point};
         let made = app.doc.cons.distances.iter().any(|c| c.from == Edge(PLATE, 0) && c.to == Point(b, 0) && c.expr == "20");
-        let msg = format!("Ecke/Mitte der Platte abgelehnt {refused:?}, Antwort {result:?}, Constraint {made}, B unten links {:.2}/{:.2} (x vorher {x_before:?}), Modus an {}, Skript läuft {}, Status {:?}", lb[0], lb[1], app.dim_mode.is_some(), app.script_busy(), app.status);
+        let msg = format!("Ecke/Mitte der Platte abgelehnt {refused:?}, Antwort {result:?}, Constraint {made}, B unten links {:.2}/{:.2} (x vorher {x_before:?}), Modus an {}, Skript läuft {}", lb[0], lb[1], app.dim_mode.is_some(), app.script_busy());
         let ok = refused.iter().all(|r| *r) && result.is_ok() && made && near(lb[1], 20.0, 1e-6) && x_before.is_some_and(|x| near(lb[0], x, 1e-6)) && app.dim_mode.is_none() && !app.script_busy();
         if ok {
             Ok(msg)

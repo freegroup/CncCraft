@@ -299,7 +299,6 @@ impl App {
                 self.control_rects.insert("milling.recompute", again.rect);
                 if again.clicked() {
                     self.recompute_all();
-                    self.status = "Alle Werkzeugpfade neu berechnet".into();
                 }
             });
         });
@@ -493,7 +492,6 @@ impl App {
                     }
                     self.sim = None;
                     self.tp_selected = None;
-                    self.status = "Werkzeugpfad verschoben".into();
                 }
             } else {
                 ui.ctx().request_repaint();

@@ -36,7 +36,6 @@ impl App {
     pub(super) fn toggle_tangent_mode(&mut self) {
         if self.tangent_mode.is_some() {
             self.tangent_mode = None;
-            self.status = "Tangente beendet".into();
             return;
         }
         self.dims = None;
@@ -52,7 +51,6 @@ impl App {
         self.tool = DrawTool::Select;
         self.tool_form = None;
         self.tangent_mode = Some(TangentMode::new(self.tool));
-        self.status = "Tangente: eine Linie und einen Kreis wählen (beliebige Reihenfolge) · Esc beendet".into();
     }
 
     /// Esc: take back the first pick, then leave the mode. Returns whether it did anything.
@@ -60,12 +58,10 @@ impl App {
         match &mut self.tangent_mode {
             Some(m) if m.first.is_some() => {
                 m.first = None;
-                self.status = "Tangente: eine Linie und einen Kreis wählen".into();
                 true
             }
             Some(_) => {
                 self.tangent_mode = None;
-                self.status = "Tangente beendet".into();
                 true
             }
             None => false,
@@ -93,13 +89,10 @@ impl App {
             return;
         }
         let Some(h) = hover else { return };
-        // whether an anchor sits on a circle/arc — those can be the round end of the tangent
-        let is_round = |a: Anchor| items.iter().find(|s| s.id == a.shape()).is_some_and(|s| constraints::round_of(s).is_some());
         match (first, h) {
             // nothing picked yet: remember it, ask for the other kind
             (None, _) => {
                 self.tangent_mode.as_mut().expect("checked above").first = Some(h);
-                self.status = if is_round(h) { "Jetzt die Linie wählen".into() } else { "Jetzt den Kreis wählen".into() };
             }
             (Some(f), _) if f.shape() == h.shape() => {} // the same shape twice is not a tangent
             (Some(f), _) => {
@@ -118,14 +111,13 @@ impl App {
                                         self.doc.cons.tangents.push(chosen);
                                     }
                                     self.apply_constraints();
-                                    self.status = "Tangente festgelegt (Symbol anklicken und Entf löscht es)".into();
                                 }
-                                None => self.status = "Tangente nicht möglich: weder der Kreis noch die Linie kann sich dorthin bewegen (andere Constraints halten beide fest)".into(),
+                                None => {}
                             }
                         }
-                        Err(why) => self.status = why,
+                        Err(_) => {}
                     },
-                    None => self.status = "Tangente braucht eine Linie und einen Kreis".into(),
+                    None => {}
                 }
             }
         }

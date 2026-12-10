@@ -37,7 +37,6 @@ impl App {
     fn export_drawing_to_file(&mut self) {
         let drawing = self.export_drawing();
         if drawing.pieces.is_empty() {
-            self.status = t!("Keine Formen zum Exportieren");
             return;
         }
         // the self-test must never open a native file window: nobody would close it
@@ -54,11 +53,7 @@ impl App {
         let drawing = self.export_drawing();
         let format = &FORMATS[self.export_format.min(FORMATS.len() - 1)];
         let text = (format.write)(&drawing, &self.export_settings);
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        self.status = match std::fs::write(&path, text) {
-            Ok(()) => t!("%{format} gespeichert: %{name} (%{n} Formen)", format = (format.title)(&self.export_settings), name = name, n = drawing.pieces.len()),
-            Err(e) => t!("Export fehlgeschlagen: %{e}", e = e.to_string()),
-        };
+        let _ = std::fs::write(path, text);
     }
 
     /// The export window, while it is open.

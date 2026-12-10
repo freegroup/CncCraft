@@ -121,10 +121,7 @@ impl App {
             let shapes = self.doc.shapes_of_plugin(&key);
             let done = match choice {
                 Choice::Load(source) => match self.install_plugins(&[(key.clone(), source)]).first() {
-                    Some(failed) => {
-                        self.status = failed.clone();
-                        None
-                    }
+                    Some(_) => None,
                     None => Some(t!("Plugin geladen")),
                 },
                 Choice::Polygons => {

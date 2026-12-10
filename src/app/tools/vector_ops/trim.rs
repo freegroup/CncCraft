@@ -55,7 +55,6 @@ impl App {
     /// Cut the vector under `p` at its crossings — each shape class into its own kind of pieces.
     pub(super) fn trim_at(&mut self, p: Pt) {
         let Some(index) = self.vector_at(p) else {
-            self.status = t!("Hier ist kein Vektor");
             return;
         };
         // the shape decides how it falls apart; a compound shape is split outline by outline here,
@@ -72,7 +71,6 @@ impl App {
             }
         };
         if pieces.is_empty() {
-            self.status = t!("Dieser Vektor kreuzt keinen anderen: nichts zu trennen");
             return;
         }
         self.push_undo();
@@ -89,7 +87,6 @@ impl App {
             let shape = if rest.len() == 1 { Shape::Path(rest.into_iter().next().unwrap()) } else { Shape::Compound(Compound::new(rest)) };
             new_items.push(make(original.id, shape));
         }
-        let count = pieces.len();
         for piece in pieces {
             let id = if new_items.is_empty() { original.id } else { self.new_id() };
             new_items.push(make(id, piece));
@@ -106,7 +103,6 @@ impl App {
             self.doc.shapes.insert(index + n, item);
         }
         self.edit.retain_existing(&self.doc.shapes);
-        self.status = t!("Vektor in %{n} Teile getrennt", n = count);
         self.recompute_all();
     }
 }

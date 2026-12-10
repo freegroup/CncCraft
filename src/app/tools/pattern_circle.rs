@@ -162,13 +162,11 @@ impl App {
         if resp.drag_started_by(egui::PointerButton::Primary) {
             self.push_undo();
             self.circ_center_drag = Some(group);
-            self.status = t!("Mittelpunkt verschieben: das ganze Muster folgt");
             return true;
         }
         // a click chooses the pattern, as on its other marker: Entf then takes it away
         if resp.clicked() {
             self.selected_constraint = Some(super::distance::LabelTarget::Pattern(group));
-            self.status = t!("Muster gewählt: Entf löscht die Kopien, die Form selbst bleibt · Doppelklick zeigt es unter „Eigenschaften“");
             return true;
         }
         if resp.double_clicked() {

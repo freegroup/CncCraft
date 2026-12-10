@@ -144,7 +144,6 @@ impl App {
         if self.dim_mode.is_some() {
             self.dim_mode = None;
             self.distance_edit = None;
-            self.status = "Bemaßen beendet".into();
             return;
         }
         self.dims = None;
@@ -161,7 +160,6 @@ impl App {
         self.tool = DrawTool::Select;
         self.tool_form = None;
         self.dim_mode = Some(DimMode { first: None, second: None, tool: self.tool, hover: None });
-        self.status = "Bemaßen: einen Punkt oder eine Linie wählen · S oder Esc beendet".into();
     }
 
     /// Esc: take back the picks, then leave the mode. Returns whether it did anything.
@@ -173,12 +171,10 @@ impl App {
             Some(m) if m.first.is_some() || m.second.is_some() => {
                 m.first = None;
                 m.second = None;
-                self.status = "Bemaßen: einen Punkt oder eine Linie wählen".into();
                 true
             }
             Some(_) => {
                 self.dim_mode = None;
-                self.status = "Bemaßen beendet".into();
                 true
             }
             None => false,
@@ -193,34 +189,17 @@ impl App {
     /// are left to the usual prune, which drops them only if the node itself is gone.)
     pub(super) fn drop_line_constraints_on(&mut self, shape: Guid) {
         use shape_edit::Anchor::Edge;
-        let n0 = self.doc.cons.aligns.len() + self.doc.cons.on_lines.len() + self.doc.cons.tangents.len() + self.doc.cons.distances.len();
         // a line constraint anchored on an edge of this shape
         self.doc.cons.aligns.retain(|al| !matches!(al.a, Edge(id, _) if id == shape) && !matches!(al.b, Edge(id, _) if id == shape));
         self.doc.cons.on_lines.retain(|ol| !matches!(ol.line, Edge(id, _) if id == shape));
         self.doc.cons.tangents.retain(|tg| !matches!(tg.line, Edge(id, _) if id == shape));
         self.doc.cons.distances.retain(|c| !matches!(c.from, Edge(id, _) if id == shape) && !matches!(c.to, Edge(id, _) if id == shape));
-        if self.doc.cons.aligns.len() + self.doc.cons.on_lines.len() + self.doc.cons.tangents.len() + self.doc.cons.distances.len() != n0 {
-            self.status = "Constraint auf der gelöschten Linie entfernt (Rückgängig stellt beides wieder her)".into();
-        }
     }
 
     /// Keep every distance: forget those whose shapes are gone, then move shapes until they hold.
     /// Toolpaths are made again once no drag is going on.
     pub(super) fn apply_constraints(&mut self) {
-        let dropped = self.doc.apply_constraints();
-        if dropped.gone {
-            self.status = "Abstand entfernt: eine der Formen gibt es nicht mehr".into();
-        }
-        if dropped.not_parallel {
-            self.status = "Abstand entfernt: die beiden Linien sind nicht mehr parallel (Rückgängig stellt beides wieder her)".into();
-        }
-        // distances that can't hold together are drawn red; say so once when it starts
-        let items = self.with_plate();
-        let off = self.doc.cons.distances.iter().filter(|c| calc::eval(&c.expr, &self.doc.derived.vars_resolved).ok().is_some_and(|w| constraints::shortfall(c, &items, w).is_some_and(|s| s > 1e-6 * w.abs().max(1.0)))).count();
-        if off > 0 && off != self.distance_conflicts {
-            self.status = format!("{off} Abstand/Abstände widersprechen sich und lassen sich nicht alle einhalten (rot markiert): einen davon ändern oder löschen");
-        }
-        self.distance_conflicts = off;
+        self.doc.apply_constraints();
         // a dimension line is kept relative to what it measures from the moment it is in the list,
         // so it goes along when the shapes move
         if self.doc.cons.distances.iter().any(|c| c.offset.is_none()) {
@@ -264,11 +243,6 @@ impl App {
             (None, _) => {
                 if let Some(h) = hover {
                     self.dim_mode.as_mut().expect("checked above").first = Some(h);
-                    self.status = if matches!(h, Anchor::Edge(..)) {
-                        "Linie gewählt: in die Zeichenfläche klicken bemaßt ihre Länge · oder einen Punkt wählen".into()
-                    } else {
-                        "Zweiten Punkt oder eine Linie wählen".into()
-                    };
                 }
             }
             (Some(f), None) => {
@@ -292,9 +266,8 @@ impl App {
                 match ok {
                     Ok(()) => {
                         self.dim_mode.as_mut().expect("checked above").second = Some(h);
-                        self.status = "Maß platzieren: Zeiger bewegen (neben den Punkten waagrecht oder senkrecht), klicken".into();
                     }
-                    Err(why) => self.status = why,
+                    Err(_) => {}
                 }
             }
             (Some(f), Some(t)) => {
@@ -315,9 +288,8 @@ impl App {
             Ok(()) => {
                 let value = draft.measure(items).map_or(0.0, |mm| mm.d.abs());
                 self.distance_edit = Some(DistanceEdit::new(None, draft, fmt(value)));
-                self.status = "Abstand eingeben (Zahl, Formel oder Variable) · Enter übernimmt · Esc bricht ab".into();
             }
-            Err(why) => self.status = why,
+            Err(_) => {}
         }
     }
 
@@ -357,7 +329,6 @@ impl App {
             }
         }
         self.apply_constraints();
-        self.status = "Abstand gesetzt (Wert anklicken zum Ändern, Rechtsklick löscht)".into();
         Ok(())
     }
 
@@ -375,7 +346,6 @@ impl App {
                 e.error = Some(why.clone());
                 e.input.select = Some(0);
             }
-            self.status = format!("Eingabe nicht übernommen: {why}");
         }
         true
     }
@@ -410,7 +380,6 @@ impl App {
                     };
                     if is_constraint {
                         self.selected_constraint = Some(lp.target);
-                        self.status = "Constraint gewählt: Entf löscht es (bei einer Kante bleibt ihr jetziger Wert als normaler Wert)".into();
                     }
                 }
                 return false;
@@ -435,7 +404,6 @@ impl App {
                         }
                     }
                     ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
-                    self.status = "Maß verschieben".into();
                 } else if let LabelTarget::ShapeDim(id, dim) = lp.target {
                     // the dimension line of a size: pulled out of the shape or pushed in
                     self.nudge_dim_line(id, dim, p - lp.last);
@@ -527,7 +495,6 @@ impl App {
                 self.push_undo();
                 self.doc.cons.aligns.remove(i);
                 self.selected_constraint = None;
-                self.status = "Waagrecht/Senkrecht gelöscht".into();
             }
             return true;
         }
@@ -536,7 +503,6 @@ impl App {
                 self.push_undo();
                 self.doc.cons.on_lines.remove(i);
                 self.selected_constraint = None;
-                self.status = "Punkt auf Linie gelöscht".into();
             }
             return true;
         }
@@ -549,7 +515,6 @@ impl App {
                 self.push_undo();
                 self.doc.cons.tangents.remove(i);
                 self.selected_constraint = None;
-                self.status = "Tangente gelöscht".into();
             }
             return true;
         }
@@ -569,7 +534,6 @@ impl App {
             if i < self.doc.cons.distances.len() {
                 self.push_undo();
                 self.doc.cons.distances.remove(i);
-                self.status = "Abstand gelöscht".into();
             }
             return true;
         }
@@ -577,7 +541,6 @@ impl App {
             self.push_undo();
             self.set_corner_by_id(id, pi, ni, None);
             self.recompute_all();
-            self.status = t!("Rundung entfernt");
             return true;
         }
         let Some(p) = pressed_at else { return false };
@@ -614,7 +577,6 @@ impl App {
         }
         .unwrap_or(Rect::from_center_size(p, Vec2::splat(20.0)));
         self.label_press = Some(LabelPress { target, start: p, last: p, t0: now, moved: false, opened: false, rect });
-        self.status = "Gedrückt halten zum Ändern des Werts · ziehen verschiebt das Maß".into();
         ctx.request_repaint_after(std::time::Duration::from_millis(60));
         true
     }
@@ -645,7 +607,6 @@ impl App {
             LabelTarget::Distance(i) if i < self.doc.cons.distances.len() => {
                 self.push_undo();
                 self.doc.cons.distances.remove(i);
-                self.status = "Abstand gelöscht".into();
             }
             LabelTarget::ShapeDim(id, dim) => {
                 if self.doc.shapes.iter().any(|s| s.id == id && s.bound.iter().any(|(d, _)| *d == dim)) {
@@ -654,39 +615,32 @@ impl App {
                 if let Some(it) = self.doc.shapes.iter_mut().find(|s| s.id == id) {
                     it.bound.retain(|(d, _)| *d != dim);
                 }
-                self.status = "Längen-Constraint gelöscht: der Wert bleibt, wie er ist".into();
             }
             LabelTarget::Align(i) if i < self.doc.cons.aligns.len() => {
                 self.push_undo();
                 self.doc.cons.aligns.remove(i);
-                self.status = "Waagrecht/Senkrecht gelöscht: die Linie bleibt, wie sie ist".into();
             }
             LabelTarget::OnLine(i) if i < self.doc.cons.on_lines.len() => {
                 self.push_undo();
                 self.doc.cons.on_lines.remove(i);
-                self.status = "Punkt auf Linie gelöscht: die Form bleibt, wo sie ist".into();
             }
             LabelTarget::Tangent(i) if i < self.doc.cons.tangents.len() => {
                 self.push_undo();
                 self.doc.cons.tangents.remove(i);
-                self.status = "Tangente gelöscht: die Formen bleiben, wo sie sind".into();
             }
             LabelTarget::TextFit(i) => {
                 if let Some(f) = self.doc.cons.text_fits.get(i) {
                     self.release_text_fit(f.text);
                 }
-                self.status = "Envelope gelöst: Text und Form sind wieder für sich".into();
             }
             LabelTarget::Pattern(group) if self.doc.patterns.iter().any(|p| p.group == group) => {
                 self.push_undo();
                 self.remove_pattern(group);
-                self.status = t!("Muster gelöscht: die Form selbst bleibt");
             }
             LabelTarget::Corner(id, pi, ni) => {
                 self.push_undo();
                 self.set_corner_by_id(id, pi, ni, None);
                 self.recompute_all();
-                self.status = t!("Rundung entfernt");
             }
             LabelTarget::Offset(i) => {
                 self.delete_offset(i);
@@ -708,7 +662,6 @@ impl App {
             LabelTarget::Distance(i) => {
                 if let Some(c) = self.doc.cons.distances.get(i).cloned() {
                     self.distance_edit = Some(DistanceEdit::new(Some(i), c.clone(), c.expr));
-                    self.status = "Abstand ändern · Enter übernimmt · Esc bricht ab".into();
                 }
             }
             LabelTarget::ShapeDim(id, dim) => self.open_dim_label(id, dim),
@@ -922,7 +875,6 @@ impl App {
             super::input::NumberOutcome::Open => {}
             super::input::NumberOutcome::Cancel => {
                 self.distance_edit = None;
-                self.status = t!("Abgebrochen");
             }
             super::input::NumberOutcome::Commit => {
                 if let Err(why) = self.take_distance() {
@@ -930,7 +882,6 @@ impl App {
                         e.error = Some(why.clone());
                         e.input.select = Some(0);
                     }
-                    self.status = format!("Eingabe nicht übernommen: {why}");
                 }
             }
         }

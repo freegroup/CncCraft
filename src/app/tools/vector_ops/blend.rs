@@ -27,11 +27,9 @@ impl App {
         };
         let Some(from) = from_now else {
             if self.blend_end_at(p).is_none() {
-                self.status = t!("Übergang beginnt an einem offenen Ende: das Ende eines Linienzugs (ohne Rundungen) oder Splines anklicken");
                 return;
             }
             self.vops.connect_from = Some(p);
-            self.status = t!("Ende gewählt – jetzt das andere Ende oder einen Punkt anklicken (Esc bricht ab)");
             return;
         };
         if shape_edit::geometry::dist(from, p) < 1e-6 {
@@ -41,16 +39,15 @@ impl App {
         let Some((i, a_end)) = self.blend_end_at(from) else { return };
         let Some(a) = blend::open_nodes(&self.doc.shapes[i].shape) else { return };
         let target = self.blend_end_at(p);
-        let (made, gone, status) = match target {
-            Some((j, _)) if j == i => (blend::closing(&a), None, t!("Linienzug weich geschlossen")),
+        let (made, gone) = match target {
+            Some((j, _)) if j == i => (blend::closing(&a), None),
             Some((j, b_end)) => {
                 let Some(b) = blend::open_nodes(&self.doc.shapes[j].shape) else { return };
-                (blend::between(&a, a_end, &b, b_end), Some(self.doc.shapes[j].id), t!("Linien mit einem Übergang verbunden"))
+                (blend::between(&a, a_end, &b, b_end), Some(self.doc.shapes[j].id))
             }
-            None => (blend::to_point(&a, a_end, p), None, t!("Linie mit einem Übergang verlängert")),
+            None => (blend::to_point(&a, a_end, p), None),
         };
         let Some(spline) = made else {
-            self.status = t!("Hier passt kein Übergang");
             return;
         };
         self.push_undo();
@@ -61,7 +58,6 @@ impl App {
             self.doc.shapes.retain(|s| s.id != id);
             self.edit.retain_existing(&self.doc.shapes);
         }
-        self.status = status;
         self.recompute_all();
     }
 

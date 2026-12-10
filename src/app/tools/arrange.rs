@@ -18,7 +18,6 @@ impl App {
     pub(super) fn align_selection(&mut self, side: Side) {
         let units = self.selected_units();
         if units.len() < 2 {
-            self.status = t!("Zum Ausrichten mindestens zwei Formen oder Gruppen auswählen");
             return;
         }
         // each unit's bounds, and the edge they all go to
@@ -51,7 +50,6 @@ impl App {
             moved = true;
         }
         if !moved {
-            self.status = t!("Schon ausgerichtet");
             return;
         }
         // a pattern source that moved takes its copies along

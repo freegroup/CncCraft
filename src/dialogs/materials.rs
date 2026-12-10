@@ -139,7 +139,6 @@ impl App {
                 job.material = chosen;
             }
         }
-        self.status = t!("Materialien gespeichert");
     }
 }
 

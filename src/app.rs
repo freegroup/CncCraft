@@ -454,8 +454,6 @@ pub struct App {
     plugins_missing: Option<dialogs::PluginsMissing>,
     /// A project that could not be opened, and why (the window that says so).
     open_failed: Option<project_io::OpenFailure>,
-    /// The shape the canvas' right-click menu was opened on (only shapes with something to offer).
-    status: String,
     mouse_mm: Option<Pt>,
     /// How close two loose ends must be (mm) for the Join operation to weld them to one point.
     join_dist: f64,
@@ -660,7 +658,6 @@ pub struct App {
     distance_lines: Vec<(usize, [Pos2; 2])>,
     /// Which tool cursor is drawn over the drawing this frame (for the self-test).
     custom_cursor_badge: Option<cursor::Badge>,
-    distance_conflicts: usize,
     /// Tab was pressed while a distance value field was open (it suggests, it doesn't type).
     distance_tab: bool,
     /// The constraint chosen by a click on its value (Entf deletes it).
@@ -813,7 +810,6 @@ impl App {
             import_missing: None,
             plugins_missing: None,
             open_failed: None,
-            status: "Bereit".into(),
             mouse_mm: None,
             join_dist: 0.5,
             pattern_form: None,
@@ -925,7 +921,6 @@ impl App {
             distance_labels: Vec::new(),
             distance_lines: Vec::new(),
             custom_cursor_badge: None,
-            distance_conflicts: 0,
             distance_tab: false,
             selected_constraint: None,
             label_press: None,
@@ -1402,7 +1397,6 @@ impl App {
         }
         self.layer_open = false;
         self.flyout = None;
-        self.status = "Eingabe abgebrochen".into();
     }
 
     /// The question about more than one tool: everything in one file, or one file for each tool.
@@ -1475,7 +1469,6 @@ impl App {
     /// a text and a plugin's shape stays linked to its plugin: both only lie turned.
     fn rotate(&mut self, deg: f64) {
         if self.doc.cons.pins_angle(&self.doc.shapes, &self.edit.selection) {
-            self.status = t!("Nicht drehbar: ein Constraint hält den Winkel fest");
             return;
         }
         let Some(about) = ops::group_center(&self.selected_shapes()) else { return };
@@ -1777,9 +1770,6 @@ impl App {
         // unselected)
         self.edit.selection = tp.shape_ids.clone();
         self.editor = Some(Editor::new(tp, None, kind));
-        if self.edit.selection.is_empty() {
-            self.status = "Tipp: zuerst Vektoren auswählen, dann den Werkzeugweg berechnen".into();
-        }
     }
 
     /// Draw one equal-spacing guide from the gap policy: a double-headed arrow across the gap with
@@ -2419,7 +2409,6 @@ impl App {
                         Some(Gesture::Move { orig, .. }) if copy => Some(orig.iter().filter(|o| !matches!(o.shape, Shape::RefImage(_))).cloned().collect::<Vec<_>>()).filter(|o| !o.is_empty()),
                         _ => None,
                     };
-                    let segment = matches!(self.edit.gesture(), Some(Gesture::Segment { .. }));
                     let outcome = self.edit.release(&self.doc.shapes);
                     // a frame drawn round shapes takes them whole
                     if outcome == Outcome::Selected {
@@ -2427,7 +2416,6 @@ impl App {
                     }
                     if let (Outcome::Moved, Some(orig)) = (outcome, originals) {
                         self.keep_originals(orig);
-                        self.status = "Kopie erstellt".into();
                         self.gesture_undo = false;
                         return;
                     }
@@ -2436,17 +2424,16 @@ impl App {
                     }
                     self.gesture_undo = false;
                     match outcome {
-                        Outcome::Moved => self.status = "Verschoben".into(),
+                        Outcome::Moved => {}
                         // a size tied to a variable can't be dragged (the editor leaves it alone),
                         // so a resize or grip drag never touches a binding
-                        Outcome::Resized => self.status = "Größe geändert (Umschalt: Seitenverhältnis halten)".into(),
+                        Outcome::Resized => {}
                         Outcome::NodeMoved => {
                             self.drop_bindings_of_selection();
-                            self.status = if segment { "Linie parallel verschoben".into() } else { "Knoten verschoben".into() };
                         }
-                        Outcome::Rotated => self.status = "Gedreht (Umschalt: in Winkelschritten)".into(),
-                        Outcome::Reshaped => self.status = "Form angepasst".into(),
-                        Outcome::Selected if self.edit.rotate_mode => self.status = "Drehen: an einer Ecke ziehen oder Winkel eingeben · erneut klicken zum Skalieren".into(),
+                        Outcome::Rotated => {}
+                        Outcome::Reshaped => {}
+                        Outcome::Selected if self.edit.rotate_mode => {}
                         // a selection box round an open vector: say how its parts are edited now
                         Outcome::Selected => self.polyline_status(),
                         _ => {}
@@ -2507,7 +2494,6 @@ impl App {
                         let id = self.add_shape(Text::new(m, t!("Text"), 20.0));
                         self.edit.selection = vec![id];
                         self.tool = DrawTool::Select;
-                        self.status = "Text eingefügt – Inhalt unter „Eigenschaften“ ändern".into();
                     }
                 }
             }
@@ -2662,9 +2648,7 @@ impl App {
             Some((pos, &self.doc.toolpaths[ti].tool))
         });
         let mut view = crate::decorations::view3d::View3dContext { area: rect, cam: &mut self.cam, proj: &proj, zero: crate::decorations::view3d::zero_point(&self.doc.job), arrow_length: crate::decorations::view3d::arrow_length(&self.doc.job), cutter, thickness: self.doc.job.thickness as f32, renderer: &self.gl3d };
-        if let Some(message) = self.view_decos.show(ui, &mut view).pop() {
-            self.status = message;
-        }
+        self.view_decos.show(ui, &mut view);
         if let Some((k, _)) = self.sim.as_ref().and_then(|s| s.anim) {
             painter.text(rect.left_top() + Vec2::new(12.0, 12.0), Align2::LEFT_TOP, t!("Fräse Werkzeugweg %{n} …", n = k + 1), FontId::proportional(14.0), INK);
         }
@@ -2714,7 +2698,6 @@ impl App {
             Action::NextLine if !self.poly.is_empty() => {
                 // the tool stays on, so the next click starts a new line
                 self.finish_poly(false);
-                self.status = "Linie beendet – nächster Klick beginnt eine neue".into();
             }
             // Enter with one shape chosen: its sizes can be typed (with variables)
             Action::Apply if self.dims.is_none() && self.edit.selection.len() == 1 && self.tool == DrawTool::Select => self.open_selected_dims(),
@@ -2730,7 +2713,6 @@ impl App {
                         // a deleted node on a pattern source must reach the children too
                         self.sync_patterns();
                         self.push_undo_from(before);
-                        self.status = "Knoten gelöscht".into();
                         self.recompute_all();
                     } else if polyline {
                         // a line can't lose one of its two ends: the whole line goes
@@ -2795,7 +2777,6 @@ impl App {
         self.distance_edit = None;
         self.selected_constraint = None;
         self.column_click(Icon::Draw(tool));
-        self.status = tool.tip();
     }
 
     /// N: the selected vector into node editing (a drawn shape becomes a plain vector, as in
@@ -2803,11 +2784,9 @@ impl App {
     fn toggle_node_edit(&mut self) {
         if self.tool == DrawTool::NodeEdit {
             self.tool = DrawTool::Select;
-            self.status = DrawTool::Select.tip();
             return;
         }
         if self.edit.selection.is_empty() {
-            self.status = "Erst einen Vektor auswählen, dann „N“ drücken".into();
             return;
         }
         let shapes_only = self.doc.shapes.iter().any(|s| self.edit.selection.contains(&s.id) && s.nodes().is_none());
@@ -2817,7 +2796,6 @@ impl App {
         self.dims = None;
         self.edit.rotate_mode = false;
         self.tool = DrawTool::NodeEdit;
-        self.status = DrawTool::NodeEdit.tip();
     }
 
     /// Esc: stop a drag (putting the shapes back), else leave the rotate mode, else drop a line
@@ -2971,7 +2949,6 @@ impl App {
                             }
                         }
                         Err(why) => {
-                            self.status = format!("Aufnahme abgebrochen: {why}");
                             self.recording_failed = Some(why);
                             self.recorder = None;
                             self.desktop_icons = None;
@@ -2985,7 +2962,6 @@ impl App {
         // the script's recording_stop (which then reports this reason)
         if self.recorder.as_ref().is_some_and(|r| r.failed()) {
             let why = self.recorder.take().map_or_else(|| "the recording stopped".to_string(), |r| r.stop().err().unwrap_or_else(|| "the recording stopped".into()));
-            self.status = format!("Aufnahme abgebrochen: {why}");
             self.recording_failed = Some(why);
             self.desktop_icons = None;
             return;
@@ -3482,11 +3458,6 @@ impl App {
     pub(super) fn set_theme_choice(&mut self, ctx: &egui::Context, choice: crate::theme::Choice) {
         self.theme_choice = choice;
         self.sync_theme(ctx);
-        self.status = match choice {
-            crate::theme::Choice::System => t!("Design folgt dem System"),
-            crate::theme::Choice::Light => t!("Helles Design"),
-            crate::theme::Choice::Dark => t!("Dunkles Design"),
-        };
     }
 
     /// Bring the colours in line with the choice (and with the system when it follows it).

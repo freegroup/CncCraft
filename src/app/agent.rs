@@ -554,7 +554,7 @@ impl App {
             .key(Key::D)
             .act(|app, _| {
                 if app.dim_mode.is_none() {
-                    app.abort_script("dimension: D did not start the dimension mode");
+                    app.abort_script();
                 }
             })
             .move_to(end1)
@@ -568,8 +568,7 @@ impl App {
             .click()
             .act(|app, _| {
                 if app.distance_edit.is_none() {
-                    let why = format!("dimension: the value field did not open ({})", app.status);
-                    app.abort_script(why);
+                    app.abort_script();
                 }
             });
         script = match &value {
@@ -577,10 +576,8 @@ impl App {
             None => script.enter(),
         };
         script = script.act(|app, _| {
-            // a value the field refused (the variables changed meanwhile): close it, say why
-            if app.distance_edit.take().is_some() {
-                app.status = "dimension: the value was not taken".into();
-            }
+            // a value the field refused (the variables changed meanwhile): close it
+            app.distance_edit = None;
             // the mode stays on after a dimension: Esc leaves it, visibly (D again stays in it)
             if app.dim_mode.is_some() {
                 app.run_script_next(super::agent_script::Script::new().key(Key::Escape));

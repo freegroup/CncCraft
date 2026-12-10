@@ -122,7 +122,6 @@ impl App {
                     dlg.entries.push(crate::tools::ToolEntry { material: dlg.material, tool: dlg.editing });
                 }
                 self.lib.entries = dlg.entries;
-                self.status = "Werkzeuge gespeichert".into();
             }
             return;
         }
@@ -132,7 +131,6 @@ impl App {
                 if let Some(idx) = dlg.index {
                     if idx < dlg.entries.len() {
                         dlg.entries.remove(idx);
-                        self.status = "Werkzeug gelöscht".into();
                     }
                 }
                 let mat_clone = dlg.material.clone();

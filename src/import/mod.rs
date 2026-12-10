@@ -9,7 +9,10 @@ use shape_edit::Shape;
 use std::path::Path;
 
 /// What reading a file brought in.
+// WHY the version, unit and skipped kinds are kept unread: the readers' tests check them, and they
+// are what a notice about the import would tell, should one be wanted again (#10)
 #[derive(Debug)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub struct Import {
     /// The shapes, in millimetres, as they lie in the file.
     pub shapes: Vec<Shape>,

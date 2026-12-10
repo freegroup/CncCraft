@@ -9,20 +9,15 @@ impl App {
     /// The post-processors from their folder; the shipped ones are put there when they are missing.
     pub(in crate::app) fn read_postprocs(&mut self) {
         let Some(dir) = self.postproc_dir.clone() else { return };
-        let (list, problems) = crate::postprocs::read(&dir);
+        let (list, _) = crate::postprocs::read(&dir);
         self.postprocs = list;
-        if let Some(first) = problems.first() {
-            self.status = t!("Nicht gelesen: %{file}", file = first);
-        }
         self.write_postprocs();
     }
 
     /// Put the post-processors into their folder.
     pub(in crate::app) fn write_postprocs(&mut self) {
         let Some(dir) = self.postproc_dir.clone() else { return };
-        if let Err(e) = crate::postprocs::write(&dir, &self.postprocs) {
-            self.status = t!("Postprozessoren nicht gespeichert: %{e}", e = e);
-        }
+        let _ = crate::postprocs::write(&dir, &self.postprocs);
     }
 
     /// Take post-processor files in from elsewhere.
@@ -32,32 +27,18 @@ impl App {
     }
 
     fn take_postprocs(&mut self, paths: Vec<std::path::PathBuf>) {
-        let mut found = vec![];
-        let mut problems = vec![];
-        for path in paths {
-            match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| crate::gcode::PostProcessor::from_file(&t)) {
-                Ok(p) => found.push(p),
-                Err(e) => problems.push(e),
-            }
-        }
-        let taken = crate::gcode::adopt_postprocs(&mut self.postprocs, found);
+        let found = paths.iter().filter_map(|path| std::fs::read_to_string(path).map_err(|e| e.to_string()).and_then(|t| crate::gcode::PostProcessor::from_file(&t)).ok()).collect();
+        crate::gcode::adopt_postprocs(&mut self.postprocs, found);
         self.postprocs = crate::gcode::with_builtins(std::mem::take(&mut self.postprocs));
         self.write_postprocs();
-        self.status = match problems.first() {
-            Some(e) => e.clone(),
-            None => t!("%{n} Postprozessor(en) importiert", n = taken),
-        };
     }
 
     /// Give the post-processor `p` away as a file.
     fn export_postproc(&mut self, p: &crate::gcode::PostProcessor) {
         let dialog = rfd::FileDialog::new().add_filter(t!("Postprozessor"), &["json"]).set_file_name(crate::postprocs::file_name(p));
         let given = crate::gcode::PostProcessor { builtin: false, ..p.clone() };
-        self.ask_file(dialog, crate::app::file_ask::Ask::Save, move |app, path| {
-            app.status = match crate::safefile::write(&path, given.to_file().as_bytes()) {
-                Ok(()) => t!("Exportiert: %{file}", file = path.display()),
-                Err(e) => t!("Nicht exportiert: %{e}", e = e),
-            };
+        self.ask_file(dialog, crate::app::file_ask::Ask::Save, move |_, path| {
+            let _ = crate::safefile::write(&path, given.to_file().as_bytes());
         });
     }
 
@@ -195,7 +176,6 @@ impl App {
                     self.post_idx = self.postprocs.len() - 1;
                 }
                 self.write_postprocs();
-                self.status = "Postprozessor gespeichert".into();
             }
             return;
         }
@@ -209,7 +189,6 @@ impl App {
                             self.post_idx = self.postprocs.len().saturating_sub(1);
                         }
                         self.write_postprocs();
-                        self.status = "Postprozessor gelöscht".into();
                     }
                 }
             }

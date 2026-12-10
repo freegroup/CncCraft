@@ -58,7 +58,6 @@ impl App {
         self.push_undo_from(before);
         self.recompute_all();
         self.choose_pattern(group);
-        self.status = t!("Muster angelegt: die Werte stehen unter „Eigenschaften“");
     }
 
     /// What the values of `d` give: the number of pieces, or why they can't be worked out.
@@ -150,14 +149,12 @@ impl App {
                 self.unlink_pattern(group);
                 self.recompute_all();
                 self.selected_constraint = None;
-                self.status = t!("Muster entkoppelt: jede Kopie ist eine eigene Form");
             }
             let delete = ui.button(t!("Löschen")).tip(&Tip::new(t!("Muster löschen"), t!("Die Kopien gehen, die Form selbst bleibt (wie Entf).")));
             if delete.clicked() {
                 self.push_undo();
                 self.remove_pattern(group);
                 self.selected_constraint = None;
-                self.status = t!("Muster gelöscht: die Form selbst bleibt");
             }
         });
     }
@@ -249,7 +246,6 @@ impl App {
         if resp.clicked() {
             if let Some(group) = self.doc.patterns.iter().find(|p| p.source == source).map(|p| p.group) {
                 self.selected_constraint = Some(super::distance::LabelTarget::Pattern(group));
-                self.status = t!("Muster gewählt: Entf löscht die Kopien, die Form selbst bleibt · Doppelklick zeigt es unter „Eigenschaften“");
             }
             return true;
         }

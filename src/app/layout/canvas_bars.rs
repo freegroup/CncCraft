@@ -124,7 +124,6 @@ impl App {
                 *shown = on;
             }
         }
-        self.status = if on { "Nullpunkt wird gezeigt".into() } else { "Nullpunkt ausgeblendet".into() };
     }
 
     /// Zoom the drawing so the selection fills it.
@@ -152,7 +151,6 @@ impl App {
         for action in actions {
             match action {
                 crate::decorations::sheet::SheetAction::ShowToolHelp => {
-                    self.status = self.tool.tip();
                     self.shortcuts_open = true;
                 }
             }

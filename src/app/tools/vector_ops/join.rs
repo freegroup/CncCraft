@@ -13,7 +13,7 @@ use shape_edit::ops;
 impl App {
     pub(in crate::app) fn join_selection(&mut self) {
         let shapes = self.selected_shapes();
-        self.replace_selection(shapes.len(), ops::union(&shapes), t!("Formen vereint"));
+        self.replace_selection(shapes.len(), ops::union(&shapes));
     }
 
     /// Weld the loose ends of the selected vectors (those within `self.join_dist` of each other) into
@@ -24,8 +24,8 @@ impl App {
         let tol = self.join_dist.max(0.0);
         let contours: Vec<_> = shapes.iter().flat_map(|s| s.contours()).collect();
         match shape_edit::vector::join::join(&contours, tol) {
-            Some(result) => self.put_in_place_of_selection(result, t!("Vektoren zusammengefügt")),
-            None => self.status = t!("Nichts zusammenzufügen: keine Enden liegen so nah beieinander"),
+            Some(result) => self.put_in_place_of_selection(result),
+            None => {}
         }
     }
 }

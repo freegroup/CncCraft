@@ -33,8 +33,8 @@ impl ViewDecoration for ViewCube {
         "Ansichtswürfel"
     }
 
-    fn show(&mut self, ui: &mut egui::Ui, view: &mut View3dContext) -> Option<String> {
-        ViewCube::draw(ui, view)
+    fn show(&mut self, ui: &mut egui::Ui, view: &mut View3dContext) {
+        ViewCube::draw(ui, view);
     }
 }
 
@@ -52,8 +52,7 @@ impl ViewCube {
 
     /// Draw the view cube with its buttons in the upper right corner of the 3D view `area`, and
     /// do what is clicked or dragged.
-    fn draw(ui: &mut egui::Ui, view: &mut View3dContext) -> Option<String> {
-        let mut message = None;
+    fn draw(ui: &mut egui::Ui, view: &mut View3dContext) {
         let area = view.area;
         let boxr = Rect::from_min_size(area.right_top() + Vec2::new(-BOX - 12.0, 14.0), Vec2::splat(BOX));
         let middle = boxr.center();
@@ -132,7 +131,6 @@ impl ViewCube {
                 let (_, _, yaw, pitch) = SIDES[i];
                 view.cam.yaw = yaw;
                 view.cam.pitch = pitch;
-                message = Some(t!("Ansicht: %{side}", side = SIDES[i].0.get().to_lowercase()));
             }
         }
         if resp.hovered() || resp.dragged() {
@@ -168,7 +166,6 @@ impl ViewCube {
             ui.selectable_value(&mut view.cam.perspective, false, t!("Orthogonal"));
             ui.selectable_value(&mut view.cam.perspective, true, t!("Perspektivisch"));
         });
-        message
     }
 }
 

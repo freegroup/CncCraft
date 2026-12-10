@@ -93,7 +93,6 @@ impl App {
     pub(super) fn copy_selection(&mut self) {
         let clip = self.make_clip(&self.edit.selection.clone());
         if !clip.is_empty() {
-            self.status = format!("{} Objekt(e) kopiert, mit {} Werkzeugweg(en) und {} eigenen Constraint(s)", clip.items.len(), clip.toolpaths.len(), clip.cons.distances.len() + clip.cons.aligns.len() + clip.cons.on_lines.len());
             // WHY: egui-winit turns ⌘V into a paste only while the system clipboard holds text, so
             // with an empty one (or a picture) the shortcut never arrived; a short note there lets
             // it through. What is pasted is still our own clipboard.
@@ -135,7 +134,6 @@ impl App {
         self.add_extras(clip, &map, [10.0, -10.0]);
         let ids: Vec<Guid> = map.iter().map(|(_, new)| *new).collect();
         self.doc.settle_pasted(&ids, &clip.vars);
-        self.status = format!("{} Objekt(e) eingefügt", map.len());
     }
 
     /// After a ⌃-drag: the moved shapes become copies and the originals go back where they were.

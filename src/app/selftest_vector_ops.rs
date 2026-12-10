@@ -203,7 +203,7 @@ pub(super) fn blend_links_two_lines(app: &mut App) -> (Vec<Event>, Check) {
         let one = app.doc.shapes.len() == 1 && splines.len() == 1;
         let pos: Vec<Pt> = splines.first().map(|s| s.nodes.iter().map(|n| n.pos).collect()).unwrap_or_default();
         let smooth = splines.first().is_some_and(|s| s.nodes[1].cp_out[1] == 40.0 && s.nodes[1].cp_out[0] > 80.0 && s.nodes[2].cp_in[1] == 80.0 && s.nodes[2].cp_in[0] < 120.0);
-        result(one && pos == vec![[40.0, 40.0], [80.0, 40.0], [120.0, 80.0], [160.0, 80.0]] && smooth && near == Some([160.0, 80.0]), format!("{} Formen, Knoten {pos:?}, ohne Knick: {smooth}, Ende neben dem Zeiger: {near:?}, Status: {}", app.doc.shapes.len(), app.status))
+        result(one && pos == vec![[40.0, 40.0], [80.0, 40.0], [120.0, 80.0], [160.0, 80.0]] && smooth && near == Some([160.0, 80.0]), format!("{} Formen, Knoten {pos:?}, ohne Knick: {smooth}, Ende neben dem Zeiger: {near:?}", app.doc.shapes.len()))
     });
     (events, check)
 }

@@ -27,8 +27,7 @@ impl App {
                 then(self);
             }
             Err(e) => {
-                self.status = t!("Speichern fehlgeschlagen: %{e}", e = e);
-                // WHY: the status line is not shown (#10); a refused save must not pass unnoticed
+                // WHY a window: a refused save must not pass unnoticed, and there is no status line (#10)
                 self.open_failed = Some(OpenFailure { path, missing: false, saving: true, reason: e });
             }
         }
@@ -85,7 +84,6 @@ impl App {
                 if failure.missing {
                     self.recent_files.retain(|p| *p != path);
                 }
-                self.status = format!("Öffnen fehlgeschlagen: {}", failure.reason);
                 self.open_failed = Some(failure);
             }
         }
@@ -100,15 +98,10 @@ impl App {
         // (the export dialog's button is already disabled then; this guards the other ways in too)
         self.settle_document();
         if self.recompute_pending() {
-            self.status = t!("Werkzeugwege werden noch berechnet …");
             return;
         }
         let indices = self.output_indices();
         if indices.is_empty() {
-            self.status = match self.output_scope {
-                OutputScope::All => "Keine Werkzeugwege vorhanden".into(),
-                _ => "Keine sichtbaren Werkzeugwege zum Speichern".into(),
-            };
             return;
         }
         // an impossible number is found before the file dialog, not after a name was given
@@ -116,7 +109,6 @@ impl App {
             if let Some(ctx) = &self.egui_ctx {
                 crate::widgets::toast::post(ctx, e.clone());
             }
-            self.status = e;
             return;
         }
         let per_tool = self.export_choice(&indices) && (self.export_per_tool || !self.pp().tool_change);
@@ -224,7 +216,6 @@ impl App {
             // meanwhile: never write stale paths or reach for one that is gone
             app.settle_document();
             if app.recompute_pending() || app.output_indices() != indices {
-                app.status = t!("Werkzeugwege haben sich geändert – bitte erneut exportieren");
                 return;
             }
             let written = app.export_bytes(&indices, per_tool, &file).and_then(|bytes| crate::safefile::write(&file, &bytes).map_err(|e| e.to_string()));
@@ -232,7 +223,6 @@ impl App {
                 if let Some(ctx) = &app.egui_ctx {
                     crate::widgets::toast::post(ctx, e.clone());
                 }
-                app.status = t!("Fehler: %{e}", e = e);
             }
         });
     }

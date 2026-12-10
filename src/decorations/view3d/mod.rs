@@ -34,15 +34,12 @@ pub struct View3dContext<'a> {
     pub renderer: &'a crate::view3d::Renderer,
 }
 
-/// One decoration of the 3D view. It draws itself and reacts to the pointer; it may answer with
-/// a message for the status line.
+/// One decoration of the 3D view. It draws itself and reacts to the pointer.
 pub trait ViewDecoration {
     /// Its name, as shown where it can be switched on and off.
     fn name(&self) -> &'static str;
     /// Show it (each frame) and do what is clicked or dragged.
-    fn show(&mut self, _ui: &mut egui::Ui, _view: &mut View3dContext) -> Option<String> {
-        None
-    }
+    fn show(&mut self, _ui: &mut egui::Ui, _view: &mut View3dContext) {}
 }
 
 /// The decorations of the 3D view, in painting order, each switchable.
@@ -68,9 +65,11 @@ impl ViewDecorations {
         self.items.push((decoration, true));
     }
 
-    /// Show the switched-on decorations; returns the messages they gave, in order.
-    pub fn show(&mut self, ui: &mut egui::Ui, view: &mut View3dContext) -> Vec<String> {
-        self.items.iter_mut().filter(|(_, shown)| *shown).filter_map(|(d, _)| d.show(ui, view)).collect()
+    /// Show the switched-on decorations.
+    pub fn show(&mut self, ui: &mut egui::Ui, view: &mut View3dContext) {
+        for (d, _) in self.items.iter_mut().filter(|(_, shown)| *shown) {
+            d.show(ui, view);
+        }
     }
 
     /// Each decoration's name with its on/off switch (for a menu).
@@ -91,9 +90,8 @@ mod tests {
         fn name(&self) -> &'static str {
             "Probe"
         }
-        fn show(&mut self, _ui: &mut egui::Ui, _view: &mut View3dContext) -> Option<String> {
+        fn show(&mut self, _ui: &mut egui::Ui, _view: &mut View3dContext) {
             self.0.borrow_mut().push("shown");
-            Some("hallo".into())
         }
     }
 
@@ -117,7 +115,7 @@ mod tests {
                 let proj = crate::sim::Projection::new(ui.max_rect(), &job, &Camera::default());
                 let renderer = crate::view3d::Renderer::default();
                 let mut view = View3dContext { area: ui.max_rect(), cam: &mut cam, proj: &proj, zero: zero_point(&job), arrow_length: arrow_length(&job), cutter: None, thickness: job.thickness as f32, renderer: &renderer };
-                assert!(d.show(ui, &mut view).is_empty());
+                d.show(ui, &mut view);
             });
         });
         assert!(seen.borrow().is_empty());

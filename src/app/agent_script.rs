@@ -20,7 +20,7 @@ pub(super) enum ScriptStep {
     /// Glide to the control reported under this name (see `App::control_rects`), looked up when the
     /// step plays — so it works for a control that only appears after an earlier step (a button in a
     /// panel the script has just opened). If it is not on screen then, the rest of the script is
-    /// dropped and the status line says why.
+    /// dropped.
     MoveToControl(&'static str),
     /// After a glide to a control: if the control has moved meanwhile (a panel that just opened
     /// settles its layout over a frame or two), glide again to where it is now — at most this many
@@ -172,10 +172,9 @@ impl App {
     }
 
     /// From inside a playing script's action: something did not come out as the script expects, so
-    /// the rest is dropped (rather than clicking on in the wrong state) and the status line says why.
-    pub(super) fn abort_script(&mut self, why: impl Into<String>) {
+    /// the rest is dropped (rather than clicking on in the wrong state).
+    pub(super) fn abort_script(&mut self) {
         self.agent_script.steps.clear();
-        self.status = why.into();
     }
 
     /// Whether a script is still playing (its own steps, or a cursor gesture it started).
@@ -212,7 +211,6 @@ impl App {
                         None => {
                             // nothing to click: stop here rather than act somewhere else
                             self.agent_script.steps.clear();
-                            self.status = format!("{key}: not on screen");
                         }
                     }
                     ctx.request_repaint();
@@ -221,7 +219,6 @@ impl App {
                 ScriptStep::OnControl(key, tries) => {
                     let Some(rect) = self.control_rects.get(key).copied() else {
                         self.agent_script.steps.clear();
-                        self.status = format!("{key}: not on screen");
                         return;
                     };
                     if rect.shrink(1.0).contains(self.demo.pos) {
@@ -230,7 +227,6 @@ impl App {
                     if tries == 0 {
                         // it keeps moving away: rather no click than one in the wrong place
                         self.agent_script.steps.clear();
-                        self.status = format!("{key}: could not be reached");
                         return;
                     }
                     self.demo.push([Step::MoveTo(rect.center()), Step::Wait(4)]);

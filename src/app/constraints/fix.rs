@@ -25,7 +25,6 @@ impl App {
     pub(super) fn toggle_fix_mode(&mut self) {
         if self.fix_mode.is_some() {
             self.fix_mode = None;
-            self.status = t!("Fixieren beendet");
             return;
         }
         self.dims = None;
@@ -42,13 +41,11 @@ impl App {
         self.tool = DrawTool::Select;
         self.tool_form = None;
         self.fix_mode = Some(FixMode { hover: None, tool: self.tool });
-        self.status = t!("Fixieren: einen Punkt anklicken, er bleibt dann, wo er ist; ein fixierter Punkt wird wieder frei · Esc beendet");
     }
 
     /// Esc: leave the mode. Returns whether it did anything.
     pub(super) fn cancel_fix_mode(&mut self) -> bool {
         if self.fix_mode.take().is_some() {
-            self.status = t!("Fixieren beendet");
             return true;
         }
         false
@@ -70,7 +67,6 @@ impl App {
             return;
         }
         let Some(point) = hover else {
-            self.status = t!("Fixieren geht nur an einem Punkt: einer Ecke, der Mitte oder einem Knoten");
             return;
         };
         if let Some(i) = self.doc.cons.fixes.iter().position(|f| f.point == point) {
@@ -81,7 +77,6 @@ impl App {
         self.push_undo();
         self.doc.cons.fixes.push(fix);
         self.apply_constraints();
-        self.status = t!("Punkt fixiert (Stecknadel anklicken und Entf löst ihn wieder)");
     }
 
     /// Free the pinned point `i`: one undo step.
@@ -92,7 +87,6 @@ impl App {
         self.push_undo();
         self.doc.cons.fixes.remove(i);
         self.selected_constraint = None;
-        self.status = t!("Fixierung gelöst: der Punkt ist wieder frei");
     }
 
     /// The pins of the pinned points, and the mode's hover mark.

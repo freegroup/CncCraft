@@ -39,16 +39,16 @@ impl ViewDecoration for CutterOverlay {
         "Fräser"
     }
 
-    fn show(&mut self, _ui: &mut egui::Ui, view: &mut View3dContext) -> Option<String> {
+    fn show(&mut self, _ui: &mut egui::Ui, view: &mut View3dContext) {
         let Some((pos, tool)) = view.cutter else {
             view.renderer.clear_tool();
             self.last_key = u64::MAX;
-            return None;
+            return;
         };
 
         let key = Self::tool_key(pos, tool.diameter);
         if key == self.last_key {
-            return None;
+            return;
         }
         self.last_key = key;
 
@@ -101,7 +101,6 @@ impl ViewDecoration for CutterOverlay {
         disk(&mut m, proj, [collet_bottom[0], collet_bottom[1], collet_bottom[2] + collet_h + 0.5], collet_r, [0.0, 0.0, 1.0], COLLET);
 
         view.renderer.update_tool(m);
-        None
     }
 }
 

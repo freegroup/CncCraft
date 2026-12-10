@@ -68,8 +68,6 @@ pub(super) struct Recalc {
     published: Option<(Job, Vec<Item>, Vec<String>)>,
     /// The ready band area of each toolpath, by its key (drawn every frame; cheap).
     bands: HashMap<String, BandArea>,
-    /// The toolpath just created or edited, to report its moves and time once they are there.
-    announce: Option<usize>,
 }
 
 impl Recalc {
@@ -190,19 +188,11 @@ impl App {
         tp.moves.clear();
         tp.problems.clear();
         self.push_undo();
-        let i = match index {
-            Some(i) if i < self.doc.toolpaths.len() => {
-                self.doc.toolpaths[i] = tp;
-                i
-            }
-            _ => {
-                self.doc.toolpaths.push(tp);
-                self.doc.toolpaths.len() - 1
-            }
-        };
+        match index {
+            Some(i) if i < self.doc.toolpaths.len() => self.doc.toolpaths[i] = tp,
+            _ => self.doc.toolpaths.push(tp),
+        }
         self.sim = None;
-        self.recalc.announce = Some(i);
-        self.status = t!("Berechne Werkzeugweg…");
     }
 
     /// Whether the toolpaths on screen may be out of date: a document change has been noted but not
@@ -308,14 +298,6 @@ impl App {
             self.sim = None;
         }
         trace_compute(|| format!("outcome #{} taken (moves changed: {changed}, still busy: {})", outcome.seq, self.recalc.busy()));
-        if !self.recalc.busy() {
-            if let Some(i) = self.recalc.announce.take() {
-                if let Some(tp) = self.doc.toolpaths.get(i) {
-                    let st = tp.stats();
-                    self.status = format!("{} berechnet: {} Bewegungen, ca. {}", tp.name, tp.moves.len(), fmt_time(st.minutes));
-                }
-            }
-        }
     }
 
     /// Draw, in the 2D view, the area every shown toolpath's cutter sweeps — like Estlcam's yellow

@@ -155,13 +155,11 @@ pub struct Format {
     pub extension: &'static str,
     /// The file's text for a drawing with these settings.
     pub write: fn(&Drawing, &Settings) -> String,
-    /// The format's name with the details chosen ("DXF R14"), for the status line.
-    pub title: fn(&Settings) -> String,
 }
 
 pub const FORMATS: &[Format] = &[
-    Format { name: "DXF", description: "DXF-Zeichnung", extension: "dxf", write: |d, s| dxf::write(d, &s.dxf), title: |s| format!("DXF {}", s.dxf.version.name()) },
-    Format { name: "SVG", description: "SVG-Vektorgrafik", extension: "svg", write: |d, s| svg::write(d, &s.svg), title: |_| "SVG".into() },
+    Format { name: "DXF", description: "DXF-Zeichnung", extension: "dxf", write: |d, s| dxf::write(d, &s.dxf) },
+    Format { name: "SVG", description: "SVG-Vektorgrafik", extension: "svg", write: |d, s| svg::write(d, &s.svg) },
 ];
 
 #[cfg(test)]

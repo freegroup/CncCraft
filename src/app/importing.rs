@@ -16,21 +16,6 @@ pub(in crate::app) fn file_dialog() -> rfd::FileDialog {
     dialog
 }
 
-/// What the person should hear about an import: only what was converted or left out.
-fn note(format: &str, imp: &import::Import) -> Option<String> {
-    let (unit, skipped) = (imp.unit, &imp.skipped);
-    let format = if imp.version.is_empty() { format.to_string() } else { format!("{format} {}", imp.version) };
-    let mut parts = Vec::new();
-    if unit != "mm" {
-        parts.push(format!("Einheit {unit}, in mm umgerechnet"));
-    }
-    if !skipped.is_empty() {
-        let list: Vec<String> = skipped.iter().map(|(kind, n)| format!("{n}× {kind}")).collect();
-        parts.push(format!("nicht übernommen: {}", list.join(", ")));
-    }
-    (!parts.is_empty()).then(|| format!("{format}-Import ({})", parts.join("; ")))
-}
-
 /// Read the shapes of a file (`fresh`, as they lie in the file) back into every item that came from
 /// `file`, copies too, each by its number in the file, at the offset it was imported with. The items
 /// keep their ids; one whose number the file no longer has is removed, a number no item has is added.
@@ -177,13 +162,9 @@ impl App {
     pub(super) fn import_file(&mut self, path: &Path) {
         let (format, imp) = match import::read_file(path) {
             Ok(r) => r,
-            Err(e) => {
-                self.status = format!("Import fehlgeschlagen: {e}");
-                return;
-            }
+            Err(_) => return,
         };
         if imp.shapes.is_empty() {
-            self.status = note(format.name, &imp).unwrap_or_else(|| format!("In der {}-Datei wurde nichts Übernehmbares gefunden", format.name));
             return;
         }
         // into the middle of what is in view (of the plate, without a window)
@@ -209,9 +190,6 @@ impl App {
         self.start_page = false;
         self.mode = ViewMode::TwoD;
         self.edit.selection = ids;
-        if let Some(text) = note(format.name, &imp) {
-            self.status = text;
-        }
     }
 
     /// The part of the drawing in view (mm), when there is a window.
@@ -237,16 +215,12 @@ impl App {
         }
         let (format, imp) = match import::read_file(&path) {
             Ok(r) => r,
-            Err(e) => {
-                self.status = format!("Neu laden fehlgeschlagen: {e}");
-                return;
-            }
+            Err(_) => return,
         };
         if !self.doc.shapes.iter().any(|s| s.source.as_ref().is_some_and(|src| src.file == file)) {
             return;
         }
         if imp.shapes.is_empty() {
-            self.status = format!("Die {}-Datei enthält nichts Übernehmbares mehr, die Zeichnung blieb unverändert", format.name);
             return;
         }
         self.push_undo();
@@ -257,9 +231,6 @@ impl App {
         self.edit.retain_existing(&self.doc.shapes);
         self.recompute_all();
         self.sim = None;
-        if let Some(text) = note(format.name, &imp) {
-            self.status = text;
-        }
         if let Some(ctx) = &self.egui_ctx {
             let name = path.file_name().map_or_else(|| path.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned());
             crate::widgets::toast::post(ctx, t!("„%{name}“ neu geladen", name = name));

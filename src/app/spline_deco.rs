@@ -40,7 +40,6 @@ impl App {
                     }
                     self.sync_patterns();
                     self.push_undo_from(before);
-                    self.status = "Knotentyp umgeschaltet".into();
                     self.recompute_all();
                     return true;
                 }
@@ -50,7 +49,6 @@ impl App {
         if self.edit.insert_node(&mut self.doc.shapes, mouse, view) {
             self.sync_patterns();
             self.push_undo_from(before);
-            self.status = "Knoten eingefügt".into();
             self.recompute_all();
             return true;
         }

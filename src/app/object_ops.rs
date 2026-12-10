@@ -65,7 +65,6 @@ impl App {
             DrawTool::Array => self.show_pattern_form(ids[0]),
             DrawTool::ArrayCircle => {
                 self.circ_source = Some(ids[0]);
-                self.status = t!("Form gewählt – jetzt den Mittelpunkt anklicken: eine Form, die Kreuzung zweier Hilfslinien oder ein freier Punkt (Esc bricht ab)");
                 return;
             }
             DrawTool::Ungroup => self.ungroup_selection(),

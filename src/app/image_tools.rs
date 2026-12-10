@@ -77,12 +77,8 @@ impl App {
                 let shape = RefImage::new(center, w_mm, h_mm, layer_id);
                 let sid = self.add_shape(shape);
                 self.edit.selection = vec![sid];
-
-                self.status = format!("Bild geladen: {}", path.file_name().unwrap_or_default().to_string_lossy());
             }
-            Err(e) => {
-                self.status = format!("Fehler beim Laden: {e}");
-            }
+            Err(_) => {}
         }
     }
 
@@ -111,11 +107,9 @@ impl App {
             .and_then(|l| l.as_image())
             .is_some_and(|ib| !ib.image.bytes.is_empty());
         if !has_image {
-            self.status = t!("Erst ein Bild einfügen.");
             return;
         }
         self.calibrate_mode = Some(CalibrateMode::new(id));
-        self.status = t!("Kalibrieren: ersten Punkt im Bild anklicken.");
     }
 
     /// Cancel the calibrate mode. Returns whether it did anything.
@@ -125,18 +119,15 @@ impl App {
                 mode.second = None;
                 mode.text.clear();
                 mode.fresh = true;
-                self.status = t!("Zweiten Punkt im Bild anklicken.");
                 return true;
             }
             if mode.first.is_some() {
                 mode.first = None;
-                self.status = t!("Kalibrieren: ersten Punkt im Bild anklicken.");
                 return true;
             }
         }
         if self.calibrate_mode.is_some() {
             self.calibrate_mode = None;
-            self.status = t!("Kalibrieren beendet.");
             return true;
         }
         false
@@ -155,14 +146,12 @@ impl App {
         let mode = self.calibrate_mode.as_mut().unwrap();
         if mode.first.is_none() {
             mode.first = Some(m);
-            self.status = t!("Zweiten Punkt im Bild anklicken.");
         } else {
             mode.second = Some(m);
             mode.fresh = true;
             let p1 = mode.first.unwrap();
             let pixel_dist = ((m[0] - p1[0]).powi(2) + (m[1] - p1[1]).powi(2)).sqrt();
             mode.text = format!("{:.1}", pixel_dist);
-            self.status = format!("{} {:.1} mm", t!("Gemessener Abstand im Bild:"), pixel_dist);
         }
     }
 
@@ -242,7 +231,6 @@ impl App {
         }
         if cancel {
             self.calibrate_mode = None;
-            self.status = t!("Kalibrieren abgebrochen.");
         }
     }
 
@@ -256,14 +244,12 @@ impl App {
         let real_dist: f64 = match mode.text.trim().replace(',', ".").parse::<f64>() {
             Ok(v) if v > 0.0 && v.is_finite() => v,
             _ => {
-                self.status = t!("Bitte eine positive Zahl eingeben.");
                 return;
             }
         };
 
         let current_dist = ((p2[0] - p1[0]).powi(2) + (p2[1] - p1[1]).powi(2)).sqrt();
         if current_dist < 1e-9 {
-            self.status = t!("Die zwei Punkte liegen aufeinander.");
             return;
         }
 
@@ -282,6 +268,5 @@ impl App {
 
         self.sync_image_from_shape();
         self.calibrate_mode = None;
-        self.status = format!("{} {:.1}x", t!("Bild kalibriert, Faktor:"), factor);
     }
 }

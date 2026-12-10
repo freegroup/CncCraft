@@ -70,7 +70,6 @@ impl App {
             self.guide_selected = None;
             self.guide_drag = None;
         }
-        self.status = if on { "Lineale werden gezeigt".into() } else { "Lineale ausgeblendet".into() };
     }
 
     /// The colour a guide is drawn in: its line, its handle on the ruler and its number all share
@@ -122,7 +121,6 @@ impl App {
         } else {
             t!("Hilfslinien entsperrt: Sie können wieder verschoben, bearbeitet und gelöscht werden.")
         };
-        self.status = text.clone();
         crate::widgets::toast::post(ctx, text);
     }
 
@@ -337,7 +335,7 @@ impl App {
         let (outcome, _) = super::input::edit_number_field(&ctx, id, at, &mut e.text, &mut e.input, &names, &value, &self.doc.derived.vars_resolved, super::input::Accepts::Any, tab, false);
         match outcome {
             super::input::NumberOutcome::Open => self.guide_edit = Some(e),
-            super::input::NumberOutcome::Cancel => self.status = t!("Abgebrochen"),
+            super::input::NumberOutcome::Cancel => {}
             super::input::NumberOutcome::Commit => self.take_guide_value(&e),
         }
     }

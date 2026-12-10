@@ -17,12 +17,10 @@ impl App {
                 if ok {
                     self.last_layer_image = image;
                     self.change(|doc| if image { doc.layers.add_image(&text) } else { doc.layers.add(&text) });
-                    let id = self.doc.layers.list.last().map_or(0, |l| l.id);
                     if image {
                         self.tool = DrawTool::Select;
                         self.tool_form = None;
                     }
-                    self.status = format!("Ebene \u{201e}{}\u{201c} angelegt", self.doc.layers.name(id));
                     keep = false;
                 } else if cancel {
                     keep = false;

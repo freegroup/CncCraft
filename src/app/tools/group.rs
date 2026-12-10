@@ -10,7 +10,6 @@ impl App {
     /// The selected shapes (and the rest of their groups) become one group.
     pub(super) fn group_selection(&mut self) {
         if !self.selection_can_group() {
-            self.status = "Zum Gruppieren mindestens zwei Formen oder Gruppen auswählen".into();
             return;
         }
         let before = self.snapshot();
@@ -40,13 +39,10 @@ impl App {
             // each former copy got toolpaths of its own: undo takes them away again
             self.push_undo_from(before);
             self.recompute_all();
-            self.status = t!("Muster aufgelöst: die Kopien stehen jetzt für sich");
             return;
         }
         if ungroup_items(&mut self.doc.shapes, ids) {
             self.push_undo_from(before);
-        } else {
-            self.status = "Die Auswahl enthält keine Gruppe".into();
         }
     }
 
