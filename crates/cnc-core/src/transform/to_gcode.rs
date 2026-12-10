@@ -462,7 +462,9 @@ fn build(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta) 
             }
             if !m.rapid {
                 let rate = tp.feed_rate(prev, p);
-                if (rate - last_f).abs() > 1e-6 {
+                // WHY: a ramp's feed follows its slope (#19) and differs a hair from segment to
+                // segment; only a change the file can show is written
+                if ((rate - last_f) * k).abs() >= 0.05 {
                     line.push_str(&format!(" F{:.1}", rate * k));
                     last_f = rate;
                 }

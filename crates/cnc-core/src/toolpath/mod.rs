@@ -474,10 +474,20 @@ impl Toolpath {
         }
     }
 
-    /// The feed of a cutting move: straight up or down at the plunge feed, else at the cutting feed.
+    /// The feed of a cutting move. Going down the cutter never sinks faster than the plunge feed,
+    /// whatever the angle; every other move is at the cutting feed. Rapids (G0) do not come here.
     pub fn feed_rate(&self, from: [f64; 3], to: [f64; 3]) -> f64 {
-        let upright = (to[0] - from[0]).abs() < 1e-6 && (to[1] - from[1]).abs() < 1e-6;
-        if upright { self.tool.plunge } else { self.tool.feed }
+        let down = from[2] - to[2];
+        // Milling across and moving up (fed below safe Z, #32): nothing is pushed into the
+        // material from above, so the full cutting feed.
+        if down <= 1e-9 {
+            return self.tool.feed;
+        }
+        let length = ((to[0] - from[0]).powi(2) + (to[1] - from[1]).powi(2) + down.powi(2)).sqrt();
+        // Ramps and plunges: the speed straight down is feed · sin(angle) and must stay within the
+        // plunge feed. Straight down (sin 1) is the plunge feed itself; a flat ramp (sin ~0.05)
+        // stays at the full feed; a steep ramp on a small hole (#19) lies in between.
+        self.tool.feed.min(self.tool.plunge * length / down)
     }
 
     /// How long the machine takes for move `i`, in seconds, by the same estimates as `stats`: the
@@ -999,6 +1009,49 @@ pub fn default_toolpath(kind: &str, lib: &ToolLibrary, job: &Job, ids: Vec<Guid>
         _ => strategy.label(),
     };
     Toolpath { name, strategy, tool, start_depth: 0.0, cut_depth: depth, start_expr: None, cut_expr: None, shape_ids: ids, parts: vec![], visible: true, ramp_angle: RAMP_ANGLE, moves: vec![], problems: vec![] }
+}
+
+#[cfg(test)]
+mod feed_tests {
+    use super::*;
+
+    /// A toolpath fed at 1000 mm/min, plunging at 300 mm/min.
+    fn toolpath() -> Toolpath {
+        let mut tp = default_toolpath("profile", &ToolLibrary::load(), &Job::default(), vec![]);
+        (tp.tool.feed, tp.tool.plunge) = (1000.0, 300.0);
+        tp
+    }
+
+    /// The speed straight down of a move fed at its feed rate.
+    fn down_speed(tp: &Toolpath, from: [f64; 3], to: [f64; 3]) -> f64 {
+        let d = ((to[0] - from[0]).powi(2) + (to[1] - from[1]).powi(2) + (to[2] - from[2]).powi(2)).sqrt();
+        tp.feed_rate(from, to) * (from[2] - to[2]) / d
+    }
+
+    #[test]
+    fn a_steep_ramp_goes_down_no_faster_than_the_plunge_feed() {
+        let tp = toolpath();
+        // 3 mm down over 3 mm across: 45°, as on a small hole (#19)
+        let (from, to) = ([0.0, 0.0, 0.0], [3.0, 0.0, -3.0]);
+        assert!(down_speed(&tp, from, to) <= 300.0 + 1e-6, "{} mm/min down", down_speed(&tp, from, to));
+        assert!(tp.feed_rate(from, to) > 300.0, "as fast as that allows, not slower");
+    }
+
+    #[test]
+    fn a_flat_ramp_keeps_the_full_feed() {
+        let tp = toolpath();
+        // 3° down
+        let to = [10.0, 0.0, -10.0 * 3f64.to_radians().tan()];
+        assert_eq!(tp.feed_rate([0.0, 0.0, 0.0], to), 1000.0);
+    }
+
+    #[test]
+    fn straight_down_is_the_plunge_feed_and_across_or_up_the_full_feed() {
+        let tp = toolpath();
+        assert_eq!(tp.feed_rate([0.0, 0.0, 0.0], [0.0, 0.0, -2.0]), 300.0);
+        assert_eq!(tp.feed_rate([0.0, 0.0, -2.0], [5.0, 0.0, -2.0]), 1000.0);
+        assert_eq!(tp.feed_rate([0.0, 0.0, -2.0], [5.0, 0.0, 0.0]), 1000.0);
+    }
 }
 
 #[cfg(test)]
