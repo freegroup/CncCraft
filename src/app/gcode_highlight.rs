@@ -37,6 +37,9 @@ fn layout_line(job: &mut LayoutJob, line: &str) {
                 i += end + 1;
                 continue;
             }
+            // WHY: a controller reads an unclosed "(" as a comment to the end of the line (#2)
+            job.append(&line[i..], 0.0, TextFormat { font_id: MONO(), color: comment_color(), ..Default::default() });
+            return;
         }
 
         if bytes[i] == b';' {
@@ -53,6 +56,11 @@ fn layout_line(job: &mut LayoutJob, line: &str) {
                 i += end + 1;
                 continue;
             }
+            // WHY: an unclosed "{" is no placeholder: red like every wrong one (#36), and past it,
+            // so the loop never stands still on it (#2)
+            job.append("{", 0.0, TextFormat { font_id: MONO(), color: crate::theme::error(), ..Default::default() });
+            i += 1;
+            continue;
         }
 
         let b = bytes[i].to_ascii_uppercase();
@@ -87,9 +95,12 @@ fn layout_line(job: &mut LayoutJob, line: &str) {
         {
             i += 1;
         }
-        if i > start {
-            job.append(&line[start..i], 0.0, TextFormat { font_id: MONO(), color: text_color(), ..Default::default() });
+        // WHY: every round must move on, or the highlighter, run each frame, freezes the app (#2):
+        // whatever stopped the scan above without being taken is passed on as plain text
+        if i == start {
+            i += line[i..].chars().next().map_or(1, char::len_utf8);
         }
+        job.append(&line[start..i], 0.0, TextFormat { font_id: MONO(), color: text_color(), ..Default::default() });
     }
 }
 
@@ -285,4 +296,25 @@ fn code_at(line: &str, col: usize) -> Option<String> {
         i += 1;
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unclosed_bracket_is_laid_out_to_the_end_of_the_line() {
+        crate::theme::apply(&egui::Context::default(), false);
+        for line in ["M8 (", "(", "{x", "{", "ä(", "G0 (a) (b", "G0 Z{safe_z", "}", "M3 S{rpm} (spin", "日本 {"] {
+            // WHY a thread: the bug was an endless loop, which must fail the test, not hang it
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let mut job = LayoutJob::default();
+                layout_line(&mut job, line);
+                let _ = tx.send(job.text);
+            });
+            let text = rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or_else(|_| panic!("{line:?} never finishes"));
+            assert_eq!(text, line);
+        }
+    }
 }
