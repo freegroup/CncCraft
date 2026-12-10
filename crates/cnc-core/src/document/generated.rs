@@ -252,7 +252,7 @@ mod tests {
         let id = doc.add_generated("plate", width(Value::Number(40.0)), [0.0, 0.0]).unwrap();
         let outlines = doc.generated(id).unwrap().outlines.clone();
         // the file goes to someone without the plugin
-        let mut there = Document::from_file(&doc.to_file()).unwrap();
+        let mut there = Document::from_file(&doc.to_file().unwrap()).unwrap();
         assert_eq!(there.missing_plugins(), vec!["plate".to_string()]);
         there.vars.list.push(shape_edit::Variable { name: "w".into(), expr: "50".into(), comment: String::new() });
         there.settle();

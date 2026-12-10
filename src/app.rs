@@ -1286,7 +1286,8 @@ impl App {
 
     /// The document as project text, to tell whether it changed since it was last saved.
     fn project_text(&self) -> String {
-        self.doc.to_file()
+        // WHY: a document that can't be written is never the saved one, so it always counts as changed
+        self.doc.file_text().unwrap_or_else(|e| format!("unwritable: {e}"))
     }
 
     /// The document as it is now counts as saved.

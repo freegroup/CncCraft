@@ -1579,5 +1579,9 @@
  "Kalibrierblatt nicht geöffnet: %{e}": "Calibration sheet not opened: %{e}",
  "Für ein **Shadowboard** oder einen **Werkzeughalter**, für eine Schablone oder ein Ersatzteil: Den Gegenstand auf das [[Kalibrierblatt]] legen, die Kamera positionieren, den Umriss scannen – in Originalgröße, bereit zum Fräsen.": "For a **shadow board** or a **tool holder**, for a template or a spare part: lay the object on the [[calibration sheet]], place the camera, scan the outline – true to size, ready to mill.",
  "Das Schöne daran: Als **Plugin** abgelegt, wird jede Kontur Teil einer eigenen **Bibliothek** – jederzeit wieder verwendbar, in jeder Zeichnung.": "The best part: kept as a **plugin**, every outline becomes part of your own **library** – ready to use again at any time, in any drawing.",
- "Kontur eines Gegenstands importieren": "Import an object’s outline"
+ "Kontur eines Gegenstands importieren": "Import an object’s outline",
+ "Die Datei ließe sich nicht wieder öffnen (%{e})": "The file could not be opened again (%{e})",
+ "Speichern fehlgeschlagen": "Saving failed",
+ "Das Projekt ließ sich nicht als „%{name}“ speichern.": "The project could not be saved as “%{name}”.",
+ "Die Datei auf der Festplatte ist unverändert. Die Änderungen sind noch nicht gespeichert.": "The file on disk is unchanged. Your changes are not saved yet."
 }

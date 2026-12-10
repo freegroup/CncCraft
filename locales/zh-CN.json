@@ -1577,5 +1577,9 @@
  "Kalibrierblatt nicht geöffnet: %{e}": "未打开校准纸：%{e}",
  "Für ein **Shadowboard** oder einen **Werkzeughalter**, für eine Schablone oder ein Ersatzteil: Den Gegenstand auf das [[Kalibrierblatt]] legen, die Kamera positionieren, den Umriss scannen – in Originalgröße, bereit zum Fräsen.": "用于**工具收纳板**或**工具架**、模板或备件：将物体放在[[校准纸]]上，摆好摄像头，扫描轮廓——按实际尺寸，即可铣削。",
  "Das Schöne daran: Als **Plugin** abgelegt, wird jede Kontur Teil einer eigenen **Bibliothek** – jederzeit wieder verwendbar, in jeder Zeichnung.": "最棒的是：保存为**插件**后，每个轮廓都会成为你自己的**素材库**的一部分——随时可在任何图纸中再次使用。",
- "Kontur eines Gegenstands importieren": "导入物体轮廓"
+ "Kontur eines Gegenstands importieren": "导入物体轮廓",
+ "Die Datei ließe sich nicht wieder öffnen (%{e})": "文件将无法再次打开（%{e}）",
+ "Speichern fehlgeschlagen": "保存失败",
+ "Das Projekt ließ sich nicht als „%{name}“ speichern.": "无法将项目保存为“%{name}”。",
+ "Die Datei auf der Festplatte ist unverändert. Die Änderungen sind noch nicht gespeichert.": "磁盘上的文件保持不变。更改尚未保存。"
 }

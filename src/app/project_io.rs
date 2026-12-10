@@ -26,14 +26,19 @@ impl App {
                 self.mark_clean();
                 then(self);
             }
-            Err(e) => self.status = format!("Speichern fehlgeschlagen: {e}"),
+            Err(e) => {
+                self.status = t!("Speichern fehlgeschlagen: %{e}", e = e);
+                // WHY: the status line is not shown (#10); a refused save must not pass unnoticed
+                self.open_failed = Some(OpenFailure { path, missing: false, saving: true, reason: e });
+            }
         }
     }
 
     /// Write the project to `path` as JSON (pattern children are left out, as references). Shared by
     /// saving and the round-trip self-test.
     pub(super) fn write_project(&self, path: &std::path::Path) -> Result<(), String> {
-        crate::safefile::write(path, self.doc.to_file().as_bytes()).map_err(|e| e.to_string())
+        let text = self.doc.to_file()?;
+        crate::safefile::write(path, text.as_bytes()).map_err(|e| e.to_string())
     }
 
     pub(super) fn open_project(&mut self) {
@@ -215,12 +220,14 @@ pub(super) struct OpenFailure {
     pub path: PathBuf,
     /// The file is not there any more (it leaves the recent list).
     pub missing: bool,
+    /// It was saving that failed, not opening; the file on disk is as it was.
+    pub saving: bool,
     pub reason: String,
 }
 
 impl OpenFailure {
     pub(super) fn of(path: &std::path::Path, reason: String) -> Self {
-        OpenFailure { path: path.to_path_buf(), missing: !path.exists(), reason }
+        OpenFailure { path: path.to_path_buf(), missing: !path.exists(), saving: false, reason }
     }
 }
 

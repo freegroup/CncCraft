@@ -123,9 +123,19 @@ impl Document {
         *self = state;
     }
 
-    /// The document as a project file. Pattern copies and offset outlines are left out: they are
-    /// built again from their source.
-    pub fn to_file(&self) -> String {
+    /// The document as a project file, or why it can't be one. Pattern copies and offset outlines
+    /// are left out: they are built again from their source.
+    pub fn to_file(&self) -> Result<String, String> {
+        let text = self.file_text().map_err(|e| e.to_string())?;
+        // WHY: serde_json writes NaN and infinity as null, which no number reads back: such a file
+        // would never open again, so it is not written at all and the old file stays
+        Document::from_file(&text).map_err(|e| t!("Die Datei ließe sich nicht wieder öffnen (%{e})", e = e.to_string()))?;
+        Ok(text)
+    }
+
+    /// The project file's text as it is, unchecked: cheap enough to tell every half second whether
+    /// the document changed.
+    pub fn file_text(&self) -> Result<String, serde_json::Error> {
         let mut file = self.state();
         file.shapes = self.shapes_without_pattern_children();
         // WHY: the version comes first in the file, so a person (and an older app) sees it at once
@@ -135,7 +145,7 @@ impl Document {
             #[serde(flatten)]
             doc: &'a Document,
         }
-        serde_json::to_string_pretty(&Versioned { format_version: fileformat::CURRENT, doc: &file }).unwrap_or_default()
+        serde_json::to_string_pretty(&Versioned { format_version: fileformat::CURRENT, doc: &file })
     }
 
     /// A document from a project file; its layers put right. An older file is brought up to the
@@ -181,11 +191,22 @@ mod tests {
     }
 
     #[test]
+    fn a_document_with_an_impossible_number_is_not_turned_into_a_file() {
+        let mut doc = Document::from_file(FILE).unwrap();
+        doc.job.thickness = f64::NAN;
+        assert!(doc.to_file().is_err(), "NaN would be written as null, which does not open again");
+        doc.job.thickness = f64::INFINITY;
+        assert!(doc.to_file().is_err());
+        doc.job.thickness = 18.0;
+        assert!(doc.to_file().is_ok());
+    }
+
+    #[test]
     fn a_file_says_its_format_version_and_a_newer_one_is_refused() {
         let doc = Document::from_file(FILE).unwrap();
-        let saved = json(&doc.to_file());
+        let saved = json(&doc.to_file().unwrap());
         assert_eq!(saved["format_version"], fileformat::CURRENT);
-        assert!(Document::from_file(&doc.to_file()).is_ok(), "its own file opens again");
+        assert!(Document::from_file(&doc.to_file().unwrap()).is_ok(), "its own file opens again");
         let mut newer = saved.clone();
         newer["format_version"] = (fileformat::CURRENT + 1).into();
         let Err(err) = Document::from_file(&newer.to_string()) else { panic!("a newer file must be refused") };
@@ -207,7 +228,7 @@ mod tests {
         ];
         let numbered = REAL_TO_NUMBER.iter().fold(FILE.to_string(), |f, (real, number)| f.replace(real, number));
         let doc = Document::from_file(NUMBERS).expect("it opens");
-        assert_eq!(json(&doc.to_file()), json(&numbered), "each number is always the same id");
+        assert_eq!(json(&doc.to_file().unwrap()), json(&numbered), "each number is always the same id");
         let hole = doc.shapes[1].id;
         assert!(doc.toolpaths[0].shape_ids.contains(&hole) && doc.cons.distances[0].to.shape() == hole);
     }
@@ -216,7 +237,7 @@ mod tests {
     fn a_project_file_comes_back_as_it_was() {
         let doc = Document::from_file(FILE).expect("it opens");
         assert_eq!(doc.shapes.len(), 5);
-        assert_eq!(json(&doc.to_file()), json(FILE));
+        assert_eq!(json(&doc.to_file().unwrap()), json(FILE));
     }
 
     #[test]
@@ -229,7 +250,7 @@ mod tests {
         doc.shapes.push(Item::new(Guid::new(), shape_edit::Circle::new([0.0, 0.0], 1.0)));
         doc.guides.clear();
         doc.restore(before);
-        assert_eq!(json(&doc.to_file()), json(FILE));
+        assert_eq!(json(&doc.to_file().unwrap()), json(FILE));
         assert_eq!(doc.derived.vars_resolved.value("loch"), Ok(16.0), "what follows from it stays");
         assert_eq!(doc.toolpaths[0].moves.len(), 1, "a toolpath set as before keeps its moves");
     }
