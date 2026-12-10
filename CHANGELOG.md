@@ -1,3 +1,14 @@
+## [2.23.6](https://github.com/freegroup/CncCraft/compare/v2.23.5...v2.23.6) (2026-12-10)
+
+
+### Bug Fixes
+
+* a pattern whose count a variable drives past 2000 pieces no longer runs out of memory: the pieces are counted before any is placed, the copies stay as they were, and a toast says the count was discarded (Closes [#6](https://github.com/freegroup/CncCraft/issues/6)) ([313609b](https://github.com/freegroup/CncCraft/commit/313609b21b332f3b986cf339f364f1951dfd5d22))
+* a peck depth below 0.5 mm or a stepdown below 0.1 mm can no longer hang the calculation: the dialogs hold the fields at that least value, visibly, and the toolpath calculation uses it too (Closes [#5](https://github.com/freegroup/CncCraft/issues/5)) ([b4972d6](https://github.com/freegroup/CncCraft/commit/b4972d631994be7476eda3aa1184be0dc040569e))
+* climb and conventional milling are no longer swapped for pockets, inside profiles, inside slots and the V-carve floor: the ring direction now follows which side keeps its material, so climb always has the wall that stays on the right of the cutter (Closes [#7](https://github.com/freegroup/CncCraft/issues/7)) ([9ca2c16](https://github.com/freegroup/CncCraft/commit/9ca2c166838948dfe6c50bca9b166ad2bd933b19))
+* the climb and conventional icons show the cutter's travel as an arrow over the cutter, not under the stock where it read as the workpiece moving, and both show the spindle turning clockwise ([dc2e39a](https://github.com/freegroup/CncCraft/commit/dc2e39aae53a8b61fe564666dddbdeff7f9af18b))
+* typing an unclosed "(" or "{" in the post-processor editor no longer freezes the app: an open "(" is coloured as a comment to the end of the line, an open "{" red, and the highlighter always moves on (Closes [#2](https://github.com/freegroup/CncCraft/issues/2)) ([6f8e65c](https://github.com/freegroup/CncCraft/commit/6f8e65c0b25f23e66be689814037e7c465281e31))
+
 ## [2.23.5](https://github.com/freegroup/CncCraft/compare/v2.23.4...v2.23.5) (2026-12-10)
 
 
