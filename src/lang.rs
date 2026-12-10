@@ -199,6 +199,26 @@ mod tests {
         assert!(wrong.is_empty(), "{} Chinese texts wrong:\n{}", wrong.len(), wrong.join("\n"));
     }
 
+    #[test]
+    fn no_translation_file_has_a_text_twice() {
+        // WHY line by line: a JSON map keeps only the last of two equal keys, so the earlier
+        // translation is silently lost; the files hold one text per line
+        for code in ["en", "zh-CN"] {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("locales/{code}.json"));
+            let mut seen = std::collections::HashSet::new();
+            let mut twice = vec![];
+            for line in std::fs::read_to_string(path).unwrap().lines().filter(|l| l.starts_with(" \"")) {
+                let entry: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&format!("{{{}}}", line.trim_end_matches(','))).unwrap();
+                for key in entry.keys() {
+                    if !seen.insert(key.clone()) {
+                        twice.push(key.clone());
+                    }
+                }
+            }
+            assert!(twice.is_empty(), "{code}.json has these texts twice: {twice:?}");
+        }
+    }
+
     /// The keys of locales/en.json.
     fn english() -> std::collections::HashSet<String> {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("locales/en.json");
