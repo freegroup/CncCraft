@@ -94,8 +94,15 @@ impl App {
                     import = ui.add(egui::Button::new(t!("Importieren…")).min_size(Vec2::new(0.0, 30.0)).rounding(4.0)).tip(&Tip::new(t!("Importieren…"), tip)).clicked();
                     export = ui.add_enabled(dlg.index.is_some(), egui::Button::new(t!("Exportieren…")).min_size(Vec2::new(0.0, 30.0)).rounding(4.0)).tip(&Tip::new(t!("Exportieren…"), t!("Den gewählten Postprozessor als Datei speichern, z. B. zum Weitergeben"))).clicked();
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let valid = crate::gcode::clean_ext(&dlg.editing.ext).is_some();
-                        if ui.add_enabled(valid, egui::Button::new(egui::RichText::new(t!("Speichern")).strong().color(crate::app::INK)).fill(crate::app::ACCENT).min_size(Vec2::new(100.0, 30.0)).rounding(4.0)).tip(&Tip::new(t!("Speichern"), "").when_disabled(t!("Die Dateiendung ist ungültig"))).clicked() {
+                        let unknown = dlg.editing.unknown_placeholders();
+                        let why_not = if crate::gcode::clean_ext(&dlg.editing.ext).is_none() {
+                            Some(t!("Die Dateiendung ist ungültig"))
+                        } else if !unknown.is_empty() {
+                            Some(t!("Unbekannte Platzhalter: %{list}", list = unknown.join(" ")))
+                        } else {
+                            None
+                        };
+                        if ui.add_enabled(why_not.is_none(), egui::Button::new(egui::RichText::new(t!("Speichern")).strong().color(crate::app::INK)).fill(crate::app::ACCENT).min_size(Vec2::new(100.0, 30.0)).rounding(4.0)).tip(&Tip::new(t!("Speichern"), "").when_disabled(why_not.unwrap_or_default())).clicked() {
                             save = true;
                         }
                         ui.add_space(4.0);
@@ -302,5 +309,11 @@ impl App {
 
         ui.add_space(2.0);
         ui.label(egui::RichText::new(t!("Platzhalter: {safe_z} {home_z} {tool_number} {rpm}")).small().color(muted()));
+        // WHY: an unknown placeholder would stay in the file as it is and stop the controller (#36);
+        // all hooks are named here, the one on screen may not be the one with the mistake
+        let unknown = pp.unknown_placeholders();
+        if !unknown.is_empty() {
+            ui.label(egui::RichText::new(t!("Unbekannte Platzhalter: %{list}", list = unknown.join(" "))).small().color(crate::theme::error()));
+        }
     }
 }

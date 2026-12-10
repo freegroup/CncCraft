@@ -1588,5 +1588,7 @@
  "„%{name}“ enthält eine ungültige Zahl (NaN oder unendlich): nichts exportiert": "“%{name}” contains an invalid number (NaN or infinite): nothing exported",
  "Fehler: %{e}": "Error: %{e}",
  "Drehzahl 0 U/min: die Spindel stünde still, der Werkzeugweg wird nicht exportiert": "Spindle speed 0 rpm: the spindle would stand still, the toolpath is not exported",
- "„%{name}“: Drehzahl 0 U/min, die Spindel stünde still: nichts exportiert": "“%{name}”: spindle speed 0 rpm, the spindle would stand still: nothing exported"
+ "„%{name}“: Drehzahl 0 U/min, die Spindel stünde still: nichts exportiert": "“%{name}”: spindle speed 0 rpm, the spindle would stand still: nothing exported",
+ "Der Postprozessor „%{pp}“ lässt einen Platzhalter offen: „%{line}“ – nichts exportiert": "The post-processor “%{pp}” leaves a placeholder unfilled: “%{line}” – nothing exported",
+ "Unbekannte Platzhalter: %{list}": "Unknown placeholders: %{list}"
 }

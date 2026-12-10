@@ -185,10 +185,16 @@ impl App {
         Ok(format!("wrote {} toolpath(s) to {}", indices.len(), path.display()))
     }
 
-    /// Whether the toolpaths `indices` can be written (#34).
+    /// Whether the toolpaths `indices` can be written: real numbers only (#34, #16), and no
+    /// placeholder the post-processor leaves unfilled among the commands (#36).
     fn export_check(&self, indices: &[usize]) -> Result<(), String> {
+        use crate::transform::to_gcode;
         let paths: Vec<&Toolpath> = indices.iter().map(|&i| &self.doc.toolpaths[i]).collect();
-        crate::transform::to_gcode::check(&self.doc.job, &paths)
+        to_gcode::check(&self.doc.job, &paths)?;
+        match to_gcode::brace_in_code(&to_gcode::write_with_meta(&self.doc.job, &paths, self.pp(), &to_gcode::ExportMeta::default())) {
+            Some(line) => Err(t!("Der Postprozessor „%{pp}“ lässt einen Platzhalter offen: „%{line}“ – nichts exportiert", pp = self.pp().name, line = line)),
+            None => Ok(()),
+        }
     }
 
     /// What goes into the file at `path`: the G-code of all the toolpaths, or a ZIP with one G-code

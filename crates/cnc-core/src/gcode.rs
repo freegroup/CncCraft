@@ -138,7 +138,51 @@ struct PostFile {
     post: PostProcessor,
 }
 
+/// The placeholders a hook may hold, written `{name}`.
+pub const PLACEHOLDERS: [&str; 4] = ["safe_z", "home_z", "tool_number", "rpm"];
+
+/// What in `text` looks like a placeholder but is none of ours: `{name}` with another name, or a
+/// brace left open or standing alone. Each once, in the order found.
+pub fn unknown_placeholders(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |s: String| {
+        if !out.contains(&s) {
+            out.push(s);
+        }
+    };
+    for line in text.lines() {
+        let mut rest = line;
+        while let Some(i) = rest.find(['{', '}']) {
+            if rest[i..].starts_with('}') {
+                add("}".into());
+                rest = &rest[i + 1..];
+                continue;
+            }
+            let after = &rest[i + 1..];
+            match after.find(['{', '}']) {
+                Some(end) if after[end..].starts_with('}') => {
+                    let name = &after[..end];
+                    if !PLACEHOLDERS.contains(&name) {
+                        add(format!("{{{name}}}"));
+                    }
+                    rest = &after[end + 1..];
+                }
+                _ => {
+                    add("{".into());
+                    rest = after;
+                }
+            }
+        }
+    }
+    out
+}
+
 impl PostProcessor {
+    /// The placeholders in its hooks that it can't fill in (see [`unknown_placeholders`]).
+    pub fn unknown_placeholders(&self) -> Vec<String> {
+        unknown_placeholders(&[&self.job_start, &self.on_tool_change, &self.before_path, &self.after_path, &self.job_end].map(|s| s.as_str()).join("\n"))
+    }
+
     /// The post-processor as a file of its own (JSON).
     pub fn to_file(&self) -> String {
         serde_json::to_string_pretty(&PostFile { format: Some(FILE_FORMAT.into()), post: self.clone() }).unwrap_or_default()
@@ -254,6 +298,17 @@ pub fn adopt_postprocs(own: &mut Vec<PostProcessor>, from_file: Vec<PostProcesso
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn placeholders_that_are_not_ours_are_named() {
+        assert!(unknown_placeholders("G0 Z{safe_z}\nT{tool_number} M6 S{rpm} ; {home_z}").is_empty());
+        assert_eq!(unknown_placeholders("G0 Z{saef_z}\nF{feed} ; {feed}"), ["{saef_z}", "{feed}"]);
+        assert_eq!(unknown_placeholders("G0 Z{safe_z\nM5 }"), ["{", "}"]);
+        let mut pp = builtins()[0].clone();
+        assert!(pp.unknown_placeholders().is_empty(), "the shipped ones use only ours");
+        pp.after_path = "G0 Z{nonsense}".into();
+        assert_eq!(pp.unknown_placeholders(), ["{nonsense}"]);
+    }
 
     #[test]
     fn the_app_keeps_its_post_processors_and_gets_the_shipped_ones() {

@@ -164,6 +164,13 @@ fn coord(v: f64, k: f64) -> String {
     }
 }
 
+/// The first line of finished G-code with a brace among its commands (before its `;`): a
+/// placeholder the post-processor could not fill in.
+// WHY: "G0 Z{saef_z}" would stop the controller mid-file (#36); in a comment it does no harm
+pub fn brace_in_code(gcode: &str) -> Option<String> {
+    gcode.lines().find(|l| l.split(';').next().is_some_and(|code| code.contains(['{', '}']))).map(|l| l.trim().to_string())
+}
+
 /// Whether the toolpaths can be written: every coordinate, feed and speed, and the job's heights,
 /// must be real numbers. Else why not, naming the toolpath.
 // WHY: NaN or infinity would come out as "XNaN" or "Xinf", which stops the controller in the
@@ -745,6 +752,16 @@ mod tests {
         assert_eq!(coord(-1e-6, 1.0 / 25.4), "0.0000");
         assert_eq!(coord(-0.0005, 1.0), "-0.001");
         assert_eq!(coord(-2.5, 1.0), "-2.500");
+    }
+
+    #[test]
+    fn a_brace_left_in_the_commands_is_found_but_not_in_a_comment() {
+        assert_eq!(brace_in_code("G0 Z5.000\r\n; {safe_z} as a comment\r\nM5 ; ok {x}\r\n"), None);
+        assert_eq!(brace_in_code("G0 Z5.000\r\nG0 Z{nonsense}\r\nM30\r\n"), Some("G0 Z{nonsense}".to_string()));
+        let mut pp = builtins()[0].clone();
+        pp.after_path = "G0 Z{nonsense}".into();
+        let code = write(&job(), &[&simple_toolpath()], &pp);
+        assert!(brace_in_code(&code).is_some(), "{code}");
     }
 
     #[test]

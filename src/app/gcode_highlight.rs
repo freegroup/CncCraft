@@ -47,7 +47,9 @@ fn layout_line(job: &mut LayoutJob, line: &str) {
         if bytes[i] == b'{' {
             if let Some(end) = line[i..].find('}') {
                 let span = &line[i..i + end + 1];
-                job.append(span, 0.0, TextFormat { font_id: MONO(), color: placeholder_color(), ..Default::default() });
+                // a placeholder that is none of ours in red (#36)
+                let color = if cnc_core::gcode::unknown_placeholders(span).is_empty() { placeholder_color() } else { crate::theme::error() };
+                job.append(span, 0.0, TextFormat { font_id: MONO(), color, ..Default::default() });
                 i += end + 1;
                 continue;
             }
