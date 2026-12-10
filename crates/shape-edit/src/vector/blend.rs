@@ -5,7 +5,7 @@
 
 use super::connect::End;
 use crate::forms::{Shape, Spline, SplineNode};
-use crate::geometry::dist;
+use crate::geometry::{dist, unit};
 use crate::Pt;
 
 /// How far the curve's handles reach, as a share of the distance it bridges.
@@ -44,11 +44,6 @@ fn ending_at(nodes: &[SplineNode], end: End) -> Vec<SplineNode> {
         End::Finish => nodes.to_vec(),
         End::Start => reversed(nodes),
     }
-}
-
-fn unit(v: Pt) -> Option<Pt> {
-    let l = (v[0] * v[0] + v[1] * v[1]).sqrt();
-    (l > 1e-12).then(|| [v[0] / l, v[1] / l])
 }
 
 /// The way the line runs out of its last node: along its incoming handle, or from the node

@@ -8,7 +8,7 @@
 mod strategies;
 
 use shape_edit::Guid;
-use crate::geom::{bounds_of, dist, perimeter, signed_area, Contour, Item, Pt, Ring};
+use crate::geom::{bounds_of, dist, orient, perimeter, Contour, Item, Pt, Ring};
 use crate::tools::{Tool, ToolKind, ToolLibrary};
 use serde::{Deserialize, Serialize};
 
@@ -939,13 +939,6 @@ pub fn pass_depths(start: f64, depth: f64, stepdown: f64) -> Vec<f64> {
     // WHY: a tiny stepdown makes thousands of passes and hangs the app (#5); the dialogs hold it there too
     let n = (total / stepdown.max(MIN_STEPDOWN) - 1e-9).ceil().max(1.0) as usize;
     (1..=n).map(|i| -(start + total * i as f64 / n as f64)).collect()
-}
-
-fn orient(mut pts: Vec<Pt>, ccw: bool) -> Vec<Pt> {
-    if (signed_area(&pts) > 0.0) != ccw {
-        pts.reverse();
-    }
-    pts
 }
 
 /// Which side of the rings a cut follows keeps its material.

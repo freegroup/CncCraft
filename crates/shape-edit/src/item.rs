@@ -384,7 +384,7 @@ impl Editable for Item {
 
     fn bounds(&self) -> Option<(Pt, Pt)> {
         match &self.fitted {
-            Some(fitted) => crate::vector::envelope::bounds(fitted),
+            Some(fitted) => crate::geometry::bounds_of(fitted),
             None => self.shape.bounds(),
         }
     }

@@ -5,6 +5,7 @@ edition = "2021"
 description = "UI-independent 2D shape classes, boolean operations and select / move / resize / node-edit gestures"
 
 [dependencies]
+cnc-geom = { path = "../cnc-geom" }
 epaint_default_fonts = "0.29.1"
 geo = "0.33"
 memmap2 = "0.9"

@@ -11,7 +11,7 @@
 //! from the sampling and are pruned. The reach of every point is measured exactly against the
 //! outline, so a line slightly off the true axis is still safe: it only cuts less.
 
-use crate::geometry::dist;
+use crate::geometry::{dist, dist_to_segment, resampled};
 use crate::region::Region;
 use crate::Pt;
 use std::collections::{BTreeMap, HashMap};
@@ -44,36 +44,10 @@ pub fn centre_lines(region: &Region, spacing: f64) -> Vec<CentreLine> {
         .chains()
         .into_iter()
         .filter_map(|(pts, closed)| {
-            let pts = resample(&pts, closed, spacing);
+            let pts = resampled(&pts, closed, spacing);
             (pts.len() >= 2).then(|| CentreLine { reach: pts.iter().map(|&p| reach(p)).collect(), pts, closed })
         })
         .collect()
-}
-
-fn dist_to_segment(p: Pt, a: Pt, b: Pt) -> f64 {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let dd = dx * dx + dy * dy;
-    let t = if dd > 1e-18 { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / dd).clamp(0.0, 1.0) } else { 0.0 };
-    dist(p, [a[0] + dx * t, a[1] + dy * t])
-}
-
-/// Points along a line no further apart than `step` (the line's own corners kept).
-fn resample(pts: &[Pt], closed: bool, step: f64) -> Vec<Pt> {
-    let mut out = vec![];
-    let n = pts.len();
-    let segs = if closed { n } else { n.saturating_sub(1) };
-    for i in 0..segs {
-        let (a, b) = (pts[i], pts[(i + 1) % n]);
-        let k = (dist(a, b) / step).ceil().max(1.0) as usize;
-        out.extend((0..k).map(|j| {
-            let t = j as f64 / k as f64;
-            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-        }));
-    }
-    if !closed {
-        out.extend(pts.last().copied());
-    }
-    out
 }
 
 /// The chordal axis as a graph: points and the links between them.

@@ -16,7 +16,7 @@
 //! result can be pocketed or V-carved like any other shape.
 
 use crate::Guid;
-use crate::geometry::{dist, Contour};
+use crate::geometry::{bounds_of as bounds, closest_on_segment, dist, lerp, perimeter, Contour};
 use crate::{Item, Pt, Shape};
 use serde::{Deserialize, Serialize};
 
@@ -150,7 +150,7 @@ impl RibbonWarp {
         b.reverse(); // now left→right too
         let mid_y = |c: &[Pt]| c[c.len() / 2][1];
         let (top, bottom) = if mid_y(&a) >= mid_y(&b) { (a, b) } else { (b, a) };
-        if length(&top) < 1e-9 || length(&bottom) < 1e-9 {
+        if perimeter(&top, false) < 1e-9 || perimeter(&bottom, false) < 1e-9 {
             return None;
         }
         // Re-pair the two walls so `along(top, u)` and `along(bottom, u)` land truly across from each
@@ -223,15 +223,10 @@ fn pair_walls(top: &[Pt], bottom: &[Pt], steps: usize) -> (Vec<Pt>, Vec<Pt>) {
         s_bottom.push(ray_hit(bottom, *m, [-n[0], -n[1]]).unwrap_or_else(|| project_on(bottom, *m)));
     }
     let (s_top, s_bottom) = (forward_only(&s_top), forward_only(&s_bottom));
-    let (lt, lb) = (length(top), length(bottom));
+    let (lt, lb) = (perimeter(top, false), perimeter(bottom, false));
     let new_top = s_top.iter().map(|s| along(top, s / lt)).collect();
     let new_bottom = s_bottom.iter().map(|s| along(bottom, s / lb)).collect();
     (new_top, new_bottom)
-}
-
-/// The arc length of the polyline `pts`.
-fn length(pts: &[Pt]) -> f64 {
-    pts.windows(2).map(|w| dist(w[0], w[1])).sum()
 }
 
 /// The left-hand unit normal of the polyline `pts` at each of its points (pointing "up" for a line
@@ -345,17 +340,6 @@ fn nearest_on(pts: &[Pt], p: Pt) -> Pt {
     best
 }
 
-/// The point on the segment `a`–`b` nearest to `p`.
-fn closest_on_segment(p: Pt, a: Pt, b: Pt) -> Pt {
-    let ab = [b[0] - a[0], b[1] - a[1]];
-    let len2 = ab[0] * ab[0] + ab[1] * ab[1];
-    if len2 < 1e-12 {
-        return a;
-    }
-    let t = (((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / len2).clamp(0.0, 1.0);
-    [a[0] + ab[0] * t, a[1] + ab[1] * t]
-}
-
 impl Warp for RibbonWarp {
     fn map(&self, u: f64, v: f64) -> Pt {
         // a pure ruled surface between the two re-paired walls: at fraction `u` along the ribbon the
@@ -385,17 +369,6 @@ fn along(pts: &[Pt], t: f64) -> Pt {
         acc += d;
     }
     *pts.last().unwrap()
-}
-
-fn lerp(a: Pt, b: Pt, t: f64) -> Pt {
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-}
-
-/// The box (lower-left, upper-right) around `contours`, or `None` when they hold no point.
-pub fn bounds(contours: &[Contour]) -> Option<(Pt, Pt)> {
-    let mut pts = contours.iter().flat_map(|c| c.pts.iter());
-    let first = *pts.next()?;
-    Some(pts.fold((first, first), |(lo, hi), p| ([lo[0].min(p[0]), lo[1].min(p[1])], [hi[0].max(p[0]), hi[1].max(p[1])])))
 }
 
 /// Pour the lettering `text` (its outlines) into the closed `outline`, filling it: the text's INK

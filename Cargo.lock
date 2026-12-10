@@ -749,6 +749,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "cnc-geom"
+version = "0.1.0"
+
+[[package]]
 name = "cnc-plugins"
 version = "0.1.0"
 dependencies = [
@@ -4654,6 +4658,7 @@ dependencies = [
 name = "shape-edit"
 version = "0.1.0"
 dependencies = [
+ "cnc-geom",
  "epaint_default_fonts",
  "geo",
  "memmap2",

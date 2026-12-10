@@ -2,7 +2,7 @@
 //! intersection, xor) and offsetting (expand / shrink).
 
 use crate::forms::{Compound, Path, Shape};
-use crate::geometry::{bounds_of, point_in_ring, segments_cross, Contour};
+use crate::geometry::{ring_within, Contour};
 use crate::Pt;
 use geo::{Area, BooleanOps, Buffer, Contains, Coord, LineString, MultiPolygon, Polygon, Simplify};
 
@@ -22,31 +22,6 @@ impl Default for Region {
     fn default() -> Self {
         Region::empty()
     }
-}
-
-/// Whether ring `a` lies wholly inside ring `b` (`ba`, `bb` their bounds): within its bounds,
-/// crossing none of its edges, and most of its corners inside it (corners lying on `b`'s edge, where
-/// two letters touch, count for nothing either way).
-fn ring_inside(a: &Contour, ba: (Pt, Pt), b: &Contour, bb: (Pt, Pt)) -> bool {
-    let eps = 1e-9;
-    if ba.0[0] < bb.0[0] - eps || ba.0[1] < bb.0[1] - eps || ba.1[0] > bb.1[0] + eps || ba.1[1] > bb.1[1] + eps {
-        return false;
-    }
-    for (p, q) in a.segments() {
-        let (lo, hi) = ([p[0].min(q[0]), p[1].min(q[1])], [p[0].max(q[0]), p[1].max(q[1])]);
-        for (u, v) in b.segments() {
-            // WHY the box test first: a letter has hundreds of edges, most nowhere near each other
-            if u[0].max(v[0]) < lo[0] || u[0].min(v[0]) > hi[0] || u[1].max(v[1]) < lo[1] || u[1].min(v[1]) > hi[1] {
-                continue;
-            }
-            if segments_cross(p, q, u, v) {
-                return false;
-            }
-        }
-    }
-    let step = a.pts.len().div_ceil(16).max(1);
-    let (inside, all) = a.pts.iter().step_by(step).fold((0, 0), |(n, m), &p| (n + point_in_ring(p, &b.pts) as usize, m + 1));
-    2 * inside > all
 }
 
 fn line(pts: &[Pt]) -> LineString<f64> {
@@ -78,13 +53,12 @@ impl Region {
     /// The area enclosed by the closed contours (open ones are ignored).
     pub fn from_contours(contours: &[Contour]) -> Self {
         let rings: Vec<&Contour> = contours.iter().filter(|c| c.closed && c.pts.len() >= 3).collect();
-        let boxes: Vec<(Pt, Pt)> = rings.iter().filter_map(|r| bounds_of(std::slice::from_ref(*r))).collect();
         // which rings each ring lies wholly inside
         // WHY whole rings (#9): judging by the first point alone made two overlapping outlines
         // (joined script letters, two circles drawn over each other) a shape and its hole, depending
         // on which point happened to come first. Rings that cross are neither: they are merged below
         let around: Vec<Vec<usize>> = (0..rings.len())
-            .map(|i| (0..rings.len()).filter(|&j| j != i && ring_inside(rings[i], boxes[i], rings[j], boxes[j])).collect())
+            .map(|i| (0..rings.len()).filter(|&j| j != i && ring_within(&rings[i].pts, &rings[j].pts)).collect())
             .collect();
         // even depth = solid, odd = a hole of the solid ring right around it
         let polys = (0..rings.len()).filter(|&i| around[i].len().is_multiple_of(2)).map(|i| {

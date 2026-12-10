@@ -35,19 +35,6 @@ impl Cutters {
     }
 }
 
-/// Where segment `a0`–`a1` crosses segment `b0`–`b1`: the fraction along the first, if they cross.
-pub(crate) fn segment_crossing(a0: Pt, a1: Pt, b0: Pt, b1: Pt) -> Option<f64> {
-    let (r, s) = ([a1[0] - a0[0], a1[1] - a0[1]], [b1[0] - b0[0], b1[1] - b0[1]]);
-    let den = r[0] * s[1] - r[1] * s[0];
-    if den.abs() < 1e-12 {
-        return None;
-    }
-    let q = [b0[0] - a0[0], b0[1] - a0[1]];
-    let t = (q[0] * s[1] - q[1] * s[0]) / den;
-    let u = (q[0] * r[1] - q[1] * r[0]) / den;
-    ((-1e-9..=1.0 + 1e-9).contains(&t) && (-1e-9..=1.0 + 1e-9).contains(&u)).then_some(t.clamp(0.0, 1.0))
-}
-
 /// Where the circle round `c` with radius `r` meets the segment `a`–`b`: for each meeting point the
 /// fraction along the segment and the angle on the circle (radians, from +x anticlockwise). None,
 /// one (touching) or two — exact, not from a faceted circle.

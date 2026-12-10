@@ -2,7 +2,8 @@
 //! given as one [`Contour`]): it falls apart into open polylines, one between each pair of
 //! crossings. This is the default split a shape gets unless it keeps a rounder kind of its own.
 
-use super::{circle_segment_hits, segment_crossing, Cutters};
+use super::{circle_segment_hits, Cutters};
+use crate::geometry::segment_crossing;
 use crate::geometry::{dist, Contour};
 use crate::Pt;
 

@@ -11,7 +11,7 @@ name = "cnccraft"
 path = "src/main.rs"
 
 [workspace]
-members = [".", "crates/cnc-core", "crates/cnc-plugins", "crates/cnc-vision", "crates/shape-edit", "crates/cnc-tracecraft"]
+members = [".", "crates/cnc-geom", "crates/cnc-core", "crates/cnc-plugins", "crates/cnc-vision", "crates/shape-edit", "crates/cnc-tracecraft"]
 exclude = ["vendor/block"]
 
 [dependencies]

@@ -15,6 +15,7 @@
 //! step 1 of app/docs/PARAMETRIK.md "Stufe 2"; a real solver would come with later kinds.
 
 use crate::Guid;
+use crate::geometry::{dist, dot, normal, unit};
 use crate::{Editable, Item, Pt};
 use serde::{Deserialize, Serialize};
 
@@ -291,19 +292,6 @@ pub fn pick(items: &[Item], p: Pt, tol: f64) -> Option<Anchor> {
     best.map(|(_, a)| a)
 }
 
-fn dist(a: Pt, b: Pt) -> f64 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
-}
-
-fn unit(v: Pt) -> Option<Pt> {
-    let l = (v[0] * v[0] + v[1] * v[1]).sqrt();
-    (l > 1e-12).then(|| [v[0] / l, v[1] / l])
-}
-
-fn dot(a: Pt, b: Pt) -> f64 {
-    a[0] * b[0] + a[1] * b[1]
-}
-
 /// The axis a point-to-point distance would get when the dimension is placed at `at`: placed
 /// beside the two points (outside the box they span, along one side) it is measured across that
 /// way, placed between them or diagonally it is straight. Horizontal when `at` is above or below
@@ -373,12 +361,6 @@ pub fn placement_for(m: &Measured, axis: Axis, points: bool, off: f64, flip: boo
 
 fn find(items: &[Item], id: Guid) -> Option<&Item> {
     items.iter().find(|i| i.id == id)
-}
-
-/// The unit normal of a segment (its direction turned a quarter, counter-clockwise).
-fn normal(a: Pt, b: Pt) -> Option<Pt> {
-    let u = unit([b[0] - a[0], b[1] - a[1]])?;
-    Some([-u[1], u[0]])
 }
 
 /// How far from parallel two lines may be and still count as parallel: the cross product of their

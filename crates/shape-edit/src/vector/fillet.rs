@@ -4,7 +4,7 @@
 //! The arc is kept as an arc (centre, radius, start and end, direction); a polyline is only made
 //! from it where points are needed (outlines for drawing and cutting). Exports write it as an arc.
 
-use crate::geometry::dist;
+use crate::geometry::{dist, unit};
 use crate::Pt;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
@@ -71,11 +71,6 @@ impl Arc {
             })
             .collect()
     }
-}
-
-fn unit(v: Pt) -> Option<Pt> {
-    let l = (v[0] * v[0] + v[1] * v[1]).sqrt();
-    (l > 1e-12).then(|| [v[0] / l, v[1] / l])
 }
 
 fn angle(c: Pt, p: Pt) -> f64 {

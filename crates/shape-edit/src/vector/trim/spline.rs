@@ -6,6 +6,7 @@
 
 use super::Cutters;
 use crate::forms::{cubic, Spline, SplineNode};
+use crate::geometry::lerp;
 use crate::Pt;
 
 /// A spline cut at every crossing with the cutters, as open sub-splines. Nothing when nothing
@@ -115,10 +116,6 @@ fn crossing_params(spline: &Spline, cutters: &Cutters) -> Vec<(usize, f64)> {
         out.retain(|(si, t)| !(*si == 0 && *t < 1e-6) && !(*si == seg_count - 1 && *t > 1.0 - 1e-6));
     }
     out
-}
-
-fn lerp(a: Pt, b: Pt, t: f64) -> Pt {
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 }
 
 /// De-Casteljau split of the cubic `(p0, p1, p2, p3)` at `t`. Returns `(l1, l2, mid, r1, r2, p3)`:
