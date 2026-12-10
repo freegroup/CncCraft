@@ -61,18 +61,28 @@ impl ToolpathKind for ProfileTool {
     }
 }
 
-/// The rings ordered so that one lying inside another comes before it: the hole of an "e" before
-/// its outer edge, an island in a hole before the hole. Rings not nested keep their order.
+/// The rings ordered part by part: for each outermost ring, first the rings lying inside it,
+/// deepest first (the hole of an "e" before its outer edge, an island in a hole before the hole),
+/// then the ring itself, and only then the next part. Parts keep their order.
 // WHY: in a through-cut the part comes loose with its outer edge; a hole cut after that cuts a
-// part that can shift or be caught by the cutter (#141)
+// part that can shift or be caught by the cutter (#141). Part by part, not all holes first: the
+// cutter crosses the sheet once, and each part is done before the next begins (#142)
 fn inside_first(rings: Vec<Ring>) -> Vec<Ring> {
-    let depth = |i: usize| {
+    let around = |i: usize| -> Vec<usize> {
         let p = rings[i].pts[0];
-        rings.iter().enumerate().filter(|&(j, r)| j != i && shape_edit::geometry::point_in_ring(p, &r.pts)).count()
+        (0..rings.len()).filter(|&j| j != i && shape_edit::geometry::point_in_ring(p, &rings[j].pts)).collect()
     };
-    let mut order: Vec<(usize, usize)> = (0..rings.len()).map(|i| (depth(i), i)).collect();
-    order.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-    order.into_iter().map(|(_, i)| rings[i].clone()).collect()
+    let arounds: Vec<Vec<usize>> = (0..rings.len()).map(around).collect();
+    // the part a ring belongs to: the outermost ring around it, or itself
+    let part = |i: usize| arounds[i].iter().copied().find(|&j| arounds[j].is_empty()).unwrap_or(i);
+    let mut order = Vec::with_capacity(rings.len());
+    for top in (0..rings.len()).filter(|&i| arounds[i].is_empty()) {
+        let mut inner: Vec<usize> = (0..rings.len()).filter(|&i| i != top && part(i) == top).collect();
+        inner.sort_by(|&a, &b| arounds[b].len().cmp(&arounds[a].len()).then(a.cmp(&b)));
+        order.extend(inner);
+        order.push(top);
+    }
+    order.into_iter().map(|i| rings[i].clone()).collect()
 }
 
 #[cfg(test)]
@@ -103,6 +113,15 @@ mod tests {
         let first_outer = pts.iter().position(|p| !near(p)).expect("the outer edge is cut");
         let last_hole = pts.iter().rposition(near).expect("the hole is cut");
         assert!(last_hole < first_outer, "the hole is cut after the outer edge");
+    }
+
+    #[test]
+    fn each_part_is_finished_before_the_next_one_starts() {
+        // two letters side by side, each with a hole: hole 1, outline 1, hole 2, outline 2 (#142)
+        let square = |cx: f64, half: f64, hole: bool| Ring { pts: vec![[cx - half, -half], [cx + half, -half], [cx + half, half], [cx - half, half]], hole };
+        let rings = vec![square(0.0, 20.0, false), square(100.0, 20.0, false), square(0.0, 5.0, true), square(100.0, 5.0, true)];
+        let order: Vec<(f64, f64)> = super::inside_first(rings).iter().map(|r| ((r.pts[0][0] + r.pts[1][0]) / 2.0, r.pts[1][0] - r.pts[0][0])).collect();
+        assert_eq!(order, [(0.0, 10.0), (0.0, 40.0), (100.0, 10.0), (100.0, 40.0)]);
     }
 
     #[test]
