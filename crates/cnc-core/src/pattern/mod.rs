@@ -38,10 +38,25 @@ impl Pattern {
     /// The copies' places relative to the source: for a grid, the shift of each cell (reading
     /// order, the source's own cell left out); for a circle, the turn of each piece. With the
     /// centre where a circle's copies turn about. `None` if a text can't be evaluated.
+    /// Too many pieces (see [`Pattern::pieces`]) give `None` too: the copies then stay as they were.
     pub fn placements(&self, vars: &dyn shape_edit::calc::Lookup) -> Option<Vec<Placement>> {
+        // WHY counted first: a count driven by a variable (n = 100000) asked for billions of places,
+        // collected before any cap was checked, and ran out of memory (#6)
+        if self.pieces(vars)? > crate::document::MAX_CELLS {
+            return None;
+        }
         match &self.circular {
             Some(c) => c.placements(vars),
             None => self.grid_placements(vars),
+        }
+    }
+
+    /// How many pieces the texts ask for, the source among them, without placing any; `None` if a
+    /// text can't be evaluated. Saturates rather than overflows.
+    pub fn pieces(&self, vars: &dyn shape_edit::calc::Lookup) -> Option<usize> {
+        match &self.circular {
+            Some(c) => c.resolved(vars).map(|(n, _)| n),
+            None => self.resolved(vars).map(|(cols, rows, _, _)| cols.saturating_mul(rows)),
         }
     }
 
@@ -105,4 +120,28 @@ pub(crate) fn plain_number(v: f64) -> String {
     let s = format!("{:.6}", v);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s == "-0" { "0".into() } else { s.into() }
+}
+
+#[cfg(test)]
+mod size_tests {
+    use super::*;
+    use shape_edit::calc::NoVars;
+
+    fn grid(cols: &str, rows: &str) -> Pattern {
+        Pattern { source: Guid::from(1), group: Guid::from(2), cols: cols.into(), rows: rows.into(), dist_x: "10".into(), dist_y: "10".into(), circular: None }
+    }
+
+    fn circle(count: &str) -> Pattern {
+        Pattern { circular: Some(Circular { count: count.into(), angle: "360".into(), center: [0.0, 0.0], around: None }), ..grid("1", "1") }
+    }
+
+    #[test]
+    fn a_pattern_too_large_gives_no_places_and_says_how_many_pieces_it_asks_for() {
+        for (pattern, pieces) in [(grid("1000000", "1000000"), 1_000_000_000_000), (grid("10^30", "10^30"), usize::MAX), (circle("1000000"), 1_000_000), (circle("10^30"), usize::MAX)] {
+            assert_eq!(pattern.pieces(&NoVars), Some(pieces));
+            assert!(pattern.placements(&NoVars).is_none());
+        }
+        assert_eq!(grid("4", "5").placements(&NoVars).map(|p| p.len()), Some(19));
+        assert_eq!(circle("6").placements(&NoVars).map(|p| p.len()), Some(5));
+    }
 }

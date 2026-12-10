@@ -1591,5 +1591,6 @@
  "Unbekannte Platzhalter: %{list}": "未知占位符：%{list}",
  "Starttiefe %{start} mm liegt nicht über der Zieltiefe %{cut} mm: nichts zu fräsen": "起始深度 %{start} mm 不在目标深度 %{cut} mm 之上：没有可铣削的内容",
  "Start- und Zieltiefe": "起始深度和目标深度",
- "Beide Tiefen zählen von der Materialoberfläche nach unten. Grau: die Starttiefe, ab hier wird gefräst. Blau: die Zieltiefe, bis hier wird gefräst. Gefräst wird nur dazwischen, darum muss die Starttiefe über der Zieltiefe liegen.": "两个深度都从材料表面向下计算。灰色：起始深度，从这里开始铣削。蓝色：目标深度，铣削到这里为止。只铣削两者之间的部分，因此起始深度必须在目标深度之上。"
+ "Beide Tiefen zählen von der Materialoberfläche nach unten. Grau: die Starttiefe, ab hier wird gefräst. Blau: die Zieltiefe, bis hier wird gefräst. Gefräst wird nur dazwischen, darum muss die Starttiefe über der Zieltiefe liegen.": "两个深度都从材料表面向下计算。灰色：起始深度，从这里开始铣削。蓝色：目标深度，铣削到这里为止。只铣削两者之间的部分，因此起始深度必须在目标深度之上。",
+ "Muster: %{n} Teile sind zu viele (höchstens %{max}) – die Anzahl wurde verworfen, die Kopien bleiben wie sie waren": "阵列：%{n} 个部件太多（最多 %{max} 个）——数量已被舍弃，副本保持原样"
 }

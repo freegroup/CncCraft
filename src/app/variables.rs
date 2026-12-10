@@ -43,8 +43,19 @@ impl App {
         self.vars_dirty = false;
         self.vars_job = job;
         let mut events = std::mem::take(&mut self.var_events);
+        let oversized: Vec<shape_edit::Guid> = self.doc.oversized_patterns().into_iter().map(|(g, _)| g).collect();
         if self.doc.resolve_vars(&mut events) {
             self.recompute_all();
+        }
+        // WHY: a pattern too large keeps its copies (#6); without a word the changed value would seem
+        // ignored. Said once, when the change makes it too large, not on every later change
+        for (group, pieces) in self.doc.oversized_patterns() {
+            if !oversized.contains(&group) {
+                if let Some(ctx) = &self.egui_ctx {
+                    let text = t!("Muster: %{n} Teile sind zu viele (höchstens %{max}) – die Anzahl wurde verworfen, die Kopien bleiben wie sie waren", n = pieces.to_string(), max = cnc_core::document::MAX_CELLS.to_string());
+                    crate::widgets::toast::post(ctx, text);
+                }
+            }
         }
         self.var_log = events;
     }

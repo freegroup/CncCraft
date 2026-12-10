@@ -1591,5 +1591,6 @@
  "Unbekannte Platzhalter: %{list}": "Unknown placeholders: %{list}",
  "Starttiefe %{start} mm liegt nicht über der Zieltiefe %{cut} mm: nichts zu fräsen": "Start depth %{start} mm is not above the target depth %{cut} mm: nothing to cut",
  "Start- und Zieltiefe": "Start and target depth",
- "Beide Tiefen zählen von der Materialoberfläche nach unten. Grau: die Starttiefe, ab hier wird gefräst. Blau: die Zieltiefe, bis hier wird gefräst. Gefräst wird nur dazwischen, darum muss die Starttiefe über der Zieltiefe liegen.": "Both depths count down from the material surface. Grey: the start depth, cutting begins here. Blue: the target depth, cutting goes down to here. Only what lies between is cut, so the start depth must be above the target depth."
+ "Beide Tiefen zählen von der Materialoberfläche nach unten. Grau: die Starttiefe, ab hier wird gefräst. Blau: die Zieltiefe, bis hier wird gefräst. Gefräst wird nur dazwischen, darum muss die Starttiefe über der Zieltiefe liegen.": "Both depths count down from the material surface. Grey: the start depth, cutting begins here. Blue: the target depth, cutting goes down to here. Only what lies between is cut, so the start depth must be above the target depth.",
+ "Muster: %{n} Teile sind zu viele (höchstens %{max}) – die Anzahl wurde verworfen, die Kopien bleiben wie sie waren": "Pattern: %{n} pieces are too many (at most %{max}) – the count was discarded, the copies stay as they were"
 }

@@ -33,10 +33,8 @@ impl Document {
     pub fn regenerate_pattern(&mut self, group: Guid) {
         self.follow_pattern_center(group);
         let Some(pattern) = self.patterns.iter().find(|p| p.group == group).cloned() else { return };
+        // none also when a variable change blew the pattern up past the cap: the children stay as they were
         let Some(places) = pattern.placements(&self.derived.vars_resolved) else { return };
-        if places.len() >= MAX_CELLS {
-            return; // a variable change blew the pattern up past the cap: leave the children as they were
-        }
         let Some(src) = self.shapes.iter().find(|s| s.id == pattern.source).cloned() else { return };
         // the ids of the current children, in reading order, to reuse cell by cell
         let mut free: std::collections::VecDeque<Guid> = self.shapes.iter().filter(|s| s.groups.contains(&group) && s.id != pattern.source).map(|s| s.id).collect();
@@ -117,6 +115,12 @@ impl Document {
         self.shapes != before || !gone.is_empty()
     }
 
+    /// The patterns whose values ask for more than [`MAX_CELLS`] pieces, and how many: their copies
+    /// stay as they were.
+    pub fn oversized_patterns(&self) -> Vec<(Guid, usize)> {
+        self.patterns.iter().filter_map(|p| p.pieces(&self.derived.vars_resolved).filter(|&n| n > MAX_CELLS).map(|n| (p.group, n))).collect()
+    }
+
     /// Rebuild the patterns whose copies are not what their source and settings ask for.
     pub fn sync_stale_patterns(&mut self) {
         let stale: Vec<Guid> = self.patterns.iter().filter(|p| self.pattern_is_stale(p)).map(|p| p.group).collect();
@@ -130,12 +134,9 @@ impl Document {
         if pattern.circular.as_ref().is_some_and(|c| c.around.and_then(|on| self.center_at(on)).is_some_and(|at| at != c.center)) {
             return true;
         }
+        // none also when too large: regenerating leaves the copies as they are
         let Some(places) = pattern.placements(&self.derived.vars_resolved) else { return false };
         let Some(src) = self.shapes.iter().find(|s| s.id == pattern.source) else { return false };
-        // too large: regenerating leaves the copies as they are
-        if places.len() >= MAX_CELLS {
-            return false;
-        }
         let mut copies = self.shapes.iter().filter(|s| s.id != pattern.source && s.groups.contains(&pattern.group));
         for place in places {
             let wanted = place.apply(&src);
