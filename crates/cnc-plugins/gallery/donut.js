@@ -1,7 +1,7 @@
 // Donut
 //
 // A halftone ring: holes on a square grid, whose size depends only on how far they are from the
-// middle. Measured on the original:
+// middle. The proportions:
 // - the grid is centred on a grid point;
 // - the holes are biggest halfway between the inner and the outer edge and shrink towards both,
 //   following half a sine wave: small at the inner edge, big in the middle of the ring, small at

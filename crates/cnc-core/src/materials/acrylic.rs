@@ -10,7 +10,6 @@ pub fn material() -> Material {
         key: KEY.into(),
         name: "Acryl".into(),
         description: "Plexiglas (PMMA): schmilzt, wenn der Fräser reibt statt schneidet.".into(),
-        // the fastest acrylic cutter in the original feeds 1200 mm/min (tools.vtdb)
         max_feed: 1600.0,
         rpm_min: 12000,
         rpm_max: 18000,

@@ -1,14 +1,14 @@
 // Dieter Spiral
 //
 // Holes along one Archimedean spiral, growing from small at the inside to big at the outside.
-// The proportions are measured on the original:
+// The proportions:
 // - from one hole to the next the angle turns by 3 · 360° / 37 (37 holes on 3 turns): the holes
 //   of every third turn line up again a little later, and that draws the spiral arms;
-// - the layout is measured in a unit u = (big hole + spacing) / 1.09: in the original the big
+// - the layout is measured in a unit u = (big hole + spacing) / 1.09: the big
 //   holes are 1.09 big holes apart from middle to middle where they first reach their full size;
 // - from one hole to the next the radius grows by 0.0469 u;
 // - the holes grow evenly from the small to the big size over the inner part, until the big ones
-//   fit between their neighbours (at 5.5 u from the middle, in the original about a third of the
+//   fit between their neighbours (at 5.5 u from the middle, at the default size about a third of the
 //   way out), and stay big from there on;
 // - a hole is never bigger than its neighbours allow: between its edge and the nearest hole's
 //   edge there is always at least the spacing. A hole that would come out smaller than the small

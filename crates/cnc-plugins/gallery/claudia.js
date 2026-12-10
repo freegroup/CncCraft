@@ -1,16 +1,16 @@
 // Claudia
 //
-// A fixed motif of dots, slanted slots and one X, measured on the original. Everything sits on a
+// A fixed motif of dots, slanted slots and one X. Everything sits on a
 // grid of 8 × 8 points (only the points whose column plus row is even are used): the dots on grid
 // points, the slots from one grid point to the next diagonal one, the X around a grid point with
 // its four arms reaching the diagonal neighbours. The elements grow from small dots on the left to
 // wide slots and the X on the right.
 //
 // The motif has no free parts: it is scaled as a whole, so the X grows with it and all proportions
-// stay as in the original. The smallest dot is 0.44 grid steps, so at the default size of 80 mm it
+// stay. The smallest dot is 0.44 grid steps, so at the default size of 80 mm it
 // is 4.5 mm; below about 53 mm it gets smaller than a 3 mm cutter.
 
-// Sizes in grid steps, as measured (the grid step is 22.5 px in the original).
+// Sizes in grid steps.
 const DOTS = [
   // [column, row (from the top), diameter]
   [0, 0, 0.444], [2, 0, 0.444], [4, 0, 0.8], [6, 0, 0.8],

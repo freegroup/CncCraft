@@ -38,7 +38,7 @@ mod slider_tests {
 
 impl App {
     /// The toolpath panel: the list on top, then the create / preview / save tabs. Folds to a
-    /// narrow strip with the arrow, as in the original.
+    /// narrow strip with the arrow.
     pub(in crate::app) fn toolpath_panel(&mut self, ctx: &egui::Context) {
         if !self.paths_open {
             egui::SidePanel::right("toolpaths_folded").exact_width(30.0).resizable(false).frame(egui::Frame::none().fill(crate::theme::surface()).inner_margin(4.0).stroke(Stroke::new(1.0_f32, hairline()))).show(ctx, |ui| {
@@ -200,7 +200,7 @@ impl App {
                 ui.label(egui::RichText::new(t!("Material zurücksetzen")).small().color(muted()));
             });
         }
-        // "Preview Type" of the original: which toolpaths are simulated
+        // "Preview Type": which toolpaths are simulated
         ui.horizontal_wrapped(|ui| {
             use crate::app::PreviewScope;
             for (scope, name) in [(PreviewScope::All, t!("Alle")), (PreviewScope::Visible, t!("Sichtbare"))] {
@@ -225,7 +225,7 @@ impl App {
                 self.sim_rate = if (pos - 50.0).abs() < 2.0 { 1.0 } else { from_slider(pos, lo, hi) };
             }
         });
-        // the original's simulation quality, in grid points per mm; called "Darstellung" here,
+        // the simulation quality, in grid points per mm; called "Darstellung" here,
         // because "Qualität" sounds like the quality of the toolpaths, and this only sets how
         // finely the material is drawn in the preview
         let spacing = sim::grid_spacing(self.doc.job.width, self.doc.job.height, self.sim_quality);
@@ -243,7 +243,7 @@ impl App {
                 self.sim_quality = from_slider(pos, 1.0, sim::SIMULATION_QUALITY_MAX);
             }
         });
-        // the ends of the original's "Preview quality" slider: "Faster" and "Quality", one under each end
+        // the ends of the "Preview quality" slider: "Faster" and "Quality", one under each end
         ui.horizontal(|ui| {
             ui.add_space(LABEL + ui.spacing().item_spacing.x);
             let width = ui.available_width();

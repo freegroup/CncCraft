@@ -231,7 +231,7 @@ mod tests {
     }
 
     #[test]
-    fn name_rules_are_the_originals() {
+    fn name_rules() {
         assert!(name_problem("breite", false).is_none());
         assert!(name_problem("a_1", false).is_none());
         assert_eq!(name_problem("", false).unwrap().1.key(), "Leerer Dokumentvariablenname");

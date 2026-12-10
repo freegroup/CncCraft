@@ -8,10 +8,10 @@
 // - ring k lies k spacings from the middle, so neighbouring rings are one spacing apart;
 // - every ring starts at 0° and, from the second ring on, holds a multiple of 4 holes: then a hole
 //   lies on the horizontal and on the vertical axis of every ring, and the holes form a straight
-//   cross through the middle, as in the original. The multiple of 4 is the one nearest to the
+//   cross through the middle. The multiple of 4 is the one nearest to the
 //   ring's circumference in spacings (2π · k), so neighbours on a ring stay 0.94 to 1.05 spacings
 //   apart: 6, 12, 20, 24, 32, 36, 44, ... holes. The first ring has 6 (4 would leave gaps, 8 would
-//   crowd), so it has holes on the horizontal axis only, as in the original.
+//   crowd), so it has holes on the horizontal axis only.
 
 export default {
   name: "Dieter Dots",

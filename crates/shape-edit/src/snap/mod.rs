@@ -75,7 +75,7 @@ impl SnapPolicies {
 }
 
 /// Snapping switches and distances. `radius` is in world units (the host converts its pixel setting
-/// with the zoom, as the original converts its snap radius to whole pixels).
+/// with the zoom, to whole pixels).
 #[derive(Clone, Debug)]
 pub struct Snapping {
     /// Which move-snap policies are on.
@@ -278,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn angle_steps_match_the_original_range() {
+    fn angle_steps_are_accepted_up_to_90_degrees() {
         // an angle step of 0 < s <= 90 is accepted, the rest ignored
         let p = snap_angle([0.0, 0.0], [10.0, 1.0], 15.0);
         assert!((p[0] - 10.0498756).abs() < 1e-6 && p[1].abs() < 1e-9, "flat onto 0°");

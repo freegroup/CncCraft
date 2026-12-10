@@ -1008,7 +1008,7 @@ pub fn raster_segments(rings: &[Ring], step: f64) -> Vec<(Pt, Pt)> {
     segs
 }
 
-/// Build a toolpath with the original's defaults for the given tool kind.
+/// Build a toolpath with the defaults for the given tool kind.
 pub fn default_toolpath(kind: &str, lib: &ToolLibrary, job: &Job, ids: Vec<Guid>) -> Toolpath {
     let (strategy, tool, depth) = match kind {
         "pocket" => (Strategy::Pocket { raster: false, climb: true, raster_angle: 0.0, spiral: false },lib.pick(&job.material, ToolKind::EndMill, 6.0, None), 3.0),
@@ -1017,7 +1017,7 @@ pub fn default_toolpath(kind: &str, lib: &ToolLibrary, job: &Job, ids: Vec<Guid>
         "slot" => (Strategy::Slot { side: Side::On, climb: true, caps: Cap::Outer }, lib.pick(&job.material, ToolKind::EndMill, 6.0, None), 3.0),
         "cutout" => {
             let mut t = lib.pick(&job.material, ToolKind::EndMill, 6.0, None);
-            // use the original cut-out default pass depth (0.075 in) as the starting value
+            // the cut-out default pass depth (0.075 in) as the starting value
             t.stepdown = CUT_OUT_PASS_DEPTH_IN * 25.4;
             (Strategy::Profile { side: Side::Outside, climb: true, tabs: true, tab_count: 4 }, t, job.thickness)
         }
@@ -1536,7 +1536,7 @@ mod linking_tests {
     }
 
     #[test]
-    fn pecks_are_equal_steps_as_in_the_original() {
+    fn pecks_are_equal_steps() {
         use super::strategies::peck_depths;
         // 10 mm with 3 mm pecks: round(3.33) = 3, the rest 1 mm is over 1 % of 3, so 4 steps of 2.5
         assert_eq!(peck_depths(0.0, 10.0, 3.0), vec![-2.5, -5.0, -7.5, -10.0]);

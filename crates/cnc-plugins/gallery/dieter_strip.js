@@ -2,19 +2,19 @@
 //
 // Horizontal slots in a circle, split by a gap down the middle, like the Braun grilles by
 // Dieter Rams. You give the outer diameter and the least slot width; everything keeps the
-// proportions measured on the original:
+// proportions:
 // - the rows are two slot widths apart, so slot and web are equally wide;
 // - the gap down the middle is 1.4 slot widths;
 // - the shortest pair, at the top and the bottom, is 6.8 slot widths long over its round ends;
 // - the middle of every slot's outer round end lies on one circle, so the outer ends draw it.
 // With m rows above the middle, the outermost round-end middle lies 7 widths out and 2m widths up,
-// so the circle's radius is width · √(7² + (2m)²). The original has m = 12: the 7-24-25 triangle,
+// so the circle's radius is width · √(7² + (2m)²). With m = 12 it is the 7-24-25 triangle,
 // a radius of 25 and a diameter of 51 slot widths. For a given diameter we take the most rows whose slot
 // width is still at least the one asked for, and widen the slots a little so it all fits exactly.
 
 export default {
   name: "Dieter Strip",
-  help: "Waagrechte Schlitze in einem Kreis, in der Mitte geteilt – wie bei den Braun-Lautsprechern von Dieter Rams. Reihen, Breite und Längen ergeben sich aus Durchmesser und Mindest-Schlitzbreite, in den Verhältnissen des Originals.",
+  help: "Waagrechte Schlitze in einem Kreis, in der Mitte geteilt – wie bei den Braun-Lautsprechern von Dieter Rams. Reihen, Breite und Längen ergeben sich aus Durchmesser und Mindest-Schlitzbreite.",
 
   params: {
     diameter:  { label: "Durchmesser",  type: "length", default: 150, min: 50, max: 1000, help: "außen, über die runden Enden" },

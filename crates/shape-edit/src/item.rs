@@ -436,7 +436,7 @@ impl Editable for Item {
         if centre.is_some_and(|c| crate::geometry::dist(c, p) <= tol) {
             return true;
         }
-        // like the original, a vector is picked on its line, so a selection box can start
+        // a vector is picked on its line, so a selection box can start
         // inside a big outline; only text is picked anywhere in its box (letters are thin).
         // A poured text (fitted set) is the exception: it is picked on its letters only, so the
         // envelope outline it fills stays clickable underneath — its box would swallow every click.

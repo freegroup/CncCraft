@@ -292,7 +292,7 @@ mod tests {
     }
 
     #[test]
-    fn the_originals_own_tools_never_trip_their_materials_warnings() {
+    fn the_shipped_tools_never_trip_their_materials_warnings() {
         let materials = MaterialLibrary::load();
         let lib = ToolLibrary::load();
         for key in ["Softwood", "Hardwood", "MDF", "Acrylic"] {

@@ -18,7 +18,7 @@ const GROUP_GAP: f32 = 11.0;
 
 impl App {
     /// The toolbar over the drawing area: snapping and grid on the left; 2D/3D and zoom at the
-    /// right end, as in the original.
+    /// right end.
     pub(in crate::app) fn canvas_toolbar(&mut self, ui: &mut egui::Ui) {
         let (bar, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 68.0), Sense::hover());
         ui.painter().rect_filled(bar, 0.0, crate::theme::panel());
@@ -102,8 +102,7 @@ impl App {
     }
 
     /// Whether the origin is drawn in the view that is showing: the sheet's axis cross in 2D, the
-    /// zero cross in 3D (the original's "Draw Origin" setting and its overlay switch,
-    /// `Toggle_Origin_On/Off`).
+    /// zero cross in 3D (the "Draw Origin" setting and its overlay switch).
     pub(in crate::app) fn origin_shown(&mut self) -> bool {
         match self.mode {
             ViewMode::TwoD => self.sheet.switches().find(|(n, _)| *n == "Koordinatenkreuz").is_some_and(|(_, on)| *on),
@@ -156,7 +155,7 @@ impl App {
         }
     }
 
-    /// Pointer position, the selection's size and the layer, as the original's bottom line. While
+    /// Pointer position, the selection's size and the layer, in one bottom line. While
     /// toolpaths are worked out in the background, a thin bar runs along its top edge: drawn over
     /// the line, not as a strip of its own, so the drawing never shifts when it comes and goes.
     pub(in crate::app) fn status_bar(&mut self, ctx: &egui::Context) {

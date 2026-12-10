@@ -2764,8 +2764,7 @@ fn move_unselected_by_centre(app: &mut App) -> (Vec<Event>, Check) {
     (drag(app.to_screen(centre), Vec2::new(px, 0.0)), check)
 }
 
-/// The preview type and the export choice pick the toolpaths as the original's forms do: the
-/// visible ones or all of them.
+/// The preview type and the export choice pick the toolpaths: the visible ones or all of them.
 fn scopes(app: &mut App) -> (Vec<Event>, Check) {
     use super::{OutputScope, PreviewScope};
     app.tp_selected = Some(1);

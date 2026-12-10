@@ -1,15 +1,14 @@
 // Bone
 //
 // Bones of two round ends and a slim waist, lying flat and standing up in turns, so they hook into
-// each other. Measured on the original:
+// each other. The proportions:
 // - the round ends sit on a grid, on every other point (like the black squares of a chessboard);
 //   the grid step is 0.91 end diameters, so neighbouring ends keep 0.3 end diameters apart;
 // - a bone joins two ends two steps apart; its waist sits on the free grid point between them;
 // - flat and standing bones swap every two steps across and down, so every end belongs to exactly
 //   one bone;
 // - the waist is a circular arc on each side that runs smoothly into both round ends.
-// At the edge of the field a bone whose other end would lie outside stays a single round hole, as
-// in the original.
+// At the edge of the field a bone whose other end would lie outside stays a single round hole.
 
 // Grid step in end diameters, as measured (60.7 px step, 66.8 px ends).
 const STEP = 0.91;
@@ -21,7 +20,7 @@ export default {
   params: {
     width:  { label: "Breite",       type: "length", default: 125, min: 40, max: 1000 },
     height: { label: "Höhe",         type: "length", default: 125, min: 40, max: 1000 },
-    end:    { label: "Enden-Ø",      type: "length", default: 12,  min: 5,  max: 60, help: "Durchmesser der runden Enden; Raster und Stege folgen daraus wie im Original" },
+    end:    { label: "Enden-Ø",      type: "length", default: 12,  min: 5,  max: 60, help: "Durchmesser der runden Enden; Raster und Stege folgen daraus" },
     waist:  { label: "Taille",       type: "length", default: 3,   min: 1,  max: 8,  help: "die dünnste Stelle: nicht schmaler als der Fräser" },
   },
 

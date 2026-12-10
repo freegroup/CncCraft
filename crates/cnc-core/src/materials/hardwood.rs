@@ -10,9 +10,7 @@ pub fn material() -> Material {
         key: KEY.into(),
         name: "Hartholz".into(),
         description: "Eiche, Buche, Ahorn, Nuss: fest und dicht, braucht weniger Zustellung als Weichholz.".into(),
-        // the fastest hardwood cutter in the original feeds 960 mm/min (tools.vtdb)
         max_feed: 1400.0,
-        // the original's hardwood tools run at 15000 (V-bits, drills) to 19000 rpm (tools.vtdb)
         rpm_min: 15000,
         rpm_max: 22000,
         depth_ratio: 0.5,

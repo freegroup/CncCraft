@@ -3,8 +3,8 @@
 //! a value goes beyond the material's limits. The shipped materials, each in its own file here, can
 //! be edited, and the person can add their own (they borrow the look of a shipped one).
 //!
-//! The original only names its materials (`material` table of tools.vtdb: id and name) and keeps
-//! the cutting data per tool; the limits, recommendations and looks here are CncCraft's own.
+//! The cutting data is kept per tool; the limits, recommendations and looks here belong to the
+//! material.
 
 mod pattern;
 
@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Material {
-    /// Stable key kept in jobs and in the tool library; the shipped ones use the original's names.
+    /// Stable key kept in jobs and in the tool library; the shipped ones use English names.
     pub key: String,
     pub name: String,
     pub description: String,

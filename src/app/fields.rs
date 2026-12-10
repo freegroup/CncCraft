@@ -1,4 +1,4 @@
-//! Values typed on the canvas, as in the original: the dimension fields of a shape being drawn
+//! Values typed on the canvas: the dimension fields of a shape being drawn
 //! (width, height, diameter, …) and the angle field of the rotate mode. Which dimensions a shape
 //! shows, and where, is decided by the shape class itself ([`shape_edit::Form::decoration`]);
 //! this module only draws them. Every field accepts a formula; finishing it with "=" puts the
@@ -55,7 +55,7 @@ pub(super) fn fmt(v: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
-/// Select all of a field's text, so typing replaces the value (as in the original). Returns
+/// Select all of a field's text, so typing replaces the value. Returns
 /// false while the field has not been drawn yet (it has no state to select in).
 fn select_all(ctx: &egui::Context, id: Id, len: usize) -> bool {
     let Some(mut state) = egui::TextEdit::load_state(ctx, id) else { return false };
@@ -477,8 +477,8 @@ impl App {
             // typing does not need (and a window just started, or behind another, would fail)
             let has_focus = ctx.memory(|m| m.has_focus(key));
             d.rects.push(resp.rect);
-            // right-click: the variables to insert, as in the original's calc fields ("Neue
-            // Dokumentvariable einfügen" / "Keine Dokumentvariablen")
+            // right-click: the variables to insert ("Neue Dokumentvariable einfügen" / "Keine
+            // Dokumentvariablen")
             if resp
                 .context_menu(|ui| {
                     if names.is_empty() {

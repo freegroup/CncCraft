@@ -29,7 +29,7 @@ pub(super) fn mirrored_rotation(rotation: f64, flip: Flip) -> f64 {
     }
 }
 
-/// Corners of a newly drawn polygon (estimated: the original's default isn't in its data).
+/// Corners of a newly drawn polygon.
 pub const DEFAULT_SIDES: u32 = 6;
 
 impl Draw for Polygon {

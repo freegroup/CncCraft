@@ -1,5 +1,5 @@
 //! Rulers along the board's top and left edges (not the window's), with numbered marks and
-//! small ones between, as the original draws them; the pointer shows as a mark on each.
+//! small ones between; the pointer shows as a mark on each.
 
 use super::{Decoration, Layer, SheetView};
 use crate::theme::{RULER_FILL, RULER_INK};
@@ -47,7 +47,7 @@ impl Decoration for Rulers {
             let major = k % 5 == 0;
             painter.line_segment([Pos2::new(left.right() - if major { 8.0 } else { 3.0 }, sy), Pos2::new(left.right(), sy)], line);
             if major {
-                // numbers read upwards along the left ruler, as in the original
+                // numbers read upwards along the left ruler
                 let galley = painter.layout_no_wrap(format!("{y:.0}"), FontId::proportional(10.0), RULER_INK);
                 let at = Pos2::new(left.left() + 1.0, sy + galley.size().x / 2.0);
                 painter.add(egui::epaint::TextShape::new(at, galley, RULER_INK).with_angle(-std::f32::consts::FRAC_PI_2));

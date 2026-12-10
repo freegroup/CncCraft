@@ -90,7 +90,7 @@ impl App {
                             self.vars_committed[i] = new;
                         }
                     }
-                    // what is wrong, under the row it belongs to (the original's full sentence on hover)
+                    // what is wrong, under the row it belongs to (the full sentence on hover)
                     match (problem, error) {
                         (Some((short, full)), _) => {
                             ui.label(RichText::new(short).color(red).size(12.0)).tip(&Tip::new(t!("Ungültiger Name"), full));

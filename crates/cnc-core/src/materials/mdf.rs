@@ -10,7 +10,6 @@ pub fn material() -> Material {
         key: KEY.into(),
         name: "MDF".into(),
         description: "Holzfaserplatte: gleichmäßig, fräst sich sauber, macht sehr feinen Staub.".into(),
-        // the fastest MDF cutter in the original feeds 2000 mm/min (tools.vtdb)
         max_feed: 2000.0,
         rpm_min: 16000,
         rpm_max: 24000,

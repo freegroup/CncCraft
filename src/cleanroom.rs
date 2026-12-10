@@ -1,6 +1,7 @@
 //! A guard for the clean-room notice in the README: no comment, text or translation may carry
-//! notes that read as if the original program had been taken apart (#82) — machine addresses,
-//! names of its internal routines or classes, or the working notes they came from.
+//! notes that read as if another program had been taken apart (#82) — machine addresses,
+//! names of its internal routines or classes, the working notes they came from, or remarks that
+//! something is done the way another program does it.
 
 /// What is wrong with `text`, one entry per find: what was found.
 // WHY the patterns are put together from pieces: so this file does not find itself
@@ -32,6 +33,26 @@ fn findings(text: &str) -> Vec<String> {
             }
         }
     }
+    // a remark that something follows another program
+    let lower = text.to_lowercase();
+    let orig = ["orig", "inal"].concat();
+    let remarks = [
+        format!("the {orig}'s"),
+        format!("in the {orig}"),
+        format!("like the {orig}"),
+        format!("following the {orig}"),
+        format!("measured on the {orig}"),
+        format!("of the {orig})"),
+        format!("of the {orig}:"),
+        format!("are the {orig}s"),
+        format!("the {orig}s own"),
+        format!("follows_the_{orig}"),
+        format!("the_{orig}_range"),
+        format!("wie im {orig}"),
+        format!("des {orig}s"),
+        ["tools", ".vtdb"].concat(),
+    ];
+    found.extend(remarks.into_iter().filter(|r| lower.contains(r.as_str())));
     found
 }
 
@@ -58,11 +79,16 @@ fn notes_of_that_kind_are_found() {
     let name = ["vc", "SnapGridSpacingMM"].concat();
     assert_eq!(findings(&format!("stored as {name}")), vec![name]);
     // a seed, a hex colour, plain words and our own names are none of that
+    let orig = ["Orig", "inal"].concat();
+    assert_eq!(findings(&format!("the layer is centred, as in the {}", orig.to_lowercase())).len(), 1);
+    assert_eq!(findings(&format!("Raster folgen daraus wie im {orig}")).len(), 1);
+    // the original of a copy, or the original file of an import, is something else
+    assert!(findings(&format!("a copy never joins the group of its {}; die {orig}datei fehlt", orig.to_lowercase())).is_empty());
     assert!(findings("seed + 0x6d2b79f5, 0xff8800, utf8, vcarve, edit_job_setup, Vfx").is_empty());
 }
 
 #[test]
-fn no_file_carries_notes_on_the_original_programs_inside() {
+fn no_file_carries_notes_on_another_programs_inside() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut all = Vec::new();
     files(&root.join("src"), &["rs", "js", "json", "md"], &mut all);

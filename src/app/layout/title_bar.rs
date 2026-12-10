@@ -84,7 +84,7 @@ impl App {
             if let Some(lang) = picked {
                 self.set_lang(ctx, lang);
             }
-            // the layer, centred over the window as in the original (one layer for now)
+            // the layer, centred over the window (one layer for now)
             if !self.start_page {
                 ui.allocate_new_ui(egui::UiBuilder::new().max_rect(Rect::from_center_size(full.center(), Vec2::new(280.0, 32.0))), |ui| self.layer_selector(ui));
             }

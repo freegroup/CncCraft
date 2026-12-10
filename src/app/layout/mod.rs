@@ -1,8 +1,8 @@
-//! The window's arrangement, following the original (the person's picture-12):
+//! The window's arrangement:
 //!
 //! - a title bar with the usual menu bar (every menu at the top level), the layer in the
 //!   middle and the document's name on the right;
-//! - one tool column on the left, grouped like the original's; a tool with settings opens its
+//! - one tool column on the left, in groups; a tool with settings opens its
 //!   form beside the column;
 //! - a toolbar over the drawing area only, with 2D/3D and zoom at its right end;
 //! - prompts and help floating at the bottom right of the drawing;

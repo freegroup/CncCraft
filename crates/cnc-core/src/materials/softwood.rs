@@ -10,9 +10,7 @@ pub fn material() -> Material {
         key: KEY.into(),
         name: "Weichholz".into(),
         description: "Kiefer, Fichte, Pappel: leicht zu fräsen, die Fasern reißen an den Kanten leicht aus.".into(),
-        // the fastest softwood cutter in the original feeds 1350 mm/min (tools.vtdb)
         max_feed: 1800.0,
-        // the original's softwood tools run at 13000 (V-bits, drills) to 17000 rpm (tools.vtdb)
         rpm_min: 13000,
         rpm_max: 24000,
         depth_ratio: 0.67,

@@ -1,12 +1,12 @@
 // Dense
 //
-// A square of diagonal bars that fade from thin to thick, measured on the original:
+// A square of diagonal bars that fade from thin to thick:
 // - the square is split into cells; every cell holds one bar along its diagonal from the lower left
 //   to the upper right, cut off at the cell's edges (so a thick bar becomes a hexagon);
 // - how thick a bar is depends only on how far its cell is from the upper right corner, counted in
 //   cells as the smaller of the distance to the top and to the right: the thickness steps evenly
 //   from thin at the top and right edge to thick in the lower left corner, which draws an L;
-// - in the original the bars touch at the cell corners; here they keep the spacing there, and the
+// - the bars do not touch at the cell corners: they keep the spacing there, and the
 //   thickest bars keep it to the neighbouring rows too, so every web can be milled.
 
 export default {

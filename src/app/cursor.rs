@@ -109,8 +109,7 @@ impl App {
                 painter.line_segment([at + dir * gap, at + dir * arm], stroke);
             }
         }
-        // the badge, down and to the right (the original puts the plus at the lower-left of a
-        // 32 px cursor, hotspot near its centre; see Assets/cursors/draw*.svg)
+        // the badge, down and to the right of the hotspot
         let c = at + Vec2::new(15.0, 15.0);
         let shapes = badge_shapes(badge, c);
         for s in &shapes {

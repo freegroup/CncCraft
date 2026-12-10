@@ -21,9 +21,8 @@ const GAP: f32 = 6.0;
 #[derive(Default)]
 pub struct Hints;
 
-/// A rounded white bar floating over the drawing, as tall as the original's: one row of the
-/// usual control height, with the rest of the bar height split above and below it (at least
-/// the original's padding).
+/// A rounded white bar floating over the drawing: one row of the usual control height, with the
+/// rest of the bar height split above and below it (at least the usual padding).
 fn pill(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     let row = ui.spacing().interact_size.y;
     let pad_y = ((BAR_HEIGHT - row) / 2.0).max(PAD_Y);

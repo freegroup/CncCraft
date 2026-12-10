@@ -111,7 +111,7 @@ pub struct Editor<S> {
     /// row (y), each drawn as an alignment guide. Independent of `last_snap` (which marks a point).
     pub move_snap: Option<MoveSnap>,
     /// The corner handles turn the selection instead of resizing it. Clicking a selected shape
-    /// again switches this on and off ("click again to transform", as in the original).
+    /// again switches this on and off ("click again to transform").
     pub rotate_mode: bool,
     /// A relation holds the selection's angle (see `ConstraintSet::pins_angle`): the rotate handle
     /// shows but turns nothing, and a typed angle is refused. Set by the owner of the relations.

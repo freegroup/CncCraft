@@ -69,7 +69,7 @@ impl Form for Rect {
         box_lines(self.center, self.width, self.height, self.rotation)
     }
 
-    /// A corner-radius handle just inside the top-right corner, as in the original.
+    /// A corner-radius handle just inside the top-right corner.
     fn grips(&self) -> Vec<Grip> {
         let (hw, hh, k) = self.grip_frame();
         let c = self.corner_radius.max(0.0).min(hw.min(hh));

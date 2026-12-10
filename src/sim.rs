@@ -425,7 +425,7 @@ mod tests {
     }
 
     #[test]
-    fn grid_spacing_follows_the_original() {
+    fn grid_spacing_follows_the_points_per_mm() {
         // 300 × 200 mm at 5 points per mm: 1.5 million points, 0.2 mm apart
         assert!((grid_spacing(300.0, 200.0, 5.0) - 0.2).abs() < 1e-12);
         // a tiny board still gets 50 000 points, a huge one at most 16 million

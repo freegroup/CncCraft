@@ -1,7 +1,7 @@
 // Boom
 //
 // Holes in rings around an empty middle, big inside and shrinking towards the edge, with a
-// six-fold symmetry. Measured on the original:
+// six-fold symmetry. The proportions:
 // - ring k holds 6 · k holes (6, 12, 18, ...): the arc between two holes stays nearly the same
 //   on every ring, so the holes are evenly spread;
 // - every second ring is turned by half a step: then every ring has a hole at 30°, 90°, 150° ...,

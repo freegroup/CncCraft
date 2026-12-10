@@ -1,5 +1,5 @@
 //! The main window: design tools on the left, the 2D/3D view in the middle and the
-//! toolpath tools on the right, like the original.
+//! toolpath tools on the right.
 
 mod agent;
 mod agent_script;
@@ -296,7 +296,7 @@ const GRID_SPACING: f64 = 5.0;
 const ANGLE_STEP: f64 = 15.0;
 /// Angle step for drawing a line/polyline with Shift held: 45° (0/45/90/…), the common pattern in
 /// PowerPoint, Keynote, Sketch, Affinity and Figma, where Shift constrains a drawn line to 45°
-/// increments. Still within the original's 0°..90° rule.
+/// increments. An angle step is always within 0°..90°.
 const LINE_ANGLE_STEP: f64 = 45.0;
 
 /// The width (screen px) of a selected shape's solid outline (rings and open vectors). A picked or
@@ -718,7 +718,7 @@ pub struct App {
     camera_choices: crate::scan::CameraChoices,
     /// The dark colours are in use right now.
     dark: bool,
-    /// What the person chose: follow the system, light or dark (as in the original).
+    /// What the person chose: follow the system, light or dark.
     theme_choice: crate::theme::Choice,
     lang: crate::lang::Lang,
     /// The user picked the language: it is remembered. Until then the system's is taken at every
@@ -2040,8 +2040,7 @@ impl App {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
             }
-            // the centre mark: a handle that moves the selection (the original's centre image is
-            // the rotation centre, `Handles/handle_rotation_centre.png`; moving by it is ours).
+            // the centre mark: a handle that moves the selection.
             // A single arc is special: its centre is the circle's centre, which can sit outside the
             // bounding box, not the box's middle.
             let centre = self.selection_centre(lo, hi);
@@ -2343,7 +2342,7 @@ impl App {
         let view = self.view();
         let copy = resp.ctx.input(|i| i.modifiers.ctrl || i.modifiers.alt);
         self.update_snapping();
-        // "Press SHIFT to disable snapping" while moving and drawing, as in the original
+        // "Press SHIFT to disable snapping" while moving and drawing
         let shapes_tool = !matches!(self.tool, DrawTool::Select | DrawTool::NodeEdit | DrawTool::Polyline | DrawTool::Spline | DrawTool::Slot);
         if uniform && (shapes_tool || matches!(self.edit.gesture(), Some(Gesture::Move { .. }))) {
             self.edit.snapping.radius = 0.0;
@@ -2520,7 +2519,7 @@ impl App {
                             self.push_undo();
                             let id = self.add_shape(shape);
                             self.edit.selection = vec![id];
-                            // type the exact size straight away, as in the original
+                            // type the exact size straight away
                             self.open_dims(id);
                         }
                     }
@@ -2584,7 +2583,7 @@ impl App {
         let (resp, painter) = ui.allocate_painter(ui.available_size(), Sense::click_and_drag());
         let rect = resp.rect;
         self.canvas_rect = rect;
-        // backdrop like the original's preview: soft vertical gradient
+        // backdrop: soft vertical gradient
         let mut mesh = egui::Mesh::default();
         mesh.colored_vertex(rect.left_top(), Color32::from_rgb(0xf7, 0xf8, 0xfa));
         mesh.colored_vertex(rect.right_top(), Color32::from_rgb(0xf7, 0xf8, 0xfa));
@@ -2658,7 +2657,7 @@ impl App {
             return;
         }
         let nudge = ctx.input(|i| {
-            // ⌘⇧ + arrows: the fixed nudge distance, as the original's tip says; ⇧ alone: ten times
+            // ⌘⇧ + arrows: the fixed nudge distance; ⇧ alone: ten times
             let step = if i.modifiers.shift && !i.modifiers.command { NUDGE_STEP_BIG } else { NUDGE_STEP };
             let mut d = [0.0, 0.0];
             for (key, dx, dy) in [(egui::Key::ArrowLeft, -1.0, 0.0), (egui::Key::ArrowRight, 1.0, 0.0), (egui::Key::ArrowUp, 0.0, 1.0), (egui::Key::ArrowDown, 0.0, -1.0)] {
@@ -2776,8 +2775,8 @@ impl App {
         self.column_click(Icon::Draw(tool));
     }
 
-    /// N: the selected vector into node editing (a drawn shape becomes a plain vector, as in
-    /// the original), and back to selecting.
+    /// N: the selected vector into node editing (a drawn shape becomes a plain vector), and back
+    /// to selecting.
     fn toggle_node_edit(&mut self) {
         if self.tool == DrawTool::NodeEdit {
             self.tool = DrawTool::Select;
@@ -3211,7 +3210,7 @@ impl eframe::App for App {
             self.rebase = false;
             self.saved_text = self.project_text();
         }
-        // the arrangement of the original: see the layout module
+        // the arrangement of the window: see the layout module
         self.title_bar(ctx);
         self.layer_window(ctx);
         if !self.start_page {

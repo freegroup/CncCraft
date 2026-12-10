@@ -1,5 +1,5 @@
 //! A small calculator for typed values, so a size can be entered as a formula ("120/3",
-//! "2*(15+7.5)", "-4", "12,5"), as the original allows in its dimension fields. It also resolves
+//! "2*(15+7.5)", "-4", "12,5"), in any dimension field. It also resolves
 //! **variable names** (`breite`, `rand`, `Platte_B`) through a caller-supplied lookup, so the
 //! same field can read a value from the document's variables (parametric sizes).
 
@@ -45,7 +45,6 @@ impl CalcError {
     pub fn message(&self) -> String {
         match self {
             CalcError::Syntax => "ungültige Formel".into(),
-            // the original's wording ("Unknown variable: %s")
             CalcError::Unknown(n) => format!("Unbekannte Variable: {n}"),
             CalcError::MissingBrace => "Fehlende '}' nach dem Namen der Variablen".into(),
             CalcError::Cycle(n) => format!("„{n}“ hängt von sich selbst ab"),
@@ -61,8 +60,8 @@ pub fn evaluate(text: &str) -> Option<f64> {
     eval(text, &NoVars).ok()
 }
 
-/// The value of `text`, resolving names through `vars`. A trailing "=" (how the original
-/// finishes a formula) and spaces are ignored; a comma counts as a decimal point.
+/// The value of `text`, resolving names through `vars`. A trailing "=" (a habit from pocket
+/// calculators) and spaces are ignored; a comma counts as a decimal point.
 pub fn eval(text: &str, vars: &dyn Lookup) -> Result<f64, CalcError> {
     let cleaned: String = text.trim().trim_end_matches('=').chars().filter(|c| !c.is_whitespace()).map(|c| if c == ',' { '.' } else { c }).collect();
     let mut p = Parser { s: cleaned.as_bytes(), i: 0, vars };
@@ -133,7 +132,7 @@ pub fn is_valid_name(name: &str) -> bool {
     cs.next().is_some_and(is_name_start) && name.chars().all(is_name_part)
 }
 
-/// A variable name starts with a letter and may not start with `_` — the original's rule
+/// A variable name starts with a letter and may not start with `_`
 /// ("Ein Variablenname darf nicht mit _ beginnen", "…muss mit einem Buchstaben beginnen und dann
 /// Buchstaben, Zahlen und Underscores besitzen").
 pub fn is_name_start(c: char) -> bool {
@@ -210,8 +209,8 @@ impl Parser<'_> {
             let v = self.sum()?;
             return self.eat(b')').then_some(v).ok_or(CalcError::Syntax);
         }
-        // {name}: how the original refers to a document variable ("Use {%s} to reference the
-        // document variable"); a missing '}' is its own error
+        // {name}: a document variable written out as one, so it reads apart from the arithmetic;
+        // a missing '}' is its own error
         if self.eat(b'{') {
             let start = self.i;
             while self.peek().is_some_and(|c| c != b'}') {
@@ -313,7 +312,7 @@ mod tests {
     #[test]
     fn valid_names() {
         assert!(is_valid_name("breite"));
-        assert!(!is_valid_name("_x"), "no leading underscore, as in the original");
+        assert!(!is_valid_name("_x"), "no leading underscore");
         assert!(is_valid_name("Platte_B"));
         assert!(!is_valid_name("2b"));
         assert!(!is_valid_name(""));
@@ -321,7 +320,7 @@ mod tests {
     }
 
     #[test]
-    fn braces_refer_to_variables_like_in_the_original() {
+    fn braces_refer_to_variables() {
         let v = vars(&[("breite", 100.0)]);
         assert_eq!(eval("{breite}/2", &v), Ok(50.0));
         assert_eq!(eval("{nope}", &v), Err(CalcError::Unknown("nope".into())));
@@ -335,7 +334,7 @@ mod tests {
         assert!(!is_formula("-3"));
         assert!(!is_formula("1 000,5"));
         assert!(!is_formula(""));
-        assert!(is_formula("+3"), "a plus makes it a formula, as in the original");
+        assert!(is_formula("+3"), "a plus makes it a formula");
         assert!(is_formula("2-3"), "a minus is only plain at the very start");
         assert!(is_formula("(1+2)"));
         assert!(is_formula("120/3"));
