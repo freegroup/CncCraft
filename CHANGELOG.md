@@ -1,3 +1,12 @@
+## [2.23.5](https://github.com/freegroup/CncCraft/compare/v2.23.4...v2.23.5) (2026-12-10)
+
+
+### Bug Fixes
+
+* a profile cuts part by part: the holes of one part, then its outer edge, then the next part, instead of all holes first, so the cutter crosses the sheet once and each part is done before the next begins (Closes [#142](https://github.com/freegroup/CncCraft/issues/142)) ([cff3927](https://github.com/freegroup/CncCraft/commit/cff392757d45436a2212b6214ede93071cf546de))
+* a toolpath whose start depth is not above its target depth shows a red badge and cuts nothing instead of silently vanishing from the export; the editor lists the start depth above the target depth with a sketch of both beside them (Closes [#22](https://github.com/freegroup/CncCraft/issues/22)) ([3354407](https://github.com/freegroup/CncCraft/commit/3354407dbbcb616399dd6ad57ad970dce72e8553))
+* the English translations hold each text once, so "Snapping" and "Calculation failed" are no longer defined twice, and a test keeps every translation file free of repeated texts ([37c2f4c](https://github.com/freegroup/CncCraft/commit/37c2f4c85ac0da522b8829d68ea3dd5b70632e08))
+
 ## [2.23.4](https://github.com/freegroup/CncCraft/compare/v2.23.3...v2.23.4) (2026-12-10)
 
 
