@@ -165,7 +165,10 @@ icons! {
 // list_: symbols in the lists
 mod list_eye;
 mod list_layers;
+// milling_depths: the start and target depth beside their fields
+mod milling_depths;
 pub(crate) use list_eye::paint_eye;
+pub(crate) use milling_depths::{depths_width, paint_depths};
 pub(super) use list_layers::paint_layers_symbol;
 
 /// Size of an icon button, and the width of every outline.

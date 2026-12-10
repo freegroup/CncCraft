@@ -141,9 +141,14 @@ impl App {
                     ui.set_width(column);
                     // the depths take a number, a formula or variables ("platte_d/2"): a formula
                     // is kept on the toolpath and follows the variables
-                    egui::Grid::new("tp_top_right").num_columns(2).spacing([8.0, 6.0]).min_col_width(LABELS + 13.0).show(ui, |ui| {
-                        cut_depth_rect = Some(depth_row(ui, &cut_label, 1, &mut tp.cut_depth, &mut tp.cut_expr, thickness + 5.0, depth_text, depth_input, &names, &resolved));
-                        depth_row(ui, &t!("Starttiefe"), 0, &mut tp.start_depth, &mut tp.start_expr, thickness, depth_text, depth_input, &names, &resolved);
+                    // start above target: read top to bottom the way the cutter goes down (#22),
+                    // with a sketch of both depths beside the two fields
+                    ui.horizontal_top(|ui| {
+                        let grid = egui::Grid::new("tp_top_right").num_columns(2).spacing([8.0, 6.0]).min_col_width(LABELS + 13.0).show(ui, |ui| {
+                            depth_row(ui, &t!("Starttiefe"), 0, &mut tp.start_depth, &mut tp.start_expr, thickness, depth_text, depth_input, &names, &resolved);
+                            cut_depth_rect = Some(depth_row(ui, &cut_label, 1, &mut tp.cut_depth, &mut tp.cut_expr, thickness + 5.0, depth_text, depth_input, &names, &resolved));
+                        });
+                        depth_sketch(ui, grid.response.rect.height(), tp.start_depth >= tp.cut_depth - 1e-9);
                     });
                 });
             });
@@ -464,6 +469,17 @@ fn depth_row(ui: &mut egui::Ui, label: &str, field: usize, value: &mut f64, expr
     });
     ui.end_row();
     field_rect
+}
+
+/// The sketch of both depths beside their fields, as tall as the two rows.
+fn depth_sketch(ui: &mut egui::Ui, height: f32, wrong: bool) {
+    let height = height.max(40.0);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(crate::app::icons::depths_width(height), height), egui::Sense::hover());
+    crate::app::icons::paint_depths(ui.painter(), rect, wrong);
+    resp.tip(&Tip::new(
+        t!("Start- und Zieltiefe"),
+        t!("Beide Tiefen zählen von der Materialoberfläche nach unten. Grau: die Starttiefe, ab hier wird gefräst. Blau: die Zieltiefe, bis hier wird gefräst. Gefräst wird nur dazwischen, darum muss die Starttiefe über der Zieltiefe liegen."),
+    ));
 }
 
 /// A value beyond what the job's material takes: a warning under its field, wrapped to the field

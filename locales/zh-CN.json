@@ -1588,5 +1588,8 @@
  "Drehzahl 0 U/min: die Spindel stünde still, der Werkzeugweg wird nicht exportiert": "主轴转速 0 转/分：主轴将静止，此刀具路径不会导出",
  "„%{name}“: Drehzahl 0 U/min, die Spindel stünde still: nichts exportiert": "“%{name}”：主轴转速 0 转/分，主轴将静止：未导出任何内容",
  "Der Postprozessor „%{pp}“ lässt einen Platzhalter offen: „%{line}“ – nichts exportiert": "后处理器“%{pp}”留下了未填充的占位符：“%{line}”——未导出任何内容",
- "Unbekannte Platzhalter: %{list}": "未知占位符：%{list}"
+ "Unbekannte Platzhalter: %{list}": "未知占位符：%{list}",
+ "Starttiefe %{start} mm liegt nicht über der Zieltiefe %{cut} mm: nichts zu fräsen": "起始深度 %{start} mm 不在目标深度 %{cut} mm 之上：没有可铣削的内容",
+ "Start- und Zieltiefe": "起始深度和目标深度",
+ "Beide Tiefen zählen von der Materialoberfläche nach unten. Grau: die Starttiefe, ab hier wird gefräst. Blau: die Zieltiefe, bis hier wird gefräst. Gefräst wird nur dazwischen, darum muss die Starttiefe über der Zieltiefe liegen.": "两个深度都从材料表面向下计算。灰色：起始深度，从这里开始铣削。蓝色：目标深度，铣削到这里为止。只铣削两者之间的部分，因此起始深度必须在目标深度之上。"
 }

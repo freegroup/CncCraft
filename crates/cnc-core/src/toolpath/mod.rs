@@ -429,6 +429,10 @@ impl Toolpath {
             self.problems.push(t!("Bohren braucht Kreise"));
         } else if contours.is_empty() {
             self.problems.push(t!("Keine Vektoren gewählt"));
+        } else if self.start_depth >= self.cut_depth - 1e-9 {
+            // WHY: nothing lies between start and cut depth (fields swapped, or a formula's variable
+            // moved): no cut at all, said instead of a toolpath silently left out of the export (#22)
+            self.problems.push(t!("Starttiefe %{start} mm liegt nicht über der Zieltiefe %{cut} mm: nichts zu fräsen", start = format!("{:.1}", self.start_depth), cut = format!("{:.1}", self.cut_depth)));
         } else {
             let cx = CutContext { tool: &self.tool, start_depth: self.start_depth, cut_depth: self.cut_depth, contours: &contours };
             self.problems.extend(self.strategy.kind().cut(&mut out, &cx));
@@ -1028,6 +1032,31 @@ mod spindle_tests {
         tp.tool.rpm = 0;
         tp.compute(&job, &[]);
         assert_eq!(tp.problems.len(), before + 1, "{:?}", tp.problems);
+    }
+}
+
+#[cfg(test)]
+mod depth_order_tests {
+    use super::*;
+    use shape_edit::{Circle, Rect, Shape};
+
+    #[test]
+    fn a_start_depth_not_above_the_cut_depth_is_named_and_cuts_nothing() {
+        let lib = ToolLibrary::load();
+        let job = Job::default();
+        let shapes = [Item::new(Guid::from(1), Shape::Rect(Rect::new([50.0, 50.0], 20.0, 20.0))), Item::new(Guid::from(2), Shape::Circle(Circle::new([50.0, 50.0], 3.0)))];
+        for kind in ["profile", "pocket", "drill", "vcarve", "slot"] {
+            for start in [6.0, 8.0] {
+                let mut tp = default_toolpath(kind, &lib, &job, vec![Guid::from(1), Guid::from(2)]);
+                tp.cut_depth = 6.0;
+                tp.compute(&job, &shapes);
+                let fine = tp.problems.len();
+                tp.start_depth = start;
+                tp.compute(&job, &shapes);
+                assert_eq!(tp.problems.len(), fine + 1, "{kind} {start}: {:?}", tp.problems);
+                assert!(tp.moves.iter().all(|m| m.rapid), "{kind} {start}: cuts {:?}", tp.moves.iter().find(|m| !m.rapid));
+            }
+        }
     }
 }
 
