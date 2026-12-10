@@ -143,6 +143,7 @@ const STAGES: &[Stage] = &[
     feature_on_example("Werkzeugwechsel: Eintrag in der Liste und Frage beim Speichern", tool_changes),
     feature("Ungespeicherte Änderungen: Warnung vor dem Ersetzen und Schließen", unsaved_warning),
     feature("Ungespeicherte Änderungen: zuletzt geöffnete Datei und Skript-Befehl new_job fragen erst", unsaved_recent_and_script),
+    feature("Ungespeicherte Änderungen: Beenden gleich nach einer Änderung fragt erst", quit_right_after_a_change),
     feature_on_example("Kopieren und Einfügen: Werkzeugweg und eigene Constraints kommen mit, Bezüge zu anderem nicht", copy_paste),
     feature_on_example("Einfügen, Rückgängig, Wiederholen: die Kopie samt ihrem Werkzeugweg ist wieder da", paste_undo_redo_keeps_toolpath),
     feature_on_example("⌘C und ⌘V (am Mac als Kopieren-/Einfügen-Ereignis) kopieren und fügen ein", cmd_c_cmd_v),
@@ -3030,6 +3031,34 @@ fn unsaved_recent_and_script(app: &mut App) -> (Vec<Event>, Check) {
     let check: Check = Box::new(move |_| {
         let msg = format!("geändert {dirty}, Frage bei der Kachel {asked_recent}, Skript abgewiesen {refused} und gefragt {asked_script}, ohne Änderung neuer Job {done}");
         if dirty && asked_recent && refused && asked_script && done {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (vec![], check)
+}
+
+/// A change is known to the system at once, not half a second later: "Quit" right after it is held
+/// back and asks first (#62).
+fn quit_right_after_a_change(app: &mut App) -> (Vec<Event>, Check) {
+    app.unsaved = None;
+    app.mark_clean();
+    app.notice_changes(0.0, false);
+    app.refresh_dirty(1000.0);
+    let clean = !crate::quit::dirty();
+    // the change comes within the half second in which the title bar is not looked at again; as
+    // every drawing step it is recorded as a step first
+    app.push_undo();
+    let id = app.add_shape(shape_edit::Rect::new([50.0, 50.0], 10.0, 10.0));
+    app.notice_changes(1000.1, false);
+    let told = crate::quit::dirty();
+    app.doc.shapes.retain(|s| s.id != id);
+    app.mark_clean();
+    app.refresh_dirty(1001.0);
+    let check: Check = Box::new(move |_| {
+        let msg = format!("vorher sauber {clean}, gleich nach der Änderung gemeldet {told}");
+        if clean && told {
             Ok(msg)
         } else {
             Err(msg)

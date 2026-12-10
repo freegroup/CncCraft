@@ -14,6 +14,11 @@ pub fn set_dirty(dirty: bool) {
     DIRTY.store(dirty, Ordering::Relaxed);
 }
 
+/// Whether the system is told there are unsaved changes (it would ask before quitting).
+pub fn dirty() -> bool {
+    DIRTY.load(Ordering::Relaxed)
+}
+
 /// Whether the system asked to quit (and was told no) since the last call.
 pub fn take_request() -> bool {
     ASKED.swap(false, Ordering::Relaxed)

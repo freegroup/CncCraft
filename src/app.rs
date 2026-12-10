@@ -503,6 +503,8 @@ pub struct App {
     /// Whether there are unsaved changes, looked at a few times a second for the title bar.
     dirty_shown: bool,
     dirty_checked: f64,
+    /// The history's word of every change, to look at once whether there are unsaved changes.
+    dirty_news: std::sync::mpsc::Receiver<cnc_core::history::Change>,
     /// Take the saved text again after the next frame: the first frame may settle values (variables, constraints).
     rebase: bool,
     /// The export is asking how to save toolpaths that need more than one tool: their positions.
@@ -835,6 +837,7 @@ impl App {
             unsaved: None,
             dirty_shown: false,
             dirty_checked: 0.0,
+            dirty_news: std::sync::mpsc::channel().1,
             rebase: false,
             export_per_tool: cc.storage.and_then(|s| s.get_string("cnccraft_export_per_tool")).is_some_and(|v| v == "true"),
             export_dialog: false,
@@ -965,6 +968,7 @@ impl App {
         app.doc.derived.plugins = std::sync::Arc::new(app.plugin_window.plugins());
         // the toolpaths are worked out again whenever the history tells of a change
         app.recalc.listen(app.history.subscribe());
+        app.dirty_news = app.history.subscribe();
         // shipped materials the tool library has no tools for start from the hardwood tools, held
         // within their own limits
         for m in app.materials.list.iter().filter(|m| m.builtin) {
@@ -1306,6 +1310,24 @@ impl App {
     }
 
     /// Do `what` now, or first ask whether to save, if that would lose changes.
+    /// Whether there are unsaved changes, looked at now: for the title bar and for the system, which
+    /// asks before quitting.
+    fn refresh_dirty(&mut self, now: f64) {
+        self.dirty_checked = now;
+        self.dirty_shown = self.is_dirty();
+        crate::quit::set_dirty(self.dirty_shown || self.plugin_window.unsaved());
+    }
+
+    /// Look at once whether there are unsaved changes when the history told of a change or the
+    /// person `acted` (let go of a button, pressed a key, typed).
+    // WHY: "Quit" from the Dock and ⌘Q are answered by the system between two frames from the last
+    // word it was given; a change just made must be in it at once, not up to half a second later (#62)
+    pub(super) fn notice_changes(&mut self, now: f64, acted: bool) {
+        if self.dirty_news.try_iter().count() > 0 || acted {
+            self.refresh_dirty(now);
+        }
+    }
+
     /// Open a project from the list of recent ones, asking first about unsaved changes.
     // WHY: the start page can be shown over a changed drawing (File ▸ Start page); a click on a tile
     // must not throw it away unasked (#11)
@@ -3186,10 +3208,8 @@ impl eframe::App for App {
         // the title bar shows whether there are unsaved changes (looked at twice a second)
         let now = ctx.input(|i| i.time);
         if now - self.dirty_checked > 0.5 {
-            self.dirty_checked = now;
-            self.dirty_shown = self.is_dirty();
+            self.refresh_dirty(now);
         }
-        crate::quit::set_dirty(self.dirty_shown || self.plugin_window.unsaved());
         // "Quit" from the Dock (or ⌘Q) was held back by the system because of unsaved changes
         if crate::quit::take_request() && self.shot.is_none() && self.selftest.is_none() {
             if self.plugins_hold_quit() {
@@ -3297,6 +3317,10 @@ impl eframe::App for App {
         // the listener on the document: whatever this frame changed (a command done, undone or redone,
         // or a change derived from one) becomes ONE event for the recalculation service
         self.publish_document_changes();
+        // a drawing step is often recorded when the button goes down but made when it comes up, so
+        // a release, a key or typed text is a reason to look again too
+        let acted = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::PointerButton { pressed: false, .. } | egui::Event::Key { pressed: true, .. } | egui::Event::Text(_) | egui::Event::Paste(_))));
+        self.notice_changes(ctx.input(|i| i.time), acted);
         self.pump_recording(ctx);
         self.screenshot(ctx);
     }
