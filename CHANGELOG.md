@@ -1,3 +1,11 @@
+## [2.23.4](https://github.com/freegroup/CncCraft/compare/v2.23.3...v2.23.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* a post-processor with an unknown placeholder or a stray brace can't be saved and its placeholders show red, and G-code with a brace among its commands is not exported (Closes [#36](https://github.com/freegroup/CncCraft/issues/36)) ([660a42e](https://github.com/freegroup/CncCraft/commit/660a42e0a4bd0bce127efe5eb768365d2c76a96d))
+* a spindle speed of 0 rpm is never exported as S0 M3: the dialogs start at 1000 rpm, such a toolpath shows a red badge and the export stops with a message naming it (Closes [#16](https://github.com/freegroup/CncCraft/issues/16)) ([c3aec3b](https://github.com/freegroup/CncCraft/commit/c3aec3ba357d2361f4afe87a7afcfe61fb58ed9e))
+
 ## [2.23.3](https://github.com/freegroup/CncCraft/compare/v2.23.2...v2.23.3) (2026-12-10)
 
 
