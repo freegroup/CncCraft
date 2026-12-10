@@ -1,3 +1,11 @@
+## [2.23.8](https://github.com/freegroup/CncCraft/compare/v2.23.7...v2.23.8) (2026-12-10)
+
+
+### Bug Fixes
+
+* no comment, help text or translation says any more that something is done as in another program: each such remark now describes the behaviour itself, the bone pattern's help text loses its "wie im Original", test names follow, and the clean-room guard also catches these remarks (follow-up to [#82](https://github.com/freegroup/CncCraft/issues/82)) ([8ecf2ca](https://github.com/freegroup/CncCraft/commit/8ecf2ca4959104c8a71eaa83cec656ed52015e84))
+* no comment, text or translation carries machine addresses, internal routine or class names of the original or references to working notes any more: each such note is rewritten as the behaviour it describes, the keyboard-shortcut list drops its provenance tooltips, and a test guards against them coming back (Closes [#82](https://github.com/freegroup/CncCraft/issues/82)) ([e2bbba7](https://github.com/freegroup/CncCraft/commit/e2bbba7d8ee23633b06b89330e55795aff8e5aa1))
+
 ## [2.23.7](https://github.com/freegroup/CncCraft/compare/v2.23.6...v2.23.7) (2026-12-10)
 
 

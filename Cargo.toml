@@ -1,6 +1,6 @@
 [package]
 name = "cnccraft"
-version = "2.23.7"
+version = "2.23.8"
 edition = "2021"
 description = "Ein CNC-Entwurfs- und Fräsprogramm"
 homepage = "https://freegroup.github.io/CncCraft/"
