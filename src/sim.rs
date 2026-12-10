@@ -10,19 +10,18 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// Gives every height map its own range of version numbers, so a new one never looks unchanged.
 static NEXT_MAP: AtomicU64 = AtomicU64::new(1);
 
-/// The original's simulation quality: grid points per millimetre (toolpath.simulation_quality;
-/// starts at 5.0, global 0x102112ed8), kept between 0.01 and 40 (setter 0x10129edf8).
+/// The simulation quality: grid points per millimetre; starts at 5.0, kept between 0.01 and 40.
 pub const SIMULATION_QUALITY: f64 = 5.0;
 pub const SIMULATION_QUALITY_MIN: f64 = 0.01;
 pub const SIMULATION_QUALITY_MAX: f64 = 40.0;
-/// The grid has width × height × quality² points, but never fewer or more than these
-/// (0x10129eeac: 50000.0 and 16000000.0).
+/// The grid has width × height × quality² points, but never fewer or more than these: enough
+/// for a small board to look smooth, few enough for a large one to stay quick.
 pub const SIMULATION_POINTS_MIN: f64 = 50000.0;
 pub const SIMULATION_POINTS_MAX: f64 = 16000000.0;
 
-/// Grid spacing in mm for a board of `width` × `height` mm, as the original works it out:
-/// points = clamp(width × height × quality², 50 000, 16 000 000) (0x10129eeac), spacing =
-/// √(width × height / points) (0x10129f008).
+/// Grid spacing in mm for a board of `width` × `height` mm:
+/// points = clamp(width × height × quality², 50 000, 16 000 000), spacing =
+/// √(width × height / points).
 pub fn grid_spacing(width: f64, height: f64, quality: f64) -> f64 {
     let q = quality.clamp(SIMULATION_QUALITY_MIN, SIMULATION_QUALITY_MAX);
     let area = (width * height).max(1e-9);

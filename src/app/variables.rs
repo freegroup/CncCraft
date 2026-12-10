@@ -176,8 +176,8 @@ pub(in crate::app) fn value_chip(ui: &mut egui::Ui, text: &str, fill: Color32, c
     ui.painter().text(rect.right_center() - egui::vec2(8.0, 0.0), egui::Align2::RIGHT_CENTER, text, egui::FontId::monospace(13.0), colour);
 }
 
-/// What is wrong with a variable's name, in the original's words (VfUi catalogue): a short text
-/// for the table and the full message for the tooltip. `dup` says another variable has the name.
+/// What is wrong with a variable's name: a short text for the table and the full message for
+/// the tooltip. `dup` says another variable has the name.
 pub(in crate::app) fn name_problem(name: &str, dup: bool) -> Option<(crate::lang::Tr, crate::lang::Tr)> {
     if name.is_empty() {
         Some((tr!("Name fehlt"), tr!("Leerer Dokumentvariablenname")))

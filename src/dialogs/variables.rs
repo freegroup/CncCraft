@@ -111,8 +111,8 @@ impl App {
                     self.open_new_variable();
                 }
             });
-            // the original's dialog ends with a "Done" button (0x1001425d8): at the bottom edge
-            // and the right, however tall the window is made
+            // the dialog ends with a "Done" button at the bottom edge and the right, however tall
+            // the window is made
             ui.add_space((ui.available_height() - 30.0 - ui.spacing().item_spacing.y).max(8.0));
             ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add(egui::Button::new(RichText::new(t!("Fertig")).color(ink())).min_size(egui::vec2(90.0, 30.0))).clicked() {

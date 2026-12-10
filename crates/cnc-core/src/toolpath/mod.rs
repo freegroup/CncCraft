@@ -15,7 +15,6 @@ use serde::{Deserialize, Serialize};
 pub use strategies::{Cap, Clearing, DrillTool, PocketTool, ProfileTool, SlotTool, VCarveMode, VCarveTool};
 pub use strategies::drill::MIN_PECK;
 
-// Values from MECHANICS.md
 pub const SAFE_Z: f64 = 5.0; // estimated
 pub const HOME_Z: f64 = 10.0; // estimated
 pub const TAB_LENGTH: f64 = 6.0; // estimated

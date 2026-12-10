@@ -14,8 +14,8 @@ use shape_edit::{calc, vars, Constrains, ConstraintView, Dim, DimLine, Shape, Si
 /// How far a dimension line sits outside the shape, and its field beyond that (screen px).
 const LINE_GAP: f32 = 16.0;
 const FIELD_GAP: f32 = 18.0;
-/// A radius field sits this far beyond the radius's end, along the radius: the polygon tool
-/// moves it by 30 along the unit direction (0x10084ad78; the star tool did the same, 0x100856efc).
+/// A radius field sits this far beyond the radius's end, along the radius, so it never covers the
+/// line it sizes.
 const RADIUS_FIELD_GAP: f32 = 30.0;
 
 /// The dimension fields of one shape.
@@ -510,8 +510,7 @@ impl App {
             d.input.cursor(ctx, i, key, text);
             if resp.changed() {
                 d.touched[i] = true;
-                // like the original's fields, typed or pasted text never keeps Tab or line
-                // breaks (0x100245c20 drops characters 9, 10 and 13)
+                // typed or pasted text never keeps Tab or line breaks: a value is one line
                 text.retain(|c| !matches!(c, '\t' | '\n' | '\r'));
                 let expr = text.trim().trim_end_matches('=').trim().to_string();
                 let finished = text.trim_end().ends_with('=');

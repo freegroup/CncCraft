@@ -1,7 +1,5 @@
-//! Keyboard shortcuts in one table: which key does what, and where we know it from. The keys
-//! come from the original's own hint texts (its message catalogues) where it names them; the
-//! rest are the usual ones of a Mac program and are marked as estimated. The menus and the
-//! "Tastenkürzel" window read the same table, so what they show is what the keys do.
+//! Keyboard shortcuts in one table: which key does what. The menus and the "Tastenkürzel" window
+//! read the same table, so what they show is what the keys do.
 
 use egui::{InputState, Key};
 
@@ -63,56 +61,51 @@ pub(super) struct Shortcut {
     pub command: bool,
     pub shift: bool,
     pub what: crate::lang::Tr,
-    /// Where the original names this key, or "geschätzt".
-    pub source: crate::lang::Tr,
 }
 
-const fn sc(action: Action, key: Key, command: bool, shift: bool, what: crate::lang::Tr, source: crate::lang::Tr) -> Shortcut {
-    Shortcut { action, key, command, shift, what, source }
+const fn sc(action: Action, key: Key, command: bool, shift: bool, what: crate::lang::Tr) -> Shortcut {
+    Shortcut { action, key, command, shift, what }
 }
-
-const HINT: crate::lang::Tr = tr!("Hinweistext des Originals (UvsT)");
-const EST: crate::lang::Tr = tr!("geschätzt");
 
 pub(super) const SHORTCUTS: &[Shortcut] = &[
-    sc(Action::NodeEdit, Key::N, false, false, tr!("Ausgewählten Vektor im Knotenmodus bearbeiten / zurück"), HINT),
-    sc(Action::Dimension, Key::D, false, false, tr!("Bemaßen: Abstand zwischen Punkten und Linien festlegen"), tr!("geschätzt (wie in Fusion 360)")),
-    sc(Action::Align, Key::H, false, false, tr!("Waagrecht/Senkrecht: eine Linie waagrecht oder senkrecht festlegen"), tr!("gewünscht (wie in Fusion 360)")),
-    sc(Action::OnLine, Key::K, false, false, tr!("Punkt auf Linie (Coincident): einen Punkt auf einer Linie halten"), tr!("gewünscht (wie in Fusion 360)")),
-    sc(Action::Tangent, Key::G, false, false, tr!("Tangente: eine Linie einen Kreis berühren lassen"), tr!("gewünscht (wie in Fusion 360)")),
-    sc(Action::Select, Key::S, false, false, tr!("Auswählen (Selektionsmodus)"), tr!("gewünscht (wie in Fusion 360)")),
-    sc(Action::Line, Key::L, false, false, tr!("Linie zeichnen"), tr!("gewünscht (wie in Fusion 360)")),
-    sc(Action::SplineTool, Key::P, false, false, tr!("Spline zeichnen"), tr!("gewünscht")),
-    sc(Action::Rectangle, Key::R, false, false, tr!("Rechteck zeichnen"), tr!("gewünscht (wie in Fusion 360)")),
-    sc(Action::Circle, Key::C, false, false, tr!("Kreis zeichnen"), tr!("gewünscht (wie in Fusion 360)")),
-    sc(Action::Offset, Key::O, false, false, tr!("Vektoren versetzen"), tr!("gewünscht (wie in Fusion 360)")),
-    sc(Action::Trim, Key::T, false, false, tr!("Vektoren an Kreuzungen trennen"), tr!("gewünscht (wie in Fusion 360)")),
-    sc(Action::Cancel, Key::Escape, false, false, tr!("Abbrechen · Transformationsmodus verlassen"), HINT),
-    sc(Action::Apply, Key::Enter, false, false, tr!("Übernehmen · Linie beenden"), HINT),
-    sc(Action::ClosePolyline, Key::Tab, false, false, tr!("Linie schließen"), HINT),
-    sc(Action::NextLine, Key::Space, false, false, tr!("Linie beenden und neue beginnen"), HINT),
-    sc(Action::Delete, Key::Delete, false, false, tr!("Löschen"), EST),
-    sc(Action::Delete, Key::Backspace, false, false, tr!("Löschen"), EST),
-    sc(Action::Undo, Key::Z, true, false, tr!("Rückgängig"), EST),
-    sc(Action::Redo, Key::Z, true, true, tr!("Wiederholen"), tr!("Text „Ctrl+Shift+Z“ im Programm (0x1004eea4c)")),
-    sc(Action::SelectAll, Key::A, true, false, tr!("Alles auswählen"), EST),
-    sc(Action::Group, Key::G, true, false, tr!("Gruppieren (auch Gruppen in Gruppen)"), EST),
-    sc(Action::Ungroup, Key::G, true, true, tr!("Gruppe auflösen (eine Ebene)"), EST),
-    sc(Action::Duplicate, Key::D, true, false, tr!("Duplizieren"), EST),
-    sc(Action::Copy, Key::C, true, false, tr!("Kopieren"), EST),
-    sc(Action::Cut, Key::X, true, false, tr!("Ausschneiden"), EST),
-    sc(Action::Paste, Key::V, true, false, tr!("Einfügen"), EST),
-    sc(Action::New, Key::N, true, false, tr!("Neuer Job"), EST),
-    sc(Action::Open, Key::O, true, false, tr!("Öffnen"), EST),
-    sc(Action::Save, Key::S, true, false, tr!("Speichern"), EST),
-    sc(Action::SaveAs, Key::S, true, true, tr!("Speichern unter"), tr!("Text „Ctrl+Shift+S“ im Programm (0x1004f1cb0)")),
-    sc(Action::View2D, Key::F2, false, false, tr!("2D-Ansicht"), EST),
-    sc(Action::View3D, Key::F3, false, false, tr!("3D-Ansicht"), EST),
-    sc(Action::FitView, Key::F4, false, false, tr!("Ganze Ansicht"), EST),
-    sc(Action::Shortcuts, Key::Slash, true, false, tr!("Diese Liste"), EST),
+    sc(Action::NodeEdit, Key::N, false, false, tr!("Ausgewählten Vektor im Knotenmodus bearbeiten / zurück")),
+    sc(Action::Dimension, Key::D, false, false, tr!("Bemaßen: Abstand zwischen Punkten und Linien festlegen")),
+    sc(Action::Align, Key::H, false, false, tr!("Waagrecht/Senkrecht: eine Linie waagrecht oder senkrecht festlegen")),
+    sc(Action::OnLine, Key::K, false, false, tr!("Punkt auf Linie (Coincident): einen Punkt auf einer Linie halten")),
+    sc(Action::Tangent, Key::G, false, false, tr!("Tangente: eine Linie einen Kreis berühren lassen")),
+    sc(Action::Select, Key::S, false, false, tr!("Auswählen (Selektionsmodus)")),
+    sc(Action::Line, Key::L, false, false, tr!("Linie zeichnen")),
+    sc(Action::SplineTool, Key::P, false, false, tr!("Spline zeichnen")),
+    sc(Action::Rectangle, Key::R, false, false, tr!("Rechteck zeichnen")),
+    sc(Action::Circle, Key::C, false, false, tr!("Kreis zeichnen")),
+    sc(Action::Offset, Key::O, false, false, tr!("Vektoren versetzen")),
+    sc(Action::Trim, Key::T, false, false, tr!("Vektoren an Kreuzungen trennen")),
+    sc(Action::Cancel, Key::Escape, false, false, tr!("Abbrechen · Transformationsmodus verlassen")),
+    sc(Action::Apply, Key::Enter, false, false, tr!("Übernehmen · Linie beenden")),
+    sc(Action::ClosePolyline, Key::Tab, false, false, tr!("Linie schließen")),
+    sc(Action::NextLine, Key::Space, false, false, tr!("Linie beenden und neue beginnen")),
+    sc(Action::Delete, Key::Delete, false, false, tr!("Löschen")),
+    sc(Action::Delete, Key::Backspace, false, false, tr!("Löschen")),
+    sc(Action::Undo, Key::Z, true, false, tr!("Rückgängig")),
+    sc(Action::Redo, Key::Z, true, true, tr!("Wiederholen")),
+    sc(Action::SelectAll, Key::A, true, false, tr!("Alles auswählen")),
+    sc(Action::Group, Key::G, true, false, tr!("Gruppieren (auch Gruppen in Gruppen)")),
+    sc(Action::Ungroup, Key::G, true, true, tr!("Gruppe auflösen (eine Ebene)")),
+    sc(Action::Duplicate, Key::D, true, false, tr!("Duplizieren")),
+    sc(Action::Copy, Key::C, true, false, tr!("Kopieren")),
+    sc(Action::Cut, Key::X, true, false, tr!("Ausschneiden")),
+    sc(Action::Paste, Key::V, true, false, tr!("Einfügen")),
+    sc(Action::New, Key::N, true, false, tr!("Neuer Job")),
+    sc(Action::Open, Key::O, true, false, tr!("Öffnen")),
+    sc(Action::Save, Key::S, true, false, tr!("Speichern")),
+    sc(Action::SaveAs, Key::S, true, true, tr!("Speichern unter")),
+    sc(Action::View2D, Key::F2, false, false, tr!("2D-Ansicht")),
+    sc(Action::View3D, Key::F3, false, false, tr!("3D-Ansicht")),
+    sc(Action::FitView, Key::F4, false, false, tr!("Ganze Ansicht")),
+    sc(Action::Shortcuts, Key::Slash, true, false, tr!("Diese Liste")),
 ];
 
-/// What the mouse does with keys held, as the original's hint texts describe it.
+/// What the mouse does with keys held.
 pub(super) const WITH_MOUSE: &[(crate::lang::Tr, crate::lang::Tr)] = &[
     (tr!("⇧ + Klick"), tr!("Mehrere Objekte aus- und abwählen")),
     (tr!("⇧ beim Ziehen"), tr!("Einrasten aus")),
@@ -130,8 +123,7 @@ impl Shortcut {
         i.modifiers.command == self.command && (i.modifiers.shift == self.shift || letter) && !i.modifiers.alt && i.key_pressed(self.key)
     }
 
-    /// How the keys are written in a menu: "⇧⌘Z" on a Mac, "Strg+Umschalt+Z" elsewhere (the
-    /// original names them "Ctrl+Shift+Z", `sub_1004ee574`, and its toolkit shows ⌘ for Ctrl on a Mac).
+    /// How the keys are written in a menu: "⇧⌘Z" on a Mac, "Strg+Umschalt+Z" elsewhere.
     pub fn keys(&self) -> String {
         self.keys_as(cfg!(target_os = "macos"))
     }

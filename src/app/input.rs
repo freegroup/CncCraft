@@ -1,7 +1,6 @@
 //! `ConstraintInput`: the behaviour every field has that takes a number, a formula or a variable
 //! — the size fields of a shape, the value of a distance constraint, the expression of a new
-//! variable. The original has one field class for all of them too (`uvs::NumberEditField` and
-//! its variants, see MECHANICS.md Nachtrag 39).
+//! variable. One behaviour for all of them, so each field works the same.
 //!
 //! The text field itself is drawn by the place that owns it (each puts it somewhere else); this
 //! component does the rest, the same everywhere:

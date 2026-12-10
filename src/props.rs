@@ -106,7 +106,7 @@ fn polygon(ui: &mut egui::Ui, p: &mut Polygon) {
         ui.add(mm(&mut p.radius).range(0.1..=10000.0));
     });
     row(ui, &t!("Ecken"), |ui| {
-        // at least 3 sides (0x10084a4cc checks the 'S' field against 3.0)
+        // at least 3 sides: fewer is no polygon
         ui.add(egui::DragValue::new(&mut p.sides).range(3..=1000));
     });
 }

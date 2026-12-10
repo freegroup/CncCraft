@@ -1,4 +1,4 @@
-//! Tool library: metric cutters with their cutting data, see MECHANICS.md. Every tool is editable.
+//! Tool library: metric cutters with their cutting data. Every tool is editable.
 
 use crate::materials::Material;
 use serde::{Deserialize, Serialize};

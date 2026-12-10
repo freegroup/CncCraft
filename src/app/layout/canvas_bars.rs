@@ -33,8 +33,7 @@ impl App {
                 ui.spacing_mut().item_spacing.x = GAP;
                 // the tools are in two groups, each in a thin box with its name under it (like the
                 // ribbon of Fusion 360): what is drawn on the sheet, and the constraints
-                // (the job is set up from the tool column only, as in the original: job_setup is
-                // the last entry of its tool list, 0x10011d034)
+                // (the job is set up from the tool column only, as its last entry)
                 toolbar_group(ui, &t!("Dekoration"), |ui| {
                     self.switch_button(ui, ToolbarSwitch::Origin, Icon::Origin, Tip::new(t!("Nullpunkt"), t!("Zeigt oder versteckt das Achsenkreuz im Blatt und in der 3D-Ansicht.")));
                     self.switch_button(ui, ToolbarSwitch::Grid, Icon::Grid, Tip::new(t!("Raster"), t!("Zeigt oder versteckt die Rasterlinien. Nur zur Orientierung: Einrasten am Raster schaltet der Knopf unter „Einrasten“.")));

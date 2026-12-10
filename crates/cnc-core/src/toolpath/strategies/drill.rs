@@ -3,7 +3,7 @@
 //! [`holes_of_shape`]): the centre of each circle; two holes on
 //! the same spot (a washer's two circles) are drilled once.
 //!
-//! The peck rules (see MECHANICS.md):
+//! The peck rules:
 //! - the depth is split into n equal steps: n = max(1, round(depth / peck)), one more when the rest
 //!   depth − n·peck is over 1 % of the peck; each step is depth / n (never longer than asked for by
 //!   more than the rounding allows, and no short last step);

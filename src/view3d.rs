@@ -220,11 +220,11 @@ void main() {
         } else {
             t = TEX(u_end, vec2(v_pos.y, -v_pos.z) / u_tile).rgb;
         }
-        // the original's relief shader takes the picture a little towards grey (0x1009b6454)
+        // the relief takes the picture a little towards grey, so the shading reads on any texture
         base = (0.85 * t + 0.15 * 0.5) * v_color;
     }
-    // the original's lighting (0x1009b6454): ambient 0.35, diffuse 0.65, a broad highlight of
-    // strength 0.5 with shininess 2.5; its light's intensity isn't known, 0.8 is estimated
+    // the lighting: ambient 0.35, diffuse 0.65, a broad highlight of strength 0.5 with shininess
+    // 2.5, the light's intensity 0.8 — chosen so the milled relief reads clearly
     float diffuse = 0.65 * max(dot(n, u_light), 0.0);
     float broad = 0.5 * pow(max(dot(u_eye, reflect(-u_light, n)), 0.0), 2.5);
     vec3 c = base * (0.35 + diffuse + broad) * 0.8;

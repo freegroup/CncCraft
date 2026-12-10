@@ -216,16 +216,14 @@ impl Clip {
     }
 }
 
-/// What the preview simulates, as the original's "Preview Type" (0x1000fa28c): all toolpaths,
-/// the selected one, or the visible ones.
+/// What the preview simulates: all toolpaths or the visible ones.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum PreviewScope {
     All,
     Visible,
 }
 
-/// What the export writes, as the original's save form (0x100110f38): the selected toolpath or
-/// the visible ones. When the visible ones need more than one tool, the export asks whether
+/// What the export writes: all toolpaths or the visible ones. When the visible ones need more than one tool, the export asks whether
 /// everything goes into one file or each tool gets its own (see `toolgroups`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum OutputScope {
@@ -285,14 +283,13 @@ struct Drawing {
 /// Arrow keys move the selection (or the picked node) by this much; with Shift by the larger step.
 const NUDGE_STEP: f64 = 1.0; // estimated
 const NUDGE_STEP_BIG: f64 = 10.0; // estimated
-/// Snap radius in screen pixels; the original also keeps it in whole pixels (0x100785420).
+/// Snap radius in whole screen pixels.
 const SNAP_RADIUS_PX: f64 = 10.0; // estimated
-/// The snap-radius slider's limits; the original clamps the radius to its slider (0x10054e190).
+/// The snap-radius slider's limits; the radius is kept between them.
 const SNAP_RADIUS_MIN_PX: f64 = 2.0; // estimated
 const SNAP_RADIUS_MAX_PX: f64 = 30.0; // estimated
 /// Grid spacing for grid snapping, in mm.
-/// The grid spacing the original stores in its settings (vcSnapGridSpacingMM, with grid
-/// snapping off and the grid hidden: vcSnapGridDoSnap 0, vcSnapGridVisible 0).
+/// The grid is hidden and grid snapping is off by default.
 const GRID_SPACING: f64 = 5.0;
 /// Angle step for turning the selection with Shift held; steps from 0° to 90° are accepted
 /// (see `shape_edit::snap::MAX_ANGLE_STEP`).
@@ -414,7 +411,7 @@ pub struct App {
     /// How fast the simulation runs: 1 is real time (the machine's own pace), the slider's
     /// middle; from a sixtieth of it to sixty times.
     sim_rate: f64,
-    /// Simulation quality in grid points per mm (the original's toolpath.simulation_quality).
+    /// Simulation quality in grid points per mm.
     sim_quality: f64,
     start_page: bool,
     /// Which page of the start-page carousel is showing (0 = welcome, 1 = PatternMaster, 2 = HoruCNC).
@@ -1552,7 +1549,7 @@ impl App {
     }
 
     fn update_snapping(&mut self) {
-        // whole pixels between the slider's limits, as the original keeps it (0x10054e190)
+        // whole pixels between the slider's limits
         self.snap_radius_px = self.snap_radius_px.round().clamp(SNAP_RADIUS_MIN_PX, SNAP_RADIUS_MAX_PX);
         let policies = shape_edit::SnapPolicies { geometry: self.snap_to_geometry, center: self.snap_to_center, gap: self.snap_to_gap };
         self.edit.snapping = Snapping { policies, grid: self.snap_grid.then_some(self.grid_spacing), radius: self.snap_radius_px / self.zoom as f64 };

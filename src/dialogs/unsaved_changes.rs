@@ -15,8 +15,8 @@ impl App {
                     answer = Some(2);
                 }
                 let name = self.path.as_ref().and_then(|p| p.file_stem()).map_or_else(|| t!("Neu"), |s| s.to_string_lossy().into_owned());
-                // the wording of the original's standard question (wxstd catalogue: "Do you want to save
-                // changes to %s [before closing it]?")
+                // the usual wording of the question: "Do you want to save the changes to … [before
+                // closing]?"
                 let ask = match what {
                     Pending::Close => t!("Möchten Sie die Änderungen vor dem Schließen nach „%{name}“ speichern?", name = name),
                     _ => t!("Möchten Sie die Änderungen nach „%{name}“ speichern?", name = name),

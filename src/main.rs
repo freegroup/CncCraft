@@ -23,6 +23,8 @@ macro_rules! tr {
 mod app;
 mod appicon;
 mod camera;
+#[cfg(test)]
+mod cleanroom;
 mod export;
 mod import;
 mod lang;

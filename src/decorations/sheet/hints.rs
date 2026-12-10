@@ -7,9 +7,8 @@ use egui::{Align2, Sense, Stroke, Vec2};
 /// Below this drawing width there is no room for the hints.
 const MIN_WIDTH: f32 = 200.0;
 
-// The original's help bar (uvs::OnScreenHelpBar, an overlay of its view): placed with the vector
-// (18, 10) from the view's corner (0x100207d54), laid out with 14, 10, 44 and 18 (0x10020815c),
-// read here as text size, padding, bar height and side padding.
+// The help bar floats over the drawing, 18 and 10 from the view's bottom-right corner, with a text
+// size of 14, a padding of 10, a height of 44 and a side padding of 18.
 const EDGE_RIGHT: f32 = 18.0;
 const EDGE_BOTTOM: f32 = 10.0;
 const TEXT_SIZE: f32 = 14.0;

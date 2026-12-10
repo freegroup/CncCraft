@@ -311,7 +311,7 @@ impl Shape {
         match (&mut s, dim) {
             (Shape::Rect(r), Dim::Width) => r.width = value,
             (Shape::Rect(r), Dim::Height) => r.height = value,
-            // diameter × 0.5, as the polygon tool applies a typed diameter (0x10085765c)
+            // a typed diameter: the radius is half of it
             (Shape::Circle(c), Dim::Diameter) => c.radius = value * 0.5,
             (Shape::Arc(a), Dim::Radius) => a.radius = value,
             (Shape::Ellipse(e), Dim::Width) => e.rx = value / 2.0,

@@ -11,8 +11,8 @@
 //!
 //! Solving is direct, not an equation system: the shape of the *second* end is the one that
 //! moves (translated) until the distance holds; the first end is the reference. Two ends on the
-//! same shape can only be opposite corners, which is the shape's own width or height. This is
-//! step 1 of app/docs/PARAMETRIK.md "Stufe 2"; a real solver would come with later kinds.
+//! same shape can only be opposite corners, which is the shape's own width or height. A real
+//! solver would come with later kinds.
 
 use crate::Guid;
 use crate::geometry::{dist, dot, normal, unit};

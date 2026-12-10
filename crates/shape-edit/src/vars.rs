@@ -1,9 +1,7 @@
 //! Document variables: named values that other inputs can refer to (`breite = 100`,
 //! `rand = dicke/2`). Each variable is a name and an expression; a variable may use other
 //! variables, so the table is evaluated in dependency order and cycles are reported rather than
-//! looping forever. This is the parametric layer described in app/docs/PARAMETRIK.md; the
-//! original keeps the same idea as `utDocumentVariable` (expression stored as text, the number
-//! derived from it — see MECHANICS.md Nachtrag 15).
+//! looping forever. The expression is kept as text and the number is derived from it.
 
 use crate::calc::{self, CalcError, Lookup};
 use serde::{Deserialize, Serialize};

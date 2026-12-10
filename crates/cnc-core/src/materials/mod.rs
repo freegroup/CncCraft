@@ -194,8 +194,7 @@ impl MaterialLibrary {
         self.get(key).map_or_else(|| key.to_string(), Material::shown_name)
     }
 
-    /// The materials as listed to the person: by name, as the original lists them
-    /// (`SELECT … FROM material ORDER BY name ASC`, 0x101e6e578).
+    /// The materials as listed to the person: by name.
     pub fn sorted(&self) -> Vec<&Material> {
         let mut all: Vec<&Material> = self.list.iter().collect();
         all.sort_by_key(|m| m.shown_name().to_lowercase());

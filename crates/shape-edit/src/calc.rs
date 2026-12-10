@@ -1,9 +1,7 @@
 //! A small calculator for typed values, so a size can be entered as a formula ("120/3",
 //! "2*(15+7.5)", "-4", "12,5"), as the original allows in its dimension fields. It also resolves
 //! **variable names** (`breite`, `rand`, `Platte_B`) through a caller-supplied lookup, so the
-//! same field can read a value from the document's variables (parametric sizes). The original's
-//! own formula field is arithmetic-only (`utFormulaParser`, 0x10033f80c); names are an extension
-//! on top of its `utDocumentVariable` concept (see app/docs/PARAMETRIK.md).
+//! same field can read a value from the document's variables (parametric sizes).
 
 /// What a name resolves to while evaluating, or why it can't.
 pub trait Lookup {
@@ -75,8 +73,7 @@ pub fn eval(text: &str, vars: &dyn Lookup) -> Result<f64, CalcError> {
     v.is_finite().then_some(v).ok_or(CalcError::NotFinite)
 }
 
-/// Whether `text` is more than a plain number, i.e. something to evaluate. As in the original
-/// (0x1003447ec, called before its evaluator 0x100344678): a plain number is only digits, comma,
+/// Whether `text` is more than a plain number, i.e. something to evaluate. A plain number is only digits, comma,
 /// point, spaces and tabs, with a minus allowed as the very first character; an operator, a
 /// bracket, a name or anything else makes it a formula. A trailing "=" (the "finished" mark) is
 /// not counted. Empty text is not a formula.
@@ -183,7 +180,7 @@ impl Parser<'_> {
         let mut v = self.power()?;
         loop {
             // '*' and the middle dot/multiplication sign multiply; 'x' no longer does, so it can
-            // be a variable name (app/docs/PARAMETRIK.md)
+            // be a variable name
             if self.eat(b'*') || self.eat_char('×') || self.eat_char('·') {
                 v *= self.power()?;
             } else if self.eat(b'/') || self.eat_char('÷') {

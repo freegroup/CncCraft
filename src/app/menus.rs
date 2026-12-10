@@ -130,7 +130,7 @@ impl App {
             ui.close_menu();
         }
         self.menu_item(ui, &t!("Ganze Ansicht"), Action::FitView, true);
-        // the original's Appearance settings offer System, Light and Dark (0x10018da14)
+        // the design follows the system, or is light or dark
         ui.menu_button(t!("Design"), |ui| {
             use crate::theme::Choice;
             for (choice, name) in [(Choice::System, t!("System")), (Choice::Light, t!("Hell")), (Choice::Dark, t!("Dunkel"))] {

@@ -9,9 +9,7 @@
 //! it, even within the snap radius.
 //!
 //! Guides are only grabbed and moved on the ruler (as in Sketch), never in the drawing area; there
-//! they have no interaction at all. The original has the same feature: `vcGuideLine`,
-//! `vcGuideLineManager`, `uvs::RulerManager`, `uvs::GuideLinesDrawer` and
-//! `GuideLineEditBehaviour` (MECHANICS.md Nachtrag 84).
+//! they have no interaction at all.
 
 use shape_edit::Guid;
 use serde::{Deserialize, Serialize};

@@ -104,7 +104,7 @@ impl App {
         let valid = self.doc.job.width > 0.0 && self.doc.job.height > 0.0 && self.doc.job.thickness > 0.0;
         let resp = egui::Frame::none().fill(crate::theme::surface()).stroke(Stroke::new(1.0_f32, hairline())).rounding(4.0).inner_margin(egui::Margin::symmetric(6.0, 5.0)).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            // the original's "Platten-Setup" row (0x10052b5f4) with its valid/warning mark
+            // the "Platten-Setup" row with its valid/warning mark
             ui.horizontal(|ui| {
                 // only a problem is marked: a tick on every good board said nothing
                 if !valid {
@@ -217,8 +217,7 @@ impl App {
                 ui.label(t!("Tempo"))
             });
             ui.spacing_mut().slider_width = ui.available_width().max(60.0);
-            // both sliders run from 0 to 100, as the original's (wxSlider 0..100 at 0x1000fc110 and
-            // 0x1000fd37c); the value behind is spread logarithmically
+            // both sliders run from 0 to 100; the value behind is spread logarithmically
             // the middle is real time (1x); the ends are a sixtieth and sixty times that
             let (lo, hi) = (crate::app::SIM_RATE_MIN, crate::app::SIM_RATE_MAX);
             let mut pos = to_slider(self.sim_rate, lo, hi);
