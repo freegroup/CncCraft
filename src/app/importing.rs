@@ -162,10 +162,10 @@ impl App {
     pub(super) fn import_file(&mut self, path: &Path) {
         let (format, imp) = match import::read_file(path) {
             Ok(r) => r,
-            Err(_) => return,
+            Err(e) => return self.error_toast(t!("Import fehlgeschlagen: %{e}", e = e)),
         };
         if imp.shapes.is_empty() {
-            return;
+            return self.error_toast(t!("In der %{format}-Datei wurde nichts Übernehmbares gefunden", format = format.name));
         }
         // into the middle of what is in view (of the plate, without a window)
         let view = self.in_view().unwrap_or(([0.0, 0.0], [self.doc.job.width, self.doc.job.height]));
@@ -215,13 +215,13 @@ impl App {
         }
         let (format, imp) = match import::read_file(&path) {
             Ok(r) => r,
-            Err(_) => return,
+            Err(e) => return self.error_toast(t!("Neu laden fehlgeschlagen: %{e}", e = e)),
         };
         if !self.doc.shapes.iter().any(|s| s.source.as_ref().is_some_and(|src| src.file == file)) {
             return;
         }
         if imp.shapes.is_empty() {
-            return;
+            return self.error_toast(t!("Die %{format}-Datei enthält nichts Übernehmbares mehr, die Zeichnung blieb unverändert", format = format.name));
         }
         self.push_undo();
         self.import_missing = None;

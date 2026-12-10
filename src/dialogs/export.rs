@@ -53,7 +53,11 @@ impl App {
         let drawing = self.export_drawing();
         let format = &FORMATS[self.export_format.min(FORMATS.len() - 1)];
         let text = (format.write)(&drawing, &self.export_settings);
-        let _ = std::fs::write(path, text);
+        // WHY the safe write: a failed export leaves a file of that name as it was, as the window
+        // telling of it says
+        if let Err(e) = crate::safefile::write(path, text.as_bytes()) {
+            self.export_failed(path, e.to_string());
+        }
     }
 
     /// The export window, while it is open.

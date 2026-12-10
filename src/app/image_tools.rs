@@ -78,7 +78,7 @@ impl App {
                 let sid = self.add_shape(shape);
                 self.edit.selection = vec![sid];
             }
-            Err(_) => {}
+            Err(e) => self.error_toast(t!("Bild nicht geladen: %{e}", e = e)),
         }
     }
 

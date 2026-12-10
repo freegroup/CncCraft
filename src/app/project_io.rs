@@ -28,7 +28,7 @@ impl App {
             }
             Err(e) => {
                 // WHY a window: a refused save must not pass unnoticed, and there is no status line (#10)
-                self.open_failed = Some(OpenFailure { path, missing: false, saving: true, reason: e });
+                self.open_failed = Some(OpenFailure::saving(path, e));
             }
         }
     }
@@ -106,9 +106,7 @@ impl App {
         }
         // an impossible number is found before the file dialog, not after a name was given
         if let Err(e) = self.export_check(&indices) {
-            if let Some(ctx) = &self.egui_ctx {
-                crate::widgets::toast::post(ctx, e.clone());
-            }
+            self.error_toast(e);
             return;
         }
         let per_tool = self.export_choice(&indices) && (self.export_per_tool || !self.pp().tool_change);
@@ -220,29 +218,70 @@ impl App {
             }
             let written = app.export_bytes(&indices, per_tool, &file).and_then(|bytes| crate::safefile::write(&file, &bytes).map_err(|e| e.to_string()));
             if let Err(e) = written {
-                if let Some(ctx) = &app.egui_ctx {
-                    crate::widgets::toast::post(ctx, e.clone());
-                }
+                app.export_failed(&file, e);
             }
         });
     }
 }
 
 
-/// Why a project could not be opened, for the window that says so.
+/// What was being done with the file when it failed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Doing {
+    Opening,
+    /// Saving the project; the file on disk is as it was.
+    Saving,
+    /// Writing an export (G-code, a drawing, a post-processor); a file of that name is as it was.
+    Exporting,
+}
+
+/// Why a file could not be opened, saved or exported, for the window that says so.
 #[derive(Clone, Debug)]
 pub(super) struct OpenFailure {
     pub path: PathBuf,
     /// The file is not there any more (it leaves the recent list).
     pub missing: bool,
-    /// It was saving that failed, not opening; the file on disk is as it was.
-    pub saving: bool,
+    pub doing: Doing,
     pub reason: String,
 }
 
 impl OpenFailure {
     pub(super) fn of(path: &std::path::Path, reason: String) -> Self {
-        OpenFailure { path: path.to_path_buf(), missing: !path.exists(), saving: false, reason }
+        OpenFailure { path: path.to_path_buf(), missing: !path.exists(), doing: Doing::Opening, reason }
+    }
+
+    pub(super) fn saving(path: PathBuf, reason: String) -> Self {
+        OpenFailure { path, missing: false, doing: Doing::Saving, reason }
+    }
+
+    pub(super) fn exporting(path: &std::path::Path, reason: String) -> Self {
+        OpenFailure { path: path.to_path_buf(), missing: false, doing: Doing::Exporting, reason }
+    }
+
+    /// The window's title.
+    pub(super) fn title(&self) -> String {
+        match self.doing {
+            Doing::Saving => t!("Speichern fehlgeschlagen"),
+            Doing::Exporting => t!("Export fehlgeschlagen"),
+            Doing::Opening if self.missing => t!("Datei nicht mehr vorhanden"),
+            Doing::Opening => t!("Öffnen fehlgeschlagen"),
+        }
+    }
+}
+
+impl App {
+    /// Writing the export to `path` failed: a window says so and why, to be closed by hand.
+    // WHY a window, not a toast: as with saving, an export the person asked for must not fail
+    // unnoticed while they look elsewhere
+    pub(crate) fn export_failed(&mut self, path: &std::path::Path, reason: impl Into<String>) {
+        self.open_failed = Some(OpenFailure::exporting(path, reason.into()));
+    }
+
+    /// Show `text` as a toast in the error colour (when there is a window).
+    pub(crate) fn error_toast(&self, text: impl Into<String>) {
+        if let Some(ctx) = &self.egui_ctx {
+            crate::widgets::toast::post_error(ctx, text);
+        }
     }
 }
 
@@ -259,6 +298,16 @@ mod open_failure_tests {
         let f = OpenFailure::of(&there, "parse error".into());
         assert!(!f.missing, "a damaged file stays in the recent list");
         assert_eq!(f.reason, "parse error");
+        assert_eq!(f.title(), t!("Öffnen fehlgeschlagen"));
         let _ = std::fs::remove_file(&there);
+    }
+
+    #[test]
+    fn a_failed_export_is_its_own_kind_of_failure() {
+        let f = OpenFailure::exporting(std::path::Path::new("/nicht/da/teil.nc"), "permission denied".into());
+        assert_eq!(f.doing, Doing::Exporting);
+        assert!(!f.missing);
+        assert_eq!(f.title(), t!("Export fehlgeschlagen"));
+        assert_eq!(OpenFailure::saving("/x.cnccraft".into(), String::new()).title(), t!("Speichern fehlgeschlagen"));
     }
 }

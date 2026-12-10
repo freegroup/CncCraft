@@ -27,8 +27,22 @@ impl App {
     }
 
     fn take_postprocs(&mut self, paths: Vec<std::path::PathBuf>) {
-        let found = paths.iter().filter_map(|path| std::fs::read_to_string(path).map_err(|e| e.to_string()).and_then(|t| crate::gcode::PostProcessor::from_file(&t)).ok()).collect();
+        let mut found = vec![];
+        let mut failed = None;
+        for path in &paths {
+            match std::fs::read_to_string(path).map_err(|e| e.to_string()).and_then(|t| crate::gcode::PostProcessor::from_file(&t)) {
+                Ok(p) => found.push(p),
+                // WHY only the first: one toast shows at a time; the others are read all the same
+                Err(e) => {
+                    let file = path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
+                    failed.get_or_insert(t!("„%{file}“ nicht importiert: %{e}", file = file, e = e));
+                }
+            }
+        }
         crate::gcode::adopt_postprocs(&mut self.postprocs, found);
+        if let Some(text) = failed {
+            self.error_toast(text);
+        }
         self.postprocs = crate::gcode::with_builtins(std::mem::take(&mut self.postprocs));
         self.write_postprocs();
     }
@@ -37,8 +51,10 @@ impl App {
     fn export_postproc(&mut self, p: &crate::gcode::PostProcessor) {
         let dialog = rfd::FileDialog::new().add_filter(t!("Postprozessor"), &["json"]).set_file_name(crate::postprocs::file_name(p));
         let given = crate::gcode::PostProcessor { builtin: false, ..p.clone() };
-        self.ask_file(dialog, crate::app::file_ask::Ask::Save, move |_, path| {
-            let _ = crate::safefile::write(&path, given.to_file().as_bytes());
+        self.ask_file(dialog, crate::app::file_ask::Ask::Save, move |app, path| {
+            if let Err(e) = crate::safefile::write(&path, given.to_file().as_bytes()) {
+                app.export_failed(&path, e.to_string());
+            }
         });
     }
 

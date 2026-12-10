@@ -1503,5 +1503,14 @@
  "Starttiefe %{start} mm liegt nicht über der Zieltiefe %{cut} mm: nichts zu fräsen": "起始深度 %{start} mm 不在目标深度 %{cut} mm 之上：没有可铣削的内容",
  "Start- und Zieltiefe": "起始深度和目标深度",
  "Beide Tiefen zählen von der Materialoberfläche nach unten. Grau: die Starttiefe, ab hier wird gefräst. Blau: die Zieltiefe, bis hier wird gefräst. Gefräst wird nur dazwischen, darum muss die Starttiefe über der Zieltiefe liegen.": "两个深度都从材料表面向下计算。灰色：起始深度，从这里开始铣削。蓝色：目标深度，铣削到这里为止。只铣削两者之间的部分，因此起始深度必须在目标深度之上。",
- "Muster: %{n} Teile sind zu viele (höchstens %{max}) – die Anzahl wurde verworfen, die Kopien bleiben wie sie waren": "阵列：%{n} 个部件太多（最多 %{max} 个）——数量已被舍弃，副本保持原样"
+ "Muster: %{n} Teile sind zu viele (höchstens %{max}) – die Anzahl wurde verworfen, die Kopien bleiben wie sie waren": "阵列：%{n} 个部件太多（最多 %{max} 个）——数量已被舍弃，副本保持原样",
+ "Export fehlgeschlagen": "导出失败",
+ "„%{name}“ ließ sich nicht schreiben.": "无法写入“%{name}”。",
+ "Eine schon vorhandene Datei dieses Namens ist unverändert.": "已有的同名文件保持不变。",
+ "„%{file}“ nicht importiert: %{e}": "“%{file}”未导入：%{e}",
+ "Import fehlgeschlagen: %{e}": "导入失败：%{e}",
+ "In der %{format}-Datei wurde nichts Übernehmbares gefunden": "在 %{format} 文件中没有找到可用的内容",
+ "Neu laden fehlgeschlagen: %{e}": "重新加载失败：%{e}",
+ "Die %{format}-Datei enthält nichts Übernehmbares mehr, die Zeichnung blieb unverändert": "%{format} 文件中已没有可用的内容，图纸保持不变",
+ "Bild nicht geladen: %{e}": "图片未加载：%{e}"
 }
