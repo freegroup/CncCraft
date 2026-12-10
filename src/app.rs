@@ -235,10 +235,12 @@ pub(crate) enum OutputScope {
 
 /// What waits for the answer to "save the changes first?": closing the program, or something
 /// that replaces the document.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Pending {
     Close,
     NewJob,
+    /// A new job set up already, as a script asks for it.
+    NewJobWith(Job),
     Open,
     /// Open a recently used project by its path.
     OpenRecent(PathBuf),
@@ -1304,6 +1306,13 @@ impl App {
     }
 
     /// Do `what` now, or first ask whether to save, if that would lose changes.
+    /// Open a project from the list of recent ones, asking first about unsaved changes.
+    // WHY: the start page can be shown over a changed drawing (File ▸ Start page); a click on a tile
+    // must not throw it away unasked (#11)
+    pub(super) fn open_recent(&mut self, path: PathBuf) {
+        self.guarded(None, Pending::OpenRecent(path));
+    }
+
     pub(super) fn guarded(&mut self, ctx: Option<&egui::Context>, what: Pending) {
         if self.is_dirty() {
             self.unsaved = Some(what);
@@ -1333,6 +1342,10 @@ impl App {
             }
             Pending::Open => self.open_project(),
             Pending::OpenRecent(path) => self.open_path(path),
+            Pending::NewJobWith(job) => {
+                self.new_job(job);
+                self.start_page = false;
+            }
             Pending::Example => self.load_example(),
         }
         if !was_close {

@@ -23,7 +23,7 @@ impl App {
                 };
                 let then = match what {
                     Pending::Close => t!("Wenn Sie nicht speichern, gehen die Änderungen verloren."),
-                    Pending::NewJob => t!("Ein neuer Job ersetzt die Zeichnung; ohne Speichern gehen die Änderungen verloren."),
+                    Pending::NewJob | Pending::NewJobWith(_) => t!("Ein neuer Job ersetzt die Zeichnung; ohne Speichern gehen die Änderungen verloren."),
                     Pending::Open => t!("Die andere Datei ersetzt die Zeichnung; ohne Speichern gehen die Änderungen verloren."),
                     Pending::OpenRecent(_) => t!("Die andere Datei ersetzt die Zeichnung; ohne Speichern gehen die Änderungen verloren."),
                     Pending::Example => t!("Das Beispiel ersetzt die Zeichnung; ohne Speichern gehen die Änderungen verloren."),

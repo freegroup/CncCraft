@@ -686,6 +686,12 @@ impl App {
         if let Some(m) = material {
             job.material = m.to_string();
         }
+        // WHY: a script must not throw away unsaved work either; it can't wait for the answer, so it
+        // is told, and the new job follows once the person has saved or discarded the changes (#11)
+        if self.is_dirty() {
+            self.guarded(None, crate::app::Pending::NewJobWith(job));
+            return Err("unsaved changes: the person is asked to save or discard them first; the new job follows their answer".into());
+        }
         self.new_job(job);
         self.start_page = false;
         Ok("new job".into())

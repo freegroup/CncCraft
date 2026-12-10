@@ -142,6 +142,7 @@ const STAGES: &[Stage] = &[
     feature_on_example("Vorschau und Export: ausgewählter, sichtbare und alle Werkzeugwege", scopes),
     feature_on_example("Werkzeugwechsel: Eintrag in der Liste und Frage beim Speichern", tool_changes),
     feature("Ungespeicherte Änderungen: Warnung vor dem Ersetzen und Schließen", unsaved_warning),
+    feature("Ungespeicherte Änderungen: zuletzt geöffnete Datei und Skript-Befehl new_job fragen erst", unsaved_recent_and_script),
     feature_on_example("Kopieren und Einfügen: Werkzeugweg und eigene Constraints kommen mit, Bezüge zu anderem nicht", copy_paste),
     feature_on_example("Einfügen, Rückgängig, Wiederholen: die Kopie samt ihrem Werkzeugweg ist wieder da", paste_undo_redo_keeps_toolpath),
     feature_on_example("⌘C und ⌘V (am Mac als Kopieren-/Einfügen-Ereignis) kopieren und fügen ein", cmd_c_cmd_v),
@@ -2998,6 +2999,37 @@ fn unsaved_warning(app: &mut App) -> (Vec<Event>, Check) {
     let check: Check = Box::new(move |_| {
         let msg = format!("sauber {clean}, geändert {dirty}, Frage beim Beispiel {asked}, beim neuen Job {asked_new}, „Nicht speichern“ {discard_ok}, ohne Änderung still {silent}, wieder sauber {back}, Eingabefeld vor der Frage weg {field_gone}");
         if clean && dirty && asked && asked_new && discard_ok && silent && back && field_gone {
+            Ok(msg)
+        } else {
+            Err(msg)
+        }
+    });
+    (vec![], check)
+}
+
+/// A tile of the recent projects on the start page and the script command `new_job` ask about
+/// unsaved changes before they replace the drawing (#11).
+fn unsaved_recent_and_script(app: &mut App) -> (Vec<Event>, Check) {
+    use super::Pending;
+    app.unsaved = None;
+    app.mark_clean();
+    let id = app.add_shape(shape_edit::Rect::new([50.0, 50.0], 10.0, 10.0));
+    let shapes = app.doc.shapes.len();
+    let dirty = app.is_dirty();
+    let path = std::env::temp_dir().join("cnccraft-selftest-recent.cnccraft");
+    app.open_recent(path.clone());
+    let asked_recent = app.unsaved == Some(Pending::OpenRecent(path)) && app.doc.shapes.len() == shapes;
+    app.unsaved = None;
+    let refused = app.agent_new_job(100.0, 80.0, 10.0, None).is_err();
+    let asked_script = matches!(&app.unsaved, Some(Pending::NewJobWith(job)) if job.width == 100.0) && app.doc.shapes.len() == shapes;
+    app.unsaved = None;
+    // without changes the script command goes ahead at once
+    app.doc.shapes.retain(|s| s.id != id);
+    app.mark_clean();
+    let done = app.agent_new_job(100.0, 80.0, 10.0, None).is_ok() && app.unsaved.is_none() && app.doc.job.width == 100.0;
+    let check: Check = Box::new(move |_| {
+        let msg = format!("geändert {dirty}, Frage bei der Kachel {asked_recent}, Skript abgewiesen {refused} und gefragt {asked_script}, ohne Änderung neuer Job {done}");
+        if dirty && asked_recent && refused && asked_script && done {
             Ok(msg)
         } else {
             Err(msg)

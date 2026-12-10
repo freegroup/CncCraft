@@ -189,7 +189,7 @@ impl App {
                 });
             }
             if let Some(path) = open_recent {
-                self.open_path(path);
+                self.open_recent(path);
             }
             ui.add_space(20.0);
         });
