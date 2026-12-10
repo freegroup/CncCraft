@@ -1,3 +1,13 @@
+## [2.23.7](https://github.com/freegroup/CncCraft/compare/v2.23.6...v2.23.7) (2026-12-10)
+
+
+### Bug Fixes
+
+* a failed export of G-code, a drawing or a post-processor opens a window naming the file and why, as a failed save does, and a drawing is exported with the safe write so a file of that name stays as it was; a failed import, reload, post-processor import or image load shows a toast in the error colour, which stays longer than an ordinary one (Closes [#67](https://github.com/freegroup/CncCraft/issues/67)) ([d4a41a5](https://github.com/freegroup/CncCraft/commit/d4a41a5e265dfed52134dd24888a520bdecda5ec))
+* an arc stretched unevenly inside a group or a selection stays an open line with its ends where they were stretched to, instead of becoming a closed full ellipse that changed every toolpath on it (Closes [#14](https://github.com/freegroup/CncCraft/issues/14)) ([388d44f](https://github.com/freegroup/CncCraft/commit/388d44fc9c03d9c3be05f2bec69962f21004988b))
+* overlapping closed outlines are merged into one area instead of one becoming a hole of the other: two circles drawn over each other are pocketed whole, and joined script letters such as "qd" keep one outline the cutter goes round, not through; a ring is a hole only when it lies wholly inside another, and a ring crossing itself is mended into a proper area (Closes [#9](https://github.com/freegroup/CncCraft/issues/9)) ([621d7ae](https://github.com/freegroup/CncCraft/commit/621d7ae1786436c1d8f800fc2afa5e9d3596571b))
+* union, subtract and intersect work on the selected closed shapes only and are offered only when there are at least two: an open line in the selection is left out and stays as it was instead of vanishing, and the disabled buttons say why (Closes [#15](https://github.com/freegroup/CncCraft/issues/15)) ([1e17d5a](https://github.com/freegroup/CncCraft/commit/1e17d5ab1b99c5c0f79cbda87b5386f9406f5e32))
+
 ## [2.23.6](https://github.com/freegroup/CncCraft/compare/v2.23.5...v2.23.6) (2026-12-10)
 
 
