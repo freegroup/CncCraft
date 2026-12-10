@@ -5,6 +5,7 @@ edition = "2021"
 description = "Tool outlines from a camera: the printed calibration sheet, finding it in a picture, and the outline on it, in millimetres. No UI."
 
 [dependencies]
+cnc-geom = { path = "../cnc-geom" }
 kornia-apriltag = "0.2"
 kornia-image = "0.2"
 geo = "0.33"

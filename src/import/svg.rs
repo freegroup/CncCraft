@@ -7,6 +7,7 @@
 //! out and counted (text is to be turned into paths in the drawing program first).
 
 use super::Import;
+use shape_edit::geometry::dist;
 use shape_edit::{Path, Shape, Spline, SplineNode};
 use usvg::tiny_skia_path::PathSegment;
 
@@ -100,10 +101,6 @@ fn smooth(n: &SplineNode) -> bool {
     let (a, b) = ([n.cp_in[0] - n.pos[0], n.cp_in[1] - n.pos[1]], [n.cp_out[0] - n.pos[0], n.cp_out[1] - n.pos[1]]);
     let (la, lb) = (a[0].hypot(a[1]), b[0].hypot(b[1]));
     la > SAME && lb > SAME && (a[0] * b[1] - a[1] * b[0]).abs() <= 1e-6 * la * lb && a[0] * b[0] + a[1] * b[1] < 0.0
-}
-
-fn dist(a: Pt, b: Pt) -> f64 {
-    (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
 /// The unit the file gives its size in, and what `usvg` leaves out that the person should hear of.

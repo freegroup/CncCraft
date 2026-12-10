@@ -766,11 +766,15 @@ dependencies = [
 [[package]]
 name = "cnc-tracecraft"
 version = "0.1.0"
+dependencies = [
+ "cnc-geom",
+]
 
 [[package]]
 name = "cnc-vision"
 version = "0.1.0"
 dependencies = [
+ "cnc-geom",
  "cnc-plugins",
  "geo",
  "kornia-apriltag",

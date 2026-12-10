@@ -31,7 +31,7 @@ pub(super) fn paint_outline(painter: &egui::Painter, o: &Outline, to_screen: &dy
         painter.add(egui::Shape::closed_line(ring(h), line));
     }
     if let Some((all, removed)) = all {
-        for h in all.holes.iter().filter(|h| removed.iter().any(|p| outline::contains(h, *p))) {
+        for h in all.holes.iter().filter(|h| removed.iter().any(|p| outline::point_in_ring(*p, h))) {
             // WHY as thick as the outline, only grey: at a glance it is plainly not part of the
             // shape any more, and as plainly still there to be clicked back in
             let pts: Vec<Pos2> = h.iter().map(|p| to_screen(*p)).collect();

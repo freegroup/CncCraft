@@ -5,3 +5,4 @@ edition = "2021"
 description = "A traced outline made clean: a closed ring of points split into straight lines and circular arcs, kept as a bulge polyline. Pure geometry, no UI."
 
 [dependencies]
+cnc-geom = { path = "../cnc-geom" }

@@ -264,7 +264,7 @@ impl ScanWindow {
         }
         let mut o = self.all()?.clone();
         let removed = self.removed_turned();
-        o.holes.retain(|h| !removed.iter().any(|p| outline::contains(h, *p)));
+        o.holes.retain(|h| !removed.iter().any(|p| outline::point_in_ring(*p, h)));
         Some(o)
     }
 
@@ -297,11 +297,11 @@ impl ScanWindow {
     /// right, in a hole or near its line, take the hole out or back in. None when neither.
     fn aim_at(&self, p: Mm, reach: f64, shown: Option<&Outline>) -> Option<Aim> {
         let edge = shown.and_then(|o| {
-            let near = std::iter::once(&o.outer).chain(&o.holes).map(|r| (outline::distance_to(r, p), r)).filter(|(d, _)| *d <= reach).min_by(|a, b| a.0.total_cmp(&b.0));
+            let near = std::iter::once(&o.outer).chain(&o.holes).map(|r| (outline::dist_to_ring(p, r), r)).filter(|(d, _)| *d <= reach).min_by(|a, b| a.0.total_cmp(&b.0));
             near.and_then(|(_, ring)| outline::edge_at(ring, p, EDGE_TOLERANCE, EDGE_LEAST))
         });
-        let hole = self.all().and_then(|o| o.holes.iter().find(|h| outline::contains(h, p) || outline::distance_to(h, p) <= reach)).map(|h| {
-            let out = self.removed_turned().iter().any(|r| outline::contains(h, *r));
+        let hole = self.all().and_then(|o| o.holes.iter().find(|h| outline::point_in_ring(p, h) || outline::dist_to_ring(p, h) <= reach)).map(|h| {
+            let out = self.removed_turned().iter().any(|r| outline::point_in_ring(*r, h));
             (h.clone(), out)
         });
         let joint = self.simple().and_then(|s| s.joints.iter().copied().map(|j| (j, (j[0] - p[0]).hypot(j[1] - p[1]))).filter(|(_, d)| *d <= reach).min_by(|a, b| a.1.total_cmp(&b.1))).map(|(j, _)| j);
@@ -312,7 +312,7 @@ impl ScanWindow {
     fn toggle_hole(&mut self, hole: &[Mm]) {
         let (middle, turn) = (sheet::middle(), self.turn);
         let before = self.removed.len();
-        self.removed.retain(|r| !outline::contains(hole, outline::turn(*r, middle, turn)));
+        self.removed.retain(|r| !outline::point_in_ring(outline::turn(*r, middle, turn), hole));
         if self.removed.len() == before {
             // WHY a point inside it, kept unturned: a right click may be on its line, just outside;
             // and unturned, the hole stays out when the turn is changed afterwards
@@ -738,7 +738,7 @@ fn simplified(o: Outline, settings: &cnc_tracecraft::Settings, removed: &[Mm], d
         None => r,
     };
     let outer = ring(o.outer);
-    let holes = o.holes.into_iter().map(|h| if removed.iter().any(|p| outline::contains(&h, *p)) { h } else { ring(h) }).collect();
+    let holes = o.holes.into_iter().map(|h| if removed.iter().any(|p| outline::point_in_ring(*p, &h)) { h } else { ring(h) }).collect();
     (Outline { outer, holes }, simple)
 }
 
@@ -764,7 +764,7 @@ fn inside(ring: &[Mm]) -> Option<Mm> {
             let (a, b) = (ring[i], ring[(i + n / 2) % n]);
             [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0]
         }))
-        .find(|p| outline::contains(ring, *p))
+        .find(|p| outline::point_in_ring(*p, ring))
 }
 
 /// `degrees` as the turn slider has it, -180 to 180.
@@ -787,11 +787,11 @@ mod tests {
         // a C: a 30 mm square less its middle and right part, the middle of it outside
         let c: Vec<Mm> = vec![[0.0, 0.0], [30.0, 0.0], [30.0, 10.0], [10.0, 10.0], [10.0, 20.0], [30.0, 20.0], [30.0, 30.0], [0.0, 30.0]];
         let p = inside(&c).expect("a point inside");
-        assert!(outline::contains(&c, p), "{p:?}");
+        assert!(outline::point_in_ring(p, &c), "{p:?}");
         let mut window = ScanWindow::new(&egui::Context::default(), Default::default());
         window.toggle_hole(&c);
         assert_eq!(window.removed.len(), 1);
-        assert!(outline::contains(&c, window.removed[0]));
+        assert!(outline::point_in_ring(window.removed[0], &c));
         window.toggle_hole(&c);
         assert!(window.removed.is_empty(), "a second time, back in");
     }

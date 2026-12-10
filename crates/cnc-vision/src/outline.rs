@@ -5,6 +5,8 @@
 //! smooth and spare of points, and can be turned.
 
 use crate::{Gray, Mm};
+// WHY public: the scan window measures the rings too
+pub use cnc_geom::{dist_to_ring, point_in_ring, signed_area};
 use std::collections::HashMap;
 
 /// What the person sets in the dialog.
@@ -77,7 +79,7 @@ impl Outline {
 
     /// The hole that point `p` lies in, if any.
     pub fn hole_at(&self, p: Mm) -> Option<usize> {
-        self.holes.iter().position(|h| contains(h, p))
+        self.holes.iter().position(|h| point_in_ring(p, h))
     }
 
     /// How many points it has, holes included.
@@ -99,13 +101,13 @@ pub fn turn(p: Mm, about: Mm, degrees: f64) -> Mm {
 pub fn trace(flat: &Gray, origin: Mm, per_mm: f64, settings: &Settings) -> Option<Outline> {
     let to_mm = |p: [f64; 2]| [origin[0] + (p[0] + 0.5) / per_mm, origin[1] + (p[1] + 0.5) / per_mm];
     let rings: Vec<Vec<Mm>> = rings(flat, settings.threshold as f64).into_iter().map(|r| r.into_iter().map(to_mm).collect()).collect();
-    let big = |r: &Vec<Mm>| area(r).abs() >= settings.min_area;
+    let big = |r: &Vec<Mm>| signed_area(r).abs() >= settings.min_area;
     // the tool: the dark shape with the largest area. A dark shape's outer ring runs one way
     // round, a hole's the other (see `rings`)
-    let outer = rings.iter().filter(|r| area(r) > 0.0 && big(r)).max_by(|a, b| area(a).total_cmp(&area(b)))?;
+    let outer = rings.iter().filter(|r| signed_area(r) > 0.0 && big(r)).max_by(|a, b| signed_area(a).total_cmp(&signed_area(b)))?;
     let holes = rings
         .iter()
-        .filter(|r| area(r) < 0.0 && big(r) && contains(outer, r[0]))
+        .filter(|r| signed_area(r) < 0.0 && big(r) && point_in_ring(r[0], outer))
         .map(|h| smooth(h, settings.smoothing, per_mm))
         .filter(|h| h.len() >= 3)
         .collect();
@@ -176,25 +178,6 @@ fn rings(picture: &Gray, level: f64) -> Vec<Vec<[f64; 2]>> {
     out
 }
 
-/// The area inside `ring` (shoelace), positive when it runs clockwise as seen with y down.
-pub fn area(ring: &[Mm]) -> f64 {
-    let n = ring.len();
-    (0..n).map(|i| ring[i][0] * ring[(i + 1) % n][1] - ring[(i + 1) % n][0] * ring[i][1]).sum::<f64>() / 2.0
-}
-
-/// Whether `p` lies inside `ring` (even–odd).
-pub fn contains(ring: &[Mm], p: Mm) -> bool {
-    let mut inside = false;
-    let n = ring.len();
-    for i in 0..n {
-        let (a, b) = (ring[i], ring[(i + 1) % n]);
-        if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) {
-            inside = !inside;
-        }
-    }
-    inside
-}
-
 /// A straight stretch of a ring: from one end to the other, on the line fitted through it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Edge {
@@ -204,26 +187,13 @@ pub struct Edge {
     pub degrees: f64,
 }
 
-/// How far `p` is from `ring` (mm), from its nearest point on any of its lines.
-pub fn distance_to(ring: &[Mm], p: Mm) -> f64 {
-    let n = ring.len();
-    (0..n).map(|i| to_segment(p, ring[i], ring[(i + 1) % n])).fold(f64::MAX, f64::min)
-}
-
-fn to_segment(p: Mm, a: Mm, b: Mm) -> f64 {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let len2 = dx * dx + dy * dy;
-    let t = if len2 > 0.0 { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
-    (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy)
-}
-
 /// The edge of `ring` at `p`: from the ring's point nearest `p`, the ring followed both ways as
 /// long as it keeps within `tolerance` mm of a straight line, then a line fitted through all of
 /// it. None where the ring is round there (shorter than `least` mm).
 // WHY the edge grows from the click: "an edge" is not in the outline (it is a ring of points),
 // so the straight stretch round the place clicked is taken, ended by a corner or a curve.
 pub fn edge_at(ring: &[Mm], p: Mm, tolerance: f64, least: f64) -> Option<Edge> {
-    let pts = resampled(ring, (tolerance / 2.0).max(0.05));
+    let pts = cnc_geom::resampled(ring, true, (tolerance / 2.0).max(0.05));
     let n = pts.len();
     if n < 3 {
         return None;
@@ -278,22 +248,6 @@ fn to_line(p: Mm, a: Mm, b: Mm) -> f64 {
         return (p[0] - a[0]).hypot(p[1] - a[1]);
     }
     ((p[0] - a[0]) * dy - (p[1] - a[1]) * dx).abs() / len
-}
-
-/// `ring` with a point every `step` mm or closer along it (its own points kept), for a ring
-/// spare of points has long lines.
-fn resampled(ring: &[Mm], step: f64) -> Vec<Mm> {
-    let n = ring.len();
-    let mut out = Vec::new();
-    for i in 0..n {
-        let (a, b) = (ring[i], ring[(i + 1) % n]);
-        let parts = (((b[0] - a[0]).hypot(b[1] - a[1]) / step).ceil() as usize).max(1);
-        out.extend((0..parts).map(|j| {
-            let t = j as f64 / parts as f64;
-            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-        }));
-    }
-    out
 }
 
 /// `ring` smoothed over `amount` mm — each point the mean of the ring within that distance along
@@ -364,10 +318,10 @@ mod tests {
         let o = traced(&[wrench], &Settings::default()).expect("a tool");
         let [w, h] = o.size();
         assert!((w - 50.0).abs() < 1.0 && (h - 140.0).abs() < 1.0, "{w} × {h}");
-        assert!((area(&o.outer) - std::f64::consts::PI * 25.0 * 70.0).abs() < 0.02 * std::f64::consts::PI * 25.0 * 70.0);
+        assert!((signed_area(&o.outer) - std::f64::consts::PI * 25.0 * 70.0).abs() < 0.02 * std::f64::consts::PI * 25.0 * 70.0);
         assert_eq!(o.holes.len(), 1);
         assert_eq!(o.hole_at([mx, my - 40.0]), Some(0), "the hole is where it was laid");
-        assert!((area(&o.holes[0]).abs() - std::f64::consts::PI * 64.0).abs() < 15.0);
+        assert!((signed_area(&o.holes[0]).abs() - std::f64::consts::PI * 64.0).abs() < 15.0);
         assert!(o.points() < 400, "spare of points: {}", o.points());
     }
 
@@ -404,7 +358,7 @@ mod tests {
         let turned = soft.turned(90.0);
         let ([w, h], [tw, th]) = (soft.size(), turned.size());
         assert!((w - th).abs() < 0.5 && (h - tw).abs() < 0.5, "a quarter turn swaps width and height");
-        assert!((area(&turned.outer) - area(&soft.outer)).abs() < 1e-6, "turning keeps the area and the way round");
+        assert!((signed_area(&turned.outer) - signed_area(&soft.outer)).abs() < 1e-6, "turning keeps the area and the way round");
     }
 
     #[test]
@@ -420,7 +374,7 @@ mod tests {
             px[y * 8 + x] = 255;
         }
         let r = rings(&Gray { width: 8, height: 8, pixels: px }, 128.0);
-        let mut areas: Vec<f64> = r.iter().map(|r| area(r)).collect();
+        let mut areas: Vec<f64> = r.iter().map(|r| signed_area(r)).collect();
         areas.sort_by(f64::total_cmp);
         assert_eq!(areas.len(), 2);
         assert!(areas[0] < 0.0 && areas[1] > 0.0, "a hole one way, the shape the other: {areas:?}");
@@ -447,6 +401,6 @@ mod tests {
         assert!(len > 132.0 && len < 140.0, "up to where the corners begin: {len}");
         // on a rounded corner there is no edge
         assert!(edge_at(&ring, turn([w - r + r * 0.7071, r - r * 0.7071], [35.0, 75.0], 4.0), 0.3, 5.0).is_none());
-        assert!(distance_to(&ring, turn([70.5, 60.0], [35.0, 75.0], 4.0)) < 0.6);
+        assert!(dist_to_ring(turn([70.5, 60.0], [35.0, 75.0], 4.0), &ring) < 0.6);
     }
 }

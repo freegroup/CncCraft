@@ -11,10 +11,12 @@
 //! 4. The pieces meet where their lines cross, or else half way between them, and become a closed
 //!    bulge polyline ([`Contour`]).
 //!
-//! Plain geometry on `[f64; 2]` in millimetres, no UI and no other crate, so it can be used
-//! (and tested) apart from the scan.
+//! Plain geometry on `[f64; 2]` in millimetres, no UI and no other crate but the plain geometry of
+//! `cnc-geom`, so it can be used (and tested) apart from the scan.
 
 mod fit;
+
+use cnc_geom::{dist, dist_to_ring, signed_area};
 
 pub use fit::{Circle, Line};
 
@@ -91,7 +93,7 @@ impl Contour {
     /// How far the farthest point of `ring` is from it, mm.
     pub fn deviation(&self, ring: &[P]) -> f64 {
         let fine = self.points(0.002);
-        resampled(ring, 0.25).iter().map(|p| distance_to_ring(&fine, *p)).fold(0.0, f64::max)
+        resampled(ring, 0.25).iter().map(|p| dist_to_ring(*p, &fine)).fold(0.0, f64::max)
     }
 }
 
@@ -420,44 +422,9 @@ fn corners(pts: &[P], step: f64, degrees: f64) -> Vec<usize> {
         .collect()
 }
 
-/// `ring` with points evenly `step` apart (or a hair closer, so that each line of it is cut into
-/// equal parts), starting at its first point.
-pub fn resampled(ring: &[P], step: f64) -> Vec<P> {
-    let n = ring.len();
-    let mut out = Vec::new();
-    for i in 0..n {
-        let (a, b) = (ring[i], ring[(i + 1) % n]);
-        let parts = ((dist(a, b) / step).ceil() as usize).max(1);
-        out.extend((0..parts).map(|j| {
-            let t = j as f64 / parts as f64;
-            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-        }));
-    }
-    out
-}
-
-/// Twice the area of `ring`, signed: positive when it runs from the x axis towards the y axis.
-fn signed_area(ring: &[P]) -> f64 {
-    let n = ring.len();
-    (0..n).map(|i| ring[i][0] * ring[(i + 1) % n][1] - ring[(i + 1) % n][0] * ring[i][1]).sum()
-}
-
-fn dist(a: P, b: P) -> f64 {
-    (a[0] - b[0]).hypot(a[1] - b[1])
-}
-
-/// How far `p` is from the closed ring `ring`.
-fn distance_to_ring(ring: &[P], p: P) -> f64 {
-    let n = ring.len();
-    (0..n)
-        .map(|i| {
-            let (a, b) = (ring[i], ring[(i + 1) % n]);
-            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-            let len2 = dx * dx + dy * dy;
-            let t = if len2 > 0.0 { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
-            (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy)
-        })
-        .fold(f64::MAX, f64::min)
+/// `ring` with points evenly `step` apart, starting at its first point.
+fn resampled(ring: &[P], step: f64) -> Vec<P> {
+    cnc_geom::resampled(ring, true, step)
 }
 
 #[cfg(test)]
