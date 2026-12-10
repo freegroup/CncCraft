@@ -1,3 +1,10 @@
+## [2.23.1](https://github.com/freegroup/CncCraft/compare/v2.23.0...v2.23.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* a profile cuts the contours lying inside others first, so the hole of a letter like "e" is cut before its outer edge frees the part (Closes [#141](https://github.com/freegroup/CncCraft/issues/141)) ([001cc61](https://github.com/freegroup/CncCraft/commit/001cc6138e5b9e461bd65db5379db420b4812dc4))
+
 # [2.23.0](https://github.com/freegroup/CncCraft/compare/v2.22.1...v2.23.0) (2026-12-09)
 
 
