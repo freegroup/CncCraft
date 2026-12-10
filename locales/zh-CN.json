@@ -1584,5 +1584,7 @@
  "Die Datei auf der Festplatte ist unverändert. Die Änderungen sind noch nicht gespeichert.": "磁盘上的文件保持不变。更改尚未保存。",
  "Der Job enthält eine ungültige Zahl (NaN oder unendlich): nichts exportiert": "作业包含无效数字（NaN 或无穷大）：未导出任何内容",
  "„%{name}“ enthält eine ungültige Zahl (NaN oder unendlich): nichts exportiert": "“%{name}”包含无效数字（NaN 或无穷大）：未导出任何内容",
- "Fehler: %{e}": "错误：%{e}"
+ "Fehler: %{e}": "错误：%{e}",
+ "Drehzahl 0 U/min: die Spindel stünde still, der Werkzeugweg wird nicht exportiert": "主轴转速 0 转/分：主轴将静止，此刀具路径不会导出",
+ "„%{name}“: Drehzahl 0 U/min, die Spindel stünde still: nichts exportiert": "“%{name}”：主轴转速 0 转/分，主轴将静止：未导出任何内容"
 }

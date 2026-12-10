@@ -217,7 +217,7 @@ impl App {
                         }
                         ui.label(t!("Drehzahl"));
                         ui.vertical(|ui| {
-                            ui.add(egui::DragValue::new(&mut tp.tool.rpm).speed(100).range(0..=60000).suffix(t!(" U/min")));
+                            ui.add(egui::DragValue::new(&mut tp.tool.rpm).speed(100).range(1000..=60000).suffix(t!(" U/min")));
                             if let Some((lo, hi)) = material.as_ref().and_then(|m| m.rpm_outside(tp.tool.rpm)) {
                                 let name = material.as_ref().map_or_else(String::new, |m| m.shown_name());
                                 limit_note(ui, t!("Für %{material} werden %{lo} – %{hi} U/min empfohlen.", material = name, lo = lo, hi = hi));

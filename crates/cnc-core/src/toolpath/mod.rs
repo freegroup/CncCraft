@@ -436,6 +436,10 @@ impl Toolpath {
         self.problems.extend(not_drilled);
         self.problems.extend(self.too_deep(job));
         self.problems.extend(self.stepover_too_wide());
+        // WHY: "S0 M3" would plunge a standing cutter into the material (#16)
+        if self.tool.rpm == 0 {
+            self.problems.push(t!("Drehzahl 0 U/min: die Spindel stünde still, der Werkzeugweg wird nicht exportiert"));
+        }
         out.retract();
         self.moves = out.moves;
         self.keep_above_cut_depth();
@@ -1009,6 +1013,22 @@ pub fn default_toolpath(kind: &str, lib: &ToolLibrary, job: &Job, ids: Vec<Guid>
         _ => strategy.label(),
     };
     Toolpath { name, strategy, tool, start_depth: 0.0, cut_depth: depth, start_expr: None, cut_expr: None, shape_ids: ids, parts: vec![], visible: true, ramp_angle: RAMP_ANGLE, moves: vec![], problems: vec![] }
+}
+
+#[cfg(test)]
+mod spindle_tests {
+    use super::*;
+
+    #[test]
+    fn a_tool_at_zero_rpm_is_named_as_a_problem() {
+        let job = Job::default();
+        let mut tp = default_toolpath("profile", &ToolLibrary::load(), &job, vec![]);
+        tp.compute(&job, &[]);
+        let before = tp.problems.len();
+        tp.tool.rpm = 0;
+        tp.compute(&job, &[]);
+        assert_eq!(tp.problems.len(), before + 1, "{:?}", tp.problems);
+    }
 }
 
 #[cfg(test)]

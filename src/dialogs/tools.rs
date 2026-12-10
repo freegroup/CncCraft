@@ -181,7 +181,7 @@ impl App {
                 ui.end_row();
             }
             ui.label(t!("Drehzahl"));
-            ui.add(egui::DragValue::new(&mut t.rpm).speed(100).range(0..=60000).suffix(t!(" U/min")));
+            ui.add(egui::DragValue::new(&mut t.rpm).speed(100).range(1000..=60000).suffix(t!(" U/min")));
             ui.end_row();
             // WHY: a drill only moves straight down: it has no sideways feed and no stepover, and
             // its pass depth is the depth of each peck

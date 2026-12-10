@@ -177,6 +177,10 @@ pub fn check(job: &Job, paths: &[&Toolpath]) -> Result<(), String> {
         if !tool.iter().chain(tp.moves.iter().flat_map(|m| m.to.iter())).all(|v| v.is_finite()) {
             return Err(t!("„%{name}“ enthält eine ungültige Zahl (NaN oder unendlich): nichts exportiert", name = tp.name));
         }
+        // WHY: "S0 M3" would plunge a standing cutter into the material (#16)
+        if tp.tool.rpm == 0 {
+            return Err(t!("„%{name}“: Drehzahl 0 U/min, die Spindel stünde still: nichts exportiert", name = tp.name));
+        }
     }
     Ok(())
 }
@@ -741,6 +745,15 @@ mod tests {
         assert_eq!(coord(-1e-6, 1.0 / 25.4), "0.0000");
         assert_eq!(coord(-0.0005, 1.0), "-0.001");
         assert_eq!(coord(-2.5, 1.0), "-2.500");
+    }
+
+    #[test]
+    fn a_toolpath_with_the_spindle_standing_still_is_not_exported() {
+        let mut still = simple_toolpath();
+        still.name = "Tasche".into();
+        still.tool.rpm = 0;
+        let err = check(&job(), &[&still]).expect_err("S0 M3 must never be written");
+        assert!(err.contains("Tasche"), "{err}");
     }
 
     #[test]

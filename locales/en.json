@@ -1586,5 +1586,7 @@
  "Die Datei auf der Festplatte ist unverändert. Die Änderungen sind noch nicht gespeichert.": "The file on disk is unchanged. Your changes are not saved yet.",
  "Der Job enthält eine ungültige Zahl (NaN oder unendlich): nichts exportiert": "The job contains an invalid number (NaN or infinite): nothing exported",
  "„%{name}“ enthält eine ungültige Zahl (NaN oder unendlich): nichts exportiert": "“%{name}” contains an invalid number (NaN or infinite): nothing exported",
- "Fehler: %{e}": "Error: %{e}"
+ "Fehler: %{e}": "Error: %{e}",
+ "Drehzahl 0 U/min: die Spindel stünde still, der Werkzeugweg wird nicht exportiert": "Spindle speed 0 rpm: the spindle would stand still, the toolpath is not exported",
+ "„%{name}“: Drehzahl 0 U/min, die Spindel stünde still: nichts exportiert": "“%{name}”: spindle speed 0 rpm, the spindle would stand still: nothing exported"
 }
