@@ -749,6 +749,26 @@ impl App {
                 open = Some(subject);
             }
         }
+        // a shape with a problem whose label is not drawn now (the sizes show only while it is
+        // chosen): the badge at its upper right corner, so it is seen without choosing it
+        let labelled: Vec<Guid> = self.dim_labels.iter().filter(|(id, dim, _)| cnc_core::issues::worst_about(&issues, &Subject::ShapeSize(*id, *dim)).is_some()).map(|(id, _, _)| *id).collect();
+        let mut seen: Vec<Guid> = Vec::new();
+        for issue in &issues {
+            for subject in &issue.about {
+                let Subject::Shape(id) = subject else { continue };
+                if labelled.contains(id) || seen.contains(id) {
+                    continue;
+                }
+                seen.push(*id);
+                let Some((lo, hi)) = self.doc.shapes.iter().find(|s| s.id == *id).and_then(|s| s.shape.bounds()) else { continue };
+                let (a, b) = (self.to_screen(lo), self.to_screen(hi));
+                let at = Pos2::new(a.x.max(b.x), a.y.min(b.y)) + Vec2::new(4.0, -4.0);
+                self.canvas_badges.push(Rect::from_center_size(at, Vec2::splat(crate::widgets::issue_badge::SIZE + 2.0)));
+                if crate::widgets::issue_badge::show(ui, at, &issues, subject, ui.id().with(("shape_issue", *id))) {
+                    open = Some(subject.clone());
+                }
+            }
+        }
         self.issues = issues;
         if open.is_some() {
             self.open_issues(open);

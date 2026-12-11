@@ -47,9 +47,17 @@ impl App {
                 ui.label(egui::RichText::new(t!("Solange es Fehler gibt, entsteht kein G-Code: Export und Simulation warten, bis sie behoben sind.")).color(muted()));
                 ui.add_space(4.0);
             }
-            // the list takes the room the window is given, the buttons stay below it
-            let below = 52.0;
-            egui::ScrollArea::vertical().auto_shrink([false, false]).max_height((ui.available_height() - below).max(60.0)).show(ui, |ui| {
+            // WHY panels: the buttons at the bottom, the list in the room left above them. Sizing
+            // the list from the height available made the window a little taller every frame
+            egui::TopBottomPanel::bottom("problems_buttons").frame(egui::Frame::none()).show_separator_line(false).show_inside(ui, |ui| {
+                dialog_buttons(ui, |ui| {
+                    if ui.button(t!("Schließen")).clicked() {
+                        close = true;
+                    }
+                });
+            });
+            egui::CentralPanel::default().frame(egui::Frame::none()).show_inside(ui, |ui| {
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 // errors first, each kind in the order the document has them
                 let mut order: Vec<usize> = (0..issues.len()).collect();
                 order.sort_by_key(|&i| std::cmp::Reverse(issues[i].severity));
@@ -77,10 +85,6 @@ impl App {
                     ui.add_space(3.0);
                 }
             });
-            dialog_buttons(ui, |ui| {
-                if ui.button(t!("Schließen")).clicked() {
-                    close = true;
-                }
             });
         });
         self.issue_hovered = hovered;
