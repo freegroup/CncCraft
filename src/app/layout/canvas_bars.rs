@@ -163,10 +163,10 @@ impl App {
             ui.horizontal_centered(|ui| {
                 let mut text = String::new();
                 if let Some(p) = self.mouse_mm {
-                    text.push_str(&format!("X[{:.4} mm] | Y[{:.4} mm]", p[0], p[1]));
+                    text.push_str(&format!("X[{}] | Y[{}]", shape_edit::units::len(p[0]), shape_edit::units::len(p[1])));
                 }
                 if let Some((lo, hi)) = selection_bounds(&self.doc.shapes, &self.edit.selection) {
-                    text.push_str(&format!("   W[{:.3} mm] | H[{:.3} mm]", hi[0] - lo[0], hi[1] - lo[1]));
+                    text.push_str(&format!("   W[{}] | H[{}]", shape_edit::units::len(hi[0] - lo[0]), shape_edit::units::len(hi[1] - lo[1])));
                 }
                 text.push_str(&format!(" | {}", self.doc.layers.name(self.doc.layers.active)));
                 ui.label(egui::RichText::new(text).monospace().size(12.0).color(ink()));

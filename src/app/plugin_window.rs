@@ -773,12 +773,14 @@ fn preview_field(ui: &mut egui::Ui, p: &Param, values: &mut Values, vars: &shape
         (k, v) if k.is_number() => {
             let Ok(Value::Number(mut n)) = p.worked_out(v, vars) else { return false };
             let before = n;
-            let drag = egui::DragValue::new(&mut n).speed(if k == Kind::Int { 0.2 } else { 0.5 }).range(p.min.unwrap_or(f64::MIN)..=p.max.unwrap_or(f64::MAX)).max_decimals(if k == Kind::Int { 0 } else { 3 });
-            ui.add(drag.suffix(match k {
-                Kind::Length => " mm",
-                Kind::Angle => " °",
-                _ => "",
-            }));
+            let (lo, hi) = (p.min.unwrap_or(f64::MIN), p.max.unwrap_or(f64::MAX));
+            if k == Kind::Length {
+                // the plugin gets mm; the field speaks the document's unit
+                ui.add(crate::widgets::unit_field::length(&mut n, lo, hi));
+            } else {
+                let drag = egui::DragValue::new(&mut n).speed(if k == Kind::Int { 0.2 } else { 0.5 }).range(lo..=hi).max_decimals(if k == Kind::Int { 0 } else { 3 });
+                ui.add(drag.suffix(if k == Kind::Angle { " °" } else { "" }));
+            }
             if n == before { now.clone() } else { Value::Number(n) }
         }
         (_, Value::Text(v)) => {

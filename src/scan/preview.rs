@@ -50,8 +50,8 @@ pub(super) fn paint_outline(painter: &egui::Painter, o: &Outline, to_screen: &dy
         painter.rect_filled(r.expand(3.0), 3.0, Color32::from_black_alpha(170));
         painter.galley(r.min, galley, Color32::WHITE);
     };
-    tag(Pos2::new((a.x + b.x) / 2.0, a.y.min(b.y) - 6.0), egui::Align2::CENTER_BOTTOM, format!("{w:.1} mm"));
-    tag(Pos2::new(a.x.max(b.x) + 6.0, (a.y + b.y) / 2.0), egui::Align2::LEFT_CENTER, format!("{h:.1} mm"));
+    tag(Pos2::new((a.x + b.x) / 2.0, a.y.min(b.y) - 6.0), egui::Align2::CENTER_BOTTOM, shape_edit::units::len(w as f64));
+    tag(Pos2::new(a.x.max(b.x) + 6.0, (a.y + b.y) / 2.0), egui::Align2::LEFT_CENTER, shape_edit::units::len(h as f64));
 }
 
 /// Where the pieces of a simplified outline meet: a small dot each.

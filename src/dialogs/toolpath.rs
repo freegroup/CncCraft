@@ -91,8 +91,8 @@ impl App {
             if let Some((field, name)) = depth_input.click(ui.ctx()) {
                 depth_text[field] = shape_edit::vars::apply_completion(&depth_text[field], &name);
             }
-            fn mm(v: &mut f64, max: f64) -> egui::DragValue<'_> {
-                egui::DragValue::new(v).speed(0.05).range(0.0..=max).max_decimals(3).suffix(" mm")
+            fn mm(v: &mut f64, min: f64, max: f64) -> egui::DragValue<'_> {
+                crate::widgets::unit_field::length(v, min, max)
             }
             // one heading per group of fields, all groups with the same label column
             fn group(ui: &mut egui::Ui, title: &str, id: &str, add: impl FnOnce(&mut egui::Ui)) {
@@ -189,22 +189,22 @@ impl App {
                             let tip = Tip::new(t!("Bohrtiefe je Hub"), t!("So tief bohrt der Bohrer auf einmal, dann fährt er ganz aus dem Loch, damit die Späne herauskommen. Die Tiefe wird in gleich große Hübe geteilt.")).icon(Icon::Drill);
                             ui.label(t!("Bohrtiefe je Hub")).tip(&tip);
                             // WHY a floor: a tiny peck hangs the calculation (#5); the field shows the least it takes
-                            stepdown_rect = Some(ui.add(mm(&mut tp.tool.stepdown, 50.0).range(cnc_core::toolpath::MIN_PECK..=50.0)).tip(&tip).rect);
+                            stepdown_rect = Some(ui.add(mm(&mut tp.tool.stepdown, cnc_core::toolpath::MIN_PECK, 50.0)).tip(&tip).rect);
                         } else {
                             let tip = Tip::new(t!("Zustellung"), t!("So tief schneidet der Fräser je Durchgang. Die Zieltiefe wird in gleich große Durchgänge geteilt."));
                             ui.label(t!("Zustellung")).tip(&tip);
                             ui.vertical(|ui| {
-                                stepdown_rect = Some(ui.add(mm(&mut tp.tool.stepdown, 50.0).range(cnc_core::toolpath::MIN_STEPDOWN..=50.0)).tip(&tip).rect);
+                                stepdown_rect = Some(ui.add(mm(&mut tp.tool.stepdown, cnc_core::toolpath::MIN_STEPDOWN, 50.0)).tip(&tip).rect);
                                 if let Some(m) = &material {
                                     if let Some(max) = m.depth_exceeded(tp.tool.stepdown, tp.tool.diameter) {
                                         limit_note(
                                             ui,
                                             t!(
-                                                "Tiefer als für %{material} empfohlen: höchstens %{max} mm je Durchgang (%{pct} % von Ø %{dia} mm).",
+                                                "Tiefer als für %{material} empfohlen: höchstens %{max} je Durchgang (%{pct} % von Ø %{dia}).",
                                                 material = m.shown_name(),
-                                                max = format!("{max:.1}"),
+                                                max = shape_edit::units::len(max),
                                                 pct = format!("{:.0}", m.depth_ratio * 100.0),
-                                                dia = format!("{}", tp.tool.diameter)
+                                                dia = shape_edit::units::len(tp.tool.diameter)
                                             ),
                                         );
                                     }
@@ -216,7 +216,7 @@ impl App {
                             ui.label(t!("Querzustellung"));
                             let pct = if tp.tool.diameter > 0.0 { tp.tool.stepover / tp.tool.diameter * 100.0 } else { 0.0 };
                             ui.horizontal(|ui| {
-                                ui.add(mm(&mut tp.tool.stepover, 50.0));
+                                ui.add(mm(&mut tp.tool.stepover, 0.0, 50.0));
                                 ui.label(egui::RichText::new(format!("{pct:.0} %")).small().color(muted()));
                             });
                             ui.end_row();
@@ -235,10 +235,10 @@ impl App {
                         for (label, value) in [(t!("Vorschub"), &mut tp.tool.feed), (t!("Eintauchen"), &mut tp.tool.plunge)].into_iter().skip(usize::from(drilling)) {
                             ui.label(label);
                             ui.vertical(|ui| {
-                                ui.add(egui::DragValue::new(value).speed(10).range(1.0..=20000.0).suffix(" mm/min"));
+                                ui.add(crate::widgets::unit_field::feed(value, 1.0, 20000.0));
                                 if let Some(m) = &material {
                                     if let Some(max) = m.feed_exceeded(*value) {
-                                        limit_note(ui, t!("Schneller als für %{material} empfohlen: höchstens %{max} mm/min.", material = m.shown_name(), max = format!("{max:.0}")));
+                                        limit_note(ui, t!("Schneller als für %{material} empfohlen: höchstens %{max}.", material = m.shown_name(), max = shape_edit::units::feed(max)));
                                     }
                                 }
                             });
@@ -311,7 +311,7 @@ impl App {
                                 });
                                 ui.end_row();
                                 ui.label(t!("Tiefenbegrenzung"));
-                                ui.add(egui::DragValue::new(max_depth).speed(0.1).range(0.0..=100.0).suffix(" mm")).tip(&Tip::new(t!("Tiefenbegrenzung"), t!("0 = nur durch den Fräserdurchmesser begrenzt")));
+                                ui.add(crate::widgets::unit_field::length(max_depth, 0.0, 100.0)).tip(&Tip::new(t!("Tiefenbegrenzung"), t!("0 = nur durch den Fräserdurchmesser begrenzt")));
                                 ui.end_row();
                             }
                             Strategy::Slot { side, climb, caps } => {
@@ -348,10 +348,10 @@ impl App {
                     // Eilgang: the heights the cutter travels at between cuts (the job's, for all toolpaths)
                     group(ui, &t!("Eilgang"), "tp_travel", |ui| {
                         ui.label(t!("Sicher Z"));
-                        ui.add(egui::DragValue::new(&mut safe_z).speed(0.1).range(0.5..=100.0).suffix(" mm")).tip(&Tip::new(t!("Sicher Z"), t!("Höhe über dem Material für die Fahrten zwischen den Schnitten; gilt für alle Werkzeugwege")));
+                        ui.add(crate::widgets::unit_field::length(&mut safe_z, 0.5, 100.0)).tip(&Tip::new(t!("Sicher Z"), t!("Höhe über dem Material für die Fahrten zwischen den Schnitten; gilt für alle Werkzeugwege")));
                         ui.end_row();
                         ui.label(t!("Start Z"));
-                        ui.add(egui::DragValue::new(&mut home_z).speed(0.1).range(safe_z..=200.0).suffix(" mm")).tip(&Tip::new(t!("Start Z"), t!("Höhe am Anfang und Ende des Jobs; gilt für alle Werkzeugwege")));
+                        ui.add(crate::widgets::unit_field::length(&mut home_z, safe_z, 200.0)).tip(&Tip::new(t!("Start Z"), t!("Höhe am Anfang und Ende des Jobs; gilt für alle Werkzeugwege")));
                         ui.end_row();
                     });
                 });
@@ -450,14 +450,15 @@ fn depth_row(ui: &mut egui::Ui, label: &str, field: usize, value: &mut f64, expr
         // the text is the source of truth: a plain number is a plain value, anything else a formula
         let _ = suggested;
         let plain = !t.is_empty() && !shape_edit::calc::is_formula(&t) && shape_edit::calc::names_in(&t).is_empty();
-        match shape_edit::calc::eval(&t, resolved) {
+        // the text is in the document's unit, the depth kept in mm
+        match shape_edit::calc::eval_len(&t, resolved) {
             Ok(v) => {
                 *value = v.clamp(0.0, max);
                 *expr = if plain { None } else { Some(t.clone()) };
                 if expr.is_some() {
-                    ui.label(egui::RichText::new(format!("= {} mm", fields::fmt(*value))).monospace().color(muted()));
+                    ui.label(egui::RichText::new(format!("= {}", shape_edit::units::len(*value))).monospace().color(muted()));
                 } else {
-                    ui.label(egui::RichText::new(t!("mm")).color(muted()));
+                    ui.label(egui::RichText::new(shape_edit::units::current().label()).color(muted()));
                 }
             }
             Err(e) => error = Some(crate::lang::calc_message(&e)),

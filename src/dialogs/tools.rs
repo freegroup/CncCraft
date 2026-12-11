@@ -171,7 +171,7 @@ impl App {
             });
             ui.end_row();
             ui.label(t!("Durchmesser"));
-            ui.add(egui::DragValue::new(&mut t.diameter).speed(0.1).range(0.1..=100.0).max_decimals(2).suffix(" mm"));
+            ui.add(crate::widgets::unit_field::length(&mut t.diameter, 0.1, 100.0));
             ui.end_row();
             if t.kind == crate::tools::ToolKind::VBit || t.kind == crate::tools::ToolKind::Drill {
                 ui.label(t!("Winkel"));
@@ -186,22 +186,22 @@ impl App {
             let drill = t.kind == crate::tools::ToolKind::Drill;
             if !drill {
                 ui.label(t!("Vorschub"));
-                ui.add(egui::DragValue::new(&mut t.feed).speed(10).range(1.0..=20000.0).suffix(" mm/min"));
+                ui.add(crate::widgets::unit_field::feed(&mut t.feed, 1.0, 20000.0));
                 ui.end_row();
             }
             ui.label(t!("Eintauchen"));
-            ui.add(egui::DragValue::new(&mut t.plunge).speed(10).range(1.0..=20000.0).suffix(" mm/min"));
+            ui.add(crate::widgets::unit_field::feed(&mut t.plunge, 1.0, 20000.0));
             ui.end_row();
             ui.label(if drill { t!("Bohrtiefe je Hub") } else { t!("Zustellung") });
             // WHY a floor: a tiny peck or stepdown hangs the calculation (#5)
             let least = if drill { cnc_core::toolpath::MIN_PECK } else { cnc_core::toolpath::MIN_STEPDOWN };
-            ui.add(egui::DragValue::new(&mut t.stepdown).speed(0.05).range(least..=50.0).max_decimals(3).suffix(" mm"));
+            ui.add(crate::widgets::unit_field::length(&mut t.stepdown, least, 50.0));
             ui.end_row();
             if !drill {
                 ui.label(t!("Querzustellung"));
                 let pct = if t.diameter > 0.0 { t.stepover / t.diameter * 100.0 } else { 0.0 };
                 ui.horizontal(|ui| {
-                    ui.add(egui::DragValue::new(&mut t.stepover).speed(0.05).range(0.01..=50.0).max_decimals(3).suffix(" mm"));
+                    ui.add(crate::widgets::unit_field::length(&mut t.stepover, 0.01, 50.0));
                     ui.label(egui::RichText::new(format!("{pct:.0} %")).small().color(muted()));
                 });
                 ui.end_row();

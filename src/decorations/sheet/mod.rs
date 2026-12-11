@@ -64,9 +64,16 @@ impl SheetView {
         Rect::from_two_pos(self.to_screen([0.0, 0.0]), self.to_screen([self.width, self.height]))
     }
 
-    /// A round step in mm (1, 2, 5 × 10ⁿ) at least `min` mm long.
+    /// A step at least `min` mm long that is round in the unit in use (1, 2, 5 × 10ⁿ mm; in
+    /// inches also the halves down to a sixteenth), in mm.
     pub fn nice_step(min: f64) -> f64 {
-        [0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0].into_iter().find(|s| *s >= min).unwrap_or(2000.0)
+        let unit = shape_edit::units::current();
+        let steps: &[f64] = match unit {
+            shape_edit::units::Unit::Mm => &[0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0],
+            shape_edit::units::Unit::Inch => &[0.0625, 0.125, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0],
+        };
+        let shown = unit.shown(min);
+        unit.stored(steps.iter().copied().find(|s| *s >= shown).unwrap_or(*steps.last().expect("steps")))
     }
 }
 
@@ -203,5 +210,14 @@ mod tests {
         assert_eq!(v.to_screen([10.0, 10.0]), Pos2::new(120.0, 480.0));
         assert_eq!(v.board(), Rect::from_min_max(Pos2::new(100.0, 100.0), Pos2::new(700.0, 500.0)));
         assert_eq!(SheetView::nice_step(3.0), 5.0);
+    }
+
+    #[test]
+    fn in_inches_the_grid_and_rulers_step_in_round_inches() {
+        shape_edit::units::set(shape_edit::units::Unit::Inch);
+        let (eighth, inch) = (SheetView::nice_step(3.0), SheetView::nice_step(20.0));
+        shape_edit::units::set(shape_edit::units::Unit::Mm);
+        assert!((eighth - 3.175).abs() < 1e-9, "1/8 in: {eighth}");
+        assert!((inch - 25.4).abs() < 1e-9, "1 in: {inch}");
     }
 }

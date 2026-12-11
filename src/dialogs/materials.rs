@@ -178,7 +178,7 @@ fn material_editor(ui: &mut egui::Ui, m: &mut Material) {
         egui::Grid::new("material_cutting").num_columns(2).spacing([10.0, 6.0]).min_col_width(LABELS).show(ui, |ui| {
             let tip = Tip::new(t!("Max. Vorschub"), t!("Schneller sollte der Fräser nicht durch das Material fahren. Werkzeugwege, die schneller sind, werden gewarnt."));
             ui.label(t!("Max. Vorschub")).tip(&tip);
-            ui.add(egui::DragValue::new(&mut m.max_feed).speed(10).range(1.0..=20000.0).max_decimals(0).suffix(" mm/min")).tip(&tip);
+            ui.add(crate::widgets::unit_field::feed(&mut m.max_feed, 1.0, 20000.0)).tip(&tip);
             ui.end_row();
 
             let tip = Tip::new(t!("Drehzahl"), t!("Die empfohlene Drehzahl der Spindel für dieses Material."));
@@ -201,7 +201,7 @@ fn material_editor(ui: &mut egui::Ui, m: &mut Material) {
                 if ui.add(egui::DragValue::new(&mut pct).speed(1).range(1.0..=200.0).max_decimals(0).suffix(t!(" % vom Fräser-Ø"))).tip(&tip).changed() {
                     m.depth_ratio = pct / 100.0;
                 }
-                ui.label(egui::RichText::new(t!("Bei einem 6-mm-Fräser: höchstens %{mm} mm je Durchgang", mm = format!("{:.1}", m.max_depth(6.0)))).small().color(muted()));
+                ui.label(egui::RichText::new(t!("Bei einem Fräser mit Ø %{dia}: höchstens %{max} je Durchgang", dia = shape_edit::units::len(6.0), max = shape_edit::units::len(m.max_depth(6.0)))).small().color(muted()));
             });
             ui.end_row();
         });

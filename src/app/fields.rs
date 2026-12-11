@@ -244,7 +244,7 @@ impl App {
                 if bound.is_none() && (!selected || !all) {
                     continue;
                 }
-                let value = format!("{} {}", fmt(it.shape.dimension_value(&line)), line.dim.unit());
+                let value = shape_edit::units::len(it.shape.dimension_value(&line));
                 match bound {
                     Some(_) if view == ConstraintView::Slim => {
                         // the faint view: just the line, no value
@@ -297,7 +297,7 @@ impl App {
             .map(|(d, v)| {
                 // a size that is a constraint shows its text (a number, a formula, variables)
                 let constraint = self.doc.cons.distances.iter().find(|c| shape_edit::constraints::size_dim(it, c) == Some(d)).map(|c| c.expr.clone());
-                (d, constraint.or_else(|| it.bound.iter().find(|(b, _)| *b == d).map(|(_, expr)| expr.clone())).unwrap_or_else(|| fmt(v)))
+                (d, constraint.or_else(|| it.bound.iter().find(|(b, _)| *b == d).map(|(_, expr)| expr.clone())).unwrap_or_else(|| shape_edit::units::num(v)))
             })
             .collect();
         // a shape without sizes to type (an open line or polyline) has no fields to open
@@ -359,7 +359,7 @@ impl App {
     /// broken formula, or a size that must be above zero.
     fn field_value(&self, _dim: Dim, text: &str) -> Result<f64, String> {
         let text = text.trim().trim_end_matches('=');
-        let v = calc::eval(text, &self.doc.derived.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
+        let v = calc::eval_len(text, &self.doc.derived.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
         if v <= 0.0 {
             return Err(t!("muss größer als 0 sein"));
         }
@@ -436,6 +436,8 @@ impl App {
     pub(super) fn dims_ui(&mut self, ctx: &egui::Context, painter: &egui::Painter) {
         let Some(mut d) = self.dims.take() else { return };
         let Some(idx) = self.doc.shapes.iter().position(|s| s.id == d.id) else { return };
+        // a plain number is typed in the document's unit
+        let unit = self.doc.unit();
         // the fields belong to the selected shape; selecting something else closes them
         if !self.edit.selection.contains(&d.id) || self.edit.is_busy() {
             return;
@@ -516,7 +518,7 @@ impl App {
                 let finished = text.trim_end().ends_with('=');
                 if !calc::names_in(&expr).is_empty() {
                     // with variables: the formula stays on the shape and follows the variables
-                    if let Ok(v) = calc::eval(&expr, &self.doc.derived.vars_resolved) {
+                    if let Ok(v) = calc::eval_len(&expr, &self.doc.derived.vars_resolved) {
                         if finished {
                             *text = expr.clone();
                         }
@@ -526,13 +528,13 @@ impl App {
                     // a finished formula: show its result
                     if let Some(v) = calc::evaluate(text) {
                         *text = fmt(v);
-                        changed.push((*dim, v, Some(text.trim().to_string())));
+                        changed.push((*dim, unit.stored(v), Some(text.trim().to_string())));
                     }
                 } else if !calc::is_formula(text) {
                     // plain numbers apply while typing, and are a length constraint (the number is
                     // the expression)
                     if let Some(v) = calc::evaluate(text) {
-                        changed.push((*dim, v, Some(text.trim().to_string())));
+                        changed.push((*dim, unit.stored(v), Some(text.trim().to_string())));
                     }
                 }
             }

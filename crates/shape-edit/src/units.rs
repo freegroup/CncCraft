@@ -65,6 +65,21 @@ impl Unit {
             Unit::Inch => 4,
         }
     }
+
+    /// A length in mm as a number in this unit, without its label ("12.7", "0.5").
+    pub fn num(self, mm: f64) -> String {
+        plain(self.shown(mm), self.decimals())
+    }
+
+    /// A length in mm as it is written in this unit: "12.7 mm", "0.5 in".
+    pub fn len(self, mm: f64) -> String {
+        format!("{} {}", self.num(mm), self.label())
+    }
+
+    /// A feed in mm/min as it is written in this unit: "1000 mm/min", "39.4 in/min".
+    pub fn feed(self, mm_per_min: f64) -> String {
+        format!("{} {}", plain(self.shown(mm_per_min), 1), self.feed_label())
+    }
 }
 
 thread_local! {
@@ -100,19 +115,17 @@ pub fn plain(v: f64, decimals: usize) -> String {
 
 /// A length in mm as a number in the unit in use, without its label ("12.7", "0.5").
 pub fn num(mm: f64) -> String {
-    let u = current();
-    plain(u.shown(mm), u.decimals())
+    current().num(mm)
 }
 
 /// A length in mm as it is written in the unit in use: "12.7 mm", "0.5 in".
 pub fn len(mm: f64) -> String {
-    format!("{} {}", num(mm), current().label())
+    current().len(mm)
 }
 
 /// A feed in mm/min as it is written in the unit in use: "1000 mm/min", "39.4 in/min".
 pub fn feed(mm_per_min: f64) -> String {
-    let u = current();
-    format!("{} {}", plain(u.shown(mm_per_min), 1), u.feed_label())
+    current().feed(mm_per_min)
 }
 
 #[cfg(test)]

@@ -39,7 +39,7 @@ impl Decoration for Rulers {
             let major = k % 5 == 0;
             painter.line_segment([Pos2::new(sx, top.bottom() - if major { 8.0 } else { 3.0 }), Pos2::new(sx, top.bottom())], line);
             if major {
-                painter.text(Pos2::new(sx, top.top() + 1.0), Align2::CENTER_TOP, format!("{x:.0}"), FontId::proportional(10.0), RULER_INK);
+                painter.text(Pos2::new(sx, top.top() + 1.0), Align2::CENTER_TOP, shape_edit::units::num(x), FontId::proportional(10.0), RULER_INK);
             }
         }
         for (k, y) in ticks(view.height) {
@@ -48,7 +48,7 @@ impl Decoration for Rulers {
             painter.line_segment([Pos2::new(left.right() - if major { 8.0 } else { 3.0 }, sy), Pos2::new(left.right(), sy)], line);
             if major {
                 // numbers read upwards along the left ruler
-                let galley = painter.layout_no_wrap(format!("{y:.0}"), FontId::proportional(10.0), RULER_INK);
+                let galley = painter.layout_no_wrap(shape_edit::units::num(y), FontId::proportional(10.0), RULER_INK);
                 let at = Pos2::new(left.left() + 1.0, sy + galley.size().x / 2.0);
                 painter.add(egui::epaint::TextShape::new(at, galley, RULER_INK).with_angle(-std::f32::consts::FRAC_PI_2));
             }

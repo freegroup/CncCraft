@@ -11,7 +11,7 @@
 //! it to delete the constraint.
 
 use shape_edit::Guid;
-use super::fields::{fmt, value_label};
+use super::fields::value_label;
 use super::input::ConstraintInput;
 use super::{App, DrawTool};
 use crate::theme::{CONSTRAINT, MUTED, SELECT};
@@ -287,7 +287,7 @@ impl App {
         match ok {
             Ok(()) => {
                 let value = draft.measure(items).map_or(0.0, |mm| mm.d.abs());
-                self.distance_edit = Some(DistanceEdit::new(None, draft, fmt(value)));
+                self.distance_edit = Some(DistanceEdit::new(None, draft, shape_edit::units::num(value)));
             }
             Err(_) => {}
         }
@@ -309,7 +309,7 @@ impl App {
     fn take_distance(&mut self) -> Result<(), String> {
         let Some(e) = &self.distance_edit else { return Ok(()) };
         let text = e.text.trim().trim_end_matches('=').trim().to_string();
-        let v = calc::eval(&text, &self.doc.derived.vars_resolved).map_err(|er| crate::lang::calc_message(&er))?;
+        let v = calc::eval_len(&text, &self.doc.derived.vars_resolved).map_err(|er| crate::lang::calc_message(&er))?;
         if v <= 0.0 {
             return Err(t!("muss größer als 0 sein"));
         }
@@ -803,14 +803,14 @@ impl App {
                 }
                 let Some(m) = c.measure(&items) else { continue };
                 let slim = view == ConstraintView::Slim;
-                let v = fmt(m.d.abs());
+                let v = shape_edit::units::len(m.d.abs());
                 // a distance the others prevent is red, with the wanted and the real value
-                let wanted = calc::eval(&c.expr, &self.doc.derived.vars_resolved).ok();
+                let wanted = calc::eval_len(&c.expr, &self.doc.derived.vars_resolved).ok();
                 let off = wanted.is_some_and(|w| (m.d.abs() - w).abs() > 1e-6 * w.abs().max(1.0));
                 let text = match (off, wanted) {
-                    (true, Some(w)) => format!("{} ≠ {v} mm", fmt(w)),
-                    _ if calc::is_formula(&c.expr) => format!("ƒ {} = {v} mm", c.expr),
-                    _ => format!("{v} mm"),
+                    (true, Some(w)) => format!("{} ≠ {v}", shape_edit::units::num(w)),
+                    _ if calc::is_formula(&c.expr) => format!("ƒ {} = {v}", c.expr),
+                    _ => v,
                 };
                 let chosen = matches!(self.selected_constraint, Some(LabelTarget::Distance(j)) if j == i);
                 let tone = if chosen { SELECT } else if off { crate::theme::error() } else { CONSTRAINT };
@@ -863,7 +863,7 @@ impl App {
         if let (Some(f @ Anchor::Edge(..)), None, None, Some(p)) = (mode.first, mode.second, mode.hover, mouse) {
             if let Some(draft) = constraints::length_of(&items, f, self.to_mm(p)) {
                 if let Some(m) = draft.measure(&items) {
-                    self.draw_distance(&items, painter, &draft, Some(format!("{} mm", fmt(m.d.abs()))), CONSTRAINT.gamma_multiply(0.8));
+                    self.draw_distance(&items, painter, &draft, Some(shape_edit::units::len(m.d.abs())), CONSTRAINT.gamma_multiply(0.8));
                 }
             }
         }
@@ -871,7 +871,7 @@ impl App {
         if let (Some(f), Some(t), Some(p)) = (mode.first, mode.second, mouse) {
             let draft = self.draft_at(&items, f, t, self.to_mm(p));
             if let Some(m) = draft.measure(&items) {
-                self.draw_distance(&items, painter, &draft, Some(format!("{} mm", fmt(m.d.abs()))), CONSTRAINT.gamma_multiply(0.8));
+                self.draw_distance(&items, painter, &draft, Some(shape_edit::units::len(m.d.abs())), CONSTRAINT.gamma_multiply(0.8));
             }
         }
     }

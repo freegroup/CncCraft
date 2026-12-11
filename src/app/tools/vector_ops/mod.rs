@@ -33,11 +33,15 @@ use shape_edit::{CornerKind, Path, Pt, Shape};
 const PICK_PX: f64 = 7.0;
 
 /// What the vector operations remember between clicks.
+/// The radius (or chamfer length) a new corner gets, in mm.
+const NEW_CORNER: f64 = 3.0;
+
 #[derive(Default)]
 pub(super) struct VectorOps {
     /// The first point of a connection, once it is clicked.
     pub(super) connect_from: Option<Pt>,
-    /// The radius the corner tools use, as typed (a number, a formula or variables).
+    /// The radius the corner tools use, as typed (a number, a formula or variables); empty for
+    /// [`NEW_CORNER`].
     pub(super) radius_text: String,
     /// The corner whose radius the form shows: the shape, its path, its node.
     pub(super) picked: Option<(Guid, usize, usize)>,
@@ -47,7 +51,7 @@ pub(super) struct VectorOps {
 
 impl VectorOps {
     pub(super) fn new() -> Self {
-        VectorOps { radius_text: "3".into(), ..Default::default() }
+        VectorOps::default()
     }
 }
 
@@ -252,7 +256,7 @@ impl App {
             if c.kind == kind {
                 self.vops.picked = Some((id, hit.path, hit.node));
                 self.vops.picked_undo = false;
-                self.vops.radius_text = c.expr.clone().unwrap_or_else(|| super::fields::fmt(c.radius));
+                self.vops.radius_text = c.expr.clone().unwrap_or_else(|| shape_edit::units::num(c.radius));
                 return;
             }
         }
@@ -271,7 +275,12 @@ impl App {
     /// The form's radius: its value, and the formula when it is one.
     fn radius_value(&self) -> Result<(f64, Option<String>), String> {
         let text = self.vops.radius_text.trim().to_string();
-        let value = shape_edit::calc::eval(&text, &self.doc.derived.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
+        // WHY empty means 3 mm: a new corner's default is a length in mm in every document; a
+        // typed "3" would be 3 in in an inch one
+        if text.is_empty() {
+            return Ok((NEW_CORNER, None));
+        }
+        let value = shape_edit::calc::eval_len(&text, &self.doc.derived.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
         if value <= 0.0 {
             return Err(t!("Der Radius muss größer als 0 sein"));
         }
@@ -309,7 +318,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.label(t!("Radius"));
             let r = ui.add(egui::TextEdit::singleline(&mut self.vops.radius_text).desired_width(110.0).font(egui::TextStyle::Monospace));
-            ui.label(egui::RichText::new("mm").color(muted()));
+            ui.label(egui::RichText::new(shape_edit::units::current().label()).color(muted()));
             if r.changed() {
                 if let (Some((index, path, node, c)), Ok((radius, expr))) = (&picked, self.radius_value()) {
                     if !self.vops.picked_undo {
@@ -323,7 +332,7 @@ impl App {
         });
         match self.radius_value() {
             Ok((v, Some(_))) => {
-                ui.label(egui::RichText::new(format!("= {} mm", super::fields::fmt(v))).monospace().color(muted()));
+                ui.label(egui::RichText::new(format!("= {}", shape_edit::units::len(v))).monospace().color(muted()));
             }
             Ok(_) => {}
             Err(e) => {
@@ -458,7 +467,7 @@ impl App {
         let Some(index) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
         let Some(paths) = corner_paths(&self.doc.shapes[index].shape) else { return };
         let Some(c) = paths.get(pi).and_then(|p| p.corner(ni)) else { return };
-        let text = c.expr.clone().unwrap_or_else(|| super::fields::fmt(c.radius));
+        let text = c.expr.clone().unwrap_or_else(|| shape_edit::units::num(c.radius));
         let rect = self.corner_labels.iter().find(|(i, p, n, _)| *i == id && *p == pi && *n == ni).map(|(_, _, _, r)| *r).unwrap_or(egui::Rect::NOTHING);
         self.corner_edit = Some(super::CornerEdit { id, path: pi, node: ni, text, rect, at: rect.center(), error: None, input: super::input::ConstraintInput::selecting(0) });
     }
@@ -509,7 +518,7 @@ impl App {
             self.recompute_all();
             return;
         }
-        let v = match shape_edit::calc::eval(&text, &self.doc.derived.vars_resolved) {
+        let v = match shape_edit::calc::eval_len(&text, &self.doc.derived.vars_resolved) {
             Ok(v) => v,
             Err(e) => {
                 ce.error = Some(crate::lang::calc_message(&e));

@@ -18,9 +18,10 @@ pub(super) struct PluginFields {
     error: Option<String>,
 }
 
-/// A value as it is typed.
-fn written(value: &Value) -> String {
+/// A value as it is typed: a length (kept in mm, as a plugin works) in the document's unit.
+fn written(value: &Value, kind: Kind) -> String {
     match value {
+        Value::Number(n) if kind == Kind::Length => shape_edit::units::num(*n),
         Value::Number(n) => super::fields::fmt(*n),
         Value::Formula { formula } => formula.clone(),
         Value::Text(t) => t.clone(),
@@ -28,10 +29,12 @@ fn written(value: &Value) -> String {
     }
 }
 
-/// A typed number: plain, or a formula that is kept.
-fn typed(text: &str) -> Value {
+/// A typed number: plain (a length typed in the document's unit, kept in mm), or a formula
+/// that is kept.
+fn typed(text: &str, kind: Kind) -> Value {
     let t = text.trim().trim_end_matches('=').trim();
-    t.replace(',', ".").parse().map_or_else(|_| Value::formula(t), Value::Number)
+    let unit = if kind == Kind::Length { shape_edit::units::current() } else { shape_edit::units::Unit::Mm };
+    t.replace(',', ".").parse().map_or_else(|_| Value::formula(t), |n: f64| Value::Number(unit.stored(n)))
 }
 
 impl App {
@@ -129,7 +132,7 @@ impl App {
             return;
         };
         if self.plugin_fields.as_ref().is_none_or(|f| f.id != id || f.values != values) {
-            let texts = plugin.params.iter().map(|p| (p.id.clone(), written(values.get(&p.id).unwrap_or(&p.default)))).collect();
+            let texts = plugin.params.iter().map(|p| (p.id.clone(), written(values.get(&p.id).unwrap_or(&p.default), p.kind))).collect();
             self.plugin_fields = Some(PluginFields { id, values: values.clone(), texts, input: ConstraintInput::default(), error: None });
         }
         let Some(mut fields) = self.plugin_fields.take() else { return };
@@ -163,7 +166,8 @@ impl App {
             // a formula's worked out value, small, under its field
             if let (true, Some(Value::Formula { .. })) = (p.kind.is_number(), values.get(&p.id).or(Some(&p.default))) {
                 if let Some(Value::Number(n)) = self.doc.generated(id).and_then(|g| g.drawn.get(&p.id)) {
-                    ui.label(egui::RichText::new(format!("= {}", super::fields::fmt(*n))).small().color(muted()));
+                    let n = if p.kind == Kind::Length { shape_edit::units::len(*n) } else { super::fields::fmt(*n) };
+                    ui.label(egui::RichText::new(format!("= {n}")).small().color(muted()));
                 }
             }
         }
@@ -219,7 +223,7 @@ impl App {
         let text = fields.texts.entry(p.id.clone()).or_default();
         let field = egui::Id::new(("plugin_field", id, i));
         let unit = match p.kind {
-            Kind::Length => "mm",
+            Kind::Length => shape_edit::units::current().label(),
             Kind::Angle => "°",
             _ => "",
         };
@@ -246,13 +250,13 @@ impl App {
             return None;
         }
         if ui.input(|inp| inp.key_pressed(egui::Key::Escape)) {
-            *text = written(value);
+            *text = written(value, p.kind);
             fields.error = None;
             return None;
         }
-        let new = if p.kind.is_number() { typed(text) } else { Value::Text(text.clone()) };
+        let new = if p.kind.is_number() { typed(text, p.kind) } else { Value::Text(text.clone()) };
         // the same number, however it is written, is no change
-        (written(&new) != written(value)).then_some(new)
+        (written(&new, p.kind) != written(value, p.kind)).then_some(new)
     }
 }
 
@@ -262,13 +266,25 @@ mod tests {
 
     #[test]
     fn a_typed_number_is_plain_and_anything_else_a_formula() {
-        assert_eq!(typed(" 12,5 "), Value::Number(12.5));
-        assert_eq!(typed("12.5="), Value::Number(12.5));
-        assert_eq!(typed("platte_d / 2"), Value::formula("platte_d / 2"));
-        assert_eq!(typed(""), Value::formula(""));
+        assert_eq!(typed(" 12,5 ", Kind::Number), Value::Number(12.5));
+        assert_eq!(typed("12.5=", Kind::Length), Value::Number(12.5));
+        assert_eq!(typed("platte_d / 2", Kind::Length), Value::formula("platte_d / 2"));
+        assert_eq!(typed("", Kind::Number), Value::formula(""));
         for v in [Value::Number(12.5), Value::formula("a + 1")] {
-            assert_eq!(typed(&written(&v)), v);
+            assert_eq!(typed(&written(&v, Kind::Length), Kind::Length), v);
         }
+    }
+
+    #[test]
+    fn a_plugins_length_is_typed_in_inches_in_an_inch_document_and_kept_in_mm() {
+        shape_edit::units::set(shape_edit::units::Unit::Inch);
+        let typed_in = typed("0.5", Kind::Length);
+        let shown = written(&Value::Number(12.7), Kind::Length);
+        let count = typed("4", Kind::Int);
+        shape_edit::units::set(shape_edit::units::Unit::Mm);
+        assert_eq!(typed_in, Value::Number(12.7));
+        assert_eq!(shown, "0.5");
+        assert_eq!(count, Value::Number(4.0), "a count is no length");
     }
 }
 

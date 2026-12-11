@@ -14,7 +14,7 @@ impl Document {
 
     /// The unit the document is shown and typed in, fixed when it was made (#40).
     pub fn unit(&self) -> shape_edit::units::Unit {
-        shape_edit::units::Unit::of(self.job.inches)
+        self.job.unit()
     }
 
     /// Work the variables out as they are now, in the document's unit.

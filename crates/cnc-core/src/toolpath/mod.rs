@@ -73,10 +73,16 @@ pub struct Job {
     pub material: String,
     pub safe_z: f64,
     pub home_z: f64,
+    /// The document's unit: shown and typed in, fixed when the job is made (#40).
     pub inches: bool,
 }
 
 impl Job {
+    /// The unit the document is shown and typed in.
+    pub fn unit(&self) -> shape_edit::units::Unit {
+        shape_edit::units::Unit::of(self.inches)
+    }
+
     /// The height the job starts at: never below the safe height, since the first travel goes from
     /// there (old files may hold a lower one).
     pub fn home_height(&self) -> f64 {
@@ -466,14 +472,15 @@ impl Toolpath {
         } else if self.start_depth >= self.cut_depth - 1e-9 {
             // WHY: nothing lies between start and cut depth (fields swapped, or a formula's variable
             // moved): no cut at all, said instead of a toolpath silently left out of the export (#22)
-            self.problems.push(t!("Starttiefe %{start} mm liegt nicht über der Zieltiefe %{cut} mm: nichts zu fräsen", start = format!("{:.1}", self.start_depth), cut = format!("{:.1}", self.cut_depth)));
+            let u = job.unit();
+            self.problems.push(t!("Starttiefe %{start} liegt nicht über der Zieltiefe %{cut}: nichts zu fräsen", start = u.len(self.start_depth), cut = u.len(self.cut_depth)));
         } else {
             let cx = CutContext { tool: &self.tool, start_depth: self.start_depth, cut_depth: self.cut_depth, contours: &contours };
             self.problems.extend(self.strategy.kind().cut(&mut out, &cx));
         }
         self.problems.extend(not_drilled);
         self.problems.extend(self.too_deep(job));
-        self.problems.extend(self.stepover_too_wide());
+        self.problems.extend(self.stepover_too_wide(job));
         // a standing spindle (rpm 0) is an error of the document: see crate::issues
         out.retract();
         self.moves = out.moves;
@@ -488,20 +495,20 @@ impl Toolpath {
         // WHY 0.5 mm: a through cut goes a little below the stock to cut it free for sure
         const THROUGH_CUT: f64 = 0.5;
         (self.cut_depth > job.thickness + THROUGH_CUT + 1e-9).then(|| {
-            let (depth, thickness) = (format!("{:.1}", self.cut_depth), format!("{:.1}", job.thickness));
+            let (depth, thickness) = (job.unit().len(self.cut_depth), job.unit().len(job.thickness));
             match job.z_zero {
-                ZZero::MaterialSurface => t!("Schnitttiefe %{depth} mm ist tiefer als das Material (%{thickness} mm): der Fräser schneidet in die Opferplatte", depth = depth, thickness = thickness),
-                ZZero::MachineBed => t!("Schnitttiefe %{depth} mm ist tiefer als das Material (%{thickness} mm): Z-Null ist der Maschinentisch, der Fräser schneidet in den Tisch", depth = depth, thickness = thickness),
+                ZZero::MaterialSurface => t!("Schnitttiefe %{depth} ist tiefer als das Material (%{thickness}): der Fräser schneidet in die Opferplatte", depth = depth, thickness = thickness),
+                ZZero::MachineBed => t!("Schnitttiefe %{depth} ist tiefer als das Material (%{thickness}): Z-Null ist der Maschinentisch, der Fräser schneidet in den Tisch", depth = depth, thickness = thickness),
             }
         })
     }
 
     /// What to say when a pocket's passes lie further apart than the cutter is wide: ridges stay
     /// standing between them (#20). Only said, not changed: the user decides.
-    fn stepover_too_wide(&self) -> Option<String> {
+    fn stepover_too_wide(&self, job: &Job) -> Option<String> {
         let pocket = matches!(self.strategy, Strategy::Pocket { .. });
         (pocket && self.tool.stepover > self.tool.diameter + 1e-9).then(|| {
-            t!("Querzustellung %{stepover} mm ist größer als der Fräser (%{diameter} mm): zwischen den Bahnen bleiben Grate stehen", stepover = format!("{:.1}", self.tool.stepover), diameter = format!("{:.1}", self.tool.diameter))
+            t!("Querzustellung %{stepover} ist größer als der Fräser (%{diameter}): zwischen den Bahnen bleiben Grate stehen", stepover = job.unit().len(self.tool.stepover), diameter = job.unit().len(self.tool.diameter))
         })
     }
 
@@ -1716,7 +1723,7 @@ mod linking_tests {
         assert!(problems("pocket", 6.0).is_empty(), "as wide as the cutter");
         let wide = problems("pocket", 7.0);
         assert_eq!(wide.len(), 1, "{wide:?}");
-        assert!(wide[0].contains("7.0") && wide[0].contains("6.0"), "{wide:?}");
+        assert!(wide[0].contains("7 mm") && wide[0].contains("6 mm"), "{wide:?}");
         // a profile has no passes side by side
         assert!(problems("profile", 7.0).is_empty());
     }
@@ -1736,7 +1743,7 @@ mod linking_tests {
         assert!(problems(&job, 18.5).is_empty(), "a through cut");
         let deep = problems(&job, 20.0);
         assert_eq!(deep.len(), 1, "{deep:?}");
-        assert!(deep[0].contains("20.0") && deep[0].contains("18.0") && deep[0].contains("Opferplatte"), "{deep:?}");
+        assert!(deep[0].contains("20 mm") && deep[0].contains("18 mm") && deep[0].contains("Opferplatte"), "{deep:?}");
         job.z_zero = ZZero::MachineBed;
         assert!(problems(&job, 20.0)[0].contains("Maschinentisch"));
     }

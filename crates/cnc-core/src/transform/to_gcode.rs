@@ -262,7 +262,9 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
     // into the file — the sanitising sits here, once, for every comment value
     let row = |label: String, value: String| format!(";     {label:<LABEL_WIDTH$}{}\n", gcode_comment(&value));
     let sub = |label: String, value: String| format!(";         {label:<LABEL_WIDTH$}{}\n", gcode_comment(&value));
-    let mm = |v: f64| format!("{v:.1} mm");
+    // the header speaks the document's unit, as the moves below do
+    let u = job.unit();
+    let mm = |v: f64| u.len(v);
     let mut h = String::new();
     h.push_str(&rule);
     h.push_str(&format!(";   CncCraft {}  ·  G-Code\n", env!("CNCCRAFT_VERSION")));
@@ -284,7 +286,7 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
     h.push_str(";\n");
     h.push_str(&format!(";   {}\n", ct!("WERKSTÜCK")));
     h.push_str(&thin);
-    h.push_str(&row(ct!("Größe (X × Y × Z)"), format!("{:.1} × {:.1} × {:.1} mm", job.width, job.height, job.thickness)));
+    h.push_str(&row(ct!("Größe (X × Y × Z)"), format!("{} × {} × {}", u.num(job.width), u.num(job.height), u.len(job.thickness))));
     h.push_str(&row(ct!("Material"), meta.material.as_ref().map_or_else(|| job.material.clone(), |m| m.shown_name_in(&comment_locale()))));
     h.push_str(&row(
         ct!("Nullpunkt XY"),
@@ -303,9 +305,6 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
     h.push_str(&row(ct!("Sichere Höhe"), mm(job.safe_z)));
     h.push_str(&row(ct!("Referenzhöhe"), mm(job.home_height())));
     h.push_str(&row(ct!("Einheiten"), if job.inches { ct!("Zoll (G20)") } else { ct!("Millimeter (G21)") }));
-    if job.inches {
-        h.push_str(&row(String::new(), ct!("Maße in diesem Kopf in mm")));
-    }
 
     // every tool once, in the order it is first used, with its number
     let numbers = tool_numbers(paths, meta);
@@ -329,8 +328,8 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
             h.push_str(&sub(ct!("Spitzenwinkel"), format!("{:.0}°", tool.angle)));
         }
         h.push_str(&sub(ct!("Drehzahl"), format!("{} {}", tool.rpm, ct!("U/min"))));
-        h.push_str(&sub(ct!("Vorschub"), format!("{:.0} mm/min", tool.feed)));
-        h.push_str(&sub(ct!("Eintauchen"), format!("{:.0} mm/min", tool.plunge)));
+        h.push_str(&sub(ct!("Vorschub"), u.feed(tool.feed)));
+        h.push_str(&sub(ct!("Eintauchen"), u.feed(tool.plunge)));
         h.push_str(&sub(ct!("Zustellung"), mm(tool.stepdown)));
         h.push_str(&sub(ct!("Querzustellung"), mm(tool.stepover)));
     }
@@ -344,7 +343,7 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
     for (n, (tp, nr)) in paths.iter().zip(&numbers).enumerate() {
         let minutes = tp.stats().minutes;
         total += minutes;
-        table.push([(n + 1).to_string(), gcode_comment(&tp.name), ct!(tp.strategy.label_key()).to_string(), format!("T{nr}"), format!("{:.1} → {:.1} mm", tp.start_depth, tp.cut_depth), minutes_text(minutes)]);
+        table.push([(n + 1).to_string(), gcode_comment(&tp.name), ct!(tp.strategy.label_key()).to_string(), format!("T{nr}"), format!("{} → {}", u.num(tp.start_depth), u.len(tp.cut_depth)), minutes_text(minutes)]);
     }
     let widths: Vec<usize> = (0..6).map(|c| table.iter().map(|r| r[c].chars().count()).max().unwrap_or(0)).collect();
     for (i, r) in table.iter().enumerate() {
@@ -357,14 +356,14 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
     h.push_str(";\n");
     h.push_str(&format!(";     {}  {}\n", ct!("Gesamte Fräszeit:"), minutes_text(total)));
     if let Some(material) = &meta.material {
-        let warnings = beyond_material(paths, material);
+        let warnings = beyond_material(paths, material, u);
         if !warnings.is_empty() {
             h.push_str(";\n");
             h.push_str(&format!(";   {}\n", ct!("ACHTUNG: ZU SCHNELL ODER ZU TIEF FÜR DAS MATERIAL")));
             h.push_str(&thin);
             h.push_str(&format!(
                 ";     {}\n",
-                gcode_comment(&ct!("%{material} verträgt höchstens %{max} mm/min und %{pct} % des Fräser-Ø je Durchgang.", material = material.shown_name_in(&comment_locale()), max = format!("{:.0}", material.max_feed), pct = format!("{:.0}", material.depth_ratio * 100.0)))
+                gcode_comment(&ct!("%{material} verträgt höchstens %{max} und %{pct} % des Fräser-Ø je Durchgang.", material = material.shown_name_in(&comment_locale()), max = u.feed(material.max_feed), pct = format!("{:.0}", material.depth_ratio * 100.0)))
             ));
             for w in warnings {
                 h.push_str(&format!(";     {w}\n"));
@@ -377,20 +376,20 @@ fn header(job: &Job, paths: &[&Toolpath], pp: &PostProcessor, meta: &ExportMeta)
 
 /// One line for each toolpath that feeds or plunges faster than `material` takes, or cuts deeper
 /// per pass than it takes (only too fast or too deep: slower and shallower are never a problem).
-fn beyond_material(paths: &[&Toolpath], material: &crate::materials::Material) -> Vec<String> {
+fn beyond_material(paths: &[&Toolpath], material: &crate::materials::Material, u: shape_edit::units::Unit) -> Vec<String> {
     let mut out = vec![];
     for (n, tp) in paths.iter().enumerate() {
         let mut what = vec![];
         if material.feed_exceeded(tp.tool.feed).is_some() {
-            what.push(ct!("Vorschub %{v} mm/min", v = format!("{:.0}", tp.tool.feed)));
+            what.push(ct!("Vorschub %{v}", v = u.feed(tp.tool.feed)));
         }
         if material.feed_exceeded(tp.tool.plunge).is_some() {
-            what.push(ct!("Eintauchen %{v} mm/min", v = format!("{:.0}", tp.tool.plunge)));
+            what.push(ct!("Eintauchen %{v}", v = u.feed(tp.tool.plunge)));
         }
         // a drill's depth per stroke is not a cut along the material
         if tp.tool.kind != crate::tools::ToolKind::Drill {
             if let Some(max) = material.depth_exceeded(tp.tool.stepdown, tp.tool.diameter) {
-                what.push(ct!("Zustellung %{v} mm (höchstens %{max} mm)", v = format!("{:.1}", tp.tool.stepdown), max = format!("{:.1}", max)));
+                what.push(ct!("Zustellung %{v} (höchstens %{max})", v = u.len(tp.tool.stepdown), max = u.len(max)));
             }
         }
         if !what.is_empty() {
@@ -734,10 +733,14 @@ mod tests {
         let code = write_with_meta(&j, &[&tp], &pp, &meta);
         println!("{code}");
         assert!(code.lines().all(|l| !l.contains('(') || l.trim_start().starts_with(';') || l.contains(" ; ")), "a parenthesis comment is left:\n{code}");
-        for needle in ["https://github.com/freegroup/CncCraft", env!("CNCCRAFT_VERSION"), "Erstellt", "300.0 x 200.0 x 18.0 mm", "Mitte", "T1", "Drehzahl", "18000", "1 von 2", "Sichtbare Werkzeugwege (1)"] {
+        for needle in ["https://github.com/freegroup/CncCraft", env!("CNCCRAFT_VERSION"), "Erstellt", "300 x 200 x 18 mm", "Mitte", "T1", "Drehzahl", "18000", "1 von 2", "Sichtbare Werkzeugwege (1)"] {
             assert!(code.contains(needle), "header lacks {needle}:\n{code}");
         }
         assert!(code.contains("M8 ; Kuehlung") && code.contains("\r\n; Vor dem Weg\r\n"), "{code}");
+        // an inch job's header speaks inches like its moves (#40)
+        j.inches = true;
+        let code = write_with_meta(&j, &[&tp], &pp, &meta);
+        assert!(code.contains("11.811 x 7.874 x 0.7087 in") && code.contains("in/min") && !code.contains(" mm"), "{code}");
     }
 
     #[test]
@@ -1020,7 +1023,7 @@ mod tests {
         let text = write_with_meta(&job(), &[&tp], &builtins()[0], &meta);
         assert!(text.contains(&alu.shown_name()));
         assert!(text.contains("ZU SCHNELL") && text.contains("Vorschub 1000 mm/min"), "{text}");
-        assert!(text.contains("Zustellung 2.0 mm (hoechstens 1.5 mm)"), "2 mm with a 6 mm cutter is too deep for aluminium: {text}");
+        assert!(text.contains("Zustellung 2 mm (hoechstens 1.5 mm)"), "2 mm with a 6 mm cutter is too deep for aluminium: {text}");
         assert!(!text.contains("Eintauchen 300"), "a plunge within the limit is not named");
         let mut slow = simple_toolpath();
         slow.tool.feed = 500.0;

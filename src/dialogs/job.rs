@@ -12,6 +12,11 @@ impl App {
         // "Verwalten…" was clicked: open the manager on this material
         let mut manage_materials: Option<String> = None;
         let title = if *is_new { t!("Werkstück erstellen") } else { t!("Werkstück einrichten") };
+        // WHY: the window speaks the unit being chosen, not the open document's (a new job may
+        // be in inches while the drawing behind it is in mm)
+        let behind = shape_edit::units::current();
+        shape_edit::units::set(shape_edit::units::Unit::of(job.inches));
+        let new_job = *is_new;
         dialogs::window("job_dialog_win", ctx)
             .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
             .show(ctx, |ui| {
@@ -19,8 +24,8 @@ impl App {
                 if dialogs::header(ui, &title) {
                     cancel = true;
                 }
-                let f = if job.inches { 1.0 / 25.4 } else { 1.0 };
-                let unit = if job.inches { "in" } else { "mm" };
+                let u = shape_edit::units::Unit::of(job.inches);
+                let (f, unit) = (1.0 / u.mm(), u.label());
 
                 dialog_group(ui, &t!("Größe"), |ui| {
                     // size fields on the left, a 3D block sketch on the right
@@ -36,7 +41,15 @@ impl App {
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.add_sized(Vec2::new(78.0, 0.0), egui::Label::new(egui::RichText::new(t!("Einheiten")).color(ink())));
-                        segmented(ui, &mut job.inches, [(true, t!("Zoll")), (false, "mm".to_string())]);
+                        // the unit is chosen once, when the job is made: what is typed in the
+                        // document means a number in it (#40)
+                        if new_job {
+                            segmented(ui, &mut job.inches, [(true, t!("Zoll")), (false, "mm".to_string())]);
+                        } else {
+                            let unit = if job.inches { t!("Zoll") } else { "mm".to_string() };
+                            ui.label(egui::RichText::new(unit).color(ink())).tip(&Tip::new(t!("Einheiten"), t!("Die Einheit wird beim Erstellen des Werkstücks gewählt und bleibt dann fest: alle Zahlen und Formeln des Dokuments sind in ihr geschrieben.")));
+                        }
+                        shape_edit::units::set(shape_edit::units::Unit::of(job.inches));
                     });
                 });
 
@@ -89,10 +102,11 @@ impl App {
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         ui.add_sized(Vec2::new(78.0, 0.0), egui::Label::new(egui::RichText::new(t!("Sicher Z")).color(ink())));
-                        ui.add(egui::DragValue::new(&mut job.safe_z).speed(0.1).range(0.5..=100.0).suffix(" mm"));
+                        ui.add(crate::widgets::unit_field::length(&mut job.safe_z, 0.5, 100.0));
                         ui.add_space(10.0);
                         ui.label(egui::RichText::new(t!("Start Z")).color(ink()));
-                        ui.add(egui::DragValue::new(&mut job.home_z).speed(0.1).range(job.safe_z..=200.0).suffix(" mm"));
+                        let least = job.safe_z;
+                        ui.add(crate::widgets::unit_field::length(&mut job.home_z, least, 200.0));
                     });
                 });
 
@@ -110,6 +124,7 @@ impl App {
                     }
                 });
             });
+        shape_edit::units::set(behind);
         if let Some(key) = manage_materials {
             self.open_material_dialog(&key);
         }
@@ -150,7 +165,7 @@ fn material_advice(ui: &mut egui::Ui, m: &Material) {
             ui.end_row();
         };
         row(ui, t!("Drehzahl"), format!("{} – {}{}", m.rpm_min, m.rpm_max, t!(" U/min")));
-        row(ui, t!("Max. Vorschub"), format!("{:.0} mm/min", m.max_feed));
+        row(ui, t!("Max. Vorschub"), shape_edit::units::feed(m.max_feed));
         row(ui, t!("Max. Zustellung"), t!("%{pct} % des Fräser-Ø je Durchgang", pct = format!("{:.0}", m.depth_ratio * 100.0)));
         row(ui, t!("Fräser"), m.shown_cutter());
         row(ui, t!("Kühlung"), m.shown_coolant());

@@ -151,7 +151,7 @@ impl App {
             mode.fresh = true;
             let p1 = mode.first.unwrap();
             let pixel_dist = ((m[0] - p1[0]).powi(2) + (m[1] - p1[1]).powi(2)).sqrt();
-            mode.text = format!("{:.1}", pixel_dist);
+            mode.text = shape_edit::units::num(pixel_dist);
         }
     }
 
@@ -177,7 +177,7 @@ impl App {
                 painter.line_segment([s1, s2], Stroke::new(1.5_f32, ACCENT));
                 let mid = Pos2::new((s1.x + s2.x) / 2.0, (s1.y + s2.y) / 2.0);
                 let pixel_dist = ((p2[0] - p1[0]).powi(2) + (p2[1] - p1[1]).powi(2)).sqrt();
-                painter.text(mid + Vec2::new(0.0, -12.0), Align2::CENTER_BOTTOM, format!("{:.1} mm", pixel_dist), FontId::proportional(12.0), ACCENT);
+                painter.text(mid + Vec2::new(0.0, -12.0), Align2::CENTER_BOTTOM, shape_edit::units::len(pixel_dist), FontId::proportional(12.0), ACCENT);
             }
         }
     }
@@ -204,7 +204,7 @@ impl App {
                         egui::TextEdit::singleline(&mut mode.text)
                             .id(egui::Id::new("calibrate_distance"))
                             .desired_width(120.0)
-                            .hint_text("mm"),
+                            .hint_text(shape_edit::units::current().label()),
                     );
                     if mode.fresh {
                         resp.request_focus();
@@ -213,7 +213,7 @@ impl App {
                     if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         ok = true;
                     }
-                    ui.label("mm");
+                    ui.label(shape_edit::units::current().label());
                 });
                 ui.add_space(4.0);
                 super::dialogs::dialog_buttons(ui, |ui| {
@@ -241,8 +241,9 @@ impl App {
         let (Some(p1), Some(p2)) = (mode.first, mode.second) else { return };
         let layer_id = mode.layer_id;
 
+        // typed in the document's unit
         let real_dist: f64 = match mode.text.trim().replace(',', ".").parse::<f64>() {
-            Ok(v) if v > 0.0 && v.is_finite() => v,
+            Ok(v) if v > 0.0 && v.is_finite() => self.doc.unit().stored(v),
             _ => {
                 return;
             }

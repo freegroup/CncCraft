@@ -49,6 +49,7 @@ pub const SPINDLE_DWELL: &str = "G4 P3            ; Warten, bis die Spindel dreh
 
 /// The modal set-up at the start of a program: absolute, XY plane, no cutter compensation, no
 /// length offset, no canned cycle, feed per minute. One command a line.
+// WHY "je Minute" without a unit: G20/G21 further down decide whether that is mm or inches
 pub const INIT_BLOCK: &str = "G90\nG17\nG40\nG49\nG80\nG94";
 
 /// [`INIT_BLOCK`] with a comment on each line, for posts whose control takes comments.
@@ -58,7 +59,7 @@ G17              ; Arbeitsebene XY
 G40              ; Keine Fräserradiuskorrektur
 G49              ; Keine Werkzeuglängenkorrektur
 G80              ; Kein Bohrzyklus aktiv
-G94              ; Vorschub in mm/min";
+G94              ; Vorschub je Minute";
 
 /// A post-processor as it is read: the fields as stored, of whatever layout.
 #[derive(Deserialize)]

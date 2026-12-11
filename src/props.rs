@@ -18,8 +18,9 @@ pub fn section(ui: &mut egui::Ui, title: &str) {
     heading(ui, title);
 }
 
-fn mm(v: &mut f64) -> egui::DragValue<'_> {
-    egui::DragValue::new(v).speed(0.5).max_decimals(2).suffix(" mm")
+/// A length field from `min` to `max` mm, in the document's unit.
+fn mm(v: &mut f64, min: f64, max: f64) -> egui::DragValue<'_> {
+    crate::widgets::unit_field::length(v, min, max)
 }
 
 /// The room between one field of the panel and the next one's label.
@@ -43,10 +44,10 @@ fn row(ui: &mut egui::Ui, text: &str, add: impl FnOnce(&mut egui::Ui)) {
 
 fn center(ui: &mut egui::Ui, c: &mut Pt) {
     row(ui, &t!("Mitte X"), |ui| {
-        ui.add(mm(&mut c[0]));
+        ui.add(mm(&mut c[0], -1.0e6, 1.0e6));
     });
     row(ui, &t!("Mitte Y"), |ui| {
-        ui.add(mm(&mut c[1]));
+        ui.add(mm(&mut c[1], -1.0e6, 1.0e6));
     });
 }
 
@@ -54,7 +55,7 @@ fn center(ui: &mut egui::Ui, c: &mut Pt) {
 fn doubled(ui: &mut egui::Ui, label: &str, half: &mut f64) {
     let mut full = *half * 2.0;
     row(ui, label, |ui| {
-        if ui.add(mm(&mut full).range(0.1..=10000.0)).changed() {
+        if ui.add(mm(&mut full, 0.1, 10000.0)).changed() {
             *half = full / 2.0;
         }
     });
@@ -63,13 +64,13 @@ fn doubled(ui: &mut egui::Ui, label: &str, half: &mut f64) {
 fn rect(ui: &mut egui::Ui, r: &mut Rect) {
     center(ui, &mut r.center);
     row(ui, &t!("Breite"), |ui| {
-        ui.add(mm(&mut r.width).range(0.1..=10000.0));
+        ui.add(mm(&mut r.width, 0.1, 10000.0));
     });
     row(ui, &t!("Höhe"), |ui| {
-        ui.add(mm(&mut r.height).range(0.1..=10000.0));
+        ui.add(mm(&mut r.height, 0.1, 10000.0));
     });
     row(ui, &t!("Eckradius"), |ui| {
-        ui.add(mm(&mut r.corner_radius).range(0.0..=1000.0));
+        ui.add(mm(&mut r.corner_radius, 0.0, 1000.0));
     });
 }
 
@@ -81,7 +82,7 @@ fn circle(ui: &mut egui::Ui, c: &mut Circle) {
 fn arc(ui: &mut egui::Ui, a: &mut shape_edit::Arc) {
     center(ui, &mut a.center);
     row(ui, &t!("Radius"), |ui| {
-        ui.add(mm(&mut a.radius).range(0.1..=10000.0));
+        ui.add(mm(&mut a.radius, 0.1, 10000.0));
     });
     // the two angles that bound the segment, shown and edited in degrees
     for (label, angle) in [(t!("Startwinkel"), &mut a.start), (t!("Endwinkel"), &mut a.end)] {
@@ -103,7 +104,7 @@ fn ellipse(ui: &mut egui::Ui, e: &mut Ellipse) {
 fn polygon(ui: &mut egui::Ui, p: &mut Polygon) {
     center(ui, &mut p.center);
     row(ui, &t!("Radius"), |ui| {
-        ui.add(mm(&mut p.radius).range(0.1..=10000.0));
+        ui.add(mm(&mut p.radius, 0.1, 10000.0));
     });
     row(ui, &t!("Ecken"), |ui| {
         // at least 3 sides: fewer is no polygon
@@ -120,7 +121,7 @@ fn text(ui: &mut egui::Ui, t: &mut Text, fonts: &mut FontPicker) {
         fonts.show(ui, &mut t.font, &t.text);
     });
     row(ui, &t!("Höhe"), |ui| {
-        ui.add(mm(&mut t.height).range(1.0..=2000.0));
+        ui.add(mm(&mut t.height, 1.0, 2000.0));
     });
 }
 
@@ -134,7 +135,7 @@ fn path(ui: &mut egui::Ui, p: &mut Path) {
 /// polyline.
 fn slot(ui: &mut egui::Ui, s: &mut Slot) {
     row(ui, &t!("Radius"), |ui| {
-        ui.add(mm(&mut s.radius).range(0.1..=10000.0));
+        ui.add(mm(&mut s.radius, 0.1, 10000.0));
     });
 }
 
@@ -166,7 +167,7 @@ pub fn bounds(ui: &mut egui::Ui, lo: Pt, hi: Pt) -> Option<(Pt, [f64; 2])> {
         let [w, h] = &mut size;
         for (label, v) in [(t!("Breite"), w), (t!("Höhe"), h)] {
             row(ui, &label, |ui| {
-                ui.add_enabled(*v > 1e-9, mm(v).range(0.1..=10000.0));
+                ui.add_enabled(*v > 1e-9, mm(v, 0.1, 10000.0));
             });
         }
     });

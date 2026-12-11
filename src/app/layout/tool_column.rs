@@ -440,7 +440,7 @@ impl App {
                 ToolForm::Join => {
                     ui.horizontal(|ui| {
                         ui.label(t!("Abstand"));
-                        ui.add(egui::DragValue::new(&mut self.join_dist).range(0.001..=100.0).speed(0.05).suffix(" mm"));
+                        ui.add(crate::widgets::unit_field::length(&mut self.join_dist, 0.001, 100.0));
                     });
                     ui.label(egui::RichText::new(t!("Enden, die näher als dieser Abstand beieinander liegen, verschmelzen zu einem Punkt in ihrer Mitte.")).small().color(muted()));
                     ui.add_space(6.0);

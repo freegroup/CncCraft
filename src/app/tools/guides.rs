@@ -188,8 +188,8 @@ impl App {
             }
             // written like a distance constraint's value: a formula shows itself and its result
             let text = match &g.expr {
-                Some(e) => format!("ƒ {e} = {} mm", super::fields::fmt(g.offset)),
-                None => format!("{} mm", super::fields::fmt(g.offset)),
+                Some(e) => format!("ƒ {e} = {}", shape_edit::units::len(g.offset)),
+                None => shape_edit::units::len(g.offset),
             };
             let (at, tone) = (self.guide_label_pos(g), self.guide_tone(g));
             let rect = match g.axis {
@@ -297,7 +297,7 @@ impl App {
     pub(super) fn open_guide_edit(&mut self, id: crate::guides::GuideId) {
         let Some(rect) = self.guide_labels.iter().find(|(i, _)| *i == id).map(|(_, r)| *r) else { return };
         let Some(g) = self.doc.guides.iter().find(|g| g.id == id) else { return };
-        let text = g.expr.clone().unwrap_or_else(|| super::fields::fmt(g.offset));
+        let text = g.expr.clone().unwrap_or_else(|| shape_edit::units::num(g.offset));
         self.guide_edit = Some(GuideEdit { id, text, rect, input: ConstraintInput::selecting(0) });
         self.guide_selected = Some(id);
     }
@@ -344,7 +344,7 @@ impl App {
     /// is kept, and the line (with its attached shapes) moves to its value.
     fn take_guide_value(&mut self, e: &GuideEdit) {
         let text = e.text.trim().trim_end_matches('=').trim().to_string();
-        let Ok(v) = shape_edit::calc::eval(&text, &self.doc.derived.vars_resolved) else { return };
+        let Ok(v) = shape_edit::calc::eval_len(&text, &self.doc.derived.vars_resolved) else { return };
         let expr = shape_edit::calc::is_formula(&text).then_some(text);
         self.move_guide_with(e.id, v, expr);
     }

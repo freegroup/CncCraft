@@ -291,6 +291,8 @@ const SNAP_RADIUS_MAX_PX: f64 = 30.0; // estimated
 /// Grid spacing for grid snapping, in mm.
 /// The grid is hidden and grid snapping is off by default.
 const GRID_SPACING: f64 = 5.0;
+/// The snapping grid of an inch document, in mm: an eighth of an inch.
+const INCH_GRID_SPACING: f64 = 25.4 / 8.0;
 /// Angle step for turning the selection with Shift held; steps from 0° to 90° are accepted
 /// (see `shape_edit::snap::MAX_ANGLE_STEP`).
 const ANGLE_STEP: f64 = 15.0;
@@ -315,7 +317,7 @@ struct Editor {
 
 impl Editor {
     fn new(tp: Toolpath, index: Option<usize>, kind: &'static str) -> Self {
-        let show = |expr: &Option<String>, value: f64| expr.clone().unwrap_or_else(|| fields::fmt(value));
+        let show = |expr: &Option<String>, value: f64| expr.clone().unwrap_or_else(|| shape_edit::units::num(value));
         let depth_text = [show(&tp.start_expr, tp.start_depth), show(&tp.cut_expr, tp.cut_depth)];
         Editor { tp, index, kind, depth_text, depth_input: input::ConstraintInput::default() }
     }
@@ -1565,7 +1567,9 @@ impl App {
         // whole pixels between the slider's limits
         self.snap_radius_px = self.snap_radius_px.round().clamp(SNAP_RADIUS_MIN_PX, SNAP_RADIUS_MAX_PX);
         let policies = shape_edit::SnapPolicies { geometry: self.snap_to_geometry, center: self.snap_to_center, gap: self.snap_to_gap };
-        self.edit.snapping = Snapping { policies, grid: self.snap_grid.then_some(self.grid_spacing), radius: self.snap_radius_px / self.zoom as f64 };
+        // WHY a grid of its own in inches: 5 mm steps would snap an inch drawing to odd numbers
+        let grid = if self.doc.unit() == shape_edit::units::Unit::Inch { INCH_GRID_SPACING } else { self.grid_spacing };
+        self.edit.snapping = Snapping { policies, grid: self.snap_grid.then_some(grid), radius: self.snap_radius_px / self.zoom as f64 };
         self.edit.angle_step = ANGLE_STEP;
     }
 
@@ -3204,6 +3208,8 @@ impl eframe::App for App {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.egui_ctx = Some(ctx.clone());
+        // every length shown or typed this frame is in the document's unit
+        shape_edit::units::set(self.doc.unit());
         dialogs::begin_frame(ctx);
         self.answer_file_ask(ctx);
         self.sync_theme(ctx);

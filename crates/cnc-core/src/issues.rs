@@ -96,7 +96,7 @@ fn dim_name(dim: Dim) -> String {
 fn formula(what: &str, expr: &str, vars: &shape_edit::Resolved, ok: impl Fn(f64) -> bool, need: &str) -> Option<String> {
     match calc::eval_len(expr, vars) {
         Err(e) => Some(t!("%{what} „%{expr}“ – %{why}", what = what, expr = expr, why = calc_message(&e))),
-        Ok(v) if !ok(v) => Some(t!("%{what} „%{expr}“ ergibt %{value} – %{need}", what = what, expr = expr, value = shape_edit::units::len(v), need = need)),
+        Ok(v) if !ok(v) => Some(t!("%{what} „%{expr}“ ergibt %{value} – %{need}", what = what, expr = expr, value = calc::Lookup::unit(vars).len(v), need = need)),
         Ok(_) => None,
     }
 }

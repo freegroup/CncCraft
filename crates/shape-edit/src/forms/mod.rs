@@ -350,7 +350,7 @@ pub enum Dim {
 impl Dim {
     /// The unit a value of this dimension is typed in.
     pub fn unit(self) -> &'static str {
-        "mm"
+        crate::units::current().label()
     }
 }
 

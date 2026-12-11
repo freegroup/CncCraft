@@ -15,7 +15,6 @@
 //! `shape_edit::Offset`.
 
 use shape_edit::Guid;
-use super::fields::fmt;
 use super::{App, DrawTool};
 use crate::theme::{muted, CONSTRAINT};
 use egui::Rect;
@@ -123,7 +122,7 @@ impl App {
             return;
         }
         let source = item.id;
-        self.begin_offset_edit_text(source, None, fmt(DEFAULT_DIST));
+        self.begin_offset_edit_text(source, None, shape_edit::units::num(DEFAULT_DIST));
     }
 
     /// Open the value field for a new offset on `source` (index `None`) or an existing relation,
@@ -143,7 +142,7 @@ impl App {
     /// A long-press on an offset's value opens it to change the distance.
     pub(in crate::app) fn open_offset_label(&mut self, index: usize) {
         let Some(o) = self.doc.cons.offsets.get(index) else { return };
-        let (source, text) = (o.source, if o.expr.is_empty() { fmt(o.dist) } else { o.expr.clone() });
+        let (source, text) = (o.source, if o.expr.is_empty() { shape_edit::units::num(o.dist) } else { o.expr.clone() });
         self.toggle_offset_mode_on();
         self.begin_offset_edit_text(source, Some(index), text);
     }
@@ -164,7 +163,7 @@ impl App {
         let Stage::Typing { source, index } = e.stage else { return Ok(()) };
         let linked = e.linked;
         let expr = e.text.trim().trim_end_matches('=').trim().to_string();
-        let v = shape_edit::calc::eval(&expr, &self.doc.derived.vars_resolved).map_err(|er| crate::lang::calc_message(&er))?;
+        let v = shape_edit::calc::eval_len(&expr, &self.doc.derived.vars_resolved).map_err(|er| crate::lang::calc_message(&er))?;
         if v.abs() < 1e-6 {
             return Err(t!("Der Versatz darf nicht 0 sein"));
         }
@@ -271,7 +270,7 @@ impl App {
                     if !ctx.memory(|m| m.has_focus(id)) && e.error.is_none() {
                         field.request_focus();
                     }
-                    ui.label("mm");
+                    ui.label(shape_edit::units::current().label());
                 });
                 // the linking choice, only for a new offset (an existing relation is already linked)
                 if index.is_none() {
@@ -334,7 +333,7 @@ impl App {
             let Some((lo, hi)) = ghost.bounds() else { continue };
             let at = self.to_screen([(lo[0] + hi[0]) / 2.0, hi[1]]) - egui::vec2(0.0, 10.0);
             let sign = if o.dist >= 0.0 { "+" } else { "−" };
-            let text = format!("{sign}{} mm", fmt(o.dist.abs()));
+            let text = format!("{sign}{}", shape_edit::units::len(o.dist.abs()));
             let tone = if selection.contains(&o.ghost) || selection.contains(&o.source) { CONSTRAINT } else { muted() };
             let rect = crate::app::fields::value_label(painter, at, text, tone);
             labels.push((i, rect));

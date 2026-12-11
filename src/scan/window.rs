@@ -530,10 +530,10 @@ impl ScanWindow {
 
     /// Step 3's column: the sliders that make the shape on the still, what it is, the plugin.
     fn post_settings_ui(&mut self, ui: &mut egui::Ui, outline: Option<&Outline>, can_save_plugins: bool, has_plugin: &dyn Fn(&str) -> bool, slider: &dyn Fn(&mut egui::Ui, String, String, egui::Slider)) {
-        slider(ui, t!("Minimale Fläche"), t!("Flächen und Löcher, die kleiner sind, werden übergangen: Krümel, Staub, Reste eines Schattens."), egui::Slider::new(&mut self.settings.min_area, 0.0..=500.0).logarithmic(true).suffix(" mm²").max_decimals(0));
-        slider(ui, t!("Glättung"), t!("Wie stark der Rand geglättet wird: Zacken, die kürzer sind, verschwinden. Mehr Glättung, weniger Knoten."), egui::Slider::new(&mut self.settings.smoothing, 0.0..=5.0).suffix(" mm").max_decimals(1));
+        slider(ui, t!("Minimale Fläche"), t!("Flächen und Löcher, die kleiner sind, werden übergangen: Krümel, Staub, Reste eines Schattens."), crate::widgets::unit_field::length_slider(&mut self.settings.min_area, 0.0..=500.0, 0, true).logarithmic(true));
+        slider(ui, t!("Glättung"), t!("Wie stark der Rand geglättet wird: Zacken, die kürzer sind, verschwinden. Mehr Glättung, weniger Knoten."), crate::widgets::unit_field::length_slider(&mut self.settings.smoothing, 0.0..=5.0, 1, false));
         slider(ui, t!("Drehung"), t!("Dreht das Bild, falls der Gegenstand nicht ganz gerade lag. Der Umriss wird aus dem gedrehten Bild genommen."), egui::Slider::new(&mut self.turn, -180.0..=180.0).suffix(" °").max_decimals(1));
-        slider(ui, t!("Vereinfachen"), t!("Macht den Umriss aus geraden Linien und Kreisbögen: Was fast gerade ist, wird gerade, was fast rund ist, ein Bogen. Der Wert ist, wie weit sie höchstens vom gescannten Umriss abweichen dürfen: größer, weniger und gröbere Stücke; kleiner, mehr Stücke, näher am Scan. Die Punkte zeigen, wo die Stücke aneinanderstoßen."), egui::Slider::new(&mut self.simplify.tolerance, 0.05..=2.0).logarithmic(true).suffix(" mm").max_decimals(2));
+        slider(ui, t!("Vereinfachen"), t!("Macht den Umriss aus geraden Linien und Kreisbögen: Was fast gerade ist, wird gerade, was fast rund ist, ein Bogen. Der Wert ist, wie weit sie höchstens vom gescannten Umriss abweichen dürfen: größer, weniger und gröbere Stücke; kleiner, mehr Stücke, näher am Scan. Die Punkte zeigen, wo die Stücke aneinanderstoßen."), crate::widgets::unit_field::length_slider(&mut self.simplify.tolerance, 0.05..=2.0, 2, false).logarithmic(true));
         self.nothing_found_ui(ui, outline);
         ui.add_space(8.0);
         let tip = Tip::new(t!("Als Plugin speichern"), t!("Der Umriss wird ein Plugin: Es steht danach in der Plugin-Liste für jede Zeichnung bereit und hat immer die Größe des Gegenstands."));

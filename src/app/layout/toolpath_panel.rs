@@ -112,7 +112,7 @@ impl App {
                 }
                 ui.label(egui::RichText::new(t!("Werkstück")).color(ink()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new(format!("{:.0} × {:.0} × {:.1} mm", self.doc.job.width, self.doc.job.height, self.doc.job.thickness)).color(muted()));
+                    ui.label(egui::RichText::new(format!("{} × {} × {}", shape_edit::units::num(self.doc.job.width), shape_edit::units::num(self.doc.job.height), shape_edit::units::len(self.doc.job.thickness))).color(muted()));
                     ui.label(egui::RichText::new(self.materials.label(&self.doc.job.material)).color(muted()));
                     crate::widgets::material_swatch(ui, self.materials.get(&self.doc.job.material).map_or("", |m| m.look.as_str()), 16.0);
                 });
@@ -382,7 +382,7 @@ impl App {
                         eye_clicked = Some(i);
                     }
                     let minutes = tp.stats().minutes;
-                    let tip = Tip::new(tp.name.clone(), t!("%{kind}: Start %{start} mm, Schnitt %{cut} mm\nGesamte Fräszeit: %{minutes} Minuten (%{time})\nDoppelklick: bearbeiten", kind = tp.strategy.label(), start = format!("{:.1}", tp.start_depth), cut = format!("{:.1}", tp.cut_depth), minutes = format!("{minutes:.2}"), time = fmt_time(minutes)));
+                    let tip = Tip::new(tp.name.clone(), t!("%{kind}: Start %{start}, Schnitt %{cut}\nGesamte Fräszeit: %{minutes} Minuten (%{time})\nDoppelklick: bearbeiten", kind = tp.strategy.label(), start = shape_edit::units::len(tp.start_depth), cut = shape_edit::units::len(tp.cut_depth), minutes = format!("{minutes:.2}"), time = fmt_time(minutes)));
                     let (sq, sq_resp) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
                     let sq_col = tp_colors[i];
                     ui.painter().rect_filled(sq, 2.0, sq_col);
