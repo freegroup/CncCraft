@@ -1756,11 +1756,29 @@ impl App {
         // WHY the shape alone: copying the whole document every frame (images included) only to
         // throw it away when nothing was typed; the document before is put together on a change
         let before_item = self.doc.shapes[idx].clone();
-        if crate::props::edit(ui, &mut self.doc.shapes[idx].shape, &mut self.font_picker) {
+        let texts = self.size_texts(id);
+        let vars = self.doc.derived.vars_resolved.clone();
+        let check = |text: &str| fields::size_value(text, &vars);
+        let mut sizes = crate::props::Sizes { texts, check: &check, taken: vec![], id: egui::Id::new("props_sizes").with(id) };
+        if crate::props::edit(ui, &mut self.doc.shapes[idx].shape, &mut self.font_picker, &mut sizes) {
             let mut before = self.snapshot();
-            before.shapes[idx] = before_item;
-            // typed in the panel: a plain number now, a formula would only undo it
-            self.doc.shapes[idx].bound.clear();
+            before.shapes[idx] = before_item.clone();
+            // dragged in the panel: a size that changed is a plain number now, its formula would
+            // only undo it; the others keep theirs
+            let now = self.doc.shapes[idx].shape.dimensions();
+            let was = before_item.shape.dimensions();
+            self.doc.shapes[idx].bound.retain(|(d, _)| now.iter().find(|(n, _)| n == d) == was.iter().find(|(w, _)| w == d));
+            self.field_changed(ui.ctx(), before);
+        }
+        // typed into a size: the same as typing it into the size field in the drawing (#40)
+        if !sizes.taken.is_empty() {
+            let before = self.snapshot();
+            for (dim, text) in sizes.taken {
+                if let Ok(v) = fields::size_value(&text, &vars) {
+                    self.set_dimension(idx, dim, v, Some(text));
+                }
+            }
+            self.propagate_source_dims(id);
             self.field_changed(ui.ctx(), before);
         }
         // a text can be poured into a closed outline ("Envelope")

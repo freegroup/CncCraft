@@ -9,6 +9,7 @@ mod material_swatch;
 mod slide_toggle;
 pub mod toast;
 pub mod unit_field;
+pub mod formula_field;
 
 pub use combo_with_manage::combo_with_manage;
 pub use done_note::done_note;

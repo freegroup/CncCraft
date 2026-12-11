@@ -2,7 +2,30 @@
 
 use crate::theme::ink;
 use crate::widgets::FontPicker;
-use shape_edit::{Circle, Compound, Ellipse, Path, Polygon, Pt, Rect, Shape, Slot, Text};
+use shape_edit::{Circle, Compound, Dim, Ellipse, Path, Polygon, Pt, Rect, Shape, Slot, Text};
+
+/// The sizes of the shape as typed (a number, a formula, variables), for fields that behave like
+/// the size fields in the drawing; what is typed into them is collected in `taken` (#40).
+pub struct Sizes<'a> {
+    pub texts: Vec<(Dim, String)>,
+    pub check: &'a dyn Fn(&str) -> Result<f64, String>,
+    pub taken: Vec<(Dim, String)>,
+    pub id: egui::Id,
+}
+
+/// The field of size `dim`, `mm` long; `plain` draws a number field where the shape has no such
+/// size to type.
+fn size(ui: &mut egui::Ui, label: &str, sizes: &mut Sizes, dim: Dim, mm: f64, plain: impl FnOnce(&mut egui::Ui)) {
+    row(ui, label, |ui| match sizes.texts.iter().find(|(d, _)| *d == dim) {
+        Some((_, typed)) => {
+            let id = sizes.id.with(("size", dim as u8));
+            if let Some(text) = crate::widgets::formula_field::show(ui, id, typed, mm, sizes.check) {
+                sizes.taken.push((dim, text));
+            }
+        }
+        None => plain(ui),
+    });
+}
 
 /// The heading of the first group of the panel.
 pub fn heading(ui: &mut egui::Ui, title: &str) {
@@ -52,21 +75,22 @@ fn center(ui: &mut egui::Ui, c: &mut Pt) {
 }
 
 /// A length shown as twice its value (a diameter or width for a stored radius).
-fn doubled(ui: &mut egui::Ui, label: &str, half: &mut f64) {
+fn doubled(ui: &mut egui::Ui, label: &str, sizes: &mut Sizes, dim: Dim, half: &mut f64) {
     let mut full = *half * 2.0;
-    row(ui, label, |ui| {
+    size(ui, label, sizes, dim, full, |ui| {
         if ui.add(mm(&mut full, 0.1, 10000.0)).changed() {
             *half = full / 2.0;
         }
     });
 }
 
-fn rect(ui: &mut egui::Ui, r: &mut Rect) {
+fn rect(ui: &mut egui::Ui, r: &mut Rect, sizes: &mut Sizes) {
     center(ui, &mut r.center);
-    row(ui, &t!("Breite"), |ui| {
+    let (w, h) = (r.width, r.height);
+    size(ui, &t!("Breite"), sizes, Dim::Width, w, |ui| {
         ui.add(mm(&mut r.width, 0.1, 10000.0));
     });
-    row(ui, &t!("Höhe"), |ui| {
+    size(ui, &t!("Höhe"), sizes, Dim::Height, h, |ui| {
         ui.add(mm(&mut r.height, 0.1, 10000.0));
     });
     row(ui, &t!("Eckradius"), |ui| {
@@ -74,14 +98,15 @@ fn rect(ui: &mut egui::Ui, r: &mut Rect) {
     });
 }
 
-fn circle(ui: &mut egui::Ui, c: &mut Circle) {
+fn circle(ui: &mut egui::Ui, c: &mut Circle, sizes: &mut Sizes) {
     center(ui, &mut c.center);
-    doubled(ui, &t!("Durchmesser"), &mut c.radius);
+    doubled(ui, &t!("Durchmesser"), sizes, Dim::Diameter, &mut c.radius);
 }
 
-fn arc(ui: &mut egui::Ui, a: &mut shape_edit::Arc) {
+fn arc(ui: &mut egui::Ui, a: &mut shape_edit::Arc, sizes: &mut Sizes) {
     center(ui, &mut a.center);
-    row(ui, &t!("Radius"), |ui| {
+    let r = a.radius;
+    size(ui, &t!("Radius"), sizes, Dim::Radius, r, |ui| {
         ui.add(mm(&mut a.radius, 0.1, 10000.0));
     });
     // the two angles that bound the segment, shown and edited in degrees
@@ -95,15 +120,16 @@ fn arc(ui: &mut egui::Ui, a: &mut shape_edit::Arc) {
     }
 }
 
-fn ellipse(ui: &mut egui::Ui, e: &mut Ellipse) {
+fn ellipse(ui: &mut egui::Ui, e: &mut Ellipse, sizes: &mut Sizes) {
     center(ui, &mut e.center);
-    doubled(ui, &t!("Breite"), &mut e.rx);
-    doubled(ui, &t!("Höhe"), &mut e.ry);
+    doubled(ui, &t!("Breite"), sizes, Dim::Width, &mut e.rx);
+    doubled(ui, &t!("Höhe"), sizes, Dim::Height, &mut e.ry);
 }
 
-fn polygon(ui: &mut egui::Ui, p: &mut Polygon) {
+fn polygon(ui: &mut egui::Ui, p: &mut Polygon, sizes: &mut Sizes) {
     center(ui, &mut p.center);
-    row(ui, &t!("Radius"), |ui| {
+    let r = p.radius;
+    size(ui, &t!("Radius"), sizes, Dim::Radius, r, |ui| {
         ui.add(mm(&mut p.radius, 0.1, 10000.0));
     });
     row(ui, &t!("Ecken"), |ui| {
@@ -112,7 +138,7 @@ fn polygon(ui: &mut egui::Ui, p: &mut Polygon) {
     });
 }
 
-fn text(ui: &mut egui::Ui, t: &mut Text, fonts: &mut FontPicker) {
+fn text(ui: &mut egui::Ui, t: &mut Text, fonts: &mut FontPicker, sizes: &mut Sizes) {
     center(ui, &mut t.center);
     row(ui, &t!("Text"), |ui| {
         ui.add(egui::TextEdit::multiline(&mut t.text).desired_rows(2).desired_width(f32::INFINITY));
@@ -120,7 +146,8 @@ fn text(ui: &mut egui::Ui, t: &mut Text, fonts: &mut FontPicker) {
     row(ui, &t!("Schrift"), |ui| {
         fonts.show(ui, &mut t.font, &t.text);
     });
-    row(ui, &t!("Höhe"), |ui| {
+    let h = t.height;
+    size(ui, &t!("Höhe"), sizes, Dim::TextHeight, h, |ui| {
         ui.add(mm(&mut t.height, 1.0, 2000.0));
     });
 }
@@ -133,8 +160,9 @@ fn path(ui: &mut egui::Ui, p: &mut Path) {
 
 /// A slot shows its radius; the centre line itself is edited on the canvas, node by node, like a
 /// polyline.
-fn slot(ui: &mut egui::Ui, s: &mut Slot) {
-    row(ui, &t!("Radius"), |ui| {
+fn slot(ui: &mut egui::Ui, s: &mut Slot, sizes: &mut Sizes) {
+    let r = s.radius;
+    size(ui, &t!("Radius"), sizes, Dim::Radius, r, |ui| {
         ui.add(mm(&mut s.radius, 0.1, 10000.0));
     });
 }
@@ -174,8 +202,9 @@ pub fn bounds(ui: &mut egui::Ui, lo: Pt, hi: Pt) -> Option<(Pt, [f64; 2])> {
     (c != was_c || size != was_size).then_some((c, size))
 }
 
-/// Fields for `shape`; a text's font is chosen with `fonts`. Returns whether anything changed.
-pub fn edit(ui: &mut egui::Ui, shape: &mut Shape, fonts: &mut FontPicker) -> bool {
+/// Fields for `shape`; a text's font is chosen with `fonts`, its sizes are typed as `sizes` say.
+/// Returns whether anything changed on the shape (what is typed into a size is in `sizes.taken`).
+pub fn edit(ui: &mut egui::Ui, shape: &mut Shape, fonts: &mut FontPicker, sizes: &mut Sizes) -> bool {
     let before = shape.clone();
     heading(ui, &t!(shape.label()));
     ui.vertical(|ui| {
@@ -184,15 +213,15 @@ pub fn edit(ui: &mut egui::Ui, shape: &mut Shape, fonts: &mut FontPicker) -> boo
             curves_center(ui, shape);
         }
         match shape {
-            Shape::Rect(r) => rect(ui, r),
-            Shape::Circle(c) => circle(ui, c),
-            Shape::Arc(a) => arc(ui, a),
-            Shape::Ellipse(e) => ellipse(ui, e),
-            Shape::Polygon(p) => polygon(ui, p),
-            Shape::Text(t) => text(ui, t, fonts),
+            Shape::Rect(r) => rect(ui, r, sizes),
+            Shape::Circle(c) => circle(ui, c, sizes),
+            Shape::Arc(a) => arc(ui, a, sizes),
+            Shape::Ellipse(e) => ellipse(ui, e, sizes),
+            Shape::Polygon(p) => polygon(ui, p, sizes),
+            Shape::Text(t) => text(ui, t, fonts, sizes),
             Shape::Path(p) => path(ui, p),
             Shape::Compound(c) => compound(ui, c),
-            Shape::Slot(s) => slot(ui, s),
+            Shape::Slot(s) => slot(ui, s, sizes),
             Shape::Generated(g) => center(ui, &mut g.origin),
             Shape::Spline(_) | Shape::RefImage(_) => {}
         }

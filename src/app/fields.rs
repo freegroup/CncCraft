@@ -289,23 +289,27 @@ impl App {
     /// Show the dimension fields for a shape (just drawn, or chosen with Enter). A size bound to a
     /// formula shows that formula, not just its number.
     pub(super) fn open_dims(&mut self, id: Guid) {
-        let Some(it) = self.doc.shapes.iter().find(|s| s.id == id) else { return };
-        let fields: Vec<(Dim, String)> = it
-            .shape
-            .dimensions()
-            .into_iter()
-            .map(|(d, v)| {
-                // a size that is a constraint shows its text (a number, a formula, variables)
-                let constraint = self.doc.cons.distances.iter().find(|c| shape_edit::constraints::size_dim(it, c) == Some(d)).map(|c| c.expr.clone());
-                (d, constraint.or_else(|| it.bound.iter().find(|(b, _)| *b == d).map(|(_, expr)| expr.clone())).unwrap_or_else(|| shape_edit::units::num(v)))
-            })
-            .collect();
+        let fields = self.size_texts(id);
         // a shape without sizes to type (an open line or polyline) has no fields to open
         if fields.is_empty() {
             return;
         }
         let touched = vec![false; fields.len()];
         self.dims = Some(DimEdit { id, fields, touched, input: ConstraintInput::selecting(0), rects: vec![], tabs: 0, current: 0, blocked: false, menu_open: false });
+    }
+
+    /// The sizes of shape `id` as they are typed: a size that is a constraint or bound to a formula
+    /// shows its text (a number, a formula, variables), any other its number in the document's unit.
+    pub(super) fn size_texts(&self, id: Guid) -> Vec<(Dim, String)> {
+        let Some(it) = self.doc.shapes.iter().find(|s| s.id == id) else { return vec![] };
+        it.shape
+            .dimensions()
+            .into_iter()
+            .map(|(d, v)| {
+                let constraint = self.doc.cons.distances.iter().find(|c| shape_edit::constraints::size_dim(it, c) == Some(d)).map(|c| c.expr.clone());
+                (d, constraint.or_else(|| it.bound.iter().find(|(b, _)| *b == d).map(|(_, expr)| expr.clone())).unwrap_or_else(|| shape_edit::units::num(v)))
+            })
+            .collect()
     }
 
     /// What is typed in the open size fields, for the self-test's messages.
@@ -358,12 +362,7 @@ impl App {
     /// The number a field's text stands for, or why it can't be used yet: an unknown variable, a
     /// broken formula, or a size that must be above zero.
     fn field_value(&self, _dim: Dim, text: &str) -> Result<f64, String> {
-        let text = text.trim().trim_end_matches('=');
-        let v = calc::eval_len(text, &self.doc.derived.vars_resolved).map_err(|e| crate::lang::calc_message(&e))?;
-        if v <= 0.0 {
-            return Err(t!("muss größer als 0 sein"));
-        }
-        Ok(v)
+        size_value(text, &self.doc.derived.vars_resolved)
     }
 
     /// The first field that can't be used yet.
@@ -647,4 +646,15 @@ impl App {
         }
         self.angle_text = text;
     }
+}
+
+/// The length in mm a size field's text stands for, or why it can't be used yet: an unknown
+/// variable, a broken formula, or a size that must be above zero.
+pub(super) fn size_value(text: &str, vars: &shape_edit::Resolved) -> Result<f64, String> {
+    let text = text.trim().trim_end_matches('=');
+    let v = calc::eval_len(text, vars).map_err(|e| crate::lang::calc_message(&e))?;
+    if v <= 0.0 {
+        return Err(t!("muss größer als 0 sein"));
+    }
+    Ok(v)
 }
