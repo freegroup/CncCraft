@@ -1527,5 +1527,7 @@
  "eine offene Form": "an open shape",
  "%{n} offene Formen": "%{n} open shapes",
  "%{owner}: %{which} – %{kind} fräst nur geschlossene Formen. Schließen Sie sie (Verbinden) oder nehmen Sie eine Nut": "%{owner}: %{which} – a %{kind} cuts only closed shapes. Close them (Connect) or use a slot",
- "Die Einheit wird beim Erstellen des Werkstücks gewählt und bleibt dann fest: alle Zahlen und Formeln des Dokuments sind in ihr geschrieben.": "The unit is chosen when the workpiece is created and stays fixed: all numbers and formulas of the document are written in it."
+ "Die Einheit wird beim Erstellen des Werkstücks gewählt und bleibt dann fest: alle Zahlen und Formeln des Dokuments sind in ihr geschrieben.": "The unit is chosen when the workpiece is created and stays fixed: all numbers and formulas of the document are written in it.",
+ "Die kopierten Elemente stammen aus einem Zoll-Dokument; dieses Dokument rechnet in mm. Einfügen geht nur zwischen Dokumenten mit derselben Einheit.": "The copied elements come from an inch document; this document works in mm. Pasting works only between documents of the same unit.",
+ "Die kopierten Elemente stammen aus einem mm-Dokument; dieses Dokument rechnet in Zoll. Einfügen geht nur zwischen Dokumenten mit derselben Einheit.": "The copied elements come from an mm document; this document works in inches. Pasting works only between documents of the same unit."
 }

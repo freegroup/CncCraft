@@ -208,11 +208,42 @@ struct Clip {
     /// The variables as they were where it was copied: what a formula gave there, for a document
     /// that can't work it out (see `Document::settle_pasted`).
     vars: shape_edit::Resolved,
+    /// The unit of the document it was copied from: its formulas are written in it (#40).
+    unit: shape_edit::units::Unit,
 }
 
 impl Clip {
     fn is_empty(&self) -> bool {
         self.items.is_empty()
+    }
+
+    /// Why the clip can't go into a document of `unit`, if it can't.
+    // WHY refused, not converted: a formula's text ("3/4", "platte_d / 2") means a length in its
+    // document's unit; turned into the other one it would silently mean something else (#40)
+    fn refused_in(&self, unit: shape_edit::units::Unit) -> Option<String> {
+        use shape_edit::units::Unit;
+        match (self.unit, unit) {
+            (Unit::Inch, Unit::Mm) => Some(t!("Die kopierten Elemente stammen aus einem Zoll-Dokument; dieses Dokument rechnet in mm. Einfügen geht nur zwischen Dokumenten mit derselben Einheit.")),
+            (Unit::Mm, Unit::Inch) => Some(t!("Die kopierten Elemente stammen aus einem mm-Dokument; dieses Dokument rechnet in Zoll. Einfügen geht nur zwischen Dokumenten mit derselben Einheit.")),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod clip_tests {
+    use super::*;
+    use shape_edit::units::Unit;
+
+    #[test]
+    fn a_clip_goes_only_into_a_document_of_its_own_unit() {
+        rust_i18n::set_locale("de");
+        let inch = Clip { unit: Unit::Inch, ..Default::default() };
+        assert!(inch.refused_in(Unit::Inch).is_none());
+        assert!(inch.refused_in(Unit::Mm).is_some_and(|why| why.contains("Zoll-Dokument")));
+        let mm = Clip::default();
+        assert!(mm.refused_in(Unit::Mm).is_none());
+        assert!(mm.refused_in(Unit::Inch).is_some_and(|why| why.contains("mm-Dokument")));
     }
 }
 

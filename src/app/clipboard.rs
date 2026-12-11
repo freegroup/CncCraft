@@ -31,7 +31,7 @@ impl App {
             .filter(|tp| tp.shape_ids.iter().any(|id| ids.contains(id)))
             .map(|tp| Toolpath { shape_ids: tp.shape_ids.iter().copied().filter(|id| ids.contains(id)).collect(), ..tp.clone() })
             .collect();
-        Clip { items, cons, toolpaths, vars: self.doc.derived.vars_resolved.clone() }
+        Clip { items, cons, toolpaths, vars: self.doc.derived.vars_resolved.clone(), unit: self.doc.unit() }
     }
 
     /// Give the copies (old id → new id) the constraints and toolpaths of what they were copied from;
@@ -112,6 +112,10 @@ impl App {
     /// Put the shapes of `clip` in, a little offset, with their own constraints and toolpaths.
     pub(super) fn paste_clip(&mut self, clip: &Clip) {
         if clip.is_empty() {
+            return;
+        }
+        if let Some(why) = clip.refused_in(self.doc.unit()) {
+            self.error_toast(why);
             return;
         }
         self.push_undo();
