@@ -183,6 +183,51 @@ pub(super) fn keys_for(action: Action) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// How the help page writes the keys of `s`: "K", "⌘G", "⇧⌘S", "Esc", one entry per way
+    /// (the German page says "Leertaste" and "Entf" where the English one says "Space" and "Del").
+    fn written(s: &Shortcut) -> Vec<String> {
+        let key: Vec<&str> = match s.key {
+            Key::Escape => vec!["Esc"],
+            Key::Enter => vec!["Enter"],
+            Key::Tab => vec!["Tab"],
+            Key::Space => vec!["Space", "Leertaste"],
+            Key::Delete => vec!["Del", "Entf"],
+            Key::Backspace => vec!["⌫"],
+            Key::Slash => vec!["/"],
+            _ => vec![s.key.name()],
+        };
+        let mods = format!("{}{}", if s.shift { "⇧" } else { "" }, if s.command { "⌘" } else { "" });
+        key.into_iter().map(|k| format!("<kbd>{mods}{k}</kbd>")).collect()
+    }
+
+    /// The two bodies (English, German) of the shortcut help page, from the source of the help.
+    fn help_page() -> [String; 2] {
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tools/docs_pages/erste_schritte.py")).unwrap();
+        let page = &text[text.find("\"slug\": \"tastenkuerzel\"").expect("the shortcut page")..];
+        let body = |marker: &str| {
+            let at = page.find(marker).unwrap() + marker.len();
+            page[at..at + page[at..].find("\"\"\"").unwrap()].to_string()
+        };
+        [body("\"body_en\": \"\"\""), body("\"body\": \"\"\"")]
+    }
+
+    #[test]
+    fn the_help_page_lists_every_shortcut_and_no_other_tool_key() {
+        for body in help_page() {
+            for s in SHORTCUTS {
+                assert!(written(s).iter().any(|w| body.contains(w.as_str())), "{:?} is not on the help page", written(s));
+            }
+            // a single letter on the page is a tool key, and every such key must exist
+            for (at, _) in body.match_indices("<kbd>") {
+                let rest = &body[at + 5..];
+                let key = &rest[..rest.find("</kbd>").unwrap()];
+                if key.len() == 1 && key.chars().all(|c| c.is_ascii_uppercase()) {
+                    assert!(SHORTCUTS.iter().any(|s| !s.command && s.key.name() == key), "the help page names {key}, which is no shortcut");
+                }
+            }
+        }
+    }
+
     use super::*;
 
     #[test]

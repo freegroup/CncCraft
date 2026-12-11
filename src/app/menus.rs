@@ -31,6 +31,7 @@ impl App {
                 self.script_open = true;
                 ui.close_menu();
             }
+            self.menu_item(ui, &t!("Tastenkürzel"), Action::Shortcuts, true);
             ui.separator();
             if ui.button(t!("CncCraft auf GitHub")).clicked() {
                 ui.ctx().open_url(egui::OpenUrl::new_tab("https://github.com/freegroup/CncCraft"));

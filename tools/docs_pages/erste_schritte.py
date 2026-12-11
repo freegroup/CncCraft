@@ -435,14 +435,16 @@ ersten Start eine Sicherheitswarnung; ohne Apple-Entwicklerkonto lässt sie sich
 <tr><td><kbd>T</kbd></td><td>Trim vectors at crossings</td></tr>
 <tr><td><kbd>N</kbd></td><td>Edit selected vector in node mode / back</td></tr>
 <tr><td><kbd>D</kbd></td><td>Dimension distance</td></tr>
-<tr><td><kbd>H</kbd></td><td>Set level/upright</td></tr>
+<tr><td><kbd>H</kbd></td><td>Set horizontal/vertical</td></tr>
+<tr><td><kbd>K</kbd></td><td>Point on line: keep a point on a line</td></tr>
+<tr><td><kbd>G</kbd></td><td>Tangent: let a line touch a circle</td></tr>
 </table>
 <h2>While drawing a line</h2>
 <table>
 <tr><td><kbd>Enter</kbd></td><td>Finish line</td></tr>
 <tr><td><kbd>Tab</kbd></td><td>Close line</td></tr>
 <tr><td><kbd>Space</kbd></td><td>Finish line and start a new one</td></tr>
-<tr><td><kbd>Esc</kbd></td><td>Cancel</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Cancel; also leaves the rotate mode</td></tr>
 </table>
 <h2>Edit and file</h2>
 <table>
@@ -459,6 +461,7 @@ ersten Start eine Sicherheitswarnung; ohne Apple-Entwicklerkonto lässt sie sich
 <table>
 <tr><td><kbd>F2</kbd> / <kbd>F3</kbd></td><td>2D view / 3D view</td></tr>
 <tr><td><kbd>F4</kbd></td><td>Whole view</td></tr>
+<tr><td><kbd>⌘/</kbd></td><td>The list of shortcuts in the program</td></tr>
 </table>
 <h2>Mouse and keys together</h2>
 <table>
@@ -471,7 +474,7 @@ ersten Start eine Sicherheitswarnung; ohne Apple-Entwicklerkonto lässt sie sich
 <tr><td><kbd>Tab</kbd> in dimension fields</td><td>accept the suggested variable</td></tr>
 <tr><td>Long-press a value</td><td>type a dimension, radius or construction-line distance</td></tr>
 </table>
-<div class="neu-box"><p>The single keys for tools (<kbd>S</kbd>, <kbd>L</kbd>, <kbd>P</kbd>, <kbd>R</kbd>, <kbd>C</kbd>, <kbd>O</kbd>, <kbd>T</kbd>, <kbd>D</kbd>, <kbd>H</kbd>) follow programs like Fusion 360, so drawing needs no trip to the toolbar.</p></div>
+<div class="neu-box"><p>The single keys for tools (<kbd>S</kbd>, <kbd>L</kbd>, <kbd>P</kbd>, <kbd>R</kbd>, <kbd>C</kbd>, <kbd>O</kbd>, <kbd>T</kbd>, <kbd>N</kbd>, <kbd>D</kbd>, <kbd>H</kbd>, <kbd>K</kbd>, <kbd>G</kbd>) follow programs like Fusion 360, so drawing needs no trip to the toolbar.</p></div>
 """,
         "body": """
 <p>Auf dem Mac gilt <kbd>⌘</kbd> (Befehl), unter Windows und Linux <kbd>Strg</kbd>. <em>Hilfe ▸ Tastenkürzel</em> (<kbd>⌘/</kbd>) öffnet die Liste im Programm; dieselben Tasten stehen auch neben den Menüeinträgen.</p>
@@ -488,13 +491,15 @@ ersten Start eine Sicherheitswarnung; ohne Apple-Entwicklerkonto lässt sie sich
 <tr><td><kbd>N</kbd></td><td>Gewählten Vektor im Knotenmodus bearbeiten / zurück</td></tr>
 <tr><td><kbd>D</kbd></td><td>Abstand bemaßen</td></tr>
 <tr><td><kbd>H</kbd></td><td>Waagrecht/Senkrecht festlegen</td></tr>
+<tr><td><kbd>K</kbd></td><td>Punkt auf Linie: einen Punkt auf einer Linie halten</td></tr>
+<tr><td><kbd>G</kbd></td><td>Tangente: eine Linie einen Kreis berühren lassen</td></tr>
 </table>
 <h2>Beim Zeichnen einer Linie</h2>
 <table>
 <tr><td><kbd>Enter</kbd></td><td>Linie beenden</td></tr>
 <tr><td><kbd>Tab</kbd></td><td>Linie schließen</td></tr>
 <tr><td><kbd>Leertaste</kbd></td><td>Linie beenden und eine neue beginnen</td></tr>
-<tr><td><kbd>Esc</kbd></td><td>Abbrechen</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Abbrechen; verlässt auch den Drehmodus</td></tr>
 </table>
 <h2>Bearbeiten und Datei</h2>
 <table>
@@ -511,6 +516,7 @@ ersten Start eine Sicherheitswarnung; ohne Apple-Entwicklerkonto lässt sie sich
 <table>
 <tr><td><kbd>F2</kbd> / <kbd>F3</kbd></td><td>2D-Ansicht / 3D-Ansicht</td></tr>
 <tr><td><kbd>F4</kbd></td><td>Ganze Ansicht</td></tr>
+<tr><td><kbd>⌘/</kbd></td><td>Die Liste der Tastenkürzel im Programm</td></tr>
 </table>
 <h2>Maus und Tasten zusammen</h2>
 <table>
@@ -523,7 +529,7 @@ ersten Start eine Sicherheitswarnung; ohne Apple-Entwicklerkonto lässt sie sich
 <tr><td><kbd>Tab</kbd> in Maßfeldern</td><td>vorgeschlagene Variable übernehmen</td></tr>
 <tr><td>Lange drücken auf einen Wert</td><td>Maß, Radius oder Hilfslinien-Abstand eintippen</td></tr>
 </table>
-<div class="neu-box"><p>Die Einzeltasten für Werkzeuge (<kbd>S</kbd>, <kbd>L</kbd>, <kbd>P</kbd>, <kbd>R</kbd>, <kbd>C</kbd>, <kbd>O</kbd>, <kbd>T</kbd>, <kbd>D</kbd>, <kbd>H</kbd>) sind an Programme wie Fusion 360 angelehnt, damit das Zeichnen ohne Mausweg zur Werkzeugleiste auskommt.</p></div>
+<div class="neu-box"><p>Die Einzeltasten für Werkzeuge (<kbd>S</kbd>, <kbd>L</kbd>, <kbd>P</kbd>, <kbd>R</kbd>, <kbd>C</kbd>, <kbd>O</kbd>, <kbd>T</kbd>, <kbd>N</kbd>, <kbd>D</kbd>, <kbd>H</kbd>, <kbd>K</kbd>, <kbd>G</kbd>) sind an Programme wie Fusion 360 angelehnt, damit das Zeichnen ohne Mausweg zur Werkzeugleiste auskommt.</p></div>
 """,
         "neu": True,
     },
