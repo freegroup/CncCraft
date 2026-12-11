@@ -24,15 +24,15 @@ impl App {
                 if dialogs::header(ui, &title) {
                     cancel = true;
                 }
-                let u = shape_edit::units::Unit::of(job.inches);
-                let (f, unit) = (1.0 / u.mm(), u.label());
-
                 dialog_group(ui, &t!("Größe"), |ui| {
                     // size fields on the left, a 3D block sketch on the right
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
                             for (label, v, max) in [(t!("Breite (X)"), &mut job.width, 5000.0), (t!("Länge (Y)"), &mut job.height, 5000.0), (t!("Dicke (Z)"), &mut job.thickness, 500.0)] {
-                                dim_row(ui, &label, v, f, unit, max);
+                                ui.horizontal(|ui| {
+                                    row_label(ui, &label);
+                                    ui.add_sized(Vec2::new(110.0, 22.0), crate::widgets::unit_field::length(v, 0.05, max));
+                                });
                             }
                         });
                         ui.add_space(10.0);
@@ -40,14 +40,16 @@ impl App {
                     });
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
-                        ui.add_sized(Vec2::new(78.0, 0.0), egui::Label::new(egui::RichText::new(t!("Einheiten")).color(ink())));
+                        // the same label size as the size rows above, so it lines up with them
+                        row_label(ui, &t!("Einheiten"));
                         // the unit is chosen once, when the job is made: what is typed in the
                         // document means a number in it (#40)
                         if new_job {
                             segmented(ui, &mut job.inches, [(true, t!("Zoll")), (false, "mm".to_string())]);
                         } else {
-                            let unit = if job.inches { t!("Zoll") } else { "mm".to_string() };
-                            ui.label(egui::RichText::new(unit).color(ink())).tip(&Tip::new(t!("Einheiten"), t!("Die Einheit wird beim Erstellen des Werkstücks gewählt und bleibt dann fest: alle Zahlen und Formeln des Dokuments sind in ihr geschrieben.")));
+                            let mut unit = if job.inches { t!("Zoll") } else { "mm".to_string() };
+                            ui.add_sized(Vec2::new(110.0, 22.0), egui::TextEdit::singleline(&mut unit).interactive(false).horizontal_align(egui::Align::Min))
+                                .tip(&Tip::new(t!("Einheiten"), t!("Die Einheit wird beim Erstellen des Werkstücks gewählt und bleibt dann fest: alle Zahlen und Formeln des Dokuments sind in ihr geschrieben.")));
                         }
                         shape_edit::units::set(shape_edit::units::Unit::of(job.inches));
                     });
@@ -55,7 +57,7 @@ impl App {
 
                 dialog_group(ui, &t!("Material"), |ui| {
                     ui.horizontal(|ui| {
-                        ui.add_sized(Vec2::new(78.0, 0.0), egui::Label::new(egui::RichText::new(t!("Material")).color(ink())));
+                        row_label(ui, &t!("Material"));
                         let chosen = self.materials.get(&job.material);
                         let label = chosen.map_or_else(|| t!("Bitte wählen …"), |m| m.shown_name());
                         let tip = Tip::new(t!("Material"), t!("Woraus das Werkstück ist. Es bestimmt die Werkzeuge, die empfohlenen Schnittwerte und das Aussehen in der 3D-Vorschau. Verwalten… öffnet die Materialeinstellungen: dort lassen sich Materialien bearbeiten und eigene anlegen."));
@@ -85,7 +87,7 @@ impl App {
 
                 dialog_group(ui, &t!("Nullpunkt"), |ui| {
                     ui.horizontal(|ui| {
-                        ui.add_sized(Vec2::new(78.0, 0.0), egui::Label::new(egui::RichText::new(t!("Z-Null")).color(ink())));
+                        row_label(ui, &t!("Z-Null"));
                         let mut surf = job.z_zero == ZZero::MaterialSurface;
                         if segmented(ui, &mut surf, [(true, t!("Oberfläche")), (false, t!("Tisch"))]) {
                             job.z_zero = if surf { ZZero::MaterialSurface } else { ZZero::MachineBed };
@@ -93,7 +95,7 @@ impl App {
                     });
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        ui.add_sized(Vec2::new(78.0, 0.0), egui::Label::new(egui::RichText::new(t!("XY-Null")).color(ink())));
+                        row_label(ui, &t!("XY-Null"));
                         let mut ll = job.datum == Datum::LowerLeft;
                         if segmented(ui, &mut ll, [(true, t!("Ecke")), (false, t!("Mitte"))]) {
                             job.datum = if ll { Datum::LowerLeft } else { Datum::Center };
@@ -101,7 +103,7 @@ impl App {
                     });
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        ui.add_sized(Vec2::new(78.0, 0.0), egui::Label::new(egui::RichText::new(t!("Sicher Z")).color(ink())));
+                        row_label(ui, &t!("Sicher Z"));
                         ui.add(crate::widgets::unit_field::length(&mut job.safe_z, 0.5, 100.0));
                         ui.add_space(10.0);
                         ui.label(egui::RichText::new(t!("Start Z")).color(ink()));
@@ -170,4 +172,12 @@ fn material_advice(ui: &mut egui::Ui, m: &Material) {
         row(ui, t!("Fräser"), m.shown_cutter());
         row(ui, t!("Kühlung"), m.shown_coolant());
     });
+}
+
+/// The label at the start of a row, as wide as the others so the fields line up.
+// WHY a label and a gap, not a sized label: a sized one sits lower than the field beside it,
+// a plain one is centred on it like "Start Z"
+fn row_label(ui: &mut egui::Ui, text: &str) {
+    let width = ui.label(egui::RichText::new(text).color(ink())).rect.width();
+    ui.add_space((78.0 - width - ui.spacing().item_spacing.x).max(0.0));
 }

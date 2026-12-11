@@ -484,6 +484,8 @@ pub struct App {
     plugins_missing: Option<dialogs::PluginsMissing>,
     /// A project that could not be opened, and why (the window that says so).
     open_failed: Option<project_io::OpenFailure>,
+    /// Why the clipboard could not be pasted here, for the window that says so (#40).
+    paste_refused: Option<String>,
     mouse_mm: Option<Pt>,
     /// How close two loose ends must be (mm) for the Join operation to weld them to one point.
     join_dist: f64,
@@ -849,6 +851,7 @@ impl App {
             import_missing: None,
             plugins_missing: None,
             open_failed: None,
+            paste_refused: None,
             mouse_mm: None,
             join_dist: 0.5,
             pattern_form: None,
@@ -3387,6 +3390,7 @@ impl eframe::App for App {
         self.import_missing_ui(ctx);
         self.plugins_missing_ui(ctx);
         self.open_failed_ui(ctx);
+        self.paste_refused_ui(ctx);
         self.problems_ui(ctx);
         self.pp_dialog_ui(ctx);
         self.tool_dialog_ui(ctx);
@@ -3451,25 +3455,6 @@ fn thumb_path(project: &std::path::Path) -> PathBuf {
     let mut p = project.as_os_str().to_owned();
     p.push(".thumb.png");
     PathBuf::from(p)
-}
-
-/// One labelled dimension text field (value shown in the dialog's units).
-fn dim_row(ui: &mut egui::Ui, label: &str, v: &mut f64, f: f64, unit: &str, max: f64) {
-    ui.horizontal(|ui| {
-        ui.add_sized(Vec2::new(78.0, 20.0), egui::Label::new(egui::RichText::new(label).color(ink())));
-        let mut text = format!("{:.3}", *v * f);
-        // trim trailing zeros for a tidy field
-        while text.contains('.') && (text.ends_with('0') || text.ends_with('.')) {
-            text.pop();
-        }
-        let resp = ui.add_sized(Vec2::new(96.0, 22.0), egui::TextEdit::singleline(&mut text).horizontal_align(egui::Align::Min));
-        if resp.changed() {
-            if let Ok(parsed) = text.trim().replace(',', ".").parse::<f64>() {
-                *v = (parsed / f).clamp(0.05, max);
-            }
-        }
-        ui.label(egui::RichText::new(unit).color(muted()));
-    });
 }
 
 /// A two-option segmented toggle (like the in/mm switch), primary side filled.

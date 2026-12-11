@@ -18,6 +18,7 @@ mod layer;
 mod materials;
 mod new_variable;
 mod open_failed;
+mod paste_refused;
 mod problems;
 mod postprocessor;
 pub(in crate::app) mod shortcuts;

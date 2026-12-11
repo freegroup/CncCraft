@@ -114,8 +114,9 @@ impl App {
         if clip.is_empty() {
             return;
         }
+        // WHY a window, not a toast: nothing was pasted, and that must not pass unnoticed
         if let Some(why) = clip.refused_in(self.doc.unit()) {
-            self.error_toast(why);
+            self.paste_refused = Some(why);
             return;
         }
         self.push_undo();
