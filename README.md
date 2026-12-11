@@ -2,7 +2,7 @@
 
 ### [Website &amp; documentation → freegroup.github.io/CncCraft](https://freegroup.github.io/CncCraft/)
 
-**From idea to chips in minutes.** CncCraft is free, open-source CNC design software for makers: draw your part, add toolpaths, watch it mill in 3D, and send the G-Code to your machine — all in one fast, native app for macOS, Linux and Windows.
+**From idea to chips in minutes.** CncCraft is free, open-source CNC design software for makers: draw your part, add toolpaths, watch it mill in 3D, and export the G-Code for your machine — all in one fast, native app for macOS, Linux and Windows.
 
 > **Clean-room implementation.** CncCraft is an independent reimplementation built from scratch by observing the *behaviour* of the original software. **No source code was taken from Vectric Spark, and the original application was never decompiled, disassembled, or reverse-engineered.** Every line of code here is original work. CncCraft is not affiliated with, endorsed by, or connected to Vectric Ltd. "Vectric" and "Spark" are trademarks of their respective owners.
 
