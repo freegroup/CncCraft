@@ -10,6 +10,10 @@ pub struct Sizes<'a> {
     pub texts: Vec<(Dim, String)>,
     pub check: &'a dyn Fn(&str) -> Result<f64, String>,
     pub taken: Vec<(Dim, String)>,
+    /// The middle along x and y as typed, where the shape's middle is the middle of its bounds
+    /// (a typed middle is a distance from the plate's edge to it); what is typed is in `centre_taken`.
+    pub centre: Option<[String; 2]>,
+    pub centre_taken: Vec<(bool, String)>,
     pub id: egui::Id,
 }
 
@@ -65,13 +69,25 @@ fn row(ui: &mut egui::Ui, text: &str, add: impl FnOnce(&mut egui::Ui)) {
     });
 }
 
-fn center(ui: &mut egui::Ui, c: &mut Pt) {
-    row(ui, &t!("Mitte X"), |ui| {
-        ui.add(mm(&mut c[0], -1.0e6, 1.0e6));
-    });
-    row(ui, &t!("Mitte Y"), |ui| {
-        ui.add(mm(&mut c[1], -1.0e6, 1.0e6));
-    });
+fn center(ui: &mut egui::Ui, c: &mut Pt, sizes: Option<&mut Sizes>) {
+    let Some(sizes) = sizes.filter(|s| s.centre.is_some()) else {
+        row(ui, &t!("Mitte X"), |ui| {
+            ui.add(mm(&mut c[0], -1.0e6, 1.0e6));
+        });
+        row(ui, &t!("Mitte Y"), |ui| {
+            ui.add(mm(&mut c[1], -1.0e6, 1.0e6));
+        });
+        return;
+    };
+    for (k, label) in [(0, t!("Mitte X")), (1, t!("Mitte Y"))] {
+        let typed = sizes.centre.as_ref().map(|t| t[k].clone()).unwrap_or_default();
+        let id = sizes.id.with(("centre", k));
+        row(ui, &label, |ui| {
+            if let Some(text) = crate::widgets::formula_field::show(ui, id, &typed, c[k], sizes.check) {
+                sizes.centre_taken.push((k == 0, text));
+            }
+        });
+    }
 }
 
 /// A length shown as twice its value (a diameter or width for a stored radius).
@@ -85,7 +101,7 @@ fn doubled(ui: &mut egui::Ui, label: &str, sizes: &mut Sizes, dim: Dim, half: &m
 }
 
 fn rect(ui: &mut egui::Ui, r: &mut Rect, sizes: &mut Sizes) {
-    center(ui, &mut r.center);
+    center(ui, &mut r.center, Some(sizes));
     let (w, h) = (r.width, r.height);
     size(ui, &t!("Breite"), sizes, Dim::Width, w, |ui| {
         ui.add(mm(&mut r.width, 0.1, 10000.0));
@@ -99,12 +115,12 @@ fn rect(ui: &mut egui::Ui, r: &mut Rect, sizes: &mut Sizes) {
 }
 
 fn circle(ui: &mut egui::Ui, c: &mut Circle, sizes: &mut Sizes) {
-    center(ui, &mut c.center);
+    center(ui, &mut c.center, Some(sizes));
     doubled(ui, &t!("Durchmesser"), sizes, Dim::Diameter, &mut c.radius);
 }
 
 fn arc(ui: &mut egui::Ui, a: &mut shape_edit::Arc, sizes: &mut Sizes) {
-    center(ui, &mut a.center);
+    center(ui, &mut a.center, None);
     let r = a.radius;
     size(ui, &t!("Radius"), sizes, Dim::Radius, r, |ui| {
         ui.add(mm(&mut a.radius, 0.1, 10000.0));
@@ -121,13 +137,13 @@ fn arc(ui: &mut egui::Ui, a: &mut shape_edit::Arc, sizes: &mut Sizes) {
 }
 
 fn ellipse(ui: &mut egui::Ui, e: &mut Ellipse, sizes: &mut Sizes) {
-    center(ui, &mut e.center);
+    center(ui, &mut e.center, Some(sizes));
     doubled(ui, &t!("Breite"), sizes, Dim::Width, &mut e.rx);
     doubled(ui, &t!("Höhe"), sizes, Dim::Height, &mut e.ry);
 }
 
 fn polygon(ui: &mut egui::Ui, p: &mut Polygon, sizes: &mut Sizes) {
-    center(ui, &mut p.center);
+    center(ui, &mut p.center, None);
     let r = p.radius;
     size(ui, &t!("Radius"), sizes, Dim::Radius, r, |ui| {
         ui.add(mm(&mut p.radius, 0.1, 10000.0));
@@ -139,7 +155,7 @@ fn polygon(ui: &mut egui::Ui, p: &mut Polygon, sizes: &mut Sizes) {
 }
 
 fn text(ui: &mut egui::Ui, t: &mut Text, fonts: &mut FontPicker, sizes: &mut Sizes) {
-    center(ui, &mut t.center);
+    center(ui, &mut t.center, None);
     row(ui, &t!("Text"), |ui| {
         ui.add(egui::TextEdit::multiline(&mut t.text).desired_rows(2).desired_width(f32::INFINITY));
     });
@@ -174,10 +190,10 @@ fn compound(ui: &mut egui::Ui, c: &Compound) {
 }
 
 /// Curves have no stored centre: edit the middle of their bounds and move them with it.
-fn curves_center(ui: &mut egui::Ui, shape: &mut Shape) {
+fn curves_center(ui: &mut egui::Ui, shape: &mut Shape, sizes: &mut Sizes) {
     let before = shape.center();
     let mut c = before;
-    center(ui, &mut c);
+    center(ui, &mut c, Some(sizes));
     if c != before {
         *shape = shape.translated(c[0] - before[0], c[1] - before[1]);
     }
@@ -190,7 +206,7 @@ pub fn bounds(ui: &mut egui::Ui, lo: Pt, hi: Pt) -> Option<(Pt, [f64; 2])> {
     let (mut c, mut size) = (was_c, was_size);
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
-        center(ui, &mut c);
+        center(ui, &mut c, None);
         // a side without extent (a straight line) has no size to type
         let [w, h] = &mut size;
         for (label, v) in [(t!("Breite"), w), (t!("Höhe"), h)] {
@@ -210,7 +226,7 @@ pub fn edit(ui: &mut egui::Ui, shape: &mut Shape, fonts: &mut FontPicker, sizes:
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
         if matches!(shape, Shape::Path(_) | Shape::Compound(_) | Shape::Spline(_)) {
-            curves_center(ui, shape);
+            curves_center(ui, shape, sizes);
         }
         match shape {
             Shape::Rect(r) => rect(ui, r, sizes),
@@ -222,9 +238,15 @@ pub fn edit(ui: &mut egui::Ui, shape: &mut Shape, fonts: &mut FontPicker, sizes:
             Shape::Path(p) => path(ui, p),
             Shape::Compound(c) => compound(ui, c),
             Shape::Slot(s) => slot(ui, s, sizes),
-            Shape::Generated(g) => center(ui, &mut g.origin),
+            Shape::Generated(g) => center(ui, &mut g.origin, None),
             Shape::Spline(_) | Shape::RefImage(_) => {}
         }
     });
     *shape != before
+}
+
+/// Whether the middle the panel shows for `shape` is the middle of its bounds, so a typed one can
+/// be held by a distance to it; an arc, a polygon, a text and a plugin's shape show another point.
+pub fn centre_is_box_middle(shape: &Shape) -> bool {
+    matches!(shape, Shape::Rect(_) | Shape::Circle(_) | Shape::Ellipse(_) | Shape::Path(_) | Shape::Compound(_) | Shape::Spline(_))
 }

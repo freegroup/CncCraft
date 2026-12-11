@@ -530,6 +530,7 @@ solange sie einrasten würde.</p></div>
 <li><kbd>Tab</kbd>, <kbd>↑</kbd> and <kbd>↓</kbd> switch between fields; <kbd>Enter</kbd> accepts, <kbd>Esc</kbd> cancels.</li>
 <li>The fields do maths: <code>300/2 - 12</code> or <code>breite/2</code> is a valid entry ([[formeln-in-feldern]]).</li>
 <li>Values must be greater than zero where a dimension requires it (a radius, for example).</li>
+<li>A size or a middle you type is held from then on, like one set with the [[abstand-bemassen|dimension tool]]: a typed width or height fixes that side, a typed <strong>Centre X</strong> or <strong>Centre Y</strong> becomes a distance from the board's left or bottom edge to the middle of the shape, drawn as a dimension line. The field then shows its formula, for example <code>ƒ platte_b / 2 = 150 mm</code>. Delete the dimension line and the shape is free again. On an arc, a polygon and a text the middle stays a plain number.</li>
 </ul>
 """,
         "body": """
@@ -549,6 +550,7 @@ solange sie einrasten würde.</p></div>
 <li><kbd>Tab</kbd>, <kbd>↑</kbd> und <kbd>↓</kbd> wechseln zwischen den Feldern; <kbd>Enter</kbd> übernimmt, <kbd>Esc</kbd> bricht ab.</li>
 <li>Die Felder rechnen: <code>300/2 - 12</code> oder <code>breite/2</code> ist eine gültige Eingabe ([[formeln-in-feldern]]).</li>
 <li>Werte müssen größer als null sein, wo ein Maß das verlangt (zum Beispiel ein Radius).</li>
+<li>Ein eingetipptes Maß oder eine eingetippte Mitte gilt von da an, wie mit dem [[abstand-bemassen|Bemaßungswerkzeug]] gesetzt: Eine getippte Breite oder Höhe legt diese Seite fest, eine getippte <strong>Mitte X</strong> oder <strong>Mitte Y</strong> wird ein Abstand vom linken oder unteren Plattenrand zur Mitte der Form, gezeichnet als Maßlinie. Das Feld zeigt dann seine Formel, zum Beispiel <code>ƒ platte_b / 2 = 150 mm</code>. Löschen Sie die Maßlinie, ist die Form wieder frei. Bei Bogen, Vieleck und Text bleibt die Mitte eine reine Zahl.</li>
 </ul>
 """,
     },

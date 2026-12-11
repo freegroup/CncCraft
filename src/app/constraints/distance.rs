@@ -603,6 +603,26 @@ impl App {
         self.doc.cons.distances.push(Distance { from: Anchor::Point(id, pair.0), to: Anchor::Point(id, pair.1), axis: pair.2, expr, place, offset: None });
     }
 
+    /// The text of the distance that holds the middle of shape `id` along x (`along_x`) or y, if
+    /// there is one (see [`centre_distance`]).
+    pub(in crate::app) fn centre_text(&self, id: Guid, along_x: bool) -> Option<String> {
+        let (from, to) = centre_ends(id, along_x);
+        self.doc.cons.distances.iter().find(|c| (c.from, c.to) == (from, to)).map(|c| c.expr.clone())
+    }
+
+    /// The middle of shape `id` typed as `expr` along x or y: the distance from the plate's left or
+    /// bottom edge to it holds that from now on, as one made with the dimension tool (#40).
+    pub(in crate::app) fn upsert_centre_constraint(&mut self, id: Guid, along_x: bool, expr: String) {
+        let (from, to) = centre_ends(id, along_x);
+        if let Some(c) = self.doc.cons.distances.iter_mut().find(|c| (c.from, c.to) == (from, to)) {
+            c.expr = expr;
+            return;
+        }
+        if let Some(c) = centre_distance(&self.with_plate(), id, along_x, expr, 16.0 / self.zoom as f64) {
+            self.doc.cons.distances.push(c);
+        }
+    }
+
     /// Entf with a constraint chosen: it goes. A distance just leaves the list; a length set on an
     /// edge becomes a normal value (the size stays as it is, the shape can be resized again).
     /// Returns whether there was one.
@@ -943,4 +963,35 @@ impl App {
         let _ = (MUTED, painter);
     }
 
+}
+
+/// The ends of the distance that holds the middle of shape `id`: the plate's left edge (along x)
+/// or bottom edge (along y), and the middle of the shape's bounds.
+fn centre_ends(id: Guid, along_x: bool) -> (Anchor, Anchor) {
+    (Anchor::Edge(constraints::PLATE, if along_x { 3 } else { 0 }), Anchor::Point(id, 4))
+}
+
+/// The distance from the plate's edge to the middle of shape `id` among `items` (the plate with
+/// them), its text `expr`, its line `gap` beside the two ends; `None` if it can't be measured.
+pub(in crate::app) fn centre_distance(items: &[Item], id: Guid, along_x: bool, expr: String, gap: f64) -> Option<Distance> {
+    let (from, to) = centre_ends(id, along_x);
+    let probe = Distance { from, to, axis: Axis::Aligned, expr, place: [0.0, 0.0], offset: None };
+    let m = probe.measure(items)?;
+    Some(Distance { place: constraints::placement_for(&m, Axis::Aligned, false, gap, false), ..probe })
+}
+
+#[cfg(test)]
+mod centre_tests {
+    use super::*;
+
+    #[test]
+    fn the_middle_typed_is_a_distance_from_the_plates_left_and_bottom_edge() {
+        let id = Guid::from(7);
+        let items = vec![constraints::plate_item(300.0, 200.0), Item::new(id, shape_edit::Rect::new([120.0, 50.0], 40.0, 20.0))];
+        for (along_x, want) in [(true, 120.0), (false, 50.0)] {
+            let c = centre_distance(&items, id, along_x, "3/4".into(), 5.0).expect("measured");
+            assert!((c.measure(&items).unwrap().d.abs() - want).abs() < 1e-9, "{along_x}");
+            assert_eq!(c.expr, "3/4");
+        }
+    }
 }

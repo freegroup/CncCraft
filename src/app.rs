@@ -1759,7 +1759,11 @@ impl App {
         let texts = self.size_texts(id);
         let vars = self.doc.derived.vars_resolved.clone();
         let check = |text: &str| fields::size_value(text, &vars);
-        let mut sizes = crate::props::Sizes { texts, check: &check, taken: vec![], id: egui::Id::new("props_sizes").with(id) };
+        let centre = crate::props::centre_is_box_middle(&self.doc.shapes[idx].shape).then(|| {
+            let c = shape_edit::constraints::point_of(&self.doc.shapes[idx], 4).unwrap_or([0.0, 0.0]);
+            [self.centre_text(id, true).unwrap_or_else(|| shape_edit::units::num(c[0])), self.centre_text(id, false).unwrap_or_else(|| shape_edit::units::num(c[1]))]
+        });
+        let mut sizes = crate::props::Sizes { texts, check: &check, taken: vec![], centre, centre_taken: vec![], id: egui::Id::new("props_sizes").with(id) };
         if crate::props::edit(ui, &mut self.doc.shapes[idx].shape, &mut self.font_picker, &mut sizes) {
             let mut before = self.snapshot();
             before.shapes[idx] = before_item.clone();
@@ -1771,11 +1775,20 @@ impl App {
             self.field_changed(ui.ctx(), before);
         }
         // typed into a size: the same as typing it into the size field in the drawing (#40)
-        if !sizes.taken.is_empty() {
+        if !sizes.taken.is_empty() || !sizes.centre_taken.is_empty() {
             let before = self.snapshot();
             for (dim, text) in sizes.taken {
                 if let Ok(v) = fields::size_value(&text, &vars) {
                     self.set_dimension(idx, dim, v, Some(text));
+                }
+            }
+            // a typed middle: the shape goes there, and a distance from the plate's edge holds it,
+            // as with a typed width or height
+            for (along_x, text) in sizes.centre_taken {
+                if let (Ok(v), Some(c)) = (fields::size_value(&text, &vars), shape_edit::constraints::point_of(&self.doc.shapes[idx], 4)) {
+                    let it = &mut self.doc.shapes[idx];
+                    *it = if along_x { it.translated(v - c[0], 0.0) } else { it.translated(0.0, v - c[1]) };
+                    self.upsert_centre_constraint(id, along_x, text);
                 }
             }
             self.propagate_source_dims(id);
