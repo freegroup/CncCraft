@@ -1508,7 +1508,7 @@
  "1 Fehler": "1 error",
  "1 Warnung": "1 warning",
  "%{owner}: das Plugin kann die Form nicht zeichnen – %{why}": "%{owner}: the plugin cannot draw the shape – %{why}",
- "%{what} „%{expr}“ ergibt %{value} mm – %{need}": "%{what} “%{expr}” gives %{value} mm – %{need}",
+ "%{what} „%{expr}“ ergibt %{value} – %{need}": "%{what} “%{expr}” gives %{value} – %{need}",
  "%{what} „%{expr}“ – %{why}": "%{what} “%{expr}” – %{why}",
  "Hilfslinie „%{expr}“ – %{why}": "Guide line “%{expr}” – %{why}",
  "Im Dokument ist alles in Ordnung.": "Everything in the document is fine.",

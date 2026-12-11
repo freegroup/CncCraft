@@ -63,7 +63,7 @@ impl App {
                 // pattern children are not saved (they are references to the source): rebuild them
                 // from each source and its pattern record now. Resolve the variables first so
                 // formula-based counts/distances build right away.
-                self.doc.derived.vars_resolved = self.doc.vars.resolve(&self.doc.job_vars());
+                self.doc.derived.vars_resolved = self.doc.resolved_now();
                 let groups: Vec<Guid> = self.doc.patterns.iter().map(|p| p.group).collect();
                 for g in groups {
                     self.regenerate_pattern(g);

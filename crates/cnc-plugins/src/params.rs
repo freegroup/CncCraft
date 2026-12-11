@@ -76,7 +76,9 @@ impl Param {
     pub fn worked_out(&self, value: &Value, vars: &dyn shape_edit::calc::Lookup) -> Result<Value, Problem> {
         let value = match value {
             Value::Formula { formula } => {
-                let n = shape_edit::calc::eval(formula, vars).map_err(|_| Problem::new(t!("Feld „%{id}“: %{what}", id = self.label, what = t!("„%{formula}“ lässt sich nicht berechnen", formula = formula))))?;
+                // WHY eval_len: a plugin works in mm; a length's formula is written in the document's unit
+                let n = if self.kind == Kind::Length { shape_edit::calc::eval_len(formula, vars) } else { shape_edit::calc::eval(formula, vars) };
+                let n = n.map_err(|_| Problem::new(t!("Feld „%{id}“: %{what}", id = self.label, what = t!("„%{formula}“ lässt sich nicht berechnen", formula = formula))))?;
                 // a whole number may come out of a division a hair off
                 Value::Number(if self.kind == Kind::Int && (n - n.round()).abs() < 1e-9 { n.round() } else { n })
             }
@@ -110,5 +112,23 @@ impl Param {
             (Kind::Choice, _) => wrong(t!("diese Auswahl gibt es nicht")),
             _ => wrong(t!("der Wert passt nicht zum Typ")),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn param(kind: &str) -> Param {
+        Param::read(serde_json::json!({ "id": "a", "label": "A", "type": kind, "default": 1 })).unwrap()
+    }
+
+    #[test]
+    fn a_plugin_gets_a_length_formula_in_mm_and_a_count_as_it_is() {
+        let inch = shape_edit::Variables::default().resolve_in(&[("platte_d", 0.75)], shape_edit::units::Unit::Inch);
+        let formula = Value::formula("platte_d / 2");
+        let Value::Number(mm) = param("length").worked_out(&formula, &inch).unwrap() else { panic!("a number") };
+        assert!((mm - 9.525).abs() < 1e-9, "{mm}");
+        assert_eq!(param("number").worked_out(&formula, &inch).unwrap(), Value::Number(0.375));
     }
 }

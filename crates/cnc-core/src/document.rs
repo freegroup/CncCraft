@@ -243,7 +243,7 @@ mod tests {
     #[test]
     fn an_undo_step_takes_the_document_back_and_leaves_what_follows_from_it() {
         let mut doc = Document::from_file(FILE).unwrap();
-        doc.derived.vars_resolved = doc.vars.resolve(&doc.job_vars());
+        doc.derived.vars_resolved = doc.resolved_now();
         doc.toolpaths[0].moves = vec![crate::toolpath::Move { to: [1.0, 2.0, 3.0], rapid: false }];
         let before = doc.state();
         assert!(before.toolpaths[0].moves.is_empty(), "no moves in an undo step");

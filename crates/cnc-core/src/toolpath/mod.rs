@@ -316,7 +316,7 @@ impl Toolpath {
         let mut changed = false;
         for (expr, value) in [(&self.start_expr, &mut self.start_depth), (&self.cut_expr, &mut self.cut_depth)] {
             if let Some(e) = expr {
-                if let Ok(v) = shape_edit::calc::eval(e, lookup) {
+                if let Ok(v) = shape_edit::calc::eval_len(e, lookup) {
                     let v = v.max(0.0);
                     if (v - *value).abs() > 1e-9 {
                         *value = v;

@@ -225,7 +225,7 @@ impl Item {
     /// its radius). Returns whether a radius changed.
     pub fn resolve_corners(&mut self, lookup: &dyn crate::calc::Lookup) -> bool {
         self.map_corners(|c| {
-            let Some(v) = c.expr.as_deref().and_then(|e| crate::calc::eval(e, lookup).ok()) else { return false };
+            let Some(v) = c.expr.as_deref().and_then(|e| crate::calc::eval_len(e, lookup).ok()) else { return false };
             let v = v.max(0.0);
             let changed = (v - c.radius).abs() > 1e-9;
             c.radius = v;

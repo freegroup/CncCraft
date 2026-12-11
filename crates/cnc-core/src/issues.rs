@@ -90,16 +90,13 @@ fn dim_name(dim: Dim) -> String {
     }
 }
 
-fn mm(v: f64) -> String {
-    crate::pattern::plain_number((v * 1000.0).round() / 1000.0)
-}
-
 /// What is wrong with the formula `expr` of `what` ("„Profil 1“: Schnitttiefe"): it can't be
 /// worked out, or its value is not one `ok` takes (`need` says what it must be).
+/// The formulas checked so are all lengths: their value is shown in the document's unit.
 fn formula(what: &str, expr: &str, vars: &shape_edit::Resolved, ok: impl Fn(f64) -> bool, need: &str) -> Option<String> {
-    match calc::eval(expr, vars) {
+    match calc::eval_len(expr, vars) {
         Err(e) => Some(t!("%{what} „%{expr}“ – %{why}", what = what, expr = expr, why = calc_message(&e))),
-        Ok(v) if !ok(v) => Some(t!("%{what} „%{expr}“ ergibt %{value} mm – %{need}", what = what, expr = expr, value = mm(v), need = need)),
+        Ok(v) if !ok(v) => Some(t!("%{what} „%{expr}“ ergibt %{value} – %{need}", what = what, expr = expr, value = shape_edit::units::len(v), need = need)),
         Ok(_) => None,
     }
 }

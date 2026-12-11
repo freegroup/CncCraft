@@ -3,12 +3,13 @@
 use super::{Pattern, Placement};
 
 impl Pattern {
-    /// Columns and rows as whole numbers (at least 1) and the centre distances as millimetres,
+    /// Columns and rows as whole numbers (at least 1) and the centre distances in mm,
     /// worked out from the texts with the given variables; `None` if any text can't be evaluated.
     pub fn resolved(&self, vars: &dyn shape_edit::calc::Lookup) -> Option<(usize, usize, f64, f64)> {
         let num = |t: &str| shape_edit::calc::eval(t.trim().trim_end_matches('=').trim(), vars).ok();
         let count = |t: &str| num(t).map(|v| v.round().max(1.0) as usize);
-        Some((count(&self.cols)?, count(&self.rows)?, num(&self.dist_x)?, num(&self.dist_y)?))
+        let mm = |t: &str| shape_edit::calc::eval_len(t.trim().trim_end_matches('=').trim(), vars).ok();
+        Some((count(&self.cols)?, count(&self.rows)?, mm(&self.dist_x)?, mm(&self.dist_y)?))
     }
 
     /// The shift of each cell, in reading order, the source's own cell left out; `None` if a

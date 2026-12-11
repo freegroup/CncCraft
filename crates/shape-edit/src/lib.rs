@@ -37,6 +37,7 @@ pub mod offset;
 pub mod ops;
 pub mod region;
 pub mod snap;
+pub mod units;
 pub mod values;
 pub mod vars;
 pub mod vector;

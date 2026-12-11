@@ -6,8 +6,20 @@ use shape_edit::{calc, Editable, VarEvent};
 
 impl Document {
     /// What formulas may use without defining it: the job's size.
+    /// The job's size as variables, in the document's unit (formulas are written in it).
     pub fn job_vars(&self) -> [(&'static str, f64); 3] {
-        [(JOB_VARS[0], self.job.width), (JOB_VARS[1], self.job.height), (JOB_VARS[2], self.job.thickness)]
+        let u = self.unit();
+        [(JOB_VARS[0], u.shown(self.job.width)), (JOB_VARS[1], u.shown(self.job.height)), (JOB_VARS[2], u.shown(self.job.thickness))]
+    }
+
+    /// The unit the document is shown and typed in, fixed when it was made (#40).
+    pub fn unit(&self) -> shape_edit::units::Unit {
+        shape_edit::units::Unit::of(self.job.inches)
+    }
+
+    /// Work the variables out as they are now, in the document's unit.
+    pub fn resolved_now(&self) -> shape_edit::Resolved {
+        self.vars.resolve_in(&self.job_vars(), self.unit())
     }
 
     /// Work the variables out and let everything that uses them follow: `events` says what was
@@ -64,7 +76,7 @@ impl Document {
         }
         // 2. values: work them out and tell what changed
         let before = std::mem::take(&mut self.derived.vars_resolved);
-        self.derived.vars_resolved = self.vars.resolve(&self.job_vars());
+        self.derived.vars_resolved = self.resolved_now();
         events.extend(self.derived.vars_resolved.changes_since(&before).into_iter().map(VarEvent::ValueChanged));
         // 3. a new value reaches the shapes bound to it and the toolpaths made from them
         let value_changed = events.iter().any(|e| matches!(e, VarEvent::ValueChanged(_)));
@@ -136,7 +148,7 @@ impl Document {
             // corner radii typed as formulas follow the variables too
             changed |= item.resolve_corners(&self.derived.vars_resolved);
             for (dim, expr) in item.bound.clone() {
-                let Ok(value) = calc::eval(&expr, &self.derived.vars_resolved) else { continue };
+                let Ok(value) = calc::eval_len(&expr, &self.derived.vars_resolved) else { continue };
                 let next = item.shape.with_dimension_anchored(dim, value);
                 if next != item.shape {
                     item.shape = next;
@@ -153,7 +165,7 @@ impl Document {
         let wanted: Vec<(crate::guides::GuideId, f64)> = self
             .guides
             .iter()
-            .filter_map(|g| g.expr.as_ref().and_then(|e| shape_edit::calc::eval(e, &self.derived.vars_resolved).ok()).map(|v| (g.id, v)))
+            .filter_map(|g| g.expr.as_ref().and_then(|e| shape_edit::calc::eval_len(e, &self.derived.vars_resolved).ok()).map(|v| (g.id, v)))
             .filter(|(id, v)| self.guides.iter().any(|g| g.id == *id && (g.offset - v).abs() > 1e-9))
             .collect();
         for (id, v) in &wanted {
@@ -198,6 +210,64 @@ impl Document {
 mod tests {
     use super::*;
     use crate::pattern::Pattern;
+
+    /// A document in `inches` (or mm) with a 19.05 mm board, a rectangle sized "3/4" by
+    /// "platte_d / 2", a grid pattern of it 1 apart and a toolpath cutting "1/8" deep, worked out.
+    fn sized_by_formulas(inches: bool) -> Document {
+        use shape_edit::{Dim, Item, Rect};
+        let mut doc = Document::default();
+        doc.job.inches = inches;
+        doc.job.thickness = 19.05;
+        let (source, group) = (Guid::new(), Guid::new());
+        let mut rect = Item::new(source, Rect::new([0.0, 0.0], 20.0, 10.0));
+        rect.bound = vec![(Dim::Width, "3/4".into()), (Dim::Height, "platte_d / 2".into())];
+        rect.groups.push(group);
+        doc.shapes.push(rect);
+        doc.patterns.push(Pattern { source, group, cols: "2".into(), rows: "1".into(), dist_x: "1".into(), dist_y: "1".into(), circular: None });
+        let mut tp = crate::toolpath::default_toolpath("profile", &crate::tools::ToolLibrary::load(), &doc.job, vec![source]);
+        tp.cut_expr = Some("1/8".into());
+        doc.toolpaths.push(tp);
+        doc.resolve_vars(&mut vec![]);
+        doc
+    }
+
+    fn size(doc: &Document) -> (f64, f64) {
+        let dims = doc.shapes[0].shape.dimensions();
+        let of = |d: shape_edit::Dim| dims.iter().find(|(k, _)| *k == d).map(|(_, v)| *v).unwrap();
+        (of(shape_edit::Dim::Width), of(shape_edit::Dim::Height))
+    }
+
+    #[test]
+    fn formulas_are_written_in_the_documents_unit_and_kept_in_mm() {
+        let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+        let inch = sized_by_formulas(true);
+        let (w, h) = size(&inch);
+        assert!(close(w, 19.05) && close(h, 9.525), "3/4 in and half the board: {w} × {h}");
+        assert!(close(inch.patterns[0].resolved(&inch.derived.vars_resolved).unwrap().2, 25.4), "1 in apart");
+        assert!(close(inch.toolpaths[0].cut_depth, 3.175), "1/8 in deep: {}", inch.toolpaths[0].cut_depth);
+        let mm = sized_by_formulas(false);
+        let (w, h) = size(&mm);
+        assert!(close(w, 0.75) && close(h, 9.525), "3/4 mm, and half the board all the same: {w} × {h}");
+        assert!(close(mm.patterns[0].resolved(&mm.derived.vars_resolved).unwrap().2, 1.0));
+        assert!(close(mm.toolpaths[0].cut_depth, 0.125));
+    }
+
+    #[test]
+    fn a_count_is_no_length_and_is_not_converted() {
+        let mut doc = sized_by_formulas(true);
+        doc.patterns[0].cols = "platte_d / 0.25".into();
+        assert_eq!(doc.patterns[0].resolved(&doc.derived.vars_resolved).unwrap().0, 3, "0.75 in / 0.25 = 3 pieces");
+    }
+
+    #[test]
+    fn a_wrong_length_says_its_value_in_the_documents_unit() {
+        let mut doc = sized_by_formulas(true);
+        doc.toolpaths[0].cut_expr = Some("platte_d - 1".into());
+        shape_edit::units::set(doc.unit());
+        let issues = doc.issues();
+        shape_edit::units::set(shape_edit::units::Unit::Mm);
+        assert!(issues.iter().any(|i| i.text.contains("-0.25 in")), "{issues:?}");
+    }
 
     #[test]
     fn offsets_and_patterns_follow_a_renamed_variable_and_keep_their_values_when_it_is_removed() {

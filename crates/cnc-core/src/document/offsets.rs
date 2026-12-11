@@ -29,7 +29,7 @@ impl Document {
         // re-resolve each distance from its formula (a variable may have changed)
         for o in &mut self.cons.offsets {
             if !o.expr.is_empty() {
-                if let Ok(v) = shape_edit::calc::eval(&o.expr, &self.derived.vars_resolved) {
+                if let Ok(v) = shape_edit::calc::eval_len(&o.expr, &self.derived.vars_resolved) {
                     if (v - o.dist).abs() > 1e-9 && v.abs() >= 1e-6 {
                         o.dist = v;
                         changed = true;

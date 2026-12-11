@@ -7,6 +7,11 @@
 pub trait Lookup {
     /// The value of a variable, or `Err` with a reason (unknown, or a cycle was hit).
     fn get(&self, name: &str) -> Result<f64, CalcError>;
+
+    /// The unit the formulas are written in (the document's): what [`eval_len`] turns into mm.
+    fn unit(&self) -> crate::units::Unit {
+        crate::units::Unit::Mm
+    }
 }
 
 /// No variables: every name is unknown. Used by [`evaluate`].
@@ -58,6 +63,13 @@ impl CalcError {
 /// variables; [`eval`] is the same with a name lookup.
 pub fn evaluate(text: &str) -> Option<f64> {
     eval(text, &NoVars).ok()
+}
+
+/// The value of `text` as a length in mm: numbers and variables in a formula are in the unit of
+/// the document it is written in (`vars`' unit), so `3/4` is 19.05 mm in an inch document and
+/// 0.75 mm in a mm one. For counts and angles use [`eval`], which takes the value as it is.
+pub fn eval_len(text: &str, vars: &dyn Lookup) -> Result<f64, CalcError> {
+    eval(text, vars).map(|v| vars.unit().stored(v))
 }
 
 /// The value of `text`, resolving names through `vars`. A trailing "=" (a habit from pocket

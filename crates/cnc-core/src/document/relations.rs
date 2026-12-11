@@ -92,7 +92,7 @@ impl Document {
             dropped.not_parallel = true;
         }
         let vars = &self.derived.vars_resolved;
-        let value = |e: &str| calc::eval(e, vars).ok().filter(|v| *v > 0.0);
+        let value = |e: &str| calc::eval_len(e, vars).ok().filter(|v| *v > 0.0);
         // the plate and the construction lines take part for a moment, as the last items
         let references = self.references();
         let n = self.shapes.len();

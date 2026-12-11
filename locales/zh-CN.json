@@ -1508,7 +1508,7 @@
  "1 Fehler": "1 个错误",
  "1 Warnung": "1 个警告",
  "%{owner}: das Plugin kann die Form nicht zeichnen – %{why}": "%{owner}：插件无法绘制该形状 – %{why}",
- "%{what} „%{expr}“ ergibt %{value} mm – %{need}": "%{what}“%{expr}”得出 %{value} mm – %{need}",
+ "%{what} „%{expr}“ ergibt %{value} – %{need}": "%{what}“%{expr}”得出 %{value} – %{need}",
  "%{what} „%{expr}“ – %{why}": "%{what}“%{expr}” – %{why}",
  "Hilfslinie „%{expr}“ – %{why}": "辅助线“%{expr}” – %{why}",
  "Im Dokument ist alles in Ordnung.": "文档中一切正常。",

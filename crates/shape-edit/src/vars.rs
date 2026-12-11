@@ -40,6 +40,8 @@ pub struct Variables {
 pub struct Resolved {
     values: HashMap<String, f64>,
     errors: HashMap<String, CalcError>,
+    /// The unit the values (and the formulas reading them) are in.
+    unit: crate::units::Unit,
 }
 
 impl Resolved {
@@ -77,6 +79,10 @@ impl Lookup for Resolved {
     fn get(&self, name: &str) -> Result<f64, CalcError> {
         self.value(name)
     }
+
+    fn unit(&self) -> crate::units::Unit {
+        self.unit
+    }
 }
 
 impl Variables {
@@ -109,7 +115,13 @@ impl Variables {
     /// values the host supplies that aren't editable variables (e.g. the job's size), so an
     /// expression may use `platte_b` without it being in the list.
     pub fn resolve(&self, extra: &[(&str, f64)]) -> Resolved {
-        let mut out = Resolved::default();
+        self.resolve_in(extra, crate::units::Unit::Mm)
+    }
+
+    /// [`Variables::resolve`] in a document whose unit is `unit`: the values (and `extra`) are
+    /// numbers in that unit.
+    pub fn resolve_in(&self, extra: &[(&str, f64)], unit: crate::units::Unit) -> Resolved {
+        let mut out = Resolved { unit, ..Resolved::default() };
         for (name, value) in extra {
             out.values.insert((*name).to_string(), *value);
         }
