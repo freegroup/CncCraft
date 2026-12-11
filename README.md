@@ -19,21 +19,23 @@
 - **See it before you cut it.** A real-time 3D simulation mills the material with the actual cutter, so mistakes show up on screen, not on your workpiece.
 - **Parametric when you need it.** Type `Board_W - 2*Margin` into any size field and the whole design follows when a variable changes.
 - **Shapes from code.** Plugins draw parts from a few values — a gear from its teeth, a box with finger joints from its inner size — and redraw when a value changes. Browse the [plugin gallery](https://freegroup.github.io/CncCraft/hilfe/Help/page/plugin-galerie/index.html) and try them in the browser.
-- **Fits your workflow.** Import DXF, export DXF and SVG, and generate G-Code for GRBL or your own post-processor.
+- **Fits your workflow.** Import and export DXF and SVG, and generate G-Code for GRBL or your own post-processor.
 - **Free, forever.** MIT-licensed, no account, no subscription, no cloud.
 
 ## Features
 
 | | |
 |---|---|
-| **Draw** | Lines and polylines, Bézier splines, rectangles, circles, ellipses, polygons, TrueType text, DXF import |
-| **Edit** | Node editing, move / scale / rotate / mirror, offset, union / subtract / intersect, align, snapping, layers |
-| **Parametric** | Named variables, formulas in every size field, dimensions, horizontal / vertical constraints |
+| **Draw** | Lines and polylines, Bézier splines, rectangles, circles, arcs, ellipses, polygons, slots, TrueType text, DXF and SVG import, images as templates |
+| **Edit** | Node editing, move / scale / rotate / mirror, offset, union / subtract / intersect, trim and join, rounded and chamfered corners, blends, align, groups, construction lines, snapping, layers |
+| **Patterns** | Rectangular and circular patterns whose counts and distances take formulas |
+| **Parametric** | Named variables, formulas in every size field, distances, horizontal / vertical, point-on-line, tangent and fix constraints, text poured into an outline |
 | **Plugins** | Parametric shapes from small JavaScript files, with a gallery, a browser playground and a guide for AI assistants |
-| **Toolpaths** | Profile, pocket, V-carving, drilling and cut-out, with a tool library and machining-time estimates |
+| **Toolpaths** | Profile and cut-out, pocket, V-carving, drilling and slots, with a tool library, materials and machining-time estimates |
 | **Simulation** | Real-time 3D milling preview (1/60× to 60×) with the cutter shown in place |
+| **Capture** | Trace an object's outline with the camera on a printed calibration sheet |
 | **Output** | G-Code for GRBL and custom post-processors, DXF (R12 / R14) and SVG export |
-| **Comfort** | Unlimited undo / redo, light and dark theme, English and German |
+| **Comfort** | Undo / redo, light and dark theme, English, German and Chinese, automation from the script window |
 
 ## Plugins & gallery
 
