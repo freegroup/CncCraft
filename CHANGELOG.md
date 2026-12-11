@@ -1,3 +1,21 @@
+# [2.24.0](https://github.com/freegroup/CncCraft/compare/v2.23.12...v2.24.0) (2026-12-11)
+
+
+### Bug Fixes
+
+* a paste refused for its unit is told in a window in the middle; the job window's size fields carry their unit like the other length fields, its fixed unit is a read-only field and its labels sit level with their fields ([#40](https://github.com/freegroup/CncCraft/issues/40)) ([062653a](https://github.com/freegroup/CncCraft/commit/062653ab11faad7d0a553b25450ef005727db992))
+
+
+### Features
+
+* a document has one unit: formulas and variables are written in it and their lengths kept in mm, so 3/4 is 19.05 mm in an inch document; len() and feed() write lengths and feeds in it, the problem list among the first ([#40](https://github.com/freegroup/CncCraft/issues/40)) ([8563cd9](https://github.com/freegroup/CncCraft/commit/8563cd946ef3d90def52a9b8ea9d0a6fc12e21b9))
+* a drawing is exported in the document's unit unless another is chosen, the scan says its scale in it, and the help explains that a document's unit is chosen once and every number, formula and variable is written in it, also when copying (Closes [#40](https://github.com/freegroup/CncCraft/issues/40)) ([d56210a](https://github.com/freegroup/CncCraft/commit/d56210ad9b1d6abe0acf34c074bf4bfc7f8429ef))
+* a middle typed into the properties panel is held by a distance from the plate's left or bottom edge, like a typed width or height; the field shows its formula, the dimension line its value ([85dd2fe](https://github.com/freegroup/CncCraft/commit/85dd2fe54a51ca201ffacbb5f3a9b7da979c262e))
+* a script writes its lengths in the document's unit and gets them back in it from state, guides_list and list_tools; new_job takes unit=in for an inch document, and the command descriptions and the agent guide say so ([#40](https://github.com/freegroup/CncCraft/issues/40)) ([7f21766](https://github.com/freegroup/CncCraft/commit/7f2176673385028f74ca3d0212f6e67c0286e1d1))
+* an inch document shows and takes every length in inches: the fields of the job, the toolpaths, the tools, the materials, the properties, the dimensions, constraints, corners, guides, plugins and scans, the status line, rulers and grid, the warnings and the G-code header; the unit is chosen when the job is created and stays fixed ([#40](https://github.com/freegroup/CncCraft/issues/40)) ([4f6ad69](https://github.com/freegroup/CncCraft/commit/4f6ad698b5ba814fa8ce1ffd17e179619c5684ad))
+* shapes copied in a document of one unit are not pasted into one of the other; a message says why, as their formulas are written in the unit they come from ([#40](https://github.com/freegroup/CncCraft/issues/40)) ([50626b8](https://github.com/freegroup/CncCraft/commit/50626b8b6d2822aeb818830a6e046414071a247f))
+* the sizes in the properties panel behave like the size fields in the drawing: they show their formula with its result, take a number, a formula or variables, and keep what is typed only when it was changed ([#40](https://github.com/freegroup/CncCraft/issues/40)) ([3ef2646](https://github.com/freegroup/CncCraft/commit/3ef2646c25e8686e8e10bdeaa6a196bee314304b))
+
 ## [2.23.12](https://github.com/freegroup/CncCraft/compare/v2.23.11...v2.23.12) (2026-12-11)
 
 
