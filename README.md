@@ -27,7 +27,7 @@
 | | |
 |---|---|
 | **Draw** | Lines and polylines, Bézier splines, rectangles, circles, ellipses, polygons, TrueType text, DXF import |
-| **Edit** | Node editing, move / scale / rotate / mirror, offset, union / subtract / intersect, align and centre, snapping, layers |
+| **Edit** | Node editing, move / scale / rotate / mirror, offset, union / subtract / intersect, align, snapping, layers |
 | **Parametric** | Named variables, formulas in every size field, dimensions, horizontal / vertical constraints |
 | **Plugins** | Parametric shapes from small JavaScript files, with a gallery, a browser playground and a guide for AI assistants |
 | **Toolpaths** | Profile, pocket, V-carving, drilling and cut-out, with a tool library and machining-time estimates |
