@@ -407,6 +407,10 @@ PAGES = [
 </ul>
 <p>With the <strong>GRBL</strong> output, “everything in one file” is not possible with several tools: GRBL has no tool change, so only one file per tool remains.</p>
 <p>A tool change counts only where the tool changes from the toolpath before: two toolpaths in a row with the same cutter stay in one file. If the same cutter appears again later after a different one, that is a new section with its own file.</p></div>
+<h2>Errors and warnings</h2>
+<p>Whatever is wrong in the document is listed in <strong>one</strong> “Problems” window, always complete. A red (!) marks an <strong>error</strong>: a formula that can't be worked out or gives an impossible value (a depth below 0, a size of 0), a standing spindle (0 rpm), an invalid number. A yellow triangle marks a <strong>warning</strong>: a cut deeper than the material, for instance (often meant, to be sure to cut through), or parts too narrow for the cutter.</p>
+<p>The marks sit where the problem is: on the toolpath's row, on a distance's value, on a shape's size, on a construction line and in the properties. A click opens the window with the entries about that part marked. Pointing at an entry lights up what it is about in the drawing.</p>
+<p>As long as there is an error, <strong>no G-code</strong> is made: saving, simulation and preview wait until it is fixed. Warnings hold nothing back.</p>
 <h2>Post-processor</h2>
 <p>The <strong>Post-processor</strong> choice sets how the G-code is written:</p>
 <table>
@@ -436,6 +440,10 @@ PAGES = [
 </ul>
 <p>Mit der Ausgabe <strong>GRBL</strong> ist „Alles in eine Datei“ bei mehreren Werkzeugen nicht möglich: GRBL kennt keinen Werkzeugwechsel, also bleibt nur je Werkzeug eine Datei.</p>
 <p>Ein Werkzeugwechsel zählt nur dort, wo sich das Werkzeug gegenüber dem Werkzeugweg davor ändert: Zwei Werkzeugwege hintereinander mit demselben Fräser bleiben in einer Datei. Kommt derselbe Fräser nach einem anderen später noch einmal vor, ist das ein neuer Abschnitt mit eigener Datei.</p></div>
+<h2>Fehler und Warnungen</h2>
+<p>Was im Dokument nicht stimmt, steht in <strong>einem</strong> Fenster „Probleme“, immer vollständig. Ein rotes (!) bedeutet einen <strong>Fehler</strong>: eine Formel, die sich nicht ausrechnen lässt oder einen unmöglichen Wert ergibt (eine Tiefe unter 0, eine Größe von 0), eine stehende Spindel (0 U/min), eine ungültige Zahl. Ein gelbes Dreieck bedeutet eine <strong>Warnung</strong>: etwa ein Schnitt tiefer als das Material (oft gewollt, um sicher durchzuschneiden) oder Teile, die zu schmal für den Fräser sind.</p>
+<p>Die Zeichen stehen dort, wo das Problem ist: an der Zeile des Werkzeugwegs, am Wert eines Abstands, am Maß einer Form, an einer Hilfslinie und in den Eigenschaften. Ein Klick darauf öffnet das Fenster, die Einträge zu diesem Teil sind markiert. Zeigt der Zeiger auf einen Eintrag, leuchtet in der Zeichnung auf, worum es geht.</p>
+<p>Solange es einen Fehler gibt, entsteht <strong>kein G-Code</strong>: Speichern, Simulieren und Vorschau sind gesperrt, bis er behoben ist. Warnungen sperren nichts.</p>
 <h2>Postprozessor</h2>
 <p>Die Auswahl <strong>Postprozessor</strong> bestimmt, wie der G-Code geschrieben wird:</p>
 <table>
