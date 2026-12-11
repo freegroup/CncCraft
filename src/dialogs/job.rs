@@ -89,10 +89,12 @@ impl App {
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         ui.add_sized(Vec2::new(78.0, 0.0), egui::Label::new(egui::RichText::new(t!("Sicher Z")).color(ink())));
-                        ui.add(egui::DragValue::new(&mut job.safe_z).speed(0.1).range(0.5..=100.0).suffix(" mm"));
+                        let units = ZUnits::of(job.inches);
+                        ui.add(units.drag(&mut job.safe_z, 0.5, 100.0));
                         ui.add_space(10.0);
                         ui.label(egui::RichText::new(t!("Start Z")).color(ink()));
-                        ui.add(egui::DragValue::new(&mut job.home_z).speed(0.1).range(job.safe_z..=200.0).suffix(" mm"));
+                        let least = job.safe_z;
+                        ui.add(units.drag(&mut job.home_z, least, 200.0));
                     });
                 });
 
@@ -155,4 +157,67 @@ fn material_advice(ui: &mut egui::Ui, m: &Material) {
         row(ui, t!("Fräser"), m.shown_cutter());
         row(ui, t!("Kühlung"), m.shown_coolant());
     });
+}
+
+/// How the travel heights are shown: in the job's units, while the job keeps them in mm (#40).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ZUnits {
+    /// Shown units per mm.
+    per_mm: f64,
+    suffix: &'static str,
+    /// The change per dragged point, in shown units.
+    speed: f64,
+    decimals: usize,
+}
+
+impl ZUnits {
+    fn of(inches: bool) -> ZUnits {
+        if inches {
+            ZUnits { per_mm: 1.0 / 25.4, suffix: " in", speed: 0.005, decimals: 3 }
+        } else {
+            ZUnits { per_mm: 1.0, suffix: " mm", speed: 0.1, decimals: 1 }
+        }
+    }
+
+    fn shown(&self, mm: f64) -> f64 {
+        mm * self.per_mm
+    }
+
+    /// `shown` back in mm, kept within `min`…`max` mm.
+    fn stored(&self, shown: f64, min: f64, max: f64) -> f64 {
+        (shown / self.per_mm).clamp(min, max.max(min))
+    }
+
+    /// A field for the height `mm`, from `min` to `max` mm, that shows and takes it in these units.
+    fn drag<'a>(self, mm: &'a mut f64, min: f64, max: f64) -> egui::DragValue<'a> {
+        // WHY a getter/setter: the value stays mm in the job; only the field speaks the job's units
+        egui::DragValue::from_get_set(move |new| {
+            if let Some(v) = new {
+                *mm = self.stored(v, min, max);
+            }
+            self.shown(*mm)
+        })
+        .speed(self.speed)
+        .range(self.shown(min)..=self.shown(max.max(min)))
+        .fixed_decimals(self.decimals)
+        .suffix(self.suffix)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_inch_job_shows_and_takes_the_travel_heights_in_inches_and_keeps_mm() {
+        let inch = ZUnits::of(true);
+        assert_eq!(inch.suffix, " in");
+        assert!((inch.shown(25.4) - 1.0).abs() < 1e-12);
+        assert!((inch.stored(0.25, 0.5, 100.0) - 6.35).abs() < 1e-9, "a quarter inch is kept as 6.35 mm");
+        // the limits are those in mm, whatever the units
+        assert_eq!(inch.stored(0.001, 0.5, 100.0), 0.5);
+        assert_eq!(inch.stored(10.0, 0.5, 100.0), 100.0);
+        let mm = ZUnits::of(false);
+        assert_eq!((mm.suffix, mm.shown(5.0), mm.stored(7.5, 0.5, 100.0)), (" mm", 5.0, 7.5));
+    }
 }
