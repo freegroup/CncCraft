@@ -167,7 +167,7 @@ outside: only the script window drives it.</p>
 <p><em>No parameters.</em></p>
 <p><em>Returns:</em> Text: the agent guide as Markdown.</p>
 <h3 id="cmd-state"><code>state</code></h3>
-<p>Report the current job (size, material), the shapes (id, kind, centre, size in mm) and the toolpaths (index, name, tool, depth). Use it to find shape ids before adding toolpaths.</p>
+<p>Report the current job (size, material), the shapes (id, kind, centre, size in the document's unit) and the toolpaths (index, name, tool, depth). Use it to find shape ids before adding toolpaths.</p>
 <p><em>No parameters.</em></p>
 <p><em>Returns:</em> JSON {"job": {"width", "height", "thickness", "material"}, "selection": [ids], "shapes": [{"id", "kind", "cx", "cy", "width", "height"}], "toolpaths": [{"index", "name", "tool", "cut_depth"}]}.</p>
 <h3 id="cmd-list_materials"><code>list_materials</code></h3>
@@ -175,7 +175,7 @@ outside: only the script window drives it.</p>
 <p><em>No parameters.</em></p>
 <p><em>Returns:</em> JSON {"materials": [keys]}.</p>
 <h3 id="cmd-list_tools"><code>list_tools</code></h3>
-<p>List the cutters available for the current job's material (name, kind, diameter in mm).</p>
+<p>List the cutters available for the current job's material (name, kind, diameter in the document's unit).</p>
 <p><em>No parameters.</em></p>
 <p><em>Returns:</em> JSON {"material", "tools": [{"name", "kind", "diameter"}]}.</p>
 <h3 id="cmd-list_fonts"><code>list_fonts</code></h3>
@@ -195,65 +195,66 @@ outside: only the script window drives it.</p>
 </table>
 <p><em>Returns:</em> JSON {"width", "height" (the size asked for, in points), "video": {"format", "width", "height"} or null (the size a recording will have), "busy", "panels": {"tools", "milling"}, "view", "replay_speed", "recording": path or null}.</p>
 <h3 id="cmd-new_job"><code>new_job</code></h3>
-<p>Start a new job with a size (mm), thickness (mm) and material key (e.g. Softwood, Hardwood, Plywood, MDF, Acrylic, Aluminium).</p>
+<p>Start a new job with a size, thickness and material key (e.g. Softwood, Hardwood, Plywood, MDF, Acrylic, Aluminium), in mm or, with unit=in, in inches; the unit stays fixed for the document.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
-<tr><td><code>width</code></td><td>number</td><td>yes</td><td></td><td>Width of the material in mm (x).</td></tr>
-<tr><td><code>height</code></td><td>number</td><td>yes</td><td></td><td>Height of the material in mm (y).</td></tr>
+<tr><td><code>width</code></td><td>number</td><td>yes</td><td></td><td>Width of the material (x), in the job's unit (default 300 mm).</td></tr>
+<tr><td><code>height</code></td><td>number</td><td>yes</td><td></td><td>Height of the material (y), in the job's unit (default 200 mm).</td></tr>
 <tr><td><code>material</code></td><td>string</td><td>no</td><td></td><td>Material key from list_materials, e.g. Plywood or MDF.</td></tr>
-<tr><td><code>thickness</code></td><td>number</td><td>no</td><td></td><td>Material thickness in mm (default 18).</td></tr>
+<tr><td><code>thickness</code></td><td>number</td><td>no</td><td></td><td>Material thickness, in the job's unit (default 18 mm).</td></tr>
+<tr><td><code>unit</code></td><td>string</td><td>no</td><td>mm, in</td><td>The unit of the document: every length is written in it (default mm).</td></tr>
 </table>
 <p><em>Returns:</em> Text "new job".</p>
 <h3 id="cmd-draw_rectangle"><code>draw_rectangle</code></h3>
-<p>Add a rectangle by its centre (cx, cy in mm) and width/height (mm); optional corner_radius (mm). Returns {"id": ...}.</p>
+<p>Add a rectangle by its centre (cx, cy) and width/height (in the document's unit); optional corner_radius (in the document's unit). Returns {"id": ...}.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
-<tr><td><code>cx</code></td><td>number</td><td>yes</td><td></td><td>Centre x in mm (from the left edge of the material).</td></tr>
-<tr><td><code>cy</code></td><td>number</td><td>yes</td><td></td><td>Centre y in mm (from the bottom edge of the material).</td></tr>
-<tr><td><code>width</code></td><td>number</td><td>yes</td><td></td><td>Width in mm.</td></tr>
-<tr><td><code>height</code></td><td>number</td><td>yes</td><td></td><td>Height in mm.</td></tr>
-<tr><td><code>corner_radius</code></td><td>number</td><td>no</td><td></td><td>Rounded corners: their radius in mm (default 0, sharp).</td></tr>
+<tr><td><code>cx</code></td><td>number</td><td>yes</td><td></td><td>Centre x in the document's unit (from the left edge of the material).</td></tr>
+<tr><td><code>cy</code></td><td>number</td><td>yes</td><td></td><td>Centre y in the document's unit (from the bottom edge of the material).</td></tr>
+<tr><td><code>width</code></td><td>number</td><td>yes</td><td></td><td>Width in the document's unit.</td></tr>
+<tr><td><code>height</code></td><td>number</td><td>yes</td><td></td><td>Height in the document's unit.</td></tr>
+<tr><td><code>corner_radius</code></td><td>number</td><td>no</td><td></td><td>Rounded corners: their radius in the document's unit (default 0, sharp).</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"id": N} — the new rectangle's shape id.</p>
 <h3 id="cmd-draw_circle"><code>draw_circle</code></h3>
-<p>Add a circle by centre (cx, cy in mm) and radius (mm). Returns {"id": ...}.</p>
+<p>Add a circle by centre (cx, cy) and radius (in the document's unit). Returns {"id": ...}.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
-<tr><td><code>cx</code></td><td>number</td><td>yes</td><td></td><td>Centre x in mm (from the left edge of the material).</td></tr>
-<tr><td><code>cy</code></td><td>number</td><td>yes</td><td></td><td>Centre y in mm (from the bottom edge of the material).</td></tr>
-<tr><td><code>radius</code></td><td>number</td><td>yes</td><td></td><td>Radius in mm.</td></tr>
+<tr><td><code>cx</code></td><td>number</td><td>yes</td><td></td><td>Centre x in the document's unit (from the left edge of the material).</td></tr>
+<tr><td><code>cy</code></td><td>number</td><td>yes</td><td></td><td>Centre y in the document's unit (from the bottom edge of the material).</td></tr>
+<tr><td><code>radius</code></td><td>number</td><td>yes</td><td></td><td>Radius in the document's unit.</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"id": N} — the new circle's shape id.</p>
 <h3 id="cmd-draw_ellipse"><code>draw_ellipse</code></h3>
-<p>Add an ellipse by centre (cx, cy in mm) and full width/height (mm). Returns {"id": ...}.</p>
+<p>Add an ellipse by centre (cx, cy) and full width/height (in the document's unit). Returns {"id": ...}.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
-<tr><td><code>cx</code></td><td>number</td><td>yes</td><td></td><td>Centre x in mm (from the left edge of the material).</td></tr>
-<tr><td><code>cy</code></td><td>number</td><td>yes</td><td></td><td>Centre y in mm (from the bottom edge of the material).</td></tr>
-<tr><td><code>width</code></td><td>number</td><td>yes</td><td></td><td>Full width in mm.</td></tr>
-<tr><td><code>height</code></td><td>number</td><td>yes</td><td></td><td>Full height in mm.</td></tr>
+<tr><td><code>cx</code></td><td>number</td><td>yes</td><td></td><td>Centre x in the document's unit (from the left edge of the material).</td></tr>
+<tr><td><code>cy</code></td><td>number</td><td>yes</td><td></td><td>Centre y in the document's unit (from the bottom edge of the material).</td></tr>
+<tr><td><code>width</code></td><td>number</td><td>yes</td><td></td><td>Full width in the document's unit.</td></tr>
+<tr><td><code>height</code></td><td>number</td><td>yes</td><td></td><td>Full height in the document's unit.</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"id": N} — the new ellipse's shape id.</p>
 <h3 id="cmd-draw_polygon"><code>draw_polygon</code></h3>
-<p>Add a regular polygon by centre (cx, cy in mm), radius (mm) and number of sides (&gt;=3). Returns {"id": ...}.</p>
+<p>Add a regular polygon by centre (cx, cy), radius (in the document's unit) and number of sides (&gt;=3). Returns {"id": ...}.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
-<tr><td><code>cx</code></td><td>number</td><td>yes</td><td></td><td>Centre x in mm (from the left edge of the material).</td></tr>
-<tr><td><code>cy</code></td><td>number</td><td>yes</td><td></td><td>Centre y in mm (from the bottom edge of the material).</td></tr>
-<tr><td><code>radius</code></td><td>number</td><td>yes</td><td></td><td>Distance from the centre to a corner, in mm.</td></tr>
+<tr><td><code>cx</code></td><td>number</td><td>yes</td><td></td><td>Centre x in the document's unit (from the left edge of the material).</td></tr>
+<tr><td><code>cy</code></td><td>number</td><td>yes</td><td></td><td>Centre y in the document's unit (from the bottom edge of the material).</td></tr>
+<tr><td><code>radius</code></td><td>number</td><td>yes</td><td></td><td>Distance from the centre to a corner, in the document's unit.</td></tr>
 <tr><td><code>sides</code></td><td>number</td><td>yes</td><td></td><td>Number of sides (3 or more).</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"id": N} — the new polygon's shape id.</p>
 <h3 id="cmd-add_text"><code>add_text</code></h3>
-<p>Add text by centre (cx, cy in mm), the text and the letter height (mm, default 20), optionally in an installed font (see list_fonts) and bold/italic. Returns {"id": ...}.</p>
+<p>Add text by centre (cx, cy), the text and the letter height (default 20 mm), optionally in an installed font (see list_fonts) and bold/italic. Returns {"id": ...}.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
-<tr><td><code>cx</code></td><td>number</td><td>yes</td><td></td><td>Centre x in mm (from the left edge of the material).</td></tr>
-<tr><td><code>cy</code></td><td>number</td><td>yes</td><td></td><td>Centre y in mm (from the bottom edge of the material).</td></tr>
+<tr><td><code>cx</code></td><td>number</td><td>yes</td><td></td><td>Centre x in the document's unit (from the left edge of the material).</td></tr>
+<tr><td><code>cy</code></td><td>number</td><td>yes</td><td></td><td>Centre y in the document's unit (from the bottom edge of the material).</td></tr>
 <tr><td><code>text</code></td><td>string</td><td>yes</td><td></td><td>The text to write.</td></tr>
 <tr><td><code>bold</code></td><td>boolean</td><td>no</td><td></td><td>Bold, if the font's family has a bold style (default false).</td></tr>
 <tr><td><code>font</code></td><td>string</td><td>no</td><td></td><td>A font family ("Arial") or full font name ("Arial Bold") from list_fonts; default: the built-in font.</td></tr>
-<tr><td><code>height</code></td><td>number</td><td>no</td><td></td><td>Letter height in mm (default 20).</td></tr>
+<tr><td><code>height</code></td><td>number</td><td>no</td><td></td><td>Letter height in the document's unit (default 20).</td></tr>
 <tr><td><code>italic</code></td><td>boolean</td><td>no</td><td></td><td>Italic, if the font's family has an italic style (default false).</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"id": N} — the new text's shape id.</p>
@@ -262,8 +263,8 @@ outside: only the script window drives it.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
 <tr><td><code>id</code></td><td>string</td><td>yes</td><td></td><td>The shape's id (from a drawing tool's result or the state tool).</td></tr>
-<tr><td><code>left</code></td><td>number</td><td>yes</td><td></td><td>Where the left edge of the shape should end up, in mm from the left edge of the material.</td></tr>
-<tr><td><code>top</code></td><td>number</td><td>yes</td><td></td><td>Where the top edge of the shape should end up, in mm from the bottom edge of the material.</td></tr>
+<tr><td><code>left</code></td><td>number</td><td>yes</td><td></td><td>Where the left edge of the shape should end up, in the document's unit from the left edge of the material.</td></tr>
+<tr><td><code>top</code></td><td>number</td><td>yes</td><td></td><td>Where the top edge of the shape should end up, in the document's unit from the bottom edge of the material.</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"id", "from": {"left", "top"}, "to": {"left", "top"}} — the place asked for; the shape may snap a little to the grid or a construction line (read it back with state).</p>
 <h3 id="cmd-delete_shapes"><code>delete_shapes</code></h3>
@@ -297,7 +298,7 @@ outside: only the script window drives it.</p>
 <tr><td><code>shape2</code></td><td>string</td><td>yes</td><td></td><td>The shape that moves: its id, or plate (then the two ends swap — the plate never moves).</td></tr>
 <tr><td><code>location2</code></td><td>string</td><td>yes</td><td></td><td>Where on shape2 the dimension hangs: a side (left, right, top, bottom — lines), the center, a corner (bottom_left, bottom_right, top_right, top_left), or on a vector node&lt;N&gt; / segment&lt;N&gt; (counted from 1). The sides and corners are those of the shape's outline box. One of: left, right, top, bottom, center, bottom_left, bottom_right, top_right, top_left, node&lt;N&gt;, segment&lt;N&gt;.</td></tr>
 <tr><td><code>axis</code></td><td>string</td><td>no</td><td>horizontal, vertical, aligned</td><td>Only between two points: measure across (horizontal), up (vertical) or straight (aligned). Default: the way the two points lie farther apart.</td></tr>
-<tr><td><code>value</code></td><td>string</td><td>no</td><td></td><td>The distance in mm: a number, or a formula or variable (e.g. 20, rand*2). Without it the distance is kept as it is now.</td></tr>
+<tr><td><code>value</code></td><td>string</td><td>no</td><td></td><td>The distance in the document's unit: a number, or a formula or variable (e.g. 20, rand*2). Without it the distance is kept as it is now.</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"from": {"shape", "location"}, "to": {"shape", "location"}, "axis", "value"} — the reference end, the end whose shape moves, how it is measured and the value set (the current distance when no value was given).</p>
 <h3 id="cmd-add_toolpath"><code>add_toolpath</code></h3>
@@ -306,8 +307,8 @@ outside: only the script window drives it.</p>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
 <tr><td><code>kind</code></td><td>string</td><td>yes</td><td>profile, cutout, pocket, slot, drill, vcarve</td><td>The milling operation: profile (along the outline), cutout (cut the part free), pocket (clear the inside), slot, drill (holes) or vcarve.</td></tr>
 <tr><td><code>shape_ids</code></td><td>array</td><td>yes</td><td></td><td>The ids of the shapes to cut (from a drawing tool's result or the state tool).</td></tr>
-<tr><td><code>cut_depth</code></td><td>string</td><td>no</td><td></td><td>How deep the cut goes in total (the 'Zieltiefe' field): a number in mm or a variable/formula like platte_d or platte_d/2 (optional).</td></tr>
-<tr><td><code>max_depth_per_pass</code></td><td>string</td><td>no</td><td></td><td>The most the cutter takes per pass (the 'Zustellung' field, 'Bohrtiefe je Hub' for drilling): a number in mm or a formula (optional).</td></tr>
+<tr><td><code>cut_depth</code></td><td>string</td><td>no</td><td></td><td>How deep the cut goes in total (the 'Zieltiefe' field): a number in the document's unit or a variable/formula like platte_d or platte_d/2 (optional).</td></tr>
+<tr><td><code>max_depth_per_pass</code></td><td>string</td><td>no</td><td></td><td>The most the cutter takes per pass (the 'Zustellung' field, 'Bohrtiefe je Hub' for drilling): a number in the document's unit or a formula (optional).</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"kind", "shape_ids": [ids], "cut_depth", "max_depth_per_pass"} — the toolpath is computed once the mouse has clicked Anwenden; read it back with state.</p>
 <h3 id="cmd-delete_toolpath"><code>delete_toolpath</code></h3>
@@ -318,23 +319,23 @@ outside: only the script window drives it.</p>
 </table>
 <p><em>Returns:</em> Text "deleted NAME".</p>
 <h3 id="cmd-guides_list"><code>guides_list</code></h3>
-<p>List the construction lines (ruler guides): id, axis (vertical = an X value, horizontal = a Y value), offset in mm, formula and attached shape ids, plus whether the lines are locked and the rulers shown.</p>
+<p>List the construction lines (ruler guides): id, axis (vertical = an X value, horizontal = a Y value), offset in the document's unit, formula and attached shape ids, plus whether the lines are locked and the rulers shown.</p>
 <p><em>No parameters.</em></p>
 <p><em>Returns:</em> JSON {"rulers_shown", "locked", "guides": [{"id", "axis", "offset", "expr", "attached": [shape ids]}]}.</p>
 <h3 id="cmd-guide_add"><code>guide_add</code></h3>
-<p>Add a construction line (ruler guide): axis "vertical" (an X value, measured from the left edge) or "horizontal" (a Y value, from the bottom), at offset mm. Turns the rulers on if needed. Returns {"id": ...}.</p>
+<p>Add a construction line (ruler guide): axis "vertical" (an X value, measured from the left edge) or "horizontal" (a Y value, from the bottom), at offset (in the document's unit). Turns the rulers on if needed. Returns {"id": ...}.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
 <tr><td><code>axis</code></td><td>string</td><td>yes</td><td>vertical, horizontal</td><td>vertical: a line at an x value; horizontal: a line at a y value.</td></tr>
-<tr><td><code>offset</code></td><td>number</td><td>yes</td><td></td><td>Distance in mm from the left edge (vertical) or the bottom edge (horizontal).</td></tr>
+<tr><td><code>offset</code></td><td>number</td><td>yes</td><td></td><td>Distance in the document's unit from the left edge (vertical) or the bottom edge (horizontal).</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"id": GUID} — the new construction line's id.</p>
 <h3 id="cmd-guide_move"><code>guide_move</code></h3>
-<p>Move a construction line (from guides_list) to a new distance (mm). The visible mouse drags it on the ruler; any attached shapes follow. Returns {"id": ...}.</p>
+<p>Move a construction line (from guides_list) to a new distance (in the document's unit). The visible mouse drags it on the ruler; any attached shapes follow. Returns {"id": ...}.</p>
 <table>
 <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Values</th><th>Meaning</th></tr>
 <tr><td><code>id</code></td><td>string</td><td>yes</td><td></td><td>The construction line's id (from guide_add or guides_list): a GUID.</td></tr>
-<tr><td><code>offset</code></td><td>number</td><td>yes</td><td></td><td>The new distance in mm from the left edge (vertical) or the bottom edge (horizontal).</td></tr>
+<tr><td><code>offset</code></td><td>number</td><td>yes</td><td></td><td>The new distance in the document's unit from the left edge (vertical) or the bottom edge (horizontal).</td></tr>
 </table>
 <p><em>Returns:</em> JSON {"id": GUID}.</p>
 <h3 id="cmd-guide_delete"><code>guide_delete</code></h3>

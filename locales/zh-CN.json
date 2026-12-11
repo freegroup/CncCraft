@@ -1444,7 +1444,7 @@
  "Werkzeug scannen": "扫描工具",
  "100 mm – nachmessen": "100 mm——请测量核对",
  "Als Plugin speichern": "保存为插件",
- "Blatt erkannt: %{n} von %{all} Markern, ≈ %{mm} mm pro Pixel": "已找到纸张：%{all} 个标记中找到 %{n} 个，每像素 ≈ %{mm} mm",
+ "Blatt erkannt: %{n} von %{all} Markern, ≈ %{len} pro Pixel": "已找到纸张：%{all} 个标记中找到 %{n} 个，每像素 ≈ %{len}",
  "CncCraft – Kalibrierblatt": "CncCraft – 校准纸",
  "Das Blatt, auf das das Werkzeug gelegt wird. In Originalgröße (100 %) drucken und den 100-mm-Strich nachmessen. Die Kamera schaut aus 40–60 cm senkrecht von oben darauf.": "放置工具的纸张。请按实际大小（100 %）打印，并测量 100 mm 标尺。摄像头从 40–60 cm 高处垂直向下拍摄。",
  "Linksklick auf eine gerade Kante dreht das Bild, bis sie waagerecht oder senkrecht liegt. Rechtsklick in ein Loch oder auf seinen Rand nimmt es heraus, ein zweiter holt es zurück. Rechtsklick auf einen Punkt entfernt ihn.": "左键单击一条直边，图片会旋转到该边水平或竖直。右键单击孔内或孔的边缘会将其移除，再次单击则恢复。右键单击一个点会将其删除。",

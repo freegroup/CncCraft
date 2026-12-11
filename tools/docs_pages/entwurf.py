@@ -414,6 +414,7 @@ PAGES = [
 <li><strong>Toolpaths:</strong> if a shape belongs to a toolpath, a matching toolpath is made for the copy when pasting.</li>
 <li><strong>Constraints:</strong> distance and level/upright constraints are copied only if all shapes they connect are part of the copy.</li>
 </ul></div>
+<p>Shapes can only be pasted into a document of the same unit: their formulas are written in the unit they come from ([[neuer-job]]). Pasting from an inch document into a millimetre document (or the other way round) does nothing, and a window says why.</p>
 <p>Hold <kbd>⌥</kbd> or <kbd>⌃</kbd> while moving and a copy is made at the destination.</p>
 """,
         "body": """
@@ -431,6 +432,7 @@ PAGES = [
 <li><strong>Werkzeugwege:</strong> Gehört eine Form zu einem Werkzeugweg, entsteht beim Einfügen ein entsprechender Werkzeugweg für die Kopie.</li>
 <li><strong>Bedingungen:</strong> Abstands- und Waagrecht/Senkrecht-Bedingungen werden nur mitkopiert, wenn alle Formen, die sie verbinden, Teil der Kopie sind.</li>
 </ul></div>
+<p>Formen lassen sich nur in ein Dokument derselben Einheit einfügen: Ihre Formeln sind in der Einheit geschrieben, aus der sie kommen ([[neuer-job]]). Einfügen aus einem Zoll-Dokument in ein Millimeter-Dokument (oder umgekehrt) fügt nichts ein, ein Fenster sagt warum.</p>
 <p>Wenn Sie beim Verschieben <kbd>⌥</kbd> oder <kbd>⌃</kbd> halten, entsteht eine Kopie am Zielort.</p>
 """,
         "neu": True,

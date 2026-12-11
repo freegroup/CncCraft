@@ -172,7 +172,7 @@ ersten Start eine Sicherheitswarnung; ohne Apple-Entwicklerkonto lässt sie sich
 <h2>Job size</h2>
 <ul>
 <li><strong>Width (X), length (Y), thickness (Z):</strong> the dimensions of the blank. The small sketch shows which side matches which axis.</li>
-<li><strong>Units:</strong> inches or millimetres. On switching, the numbers are converted; internally the file is stored in millimetres.</li>
+<li><strong>Units:</strong> inches or millimetres, chosen when the job is created; after that the unit stays fixed. Every number, formula and [[variablen|variable]] of the document is written in it, every field and message shows it, and the G-code is written in it (<code>G20</code> or <code>G21</code>). Internally the file keeps millimetres.</li>
 </ul>
 <h2>Material</h2>
 <p>No job can be created without a material – the <strong>Create</strong> button stays grey until one is chosen. The list holds ten materials from softwood to aluminium, each with a small swatch. It determines the tools and cutting values (see [[werkzeugauswahl]]), the warnings for cuts that are too fast or too deep, and the look in the [[ansicht-3d|3D view]].</p>
@@ -196,7 +196,7 @@ ersten Start eine Sicherheitswarnung; ohne Apple-Entwicklerkonto lässt sie sich
 <h2>Auftragsgröße</h2>
 <ul>
 <li><strong>Breite (X), Länge (Y), Dicke (Z):</strong> die Maße des Rohlings. Die kleine Skizze zeigt, welche Seite welcher Achse entspricht.</li>
-<li><strong>Einheiten:</strong> Zoll oder Millimeter. Beim Umschalten werden die Zahlen umgerechnet; gespeichert wird intern in Millimetern.</li>
+<li><strong>Einheiten:</strong> Zoll oder Millimeter, gewählt beim Erstellen des Jobs; danach bleibt die Einheit fest. Alle Zahlen, Formeln und [[variablen|Variablen]] des Dokuments sind in ihr geschrieben, jedes Feld und jede Meldung zeigt sie, und der G-Code wird in ihr geschrieben (<code>G20</code> oder <code>G21</code>). Intern speichert die Datei Millimeter.</li>
 </ul>
 <h2>Material</h2>
 <p>Ohne Material lässt sich kein Job anlegen – der Knopf <strong>Erstellen</strong> bleibt grau, bis eines gewählt ist. Die Liste enthält zehn Materialien vom Weichholz bis zum Aluminium, jedes mit einem kleinen Muster. Es bestimmt die Werkzeuge und Schnittwerte (siehe [[werkzeugauswahl]]), die Warnungen bei zu schnellen oder zu tiefen Schnitten und das Aussehen in der [[ansicht-3d|3D-Ansicht]].</p>

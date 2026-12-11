@@ -498,7 +498,7 @@ impl ScanWindow {
     /// Step 2's column: the sheet found, the camera, the threshold, what is found.
     fn preview_settings_ui(&mut self, ui: &mut egui::Ui, outline: Option<&Outline>, slider: &dyn Fn(&mut egui::Ui, String, String, egui::Slider)) {
         if let Some((_, tags, mm)) = &self.flat {
-            ui.label(egui::RichText::new(t!("Blatt erkannt: %{n} von %{all} Markern, ≈ %{mm} mm pro Pixel", n = tags, all = sheet::tags().len(), mm = format!("{mm:.2}"))).small().color(muted()));
+            ui.label(egui::RichText::new(t!("Blatt erkannt: %{n} von %{all} Markern, ≈ %{len} pro Pixel", n = tags, all = sheet::tags().len(), len = shape_edit::units::len(*mm))).small().color(muted()));
         }
         if self.cameras.len() > 1 {
             crate::props::label(ui, &t!("Kamera"));

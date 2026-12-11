@@ -118,6 +118,9 @@ impl App {
     /// Open the export window; "only selected" when something is selected.
     pub(in crate::app) fn open_export_file(&mut self) {
         self.export_scope = if self.edit.selection.is_empty() { ExportScope::All } else { ExportScope::Selected };
+        // the drawing is written in the document's unit unless chosen otherwise here (#40)
+        let unit = if self.doc.job.inches { crate::export::Unit::Inch } else { crate::export::Unit::Mm };
+        (self.export_settings.dxf.unit, self.export_settings.svg.unit) = (unit, unit);
         self.export_file = true;
     }
 }

@@ -137,6 +137,8 @@ PAGES = [
 <tr><td><code>breite</code>, <code>{Rand links}</code></td><td>Variable ([[variablen]])</td></tr>
 </table>
 <p>Multiplication before addition applies as usual. A <kbd>=</kbd> at the end evaluates the formula at once and replaces it with the number.</p>
+<h2>The document's unit</h2>
+<p>A formula is written in the unit of the document ([[neuer-job]]): in an inch document <code>3/4</code> is three quarters of an inch, in a millimetre document 0.75 mm. <code>platte_d</code> and the other variables are in that unit too. A quantity, such as the columns of a pattern, is a plain number and stays as it is. When you edit the field again you see your formula, not the rounded number.</p>
 <h2>Bound dimensions</h2>
 <p>If a dimension field holds a formula with variables, the dimension is <em>bound</em>: change the variable and the shape adapts. In that case:</p>
 <ul>
@@ -164,6 +166,8 @@ PAGES = [
 <tr><td><code>breite</code>, <code>{Rand links}</code></td><td>Variable ([[variablen]])</td></tr>
 </table>
 <p>Punkt vor Strich gilt wie üblich. Ein <kbd>=</kbd> am Ende rechnet die Formel sofort aus und ersetzt sie durch die Zahl.</p>
+<h2>Die Einheit des Dokuments</h2>
+<p>Eine Formel ist in der Einheit des Dokuments geschrieben ([[neuer-job]]): Im Zoll-Dokument ist <code>3/4</code> ein Dreiviertelzoll, im Millimeter-Dokument 0,75 mm. Auch <code>platte_d</code> und die übrigen Variablen gelten in dieser Einheit. Eine Anzahl, etwa die Spalten eines Musters, ist eine reine Zahl und bleibt, wie sie ist. Bearbeiten Sie das Feld erneut, sehen Sie Ihre Formel, nicht die gerundete Zahl.</p>
 <h2>Gebundene Maße</h2>
 <p>Enthält ein Maßfeld eine Formel mit Variablen, ist das Maß <em>gebunden</em>: Ändert sich die Variable, passt sich die Form an. Dabei gilt:</p>
 <ul>
