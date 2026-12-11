@@ -114,14 +114,14 @@
 <li><a href="../../../../hilfe/Help/page/version-0-1-0/index.html">Version 0.1.0 – Funktionsumfang</a></li>
 </ul>
 </nav><main><article><div class="brotkrumen"><a href="../../../../hilfe/Help/page/home/index.html">Hilfe</a><span>›</span>Werkzeugwege<span>›</span>Vorschau der Werkzeugwege</div><h1>Vorschau der Werkzeugwege </h1><p class="einleitung">Die Vorschau spielt die Werkzeugwege am Werkstück ab und zeigt, was die Fräse abtragen wird.</p>
-<p>Der Bereich <strong>Simulation & Export</strong> rechts unten hat zwei Knöpfe: <em>Vorschau</em> und <em>G-Code…</em>. Mit der Vorschau starten Sie die Simulation; CncCraft schaltet dazu in die <a href="../../../../hilfe/Help/page/ansicht-3d/index.html">3D-Ansicht</a>.</p>
+<p>Der Bereich <strong>Simulation & Export</strong> rechts unten hat drei Knöpfe: <em>▶ Simulieren</em>, <em>Vorschau</em> und <em>G-Code…</em>. Simulieren und Vorschau schalten in die <a href="../../../../hilfe/Help/page/ansicht-3d/index.html">3D-Ansicht</a>; G-Code… speichert die Werkzeugwege (<a href="../../../../hilfe/Help/page/werkzeugwege-speichern/index.html">Werkzeugwege speichern</a>).</p>
 <figure><a href="../../../../assets/img/ansicht-3d.png"><img src="../../../../assets/img/ansicht-3d.png" alt="Die 3D-Vorschau" loading="lazy"></a><figcaption>Die 3D-Vorschau</figcaption></figure>
 <table>
 <tr><th>Bedienelement</th><th>Wirkung</th></tr>
-<tr><td><strong>▶ Abspielen</strong></td><td>Fährt die Werkzeugwege nacheinander ab; das Material wird dabei abgetragen.</td></tr>
-<tr><td><strong>⏭ Sofort</strong></td><td>Zeigt gleich das Endergebnis.</td></tr>
-<tr><td><strong>↺</strong></td><td>Setzt die Vorschau zurück auf das unbearbeitete Material.</td></tr>
-<tr><td>Alle / Ausgewählter / Sichtbare</td><td>Welche Werkzeugwege die Vorschau zeigt: alle, der in der Liste angeklickte oder die sichtbaren.</td></tr>
+<tr><td><strong>▶ Simulieren</strong></td><td>Spielt das Fräsen von vorne ab: Die Werkzeugwege laufen nacheinander, das Material wird dabei abgetragen. Solange es läuft, heißt der Knopf <strong>■ Stopp</strong>; nach dem Anhalten bleibt das bisher Gefräste sichtbar.</td></tr>
+<tr><td><strong>Vorschau</strong></td><td>Zeigt das fertig gefräste Material sofort.</td></tr>
+<tr><td><strong>↺ Material zurücksetzen</strong></td><td>Erscheint, sobald etwas simuliert wurde; legt das unbearbeitete Material wieder hin.</td></tr>
+<tr><td>Alle / Sichtbare</td><td>Welche Werkzeugwege simuliert werden: alle oder nur die sichtbaren (das Auge in der <a href="../../../../hilfe/Help/page/werkzeugwegliste/index.html">Liste</a>).</td></tr>
 <tr><td><strong>Tempo</strong></td><td>Wie schnell die Animation läuft.</td></tr>
 <tr><td><strong>Darstellung</strong></td><td>Wie fein das Material gezeichnet wird: „schneller“ links, „genauer“ rechts. Das ändert nur die Anzeige, nicht die Werkzeugwege.</td></tr>
 <tr><td>G-Code-Fahrt einblenden</td><td>Zeigt, wo der Fräser fährt: in 2D als Band, in 3D als die Fahrten des Postprozessors (siehe unten).</td></tr>
@@ -134,6 +134,7 @@
 <figure><a href="../../../../assets/img/gcode-fahrt-2d.png"><img src="../../../../assets/img/gcode-fahrt-2d.png" alt="Die Fräserbahnen als Bänder in der 2D-Ansicht" loading="lazy"></a><figcaption>Die Fräserbahnen als Bänder in der 2D-Ansicht</figcaption></figure></div>
 <p>Fahren Sie mit dem Zeiger über einen Werkzeugweg in der Liste, zeichnet die 3D-Vorschau die Umrisse, die er fräst, gelb auf die Oberseite des Materials. So sehen Sie, ob die Fräskanten genau auf der Zeichnung liegen – praktisch bei V-Fräser-Taschen für Schriften.</p>
 <div class="neu-box"><p>Der Regler <strong>Darstellung</strong> (0–100 %) lässt Sie zwischen einer schnellen Grobansicht und einer feinen Darstellung wählen. In der 3D-Ansicht helfen außerdem der Ansichtswürfel und das Achsenkreuz des Nullpunkts bei der Orientierung.</p></div>
+<p>Simulation und Vorschau spielen den G-Code ab. Solange das Dokument einen Fehler hat (ein rotes Zeichen, siehe <a href="../../../../hilfe/Help/page/werkzeugwege-speichern/index.html">Werkzeugwege speichern</a>), entsteht kein G-Code: Beide Knöpfe sind ausgegraut, ihr Hilfetext nennt den Grund.</p>
 <h2>Fräszeit</h2>
 <p>Die Liste nennt je Werkzeugweg eine geschätzte Fräszeit und darunter die Gesamtzeit der sichtbaren Werkzeugwege (<a href="../../../../hilfe/Help/page/werkzeugwegliste/index.html">Die Werkzeugwegliste</a>). Die Schätzung rechnet mit den eingestellten Vorschüben und einer pauschalen Eilganggeschwindigkeit; die echte Zeit hängt von Ihrer Maschine ab.</p>
 </article><div class="blaettern"><a href="../../../../hilfe/Help/page/vcarving-werkzeugweg/index.html"><small>Zurück</small>V-Carving-Werkzeugweg</a><a class="weiter" href="../../../../hilfe/Help/page/werkzeugwege-speichern/index.html"><small>Weiter</small>Werkzeugwege speichern</a></div></main></div><footer class="fuss"><div class="innen">

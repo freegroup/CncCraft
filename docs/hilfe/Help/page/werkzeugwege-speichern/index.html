@@ -114,13 +114,14 @@
 <li><a href="../../../../hilfe/Help/page/version-0-1-0/index.html">Version 0.1.0 – feature set</a></li>
 </ul>
 </nav><main><article><div class="brotkrumen"><a href="../../../../hilfe/Help/page/home/index.html">Help</a><span>›</span>Toolpaths<span>›</span>Saving toolpaths</div><h1>Saving toolpaths <span class="pille">New in CncCraft</span></h1><p class="einleitung">For the router you save the toolpaths as a G-code file.</p>
-<p>Click <em>G-Code…</em> in the <strong>Simulation &amp; Export</strong> area at the bottom right – or choose <em>File ▸ Save toolpaths …</em>.</p>
+<p>Click <em>G-Code…</em> in the <strong>Simulation &amp; Export</strong> area at the bottom right – or choose <em>File ▸ Save toolpaths…</em>. The window <strong>Export toolpaths</strong> opens.</p>
 <h2>What gets saved</h2>
+<p>When some toolpaths are hidden, the group <strong>Toolpaths</strong> asks which ones go into the file:</p>
 <ul>
-<li><strong>Selected toolpath:</strong> only the one clicked in the list.</li>
-<li><strong>Visible toolpaths:</strong> all visible toolpaths in the order of the list.</li>
+<li><strong>All toolpaths</strong>, hidden ones included;</li>
+<li><strong>Visible toolpaths:</strong> only those whose eye is open in the list.</li>
 </ul>
-<p>A line below states how many toolpaths are involved and – if several tools are needed one after another – how many tool changes that is.</p>
+<p>Either way they are written in the order of the list. A line names how many toolpaths that are. A toolpath that cuts nothing is left out, and the window says so.</p>
 <h2>Several tools: one file or one per tool</h2>
 <div class="neu-box"><p>If the toolpaths need more than one tool, CncCraft asks when saving:</p>
 <figure><a href="../../../../assets/img/export-werkzeuge.png"><img src="../../../../assets/img/export-werkzeuge.png" alt="The question when saving toolpaths with several tools" loading="lazy"></a><figcaption>The question when saving toolpaths with several tools</figcaption></figure>
@@ -135,15 +136,16 @@
 <p>The marks sit where the problem is: on the toolpath's row, on a distance's value, on a shape's size, on a construction line and in the properties. A click opens the window with the entries about that part marked. Pointing at an entry lights up what it is about in the drawing.</p>
 <p>As long as there is an error, <strong>no G-code</strong> is made: saving, simulation and preview wait until it is fixed. Warnings hold nothing back.</p>
 <h2>Post-processor</h2>
-<p>The <strong>Post-processor</strong> choice sets how the G-code is written:</p>
+<p>The choice under <strong>Export format</strong> sets how the G-code is written. Shipped are:</p>
 <table>
-<tr><th>Entry</th><th>Extension</th><th>Unit</th></tr>
-<tr><td>G-code (mm)</td><td><code>.nc</code></td><td>Millimetres</td></tr>
-<tr><td>G-code (inch)</td><td><code>.tap</code></td><td>Inches</td></tr>
-<tr><td>GRBL (mm)</td><td><code>.gcode</code></td><td>Millimetres, for GRBL controllers</td></tr>
+<tr><th>Entry</th><th>Extension</th><th>For</th></tr>
+<tr><td>G-Code</td><td><code>.nc</code></td><td>common controls with a tool change (<code>T… M6</code>, stop with <code>M0</code>)</td></tr>
+<tr><td>GRBL</td><td><code>.gcode</code></td><td>GRBL controllers, without a tool change</td></tr>
+<tr><td>RichAuto DSP (A11)</td><td><code>.tap</code></td><td>the RichAuto hand-held control: bare, without comments</td></tr>
 </table>
-<p>Create your own post-processors in the post-processor manager. They apply to all projects and are kept as one JSON file each in the app's <code>postprocessors</code> folder. <strong>Export …</strong> saves one as a file to pass on; <strong>Import …</strong> takes such files in.</p>
-<p>Then click <strong>Save toolpaths …</strong> and choose the destination and file name.</p>
+<p>Millimetres or inches come from the job (<a href="../../../../hilfe/Help/page/neuer-job/index.html">Create and set up a new job</a>): the file starts with <code>G21</code> or <code>G20</code>. The G-Code and GRBL outputs wait three seconds after starting the spindle (<code>G4 P3</code>) until it is up to speed.</p>
+<p>Create your own post-processors in the post-processor manager (<strong>Manage…</strong> at the end of the export format list). They apply to all projects and are kept as one JSON file each in the app's <code>postprocessors</code> folder. <strong>Export …</strong> saves one as a file to pass on; <strong>Import …</strong> takes such files in.</p>
+<p>Then click <strong>Export…</strong> and choose the destination and file name. If the document has an error, the button is greyed out (see above).</p>
 <div class="achtung"><p>Check every new file in the <a href="../../../../hilfe/Help/page/vorschau-werkzeugwege/index.html">preview</a> and run it first without material or in scrap. Make sure the origin and safe height (<a href="../../../../hilfe/Help/page/neuer-job/index.html">Create and set up a new job</a>) match your machine.</p></div>
 </article><div class="blaettern"><a href="../../../../hilfe/Help/page/vorschau-werkzeugwege/index.html"><small>Back</small>Toolpath preview</a><a class="weiter" href="../../../../hilfe/Help/page/nut-werkzeugweg/index.html"><small>Next</small>Slot toolpath</a></div></main></div><footer class="fuss"><div class="innen">
 <div><strong>CncCraft</strong> · Design, generate toolpaths, mill.</div>

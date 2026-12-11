@@ -114,16 +114,16 @@
 <li><a href="../../../../hilfe/Help/page/version-0-1-0/index.html">Version 0.1.0 – feature set</a></li>
 </ul>
 </nav><main><article><div class="brotkrumen"><a href="../../../../hilfe/Help/page/home/index.html">Help</a><span>›</span>Toolpaths<span>›</span>Toolpath preview</div><h1>Toolpath preview </h1><p class="einleitung">The preview plays the toolpaths on the workpiece and shows what the router will remove.</p>
-<p>The <strong>Simulation &amp; Export</strong> area at the bottom right has two buttons: <em>Preview</em> and <em>G-Code…</em>. Preview starts the simulation; CncCraft switches to the <a href="../../../../hilfe/Help/page/ansicht-3d/index.html">3D view</a> for it.</p>
+<p>The <strong>Simulation &amp; Export</strong> area at the bottom right has three buttons: <em>▶ Simulate</em>, <em>Preview</em> and <em>G-Code…</em>. Simulate and Preview switch to the <a href="../../../../hilfe/Help/page/ansicht-3d/index.html">3D view</a>; G-Code… saves the toolpaths (<a href="../../../../hilfe/Help/page/werkzeugwege-speichern/index.html">Saving toolpaths</a>).</p>
 <figure><a href="../../../../assets/img/ansicht-3d.png"><img src="../../../../assets/img/ansicht-3d.png" alt="The 3D preview" loading="lazy"></a><figcaption>The 3D preview</figcaption></figure>
 <table>
 <tr><th>Control</th><th>Effect</th></tr>
-<tr><td><strong>▶ Play</strong></td><td>Runs the toolpaths one after another; the material is removed as it goes.</td></tr>
-<tr><td><strong>⏭ At once</strong></td><td>Shows the end result straight away.</td></tr>
-<tr><td><strong>↺</strong></td><td>Resets the preview to the untouched material.</td></tr>
-<tr><td>All / Selected / Visible</td><td>Which toolpaths the preview shows: all, the one clicked in the list, or the visible ones.</td></tr>
+<tr><td><strong>▶ Simulate</strong></td><td>Plays the milling from the start: the toolpaths run one after another and the material is removed as it goes. While it runs the button reads <strong>■ Stop</strong>; stopping keeps what has been cut so far on screen.</td></tr>
+<tr><td><strong>Preview</strong></td><td>Shows the finished carving at once.</td></tr>
+<tr><td><strong>↺ Reset material</strong></td><td>Appears once something has been simulated; puts the untouched material back.</td></tr>
+<tr><td>All / Visible</td><td>Which toolpaths are simulated: all of them, or only the visible ones (the eye in the <a href="../../../../hilfe/Help/page/werkzeugwegliste/index.html">list</a>).</td></tr>
 <tr><td><strong>Speed</strong></td><td>How fast the animation runs.</td></tr>
-<tr><td><strong>Detail</strong></td><td>How finely the material is drawn: “faster” on the left, “more precise” on the right. This only changes the display, not the toolpaths.</td></tr>
+<tr><td><strong>Display quality</strong></td><td>How finely the material is drawn: “faster” on the left, “more precise” on the right. This only changes the display, not the toolpaths.</td></tr>
 <tr><td>Show G-code motion</td><td>Shows where the cutter travels: in 2D as a band, in 3D as the post-processor's moves (see below).</td></tr>
 </table>
 <div class="neu-box"><p><strong>Show G-code motion</strong> works in both views:</p>
@@ -133,7 +133,8 @@
 </ul>
 <figure><a href="../../../../assets/img/gcode-fahrt-2d.png"><img src="../../../../assets/img/gcode-fahrt-2d.png" alt="The cutter paths as bands in the 2D view" loading="lazy"></a><figcaption>The cutter paths as bands in the 2D view</figcaption></figure></div>
 <p>Move the pointer over a toolpath in the list and the 3D preview draws the outlines it cuts on the top of the material, in yellow. That way you can check whether the cut edges sit exactly on the drawing – handy for V-bit pockets on lettering.</p>
-<div class="neu-box"><p>The <strong>Detail</strong> slider (0–100 %) lets you choose between a fast rough view and a fine one. In the 3D view the view cube and the origin axis cross also help you keep your bearings.</p></div>
+<div class="neu-box"><p>The <strong>Display quality</strong> slider (0–100 %) lets you choose between a fast rough view and a fine one. In the 3D view the view cube and the origin axis cross also help you keep your bearings.</p></div>
+<p>Simulation and preview play the G-code. While the document has an error (a red mark, see <a href="../../../../hilfe/Help/page/werkzeugwege-speichern/index.html">Saving toolpaths</a>), no G-code is made: both buttons are greyed out, and their tooltip says why.</p>
 <h2>Milling time</h2>
 <p>The list gives an estimated milling time per toolpath and, below it, the total time of the visible toolpaths (<a href="../../../../hilfe/Help/page/werkzeugwegliste/index.html">The toolpath list</a>). The estimate uses the set feeds and a flat rapid speed; the real time depends on your machine.</p>
 </article><div class="blaettern"><a href="../../../../hilfe/Help/page/vcarving-werkzeugweg/index.html"><small>Back</small>V-carving toolpath</a><a class="weiter" href="../../../../hilfe/Help/page/werkzeugwege-speichern/index.html"><small>Next</small>Saving toolpaths</a></div></main></div><footer class="fuss"><div class="innen">

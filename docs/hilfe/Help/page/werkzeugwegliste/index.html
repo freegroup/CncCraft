@@ -121,18 +121,18 @@
 <tr><td>Handle on the left (⠿)</td><td>Dragging changes the order – that is how the file is written later too.</td></tr>
 <tr><td>Eye</td><td>Shows or hides the toolpath in the drawing, preview and output.</td></tr>
 <tr><td>Colour square and symbol</td><td>The kind of toolpath and its colour in the drawing – the colour of its shapes' layer. Give the layer another colour and the entry and the cutter paths follow.</td></tr>
-<tr><td>Name</td><td>A click selects the toolpath: its shapes are selected in the drawing, and it becomes the “selected” one for preview and export. Double-click opens the form to change it.</td></tr>
+<tr><td>Name</td><td>A click selects the toolpath's shapes in the drawing. Double-click opens the form to change it. A long name is cut short with “…”.</td></tr>
 <tr><td>Time</td><td>The estimated milling time in minutes and seconds.</td></tr>
 </table>
 <ul>
 <li><strong>Hide all / Show all</strong> switches all toolpaths at once.</li>
 <li><strong>Tool entries:</strong> above the first toolpath and wherever a different tool begins, a small entry “Tool: …” appears – from there this cutter mills until a new entry comes. If two toolpaths in a row use the same tool, the entry appears only above the first.</li>
 <li>The <strong>↻</strong> button recomputes all toolpaths.</li>
-<li>Hover over a row and small buttons appear on the right: <strong>✎</strong> edit, <strong>🗑</strong> delete and <strong>⏶</strong> and <strong>⏷</strong> to move up and down.</li>
+<li>Hover over a row and two small buttons appear on the right: <strong>✎</strong> edit and <strong>🗑</strong> delete. The order is changed with the handle on the left.</li>
 <li>Below the list is the <strong>total milling time of the visible</strong> toolpaths.</li>
 <li>Hover over an entry and a tooltip names the kind, start and cut depth and the time.</li>
 </ul>
-<p>If a toolpath cannot be computed – for example because the tool is too large for the shape – the list shows a warning triangle with the reason.</p>
+<p>If something is wrong with a toolpath, a mark sits on its symbol: a red (!) for an error (a depth formula that can't be worked out, a spindle at 0 rpm), a yellow triangle for a warning (a cut deeper than the material, parts too narrow for the cutter). Its tooltip names the problems; a click opens the window with all problems of the document (<a href="../../../../hilfe/Help/page/werkzeugwege-speichern/index.html">Saving toolpaths</a>).</p>
 </article><div class="blaettern"><a href="../../../../hilfe/Help/page/werkzeugwege-uebersicht/index.html"><small>Back</small>Toolpaths – overview</a><a class="weiter" href="../../../../hilfe/Help/page/werkzeugauswahl/index.html"><small>Next</small>Tools and cutting values</a></div></main></div><footer class="fuss"><div class="innen">
 <div><strong>CncCraft</strong> · Design, generate toolpaths, mill.</div>
 <div>CncCraft is a standalone, independent re-creation whose layout and handling follow the Spark program by Vectric. “Spark” and “Vectric” are trademarks of their owners; CncCraft has no connection to them. Every text and image on this site was made specifically for CncCraft.</div>

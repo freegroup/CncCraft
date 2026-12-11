@@ -514,7 +514,7 @@
  "Material zurücksetzen": "重置材料",
  "Alle": "全部",
  "Sichtbare": "可见",
- "Welche Werkzeugwege die Vorschau zeigt (der ausgewählte ist der in der Liste angeklickte)": "预览显示哪些刀具路径（所选的是在列表中单击的那条）",
+ "Welche Werkzeugwege simuliert werden: alle oder nur die sichtbaren": "要仿真的刀具路径：全部或仅可见的",
  "Tempo": "速度",
  "Darstellung": "显示质量",
  "%{pos} %\nWie fein das Material in der Vorschau gezeichnet wird (ändert nicht die Werkzeugwege)\n%{ppm} Punkte je mm · Raster %{spacing} mm": "%{pos} %\n预览中材料绘制的精细程度（不改变刀具路径）\n每 mm %{ppm} 个点 · 网格 %{spacing} mm",

@@ -514,7 +514,7 @@
  "Material zurücksetzen": "Reset material",
  "Alle": "All",
  "Sichtbare": "Visible",
- "Welche Werkzeugwege die Vorschau zeigt (der ausgewählte ist der in der Liste angeklickte)": "Which toolpaths the preview shows (the selected one is the one clicked in the list)",
+ "Welche Werkzeugwege simuliert werden: alle oder nur die sichtbaren": "Which toolpaths are simulated: all, or only the visible ones",
  "Tempo": "Speed",
  "Darstellung": "Display quality",
  "%{pos} %\nWie fein das Material in der Vorschau gezeichnet wird (ändert nicht die Werkzeugwege)\n%{ppm} Punkte je mm · Raster %{spacing} mm": "%{pos} %\nHow finely the material is drawn in the preview (does not change the toolpaths)\n%{ppm} points per mm · grid %{spacing} mm",

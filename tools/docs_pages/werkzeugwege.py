@@ -70,18 +70,18 @@ PAGES = [
 <tr><td>Handle on the left (⠿)</td><td>Dragging changes the order – that is how the file is written later too.</td></tr>
 <tr><td>Eye</td><td>Shows or hides the toolpath in the drawing, preview and output.</td></tr>
 <tr><td>Colour square and symbol</td><td>The kind of toolpath and its colour in the drawing – the colour of its shapes' layer. Give the layer another colour and the entry and the cutter paths follow.</td></tr>
-<tr><td>Name</td><td>A click selects the toolpath: its shapes are selected in the drawing, and it becomes the “selected” one for preview and export. Double-click opens the form to change it.</td></tr>
+<tr><td>Name</td><td>A click selects the toolpath's shapes in the drawing. Double-click opens the form to change it. A long name is cut short with “…”.</td></tr>
 <tr><td>Time</td><td>The estimated milling time in minutes and seconds.</td></tr>
 </table>
 <ul>
 <li><strong>Hide all / Show all</strong> switches all toolpaths at once.</li>
 <li><strong>Tool entries:</strong> above the first toolpath and wherever a different tool begins, a small entry “Tool: …” appears – from there this cutter mills until a new entry comes. If two toolpaths in a row use the same tool, the entry appears only above the first.</li>
 <li>The <strong>↻</strong> button recomputes all toolpaths.</li>
-<li>Hover over a row and small buttons appear on the right: <strong>✎</strong> edit, <strong>🗑</strong> delete and <strong>⏶</strong> and <strong>⏷</strong> to move up and down.</li>
+<li>Hover over a row and two small buttons appear on the right: <strong>✎</strong> edit and <strong>🗑</strong> delete. The order is changed with the handle on the left.</li>
 <li>Below the list is the <strong>total milling time of the visible</strong> toolpaths.</li>
 <li>Hover over an entry and a tooltip names the kind, start and cut depth and the time.</li>
 </ul>
-<p>If a toolpath cannot be computed – for example because the tool is too large for the shape – the list shows a warning triangle with the reason.</p>
+<p>If something is wrong with a toolpath, a mark sits on its symbol: a red (!) for an error (a depth formula that can't be worked out, a spindle at 0 rpm), a yellow triangle for a warning (a cut deeper than the material, parts too narrow for the cutter). Its tooltip names the problems; a click opens the window with all problems of the document ([[werkzeugwege-speichern]]).</p>
 """,
         "body": """
 <p>Unter den Knöpfen für neue Werkzeugwege liegt die Liste.</p>
@@ -91,18 +91,18 @@ PAGES = [
 <tr><td>Griff links (⠿)</td><td>Ziehen ändert die Reihenfolge – so wird auch die Datei später geschrieben.</td></tr>
 <tr><td>Auge</td><td>Blendet den Werkzeugweg in Zeichnung, Vorschau und Ausgabe ein oder aus.</td></tr>
 <tr><td>Farbquadrat und Symbol</td><td>Die Art des Werkzeugwegs und seine Farbe in der Zeichnung – die Farbe der Ebene seiner Formen. Bekommt die Ebene eine andere Farbe, folgen Eintrag und Fräsbahnen.</td></tr>
-<tr><td>Name</td><td>Ein Klick wählt den Werkzeugweg aus: Seine Formen werden in der Zeichnung gewählt, und er ist der „ausgewählte“ für Vorschau und Export. Doppelklick öffnet das Formular zum Ändern.</td></tr>
+<tr><td>Name</td><td>Ein Klick wählt die Formen des Werkzeugwegs in der Zeichnung aus. Doppelklick öffnet das Formular zum Ändern. Ein langer Name wird mit „…“ gekürzt.</td></tr>
 <tr><td>Zeit</td><td>Die geschätzte Fräszeit in Minuten und Sekunden.</td></tr>
 </table>
 <ul>
 <li><strong>Alle ausblenden / Alle einblenden</strong> schaltet alle Werkzeugwege zugleich.</li>
 <li><strong>Werkzeug-Einträge:</strong> Über dem ersten Werkzeugweg und überall, wo ein anderes Werkzeug beginnt, steht ein kleiner Eintrag „Werkzeug: …“ – ab dort fräst dieser Fräser, bis ein neuer Eintrag kommt. Haben zwei Werkzeugwege hintereinander dasselbe Werkzeug, steht der Eintrag nur über dem ersten.</li>
 <li>Der Knopf <strong>↻</strong> berechnet alle Werkzeugwege neu.</li>
-<li>Fährt die Maus über eine Zeile, erscheinen rechts kleine Knöpfe: <strong>✎</strong> bearbeiten, <strong>🗑</strong> löschen sowie <strong>⏶</strong> und <strong>⏷</strong> zum Verschieben nach oben und unten.</li>
+<li>Fährt die Maus über eine Zeile, erscheinen rechts zwei kleine Knöpfe: <strong>✎</strong> bearbeiten und <strong>🗑</strong> löschen. Die Reihenfolge ändern Sie mit dem Griff links.</li>
 <li>Unter der Liste steht die <strong>Gesamtfräszeit der sichtbaren</strong> Werkzeugwege.</li>
 <li>Fährt die Maus über einen Eintrag, nennt ein Hilfetext Art, Start- und Schnitttiefe sowie die Zeit.</li>
 </ul>
-<p>Kann ein Werkzeugweg nicht berechnet werden – zum Beispiel weil das Werkzeug für die Form zu groß ist –, zeigt die Liste ein Warndreieck mit dem Grund.</p>
+<p>Stimmt mit einem Werkzeugweg etwas nicht, sitzt ein Zeichen auf seinem Symbol: ein rotes (!) für einen Fehler (eine Tiefenformel, die sich nicht ausrechnen lässt, Drehzahl 0), ein gelbes Dreieck für eine Warnung (ein Schnitt tiefer als das Material, Teile zu schmal für den Fräser). Sein Hilfetext nennt die Probleme; ein Klick öffnet das Fenster mit allen Problemen des Dokuments ([[werkzeugwege-speichern]]).</p>
 """,
     },
     {
@@ -337,16 +337,16 @@ PAGES = [
         "lead": "Die Vorschau spielt die Werkzeugwege am Werkstück ab und zeigt, was die Fräse abtragen wird.",
         "lead_en": "The preview plays the toolpaths on the workpiece and shows what the router will remove.",
         "body_en": """
-<p>The <strong>Simulation &amp; Export</strong> area at the bottom right has two buttons: <em>Preview</em> and <em>G-Code…</em>. Preview starts the simulation; CncCraft switches to the [[ansicht-3d|3D view]] for it.</p>
+<p>The <strong>Simulation &amp; Export</strong> area at the bottom right has three buttons: <em>▶ Simulate</em>, <em>Preview</em> and <em>G-Code…</em>. Simulate and Preview switch to the [[ansicht-3d|3D view]]; G-Code… saves the toolpaths ([[werkzeugwege-speichern]]).</p>
 {{img:ansicht-3d.png|The 3D preview}}
 <table>
 <tr><th>Control</th><th>Effect</th></tr>
-<tr><td><strong>▶ Play</strong></td><td>Runs the toolpaths one after another; the material is removed as it goes.</td></tr>
-<tr><td><strong>⏭ At once</strong></td><td>Shows the end result straight away.</td></tr>
-<tr><td><strong>↺</strong></td><td>Resets the preview to the untouched material.</td></tr>
-<tr><td>All / Selected / Visible</td><td>Which toolpaths the preview shows: all, the one clicked in the list, or the visible ones.</td></tr>
+<tr><td><strong>▶ Simulate</strong></td><td>Plays the milling from the start: the toolpaths run one after another and the material is removed as it goes. While it runs the button reads <strong>■ Stop</strong>; stopping keeps what has been cut so far on screen.</td></tr>
+<tr><td><strong>Preview</strong></td><td>Shows the finished carving at once.</td></tr>
+<tr><td><strong>↺ Reset material</strong></td><td>Appears once something has been simulated; puts the untouched material back.</td></tr>
+<tr><td>All / Visible</td><td>Which toolpaths are simulated: all of them, or only the visible ones (the eye in the [[werkzeugwegliste|list]]).</td></tr>
 <tr><td><strong>Speed</strong></td><td>How fast the animation runs.</td></tr>
-<tr><td><strong>Detail</strong></td><td>How finely the material is drawn: “faster” on the left, “more precise” on the right. This only changes the display, not the toolpaths.</td></tr>
+<tr><td><strong>Display quality</strong></td><td>How finely the material is drawn: “faster” on the left, “more precise” on the right. This only changes the display, not the toolpaths.</td></tr>
 <tr><td>Show G-code motion</td><td>Shows where the cutter travels: in 2D as a band, in 3D as the post-processor's moves (see below).</td></tr>
 </table>
 <div class="neu-box"><p><strong>Show G-code motion</strong> works in both views:</p>
@@ -356,19 +356,20 @@ PAGES = [
 </ul>
 {{img:gcode-fahrt-2d.png|The cutter paths as bands in the 2D view}}</div>
 <p>Move the pointer over a toolpath in the list and the 3D preview draws the outlines it cuts on the top of the material, in yellow. That way you can check whether the cut edges sit exactly on the drawing – handy for V-bit pockets on lettering.</p>
-<div class="neu-box"><p>The <strong>Detail</strong> slider (0–100 %) lets you choose between a fast rough view and a fine one. In the 3D view the view cube and the origin axis cross also help you keep your bearings.</p></div>
+<div class="neu-box"><p>The <strong>Display quality</strong> slider (0–100 %) lets you choose between a fast rough view and a fine one. In the 3D view the view cube and the origin axis cross also help you keep your bearings.</p></div>
+<p>Simulation and preview play the G-code. While the document has an error (a red mark, see [[werkzeugwege-speichern]]), no G-code is made: both buttons are greyed out, and their tooltip says why.</p>
 <h2>Milling time</h2>
 <p>The list gives an estimated milling time per toolpath and, below it, the total time of the visible toolpaths ([[werkzeugwegliste]]). The estimate uses the set feeds and a flat rapid speed; the real time depends on your machine.</p>
 """,
         "body": """
-<p>Der Bereich <strong>Simulation & Export</strong> rechts unten hat zwei Knöpfe: <em>Vorschau</em> und <em>G-Code…</em>. Mit der Vorschau starten Sie die Simulation; CncCraft schaltet dazu in die [[ansicht-3d|3D-Ansicht]].</p>
+<p>Der Bereich <strong>Simulation & Export</strong> rechts unten hat drei Knöpfe: <em>▶ Simulieren</em>, <em>Vorschau</em> und <em>G-Code…</em>. Simulieren und Vorschau schalten in die [[ansicht-3d|3D-Ansicht]]; G-Code… speichert die Werkzeugwege ([[werkzeugwege-speichern]]).</p>
 {{img:ansicht-3d.png|Die 3D-Vorschau}}
 <table>
 <tr><th>Bedienelement</th><th>Wirkung</th></tr>
-<tr><td><strong>▶ Abspielen</strong></td><td>Fährt die Werkzeugwege nacheinander ab; das Material wird dabei abgetragen.</td></tr>
-<tr><td><strong>⏭ Sofort</strong></td><td>Zeigt gleich das Endergebnis.</td></tr>
-<tr><td><strong>↺</strong></td><td>Setzt die Vorschau zurück auf das unbearbeitete Material.</td></tr>
-<tr><td>Alle / Ausgewählter / Sichtbare</td><td>Welche Werkzeugwege die Vorschau zeigt: alle, der in der Liste angeklickte oder die sichtbaren.</td></tr>
+<tr><td><strong>▶ Simulieren</strong></td><td>Spielt das Fräsen von vorne ab: Die Werkzeugwege laufen nacheinander, das Material wird dabei abgetragen. Solange es läuft, heißt der Knopf <strong>■ Stopp</strong>; nach dem Anhalten bleibt das bisher Gefräste sichtbar.</td></tr>
+<tr><td><strong>Vorschau</strong></td><td>Zeigt das fertig gefräste Material sofort.</td></tr>
+<tr><td><strong>↺ Material zurücksetzen</strong></td><td>Erscheint, sobald etwas simuliert wurde; legt das unbearbeitete Material wieder hin.</td></tr>
+<tr><td>Alle / Sichtbare</td><td>Welche Werkzeugwege simuliert werden: alle oder nur die sichtbaren (das Auge in der [[werkzeugwegliste|Liste]]).</td></tr>
 <tr><td><strong>Tempo</strong></td><td>Wie schnell die Animation läuft.</td></tr>
 <tr><td><strong>Darstellung</strong></td><td>Wie fein das Material gezeichnet wird: „schneller“ links, „genauer“ rechts. Das ändert nur die Anzeige, nicht die Werkzeugwege.</td></tr>
 <tr><td>G-Code-Fahrt einblenden</td><td>Zeigt, wo der Fräser fährt: in 2D als Band, in 3D als die Fahrten des Postprozessors (siehe unten).</td></tr>
@@ -381,6 +382,7 @@ PAGES = [
 {{img:gcode-fahrt-2d.png|Die Fräserbahnen als Bänder in der 2D-Ansicht}}</div>
 <p>Fahren Sie mit dem Zeiger über einen Werkzeugweg in der Liste, zeichnet die 3D-Vorschau die Umrisse, die er fräst, gelb auf die Oberseite des Materials. So sehen Sie, ob die Fräskanten genau auf der Zeichnung liegen – praktisch bei V-Fräser-Taschen für Schriften.</p>
 <div class="neu-box"><p>Der Regler <strong>Darstellung</strong> (0–100 %) lässt Sie zwischen einer schnellen Grobansicht und einer feinen Darstellung wählen. In der 3D-Ansicht helfen außerdem der Ansichtswürfel und das Achsenkreuz des Nullpunkts bei der Orientierung.</p></div>
+<p>Simulation und Vorschau spielen den G-Code ab. Solange das Dokument einen Fehler hat (ein rotes Zeichen, siehe [[werkzeugwege-speichern]]), entsteht kein G-Code: Beide Knöpfe sind ausgegraut, ihr Hilfetext nennt den Grund.</p>
 <h2>Fräszeit</h2>
 <p>Die Liste nennt je Werkzeugweg eine geschätzte Fräszeit und darunter die Gesamtzeit der sichtbaren Werkzeugwege ([[werkzeugwegliste]]). Die Schätzung rechnet mit den eingestellten Vorschüben und einer pauschalen Eilganggeschwindigkeit; die echte Zeit hängt von Ihrer Maschine ab.</p>
 """,
@@ -391,13 +393,14 @@ PAGES = [
         "lead": "Für die Fräse speichern Sie die Werkzeugwege als G-Code-Datei.",
         "lead_en": "For the router you save the toolpaths as a G-code file.",
         "body_en": """
-<p>Click <em>G-Code…</em> in the <strong>Simulation &amp; Export</strong> area at the bottom right – or choose <em>File ▸ Save toolpaths …</em>.</p>
+<p>Click <em>G-Code…</em> in the <strong>Simulation &amp; Export</strong> area at the bottom right – or choose <em>File ▸ Save toolpaths…</em>. The window <strong>Export toolpaths</strong> opens.</p>
 <h2>What gets saved</h2>
+<p>When some toolpaths are hidden, the group <strong>Toolpaths</strong> asks which ones go into the file:</p>
 <ul>
-<li><strong>Selected toolpath:</strong> only the one clicked in the list.</li>
-<li><strong>Visible toolpaths:</strong> all visible toolpaths in the order of the list.</li>
+<li><strong>All toolpaths</strong>, hidden ones included;</li>
+<li><strong>Visible toolpaths:</strong> only those whose eye is open in the list.</li>
 </ul>
-<p>A line below states how many toolpaths are involved and – if several tools are needed one after another – how many tool changes that is.</p>
+<p>Either way they are written in the order of the list. A line names how many toolpaths that are. A toolpath that cuts nothing is left out, and the window says so.</p>
 <h2>Several tools: one file or one per tool</h2>
 <div class="neu-box"><p>If the toolpaths need more than one tool, CncCraft asks when saving:</p>
 {{img:export-werkzeuge.png|The question when saving toolpaths with several tools}}
@@ -412,25 +415,27 @@ PAGES = [
 <p>The marks sit where the problem is: on the toolpath's row, on a distance's value, on a shape's size, on a construction line and in the properties. A click opens the window with the entries about that part marked. Pointing at an entry lights up what it is about in the drawing.</p>
 <p>As long as there is an error, <strong>no G-code</strong> is made: saving, simulation and preview wait until it is fixed. Warnings hold nothing back.</p>
 <h2>Post-processor</h2>
-<p>The <strong>Post-processor</strong> choice sets how the G-code is written:</p>
+<p>The choice under <strong>Export format</strong> sets how the G-code is written. Shipped are:</p>
 <table>
-<tr><th>Entry</th><th>Extension</th><th>Unit</th></tr>
-<tr><td>G-code (mm)</td><td><code>.nc</code></td><td>Millimetres</td></tr>
-<tr><td>G-code (inch)</td><td><code>.tap</code></td><td>Inches</td></tr>
-<tr><td>GRBL (mm)</td><td><code>.gcode</code></td><td>Millimetres, for GRBL controllers</td></tr>
+<tr><th>Entry</th><th>Extension</th><th>For</th></tr>
+<tr><td>G-Code</td><td><code>.nc</code></td><td>common controls with a tool change (<code>T… M6</code>, stop with <code>M0</code>)</td></tr>
+<tr><td>GRBL</td><td><code>.gcode</code></td><td>GRBL controllers, without a tool change</td></tr>
+<tr><td>RichAuto DSP (A11)</td><td><code>.tap</code></td><td>the RichAuto hand-held control: bare, without comments</td></tr>
 </table>
-<p>Create your own post-processors in the post-processor manager. They apply to all projects and are kept as one JSON file each in the app's <code>postprocessors</code> folder. <strong>Export …</strong> saves one as a file to pass on; <strong>Import …</strong> takes such files in.</p>
-<p>Then click <strong>Save toolpaths …</strong> and choose the destination and file name.</p>
+<p>Millimetres or inches come from the job ([[neuer-job]]): the file starts with <code>G21</code> or <code>G20</code>. The G-Code and GRBL outputs wait three seconds after starting the spindle (<code>G4 P3</code>) until it is up to speed.</p>
+<p>Create your own post-processors in the post-processor manager (<strong>Manage…</strong> at the end of the export format list). They apply to all projects and are kept as one JSON file each in the app's <code>postprocessors</code> folder. <strong>Export …</strong> saves one as a file to pass on; <strong>Import …</strong> takes such files in.</p>
+<p>Then click <strong>Export…</strong> and choose the destination and file name. If the document has an error, the button is greyed out (see above).</p>
 <div class="achtung"><p>Check every new file in the [[vorschau-werkzeugwege|preview]] and run it first without material or in scrap. Make sure the origin and safe height ([[neuer-job]]) match your machine.</p></div>
 """,
         "body": """
-<p>Klicken Sie rechts unten im Bereich <strong>Simulation & Export</strong> auf den Knopf <em>G-Code…</em> – oder wählen Sie <em>Datei ▸ Werkzeugwege speichern …</em>.</p>
+<p>Klicken Sie rechts unten im Bereich <strong>Simulation & Export</strong> auf den Knopf <em>G-Code…</em> – oder wählen Sie <em>Datei ▸ Werkzeugwege speichern…</em>. Das Fenster <strong>Werkzeugpfade exportieren</strong> öffnet sich.</p>
 <h2>Was gespeichert wird</h2>
+<p>Sind Werkzeugwege ausgeblendet, fragt die Gruppe <strong>Werkzeugpfade</strong>, welche in die Datei kommen:</p>
 <ul>
-<li><strong>Ausgewählter Werkzeugweg:</strong> nur der in der Liste angeklickte.</li>
-<li><strong>Sichtbare Werkzeugwege:</strong> alle sichtbaren Werkzeugwege in der Reihenfolge der Liste.</li>
+<li><strong>Alle Werkzeugwege</strong>, auch die ausgeblendeten;</li>
+<li><strong>Sichtbare Werkzeugwege:</strong> nur die, deren Auge in der Liste offen ist.</li>
 </ul>
-<p>Eine Zeile darunter nennt, wie viele Werkzeugwege betroffen sind und – wenn mehrere Werkzeuge nacheinander gebraucht werden – wie viele Werkzeugwechsel das sind.</p>
+<p>In beiden Fällen in der Reihenfolge der Liste. Eine Zeile nennt, wie viele Werkzeugwege das sind. Ein Werkzeugweg, der nichts fräst, wird ausgelassen, und das Fenster sagt es.</p>
 <h2>Mehrere Werkzeuge: eine Datei oder je Werkzeug eine</h2>
 <div class="neu-box"><p>Brauchen die Werkzeugwege mehr als ein Werkzeug, fragt CncCraft beim Speichern nach:</p>
 {{img:export-werkzeuge.png|Die Frage beim Speichern von Werkzeugwegen mit mehreren Werkzeugen}}
@@ -445,15 +450,16 @@ PAGES = [
 <p>Die Zeichen stehen dort, wo das Problem ist: an der Zeile des Werkzeugwegs, am Wert eines Abstands, am Maß einer Form, an einer Hilfslinie und in den Eigenschaften. Ein Klick darauf öffnet das Fenster, die Einträge zu diesem Teil sind markiert. Zeigt der Zeiger auf einen Eintrag, leuchtet in der Zeichnung auf, worum es geht.</p>
 <p>Solange es einen Fehler gibt, entsteht <strong>kein G-Code</strong>: Speichern, Simulieren und Vorschau sind gesperrt, bis er behoben ist. Warnungen sperren nichts.</p>
 <h2>Postprozessor</h2>
-<p>Die Auswahl <strong>Postprozessor</strong> bestimmt, wie der G-Code geschrieben wird:</p>
+<p>Die Auswahl unter <strong>Exportformat</strong> bestimmt, wie der G-Code geschrieben wird. Mitgeliefert sind:</p>
 <table>
-<tr><th>Eintrag</th><th>Endung</th><th>Einheit</th></tr>
-<tr><td>G-Code (mm)</td><td><code>.nc</code></td><td>Millimeter</td></tr>
-<tr><td>G-Code (Zoll)</td><td><code>.tap</code></td><td>Zoll</td></tr>
-<tr><td>GRBL (mm)</td><td><code>.gcode</code></td><td>Millimeter, für GRBL-Steuerungen</td></tr>
+<tr><th>Eintrag</th><th>Endung</th><th>Für</th></tr>
+<tr><td>G-Code</td><td><code>.nc</code></td><td>übliche Steuerungen mit Werkzeugwechsel (<code>T… M6</code>, Halt mit <code>M0</code>)</td></tr>
+<tr><td>GRBL</td><td><code>.gcode</code></td><td>GRBL-Steuerungen, ohne Werkzeugwechsel</td></tr>
+<tr><td>RichAuto DSP (A11)</td><td><code>.tap</code></td><td>die RichAuto-Handsteuerung: knapp, ohne Kommentare</td></tr>
 </table>
-<p>Eigene Postprozessoren legen Sie in der Postprozessor-Verwaltung an. Sie gelten für alle Projekte und liegen als JSON-Datei je Postprozessor im Ordner <code>postprocessors</code> der App. Mit <strong>Exportieren …</strong> speichern Sie einen als Datei, um ihn weiterzugeben; mit <strong>Importieren …</strong> übernehmen Sie solche Dateien.</p>
-<p>Klicken Sie anschließend auf <strong>Werkzeugpfade speichern …</strong> und wählen Sie Ziel und Dateinamen.</p>
+<p>Millimeter oder Zoll kommen aus dem Job ([[neuer-job]]): Die Datei beginnt mit <code>G21</code> oder <code>G20</code>. Die Ausgaben G-Code und GRBL warten nach dem Spindelstart drei Sekunden (<code>G4 P3</code>), bis die Spindel dreht.</p>
+<p>Eigene Postprozessoren legen Sie in der Postprozessor-Verwaltung an (<strong>Verwalten…</strong> am Ende der Liste der Exportformate). Sie gelten für alle Projekte und liegen als JSON-Datei je Postprozessor im Ordner <code>postprocessors</code> der App. Mit <strong>Exportieren …</strong> speichern Sie einen als Datei, um ihn weiterzugeben; mit <strong>Importieren …</strong> übernehmen Sie solche Dateien.</p>
+<p>Klicken Sie anschließend auf <strong>Exportieren…</strong> und wählen Sie Ziel und Dateinamen. Hat das Dokument einen Fehler, ist der Knopf ausgegraut (siehe oben).</p>
 <div class="achtung"><p>Prüfen Sie jede neue Datei in der [[vorschau-werkzeugwege|Vorschau]] und fahren Sie sie zuerst ohne Material oder mit Abfall ab. Achten Sie darauf, dass Nullpunkt und Sicherheitshöhe ([[neuer-job]]) zu Ihrer Maschine passen.</p></div>
 """,
     },

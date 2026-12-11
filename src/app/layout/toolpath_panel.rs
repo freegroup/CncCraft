@@ -215,7 +215,7 @@ impl App {
             }
         })
         .response
-        .tip(&Tip::new(t!("Vorschau"), t!("Welche Werkzeugwege die Vorschau zeigt (der ausgewählte ist der in der Liste angeklickte)")));
+        .tip(&Tip::new(t!("Vorschau"), t!("Welche Werkzeugwege simuliert werden: alle oder nur die sichtbaren")));
         // the sliders take all the width that is left beside their labels
         const LABEL: f32 = 84.0;
         ui.horizontal(|ui| {

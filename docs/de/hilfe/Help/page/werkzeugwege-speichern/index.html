@@ -114,13 +114,14 @@
 <li><a href="../../../../hilfe/Help/page/version-0-1-0/index.html">Version 0.1.0 – Funktionsumfang</a></li>
 </ul>
 </nav><main><article><div class="brotkrumen"><a href="../../../../hilfe/Help/page/home/index.html">Hilfe</a><span>›</span>Werkzeugwege<span>›</span>Werkzeugwege speichern</div><h1>Werkzeugwege speichern <span class="pille">Neu in CncCraft</span></h1><p class="einleitung">Für die Fräse speichern Sie die Werkzeugwege als G-Code-Datei.</p>
-<p>Klicken Sie rechts unten im Bereich <strong>Simulation & Export</strong> auf den Knopf <em>G-Code…</em> – oder wählen Sie <em>Datei ▸ Werkzeugwege speichern …</em>.</p>
+<p>Klicken Sie rechts unten im Bereich <strong>Simulation & Export</strong> auf den Knopf <em>G-Code…</em> – oder wählen Sie <em>Datei ▸ Werkzeugwege speichern…</em>. Das Fenster <strong>Werkzeugpfade exportieren</strong> öffnet sich.</p>
 <h2>Was gespeichert wird</h2>
+<p>Sind Werkzeugwege ausgeblendet, fragt die Gruppe <strong>Werkzeugpfade</strong>, welche in die Datei kommen:</p>
 <ul>
-<li><strong>Ausgewählter Werkzeugweg:</strong> nur der in der Liste angeklickte.</li>
-<li><strong>Sichtbare Werkzeugwege:</strong> alle sichtbaren Werkzeugwege in der Reihenfolge der Liste.</li>
+<li><strong>Alle Werkzeugwege</strong>, auch die ausgeblendeten;</li>
+<li><strong>Sichtbare Werkzeugwege:</strong> nur die, deren Auge in der Liste offen ist.</li>
 </ul>
-<p>Eine Zeile darunter nennt, wie viele Werkzeugwege betroffen sind und – wenn mehrere Werkzeuge nacheinander gebraucht werden – wie viele Werkzeugwechsel das sind.</p>
+<p>In beiden Fällen in der Reihenfolge der Liste. Eine Zeile nennt, wie viele Werkzeugwege das sind. Ein Werkzeugweg, der nichts fräst, wird ausgelassen, und das Fenster sagt es.</p>
 <h2>Mehrere Werkzeuge: eine Datei oder je Werkzeug eine</h2>
 <div class="neu-box"><p>Brauchen die Werkzeugwege mehr als ein Werkzeug, fragt CncCraft beim Speichern nach:</p>
 <figure><a href="../../../../assets/img/export-werkzeuge.png"><img src="../../../../assets/img/export-werkzeuge.png" alt="Die Frage beim Speichern von Werkzeugwegen mit mehreren Werkzeugen" loading="lazy"></a><figcaption>Die Frage beim Speichern von Werkzeugwegen mit mehreren Werkzeugen</figcaption></figure>
@@ -135,15 +136,16 @@
 <p>Die Zeichen stehen dort, wo das Problem ist: an der Zeile des Werkzeugwegs, am Wert eines Abstands, am Maß einer Form, an einer Hilfslinie und in den Eigenschaften. Ein Klick darauf öffnet das Fenster, die Einträge zu diesem Teil sind markiert. Zeigt der Zeiger auf einen Eintrag, leuchtet in der Zeichnung auf, worum es geht.</p>
 <p>Solange es einen Fehler gibt, entsteht <strong>kein G-Code</strong>: Speichern, Simulieren und Vorschau sind gesperrt, bis er behoben ist. Warnungen sperren nichts.</p>
 <h2>Postprozessor</h2>
-<p>Die Auswahl <strong>Postprozessor</strong> bestimmt, wie der G-Code geschrieben wird:</p>
+<p>Die Auswahl unter <strong>Exportformat</strong> bestimmt, wie der G-Code geschrieben wird. Mitgeliefert sind:</p>
 <table>
-<tr><th>Eintrag</th><th>Endung</th><th>Einheit</th></tr>
-<tr><td>G-Code (mm)</td><td><code>.nc</code></td><td>Millimeter</td></tr>
-<tr><td>G-Code (Zoll)</td><td><code>.tap</code></td><td>Zoll</td></tr>
-<tr><td>GRBL (mm)</td><td><code>.gcode</code></td><td>Millimeter, für GRBL-Steuerungen</td></tr>
+<tr><th>Eintrag</th><th>Endung</th><th>Für</th></tr>
+<tr><td>G-Code</td><td><code>.nc</code></td><td>übliche Steuerungen mit Werkzeugwechsel (<code>T… M6</code>, Halt mit <code>M0</code>)</td></tr>
+<tr><td>GRBL</td><td><code>.gcode</code></td><td>GRBL-Steuerungen, ohne Werkzeugwechsel</td></tr>
+<tr><td>RichAuto DSP (A11)</td><td><code>.tap</code></td><td>die RichAuto-Handsteuerung: knapp, ohne Kommentare</td></tr>
 </table>
-<p>Eigene Postprozessoren legen Sie in der Postprozessor-Verwaltung an. Sie gelten für alle Projekte und liegen als JSON-Datei je Postprozessor im Ordner <code>postprocessors</code> der App. Mit <strong>Exportieren …</strong> speichern Sie einen als Datei, um ihn weiterzugeben; mit <strong>Importieren …</strong> übernehmen Sie solche Dateien.</p>
-<p>Klicken Sie anschließend auf <strong>Werkzeugpfade speichern …</strong> und wählen Sie Ziel und Dateinamen.</p>
+<p>Millimeter oder Zoll kommen aus dem Job (<a href="../../../../hilfe/Help/page/neuer-job/index.html">Neuen Job erstellen und einrichten</a>): Die Datei beginnt mit <code>G21</code> oder <code>G20</code>. Die Ausgaben G-Code und GRBL warten nach dem Spindelstart drei Sekunden (<code>G4 P3</code>), bis die Spindel dreht.</p>
+<p>Eigene Postprozessoren legen Sie in der Postprozessor-Verwaltung an (<strong>Verwalten…</strong> am Ende der Liste der Exportformate). Sie gelten für alle Projekte und liegen als JSON-Datei je Postprozessor im Ordner <code>postprocessors</code> der App. Mit <strong>Exportieren …</strong> speichern Sie einen als Datei, um ihn weiterzugeben; mit <strong>Importieren …</strong> übernehmen Sie solche Dateien.</p>
+<p>Klicken Sie anschließend auf <strong>Exportieren…</strong> und wählen Sie Ziel und Dateinamen. Hat das Dokument einen Fehler, ist der Knopf ausgegraut (siehe oben).</p>
 <div class="achtung"><p>Prüfen Sie jede neue Datei in der <a href="../../../../hilfe/Help/page/vorschau-werkzeugwege/index.html">Vorschau</a> und fahren Sie sie zuerst ohne Material oder mit Abfall ab. Achten Sie darauf, dass Nullpunkt und Sicherheitshöhe (<a href="../../../../hilfe/Help/page/neuer-job/index.html">Neuen Job erstellen und einrichten</a>) zu Ihrer Maschine passen.</p></div>
 </article><div class="blaettern"><a href="../../../../hilfe/Help/page/vorschau-werkzeugwege/index.html"><small>Zurück</small>Vorschau der Werkzeugwege</a><a class="weiter" href="../../../../hilfe/Help/page/nut-werkzeugweg/index.html"><small>Weiter</small>Nut-Werkzeugweg</a></div></main></div><footer class="fuss"><div class="innen">
 <div><strong>CncCraft</strong> · Entwerfen, Werkzeugwege berechnen, fräsen.</div>
