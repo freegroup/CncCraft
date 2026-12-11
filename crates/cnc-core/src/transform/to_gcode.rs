@@ -635,6 +635,7 @@ mod tests {
                 Move { to: [0.0, 0.0, 10.0], rapid: true },
             ],
             problems: vec![],
+            open_shapes: vec![],
         }
     }
 

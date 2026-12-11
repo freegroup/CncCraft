@@ -419,6 +419,7 @@ mod tests {
                 Move { to: [40.0, 10.0, 5.0], rapid: true },
             ],
             problems: vec![],
+            open_shapes: vec![],
         };
         // a second cutter: the generic post stops for the change and the spindle starts anew
         let second = Toolpath { tool: Tool { name: "Zweiter".into(), diameter: 3.0, ..tool }, ..tp.clone() };

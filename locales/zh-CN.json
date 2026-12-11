@@ -1525,5 +1525,8 @@
  "Punkt auf Linie (Coincident): einen Punkt auf einer Linie halten": "点在线上（重合）：使一个点保持在线上",
  "Tangente: eine Linie einen Kreis berühren lassen": "相切：使直线与圆相切",
  "Bemaßen": "标注尺寸",
- "Waagrecht/Senkrecht": "水平/竖直"
+ "Waagrecht/Senkrecht": "水平/竖直",
+ "eine offene Form": "一个开放图形",
+ "%{n} offene Formen": "%{n} 个开放图形",
+ "%{owner}: %{which} – %{kind} fräst nur geschlossene Formen. Schließen Sie sie (Verbinden) oder nehmen Sie eine Nut": "%{owner}：%{which} – %{kind}只加工闭合图形。请将其闭合（连接）或改用槽"
 }

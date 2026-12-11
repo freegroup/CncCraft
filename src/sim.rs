@@ -357,6 +357,7 @@ mod tests {
                 Move { to: [80.0, 30.0, 5.0], rapid: true },
             ],
             problems: vec![],
+            open_shapes: vec![],
         };
         let mut hm = HeightMap::new(&job(), 500);
         hm.carve(&tp, None);
@@ -408,7 +409,7 @@ mod tests {
             let a = k as f64 / 72.0 * std::f64::consts::TAU;
             moves.push(Move { to: [cx + rad * a.cos(), cy + rad * a.sin(), -2.0], rapid: false });
         }
-        let tp = Toolpath { name: "ring".into(), strategy: Strategy::Drill, tool: tool(ToolKind::EndMill, 3.0, 0.0), start_depth: 0.0, cut_depth: 2.0, start_expr: None, cut_expr: None, shape_ids: vec![], parts: vec![], visible: true, ramp_angle: 0.0, moves, problems: vec![] };
+        let tp = Toolpath { name: "ring".into(), strategy: Strategy::Drill, tool: tool(ToolKind::EndMill, 3.0, 0.0), start_depth: 0.0, cut_depth: 2.0, start_expr: None, cut_expr: None, shape_ids: vec![], parts: vec![], visible: true, ramp_angle: 0.0, moves, problems: vec![], open_shapes: vec![] };
         let mut hm = HeightMap::for_preview(&job(), SIMULATION_QUALITY);
         hm.carve(&tp, None);
         // all the way round, the groove's floor is cut and just past its walls nothing is:
@@ -451,6 +452,7 @@ mod tests {
             ramp_angle: 0.0,
             moves: vec![Move { to: [30.0, 30.0, 2.0], rapid: true }, Move { to: [30.0, 30.0, -5.0], rapid: false }, Move { to: [30.0, 30.0, 2.0], rapid: false }],
             problems: vec![],
+            open_shapes: vec![],
         };
         let mut hm = HeightMap::for_preview(&job(), SIMULATION_QUALITY);
         hm.carve(&tp, None);

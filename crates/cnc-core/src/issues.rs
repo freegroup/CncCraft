@@ -188,6 +188,14 @@ impl Document {
                     out.push(Issue::error(text, about()));
                 }
             }
+            if !tp.open_shapes.is_empty() {
+                let n = tp.open_shapes.len();
+                let which = if n == 1 { t!("eine offene Form") } else { t!("%{n} offene Formen", n = n) };
+                let text = t!("%{owner}: %{which} – %{kind} fräst nur geschlossene Formen. Schließen Sie sie (Verbinden) oder nehmen Sie eine Nut", owner = owner, which = which, kind = tp.strategy.label());
+                let mut about = about();
+                about.extend(tp.open_shapes.iter().copied().map(Subject::Shape));
+                out.push(Issue::error(text, about));
+            }
             for w in &tp.problems {
                 out.push(Issue::warning(format!("{owner}: {w}"), about()));
             }
@@ -266,6 +274,25 @@ mod tests {
         assert!(!any_error(&doc.issues()), "a warning alone holds nothing back");
         doc.toolpaths[0].tool.rpm = 0;
         assert_eq!(worst_about(&doc.issues(), &Subject::Toolpath(0)), Some((Severity::Error, 2)));
+    }
+
+    #[test]
+    fn a_closed_outline_opened_later_is_an_error_about_its_toolpath_and_shape() {
+        let mut doc = Document::default();
+        let square = vec![[0.0, 0.0], [40.0, 0.0], [40.0, 40.0], [0.0, 40.0]];
+        doc.shapes.push(Item::new(Guid::from(4), Shape::Path(shape_edit::Path::new(square.clone(), true))));
+        for kind in ["pocket", "profile"] {
+            doc.toolpaths = vec![default_toolpath(kind, &ToolLibrary::load(), &doc.job, vec![Guid::from(4)])];
+            doc.shapes[0].shape = Shape::Path(shape_edit::Path::new(square.clone(), true));
+            doc.toolpaths[0].compute(&doc.job, &doc.shapes);
+            assert!(!any_error(&doc.issues()), "{kind}: {:?}", doc.issues());
+            doc.shapes[0].shape = Shape::Path(shape_edit::Path::new(square.clone(), false));
+            doc.toolpaths[0].compute(&doc.job, &doc.shapes);
+            let issues = doc.issues();
+            let open: Vec<&Issue> = issues.iter().filter(|i| i.severity == Severity::Error && i.about.contains(&Subject::Shape(Guid::from(4)))).collect();
+            assert_eq!(open.len(), 1, "{kind}: {issues:?}");
+            assert!(open[0].about.contains(&Subject::Toolpath(0)), "{:?}", open[0]);
+        }
     }
 
     #[test]

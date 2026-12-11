@@ -1525,5 +1525,8 @@
  "Punkt auf Linie (Coincident): einen Punkt auf einer Linie halten": "Point on line (coincident): keep a point on a line",
  "Tangente: eine Linie einen Kreis berühren lassen": "Tangent: let a line touch a circle",
  "Bemaßen": "Dimension",
- "Waagrecht/Senkrecht": "Horizontal/Vertical"
+ "Waagrecht/Senkrecht": "Horizontal/Vertical",
+ "eine offene Form": "an open shape",
+ "%{n} offene Formen": "%{n} open shapes",
+ "%{owner}: %{which} – %{kind} fräst nur geschlossene Formen. Schließen Sie sie (Verbinden) oder nehmen Sie eine Nut": "%{owner}: %{which} – a %{kind} cuts only closed shapes. Close them (Connect) or use a slot"
 }

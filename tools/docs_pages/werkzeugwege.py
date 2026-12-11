@@ -81,7 +81,7 @@ PAGES = [
 <li>Below the list is the <strong>total milling time of the visible</strong> toolpaths.</li>
 <li>Hover over an entry and a tooltip names the kind, start and cut depth and the time.</li>
 </ul>
-<p>If something is wrong with a toolpath, a mark sits on its symbol: a red (!) for an error (a depth formula that can't be worked out, a spindle at 0 rpm), a yellow triangle for a warning (a cut deeper than the material, parts too narrow for the cutter). Its tooltip names the problems; a click opens the window with all problems of the document ([[werkzeugwege-speichern]]).</p>
+<p>If something is wrong with a toolpath, a mark sits on its symbol: a red (!) for an error (a depth formula that can't be worked out, a spindle at 0 rpm, an open shape in a pocket or profile), a yellow triangle for a warning (a cut deeper than the material, parts too narrow for the cutter). Its tooltip names the problems; a click opens the window with all problems of the document ([[werkzeugwege-speichern]]).</p>
 """,
         "body": """
 <p>Unter den Knöpfen für neue Werkzeugwege liegt die Liste.</p>
@@ -102,7 +102,7 @@ PAGES = [
 <li>Unter der Liste steht die <strong>Gesamtfräszeit der sichtbaren</strong> Werkzeugwege.</li>
 <li>Fährt die Maus über einen Eintrag, nennt ein Hilfetext Art, Start- und Schnitttiefe sowie die Zeit.</li>
 </ul>
-<p>Stimmt mit einem Werkzeugweg etwas nicht, sitzt ein Zeichen auf seinem Symbol: ein rotes (!) für einen Fehler (eine Tiefenformel, die sich nicht ausrechnen lässt, Drehzahl 0), ein gelbes Dreieck für eine Warnung (ein Schnitt tiefer als das Material, Teile zu schmal für den Fräser). Sein Hilfetext nennt die Probleme; ein Klick öffnet das Fenster mit allen Problemen des Dokuments ([[werkzeugwege-speichern]]).</p>
+<p>Stimmt mit einem Werkzeugweg etwas nicht, sitzt ein Zeichen auf seinem Symbol: ein rotes (!) für einen Fehler (eine Tiefenformel, die sich nicht ausrechnen lässt, Drehzahl 0, eine offene Form in Tasche oder Profil), ein gelbes Dreieck für eine Warnung (ein Schnitt tiefer als das Material, Teile zu schmal für den Fräser). Sein Hilfetext nennt die Probleme; ein Klick öffnet das Fenster mit allen Problemen des Dokuments ([[werkzeugwege-speichern]]).</p>
 """,
     },
     {
@@ -181,7 +181,7 @@ PAGES = [
 </ul>
 <h2>Tabs</h2>
 <p>With <strong>Tabs</strong>, a few bridges are left along the contour to hold the part in the board until everything is milled. You set the number next to it (default: 4). The tabs form only in the lowest passes.</p>
-<p>Open lines are run back and forth, so the cutter does not fly back after every pass.</p>
+<p>A profile goes round <strong>closed</strong> shapes only: an open line can't be chosen for it, it is cut with the [[nut-werkzeugweg|slot]]. If a shape of the profile is opened later – a node deleted, a line trimmed –, the toolpath shows a red error and no G-code is made until the shape is closed again ([[vektoren-trennen-verbinden|Connect]]) or taken out of the toolpath.</p>
 <div class="hinweis"><p>If the cutter is too large for the shape, the list reports “Tool too large for this shape”.</p></div>
 """,
         "body": """
@@ -199,7 +199,7 @@ PAGES = [
 </ul>
 <h2>Haltestege</h2>
 <p>Mit <strong>Haltestege</strong> bleiben an der Kontur einige Stege stehen, die das Teil in der Platte halten, bis alles gefräst ist. Die Zahl stellen Sie daneben ein (Voreinstellung: 4). Die Stege entstehen nur in den untersten Durchgängen.</p>
-<p>Offene Linien werden hin und her gefahren, sodass der Fräser nicht nach jedem Durchgang zurückfliegt.</p>
+<p>Ein Profil läuft nur um <strong>geschlossene</strong> Formen: Eine offene Linie lässt sich dafür nicht auswählen, sie wird mit der [[nut-werkzeugweg|Nut]] gefräst. Wird eine Form des Profils später geöffnet – ein Knoten gelöscht, eine Linie getrennt –, zeigt der Werkzeugweg einen roten Fehler, und es entsteht kein G-Code, bis die Form wieder geschlossen ([[vektoren-trennen-verbinden|Verbinden]]) oder aus dem Werkzeugweg genommen ist.</p>
 <div class="hinweis"><p>Ist der Fräser zu groß für die Form, meldet die Liste „Werkzeug zu groß für diese Form“.</p></div>
 """,
     },
@@ -239,7 +239,7 @@ PAGES = [
         "lead": "Die Tasche räumt eine Fläche innerhalb einer geschlossenen Kontur bis zu einer Tiefe aus.",
         "lead_en": "The pocket clears an area inside a closed contour down to a depth.",
         "body_en": """
-<p>Select closed vectors and click <strong>Pocket toolpath</strong>. Besides the general fields ([[werkzeugauswahl]]) you choose the <strong>clearing strategy</strong>:</p>
+<p>Select closed vectors and click <strong>Pocket toolpath</strong> – open lines can't be chosen for a pocket, and a shape opened later is a red error of the toolpath until it is closed again. Besides the general fields ([[werkzeugauswahl]]) you choose the <strong>clearing strategy</strong>:</p>
 <table>
 <tr><th>Strategy</th><th>How the cutter clears</th></tr>
 <tr><td><strong>Offset</strong></td><td>In rings that follow the contour, from the inside out. Between neighbouring rings the cutter stays down.</td></tr>
@@ -251,7 +251,7 @@ PAGES = [
 <p>The distance between neighbouring passes is the <strong>stepover</strong>; depth and <strong>stepdown</strong> set the number of levels cleared one after another.</p>
 """,
         "body": """
-<p>Wählen Sie geschlossene Vektoren und klicken Sie auf <strong>Taschen-Werkzeugweg</strong>. Neben den allgemeinen Feldern ([[werkzeugauswahl]]) wählen Sie die <strong>Ausräumstrategie</strong>:</p>
+<p>Wählen Sie geschlossene Vektoren und klicken Sie auf <strong>Taschen-Werkzeugweg</strong> – offene Linien lassen sich für eine Tasche nicht auswählen, und eine später geöffnete Form ist ein roter Fehler des Werkzeugwegs, bis sie wieder geschlossen ist. Neben den allgemeinen Feldern ([[werkzeugauswahl]]) wählen Sie die <strong>Ausräumstrategie</strong>:</p>
 <table>
 <tr><th>Strategie</th><th>So räumt der Fräser aus</th></tr>
 <tr><td><strong>Versatz</strong></td><td>In Ringen, die der Kontur folgen, von innen nach außen. Zwischen benachbarten Ringen bleibt der Fräser unten.</td></tr>

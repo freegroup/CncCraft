@@ -89,7 +89,7 @@ PAGES = [
 <tr><td><kbd>Space</kbd></td><td>finish and start a new polyline at once</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>cancel</td></tr>
 </table>
-<p>Only closed polylines can be cut out or cleared. Open lines suit “on the line” profiles and V-carving. A line with a width all round it is a [[langloch|slot]].</p>
+<p>Only closed polylines can be cut out or cleared. Open lines suit [[nut-werkzeugweg|slots]] and V-carving. A line with a width all round it is a [[langloch|slot]].</p>
 <div class="tipp"><p>A single segment can later be set to a fixed length with <em>Distance</em> ([[abstand-bemassen]]) or made level or upright with <em>Level/upright</em> ([[waagrecht-senkrecht]]).</p></div>
 """,
         "body": """
@@ -101,7 +101,7 @@ PAGES = [
 <tr><td><kbd>Leertaste</kbd></td><td>beenden und sofort einen neuen Linienzug beginnen</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>abbrechen</td></tr>
 </table>
-<p>Nur geschlossene Linienzüge lassen sich ausfräsen oder ausräumen. Offene Linien eignen sich für Profile „auf der Linie“ und zum V-Carving. Eine Linie mit einer Breite ringsum ist ein [[langloch|Langloch]].</p>
+<p>Nur geschlossene Linienzüge lassen sich ausfräsen oder ausräumen. Offene Linien eignen sich für [[nut-werkzeugweg|Nuten]] und zum V-Carving. Eine Linie mit einer Breite ringsum ist ein [[langloch|Langloch]].</p>
 <div class="tipp"><p>Eine einzelne Strecke lässt sich später mit <em>Abstand</em> auf eine feste Länge ([[abstand-bemassen]]) oder mit <em>Waagrecht/Senkrecht</em> ([[waagrecht-senkrecht]]) festlegen.</p></div>
 """,
     },
@@ -638,7 +638,7 @@ solange sie einrasten würde.</p></div>
 <tr><td><strong>Connect</strong></td><td>Click two points one after another: they are joined with a line. Click both ends of a polyline and it closes. A soft curve instead of a straight line is drawn by the [[uebergang|blend]].</td></tr>
 <tr><td><strong>Unite lines</strong></td><td>Select the vectors and set the distance: ends lying closer together than that merge into one point midway between them, and the pieces become one shape. A single shape whose two ends nearly meet – common in imported DXF or SVG files – closes this way, so it can be pocketed.</td></tr>
 </table>
-<div class="tipp"><p>You need closed vectors for [[taschen-werkzeugweg|pockets]] and [[ausschnitt-werkzeugweg|cut-outs]] with an inside and outside; open lines suit [[profil-werkzeugweg|profiles]] and [[nut-werkzeugweg|slots]].</p></div>
+<div class="tipp"><p>You need closed vectors for [[taschen-werkzeugweg|pockets]], [[profil-werkzeugweg|profiles]] and [[ausschnitt-werkzeugweg|cut-outs]]; open lines are cut with [[nut-werkzeugweg|slots]].</p></div>
 """,
         "body": """
 <table>
@@ -648,7 +648,7 @@ solange sie einrasten würde.</p></div>
 <tr><td><strong>Verbinden</strong></td><td>Zwei Punkte nacheinander anklicken: Sie werden mit einer Linie verbunden. Klicken Sie beide Enden eines Linienzugs an, wird er geschlossen. Eine weiche Kurve statt einer geraden Linie zieht der [[uebergang|Übergang]].</td></tr>
 <tr><td><strong>Zusammenfügen</strong></td><td>Die Vektoren auswählen und den Abstand einstellen: Enden, die näher beieinander liegen, verschmelzen zu einem Punkt in ihrer Mitte, und die Stücke werden eine Form. Auch eine einzelne Form, deren Enden fast aufeinandertreffen – oft bei importierten DXF- oder SVG-Dateien –, schließt sich so und lässt sich als Tasche fräsen.</td></tr>
 </table>
-<div class="tipp"><p>Geschlossene Vektoren brauchen Sie für [[taschen-werkzeugweg|Taschen]] und [[ausschnitt-werkzeugweg|Ausschnitte]] mit Innen- und Außenseite; offene Linien eignen sich für [[profil-werkzeugweg|Profile]] und [[nut-werkzeugweg|Nuten]].</p></div>
+<div class="tipp"><p>Geschlossene Vektoren brauchen Sie für [[taschen-werkzeugweg|Taschen]], [[profil-werkzeugweg|Profile]] und [[ausschnitt-werkzeugweg|Ausschnitte]]; offene Linien fräsen Sie mit [[nut-werkzeugweg|Nuten]].</p></div>
 """,
     },
     {

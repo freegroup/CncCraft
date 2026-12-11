@@ -1,8 +1,8 @@
-//! Profile tool: cut along a contour, offset to one side by the tool radius, with optional
-//! holding tabs. Open vectors are cut as a zig-zag.
+//! Profile tool: cut along a closed contour, offset to one side by the tool radius, with optional
+//! holding tabs. It is never given an open one (see `Toolpath::needs_closed`): that is a slot's.
 
 use crate::toolpath::{ring_dir, Keep, tab_spans, CutContext, Out, Side, ToolpathKind, TAB_LENGTH, TAB_THICKNESS};
-use crate::geom::{Pt, Region, Ring};
+use crate::geom::{Region, Ring};
 
 pub struct ProfileTool {
     pub side: Side,
@@ -42,19 +42,6 @@ impl ToolpathKind for ProfileTool {
                 out.set_top(cx.top_of(&depths, i));
                 let t = (!spans.is_empty() && z < tab_top).then_some((tab_top, spans.as_slice()));
                 out.cut_ring(&pts, z, t);
-            }
-            out.retract();
-        }
-        // open vectors: cut as a back-and-forth so the tool doesn't fly back each pass
-        for c in cx.contours.iter().filter(|c| !c.closed) {
-            for (i, &z) in depths.iter().enumerate() {
-                out.set_top(cx.top_of(&depths, i));
-                if i % 2 == 0 {
-                    out.cut_open(&c.pts, z);
-                } else {
-                    let rev: Vec<Pt> = c.pts.iter().rev().copied().collect();
-                    out.cut_open(&rev, z);
-                }
             }
             out.retract();
         }

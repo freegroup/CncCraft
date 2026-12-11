@@ -296,6 +296,10 @@ pub struct Toolpath {
     /// What is wrong with it, as worked out: each step of the computation adds what it finds.
     #[serde(skip)]
     pub problems: Vec<String>,
+    /// Its shapes with an open outline it can't cut (a pocket or profile needs closed ones), as
+    /// worked out: an error of the document, see crate::issues.
+    #[serde(skip)]
+    pub open_shapes: Vec<Guid>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -371,10 +375,23 @@ impl Toolpath {
         (contours, missing)
     }
 
-    /// Whether this toolpath can do anything with `item`: drilling only with a circle in it; every
-    /// other strategy with any shape.
+    /// Whether this toolpath can do anything with `item`: drilling only with a circle in it, a
+    /// pocket or profile only when all its outlines are closed; every other strategy with any shape.
     pub fn takes(&self, item: &Item) -> bool {
-        !matches!(self.strategy, Strategy::Drill) || !strategies::drill::holes_of_shape(item).0.is_empty()
+        match self.strategy {
+            Strategy::Drill => !strategies::drill::holes_of_shape(item).0.is_empty(),
+            _ if self.needs_closed() => {
+                let outlines = item.outlines();
+                !outlines.is_empty() && outlines.iter().all(|c| c.closed)
+            }
+            _ => true,
+        }
+    }
+
+    /// Whether it cuts only closed outlines: a pocket clears an inside, a profile goes round one.
+    /// An open line is cut with a slot.
+    pub fn needs_closed(&self) -> bool {
+        matches!(self.strategy, Strategy::Pocket { .. } | Strategy::Profile { .. })
     }
 
     /// Where a drilling toolpath drills: one point contour per hole (the circles' centres), and how
@@ -410,8 +427,23 @@ impl Toolpath {
         // WHY: drilling goes by what a shape means, not its traced outline: a circle's centre. The
         // middle of any other area was a guess (a "C" drilled outside itself, a washer twice), so
         // such outlines are left out and named.
+        let mut open_shapes = vec![];
         let (contours, skipped, missing) = if matches!(self.strategy, Strategy::Drill) {
             self.drill_targets(shapes)
+        } else if self.needs_closed() {
+            // WHY shape by shape: a closed outline opened later (a node deleted, a line trimmed)
+            // stays in the toolpath; the shape it belongs to is named as an error instead of being
+            // cut as something it no longer is
+            let (mut all, mut missing) = (vec![], vec![]);
+            for s in shapes.iter().filter(|s| self.shape_ids.contains(&s.id)) {
+                let (c, m) = self.chosen_outlines(std::slice::from_ref(s));
+                if c.iter().any(|c| !c.closed) {
+                    open_shapes.push(s.id);
+                }
+                all.extend(c.into_iter().filter(|c| c.closed));
+                missing.extend(m);
+            }
+            (all, 0, missing)
         } else {
             let (c, m) = self.chosen_outlines(shapes);
             (c, 0, m)
@@ -427,8 +459,10 @@ impl Toolpath {
         self.problems.extend(missing);
         if contours.is_empty() && skipped > 0 {
             self.problems.push(t!("Bohren braucht Kreise"));
-        } else if contours.is_empty() {
+        } else if contours.is_empty() && open_shapes.is_empty() {
             self.problems.push(t!("Keine Vektoren gewählt"));
+        } else if contours.is_empty() {
+            // only open outlines: the error about them says all there is to say
         } else if self.start_depth >= self.cut_depth - 1e-9 {
             // WHY: nothing lies between start and cut depth (fields swapped, or a formula's variable
             // moved): no cut at all, said instead of a toolpath silently left out of the export (#22)
@@ -443,6 +477,7 @@ impl Toolpath {
         // a standing spindle (rpm 0) is an error of the document: see crate::issues
         out.retract();
         self.moves = out.moves;
+        self.open_shapes = open_shapes;
         self.keep_above_cut_depth();
         self.moves = slow_below_safe(std::mem::take(&mut self.moves), job.safe_z);
     }
@@ -509,7 +544,7 @@ impl Toolpath {
 
     /// The same toolpath with other moves (for carving a part of it).
     pub fn with_moves(&self, moves: Vec<Move>) -> Toolpath {
-        Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: None, cut_expr: None, shape_ids: vec![], parts: vec![], visible: self.visible, ramp_angle: self.ramp_angle, moves, problems: vec![] }
+        Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: None, cut_expr: None, shape_ids: vec![], parts: vec![], visible: self.visible, ramp_angle: self.ramp_angle, moves, problems: vec![], open_shapes: vec![] }
     }
 
     /// A clone without the computed moves (cheap to send to a background thread).
@@ -520,7 +555,7 @@ impl Toolpath {
     }
 
     pub fn without_moves(&self) -> Toolpath {
-        Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: self.start_expr.clone(), cut_expr: self.cut_expr.clone(), shape_ids: self.shape_ids.clone(), parts: self.parts.clone(), visible: self.visible, ramp_angle: self.ramp_angle, moves: vec![], problems: vec![] }
+        Toolpath { name: self.name.clone(), strategy: self.strategy.clone(), tool: self.tool.clone(), start_depth: self.start_depth, cut_depth: self.cut_depth, start_expr: self.start_expr.clone(), cut_expr: self.cut_expr.clone(), shape_ids: self.shape_ids.clone(), parts: self.parts.clone(), visible: self.visible, ramp_angle: self.ramp_angle, moves: vec![], problems: vec![], open_shapes: vec![] }
     }
 
     pub fn stats(&self) -> Stats {
@@ -1024,7 +1059,7 @@ pub fn default_toolpath(kind: &str, lib: &ToolLibrary, job: &Job, ids: Vec<Guid>
         "cutout" => t!("Ausschnitt").to_string(),
         _ => strategy.label(),
     };
-    Toolpath { name, strategy, tool, start_depth: 0.0, cut_depth: depth, start_expr: None, cut_expr: None, shape_ids: ids, parts: vec![], visible: true, ramp_angle: RAMP_ANGLE, moves: vec![], problems: vec![] }
+    Toolpath { name, strategy, tool, start_depth: 0.0, cut_depth: depth, start_expr: None, cut_expr: None, shape_ids: ids, parts: vec![], visible: true, ramp_angle: RAMP_ANGLE, moves: vec![], problems: vec![], open_shapes: vec![] }
 }
 
 #[cfg(test)]
@@ -1330,8 +1365,8 @@ mod linking_tests {
     fn an_open_vector_goes_down_pass_by_pass_without_lifting() {
         let lib = ToolLibrary::load();
         let job = Job::default();
-        let mut tp = default_toolpath("profile", &lib, &job, vec![Guid::from(1)]);
-        tp.strategy = Strategy::Profile { side: Side::On, climb: true, tabs: false, tab_count: 0 };
+        let mut tp = default_toolpath("slot", &lib, &job, vec![Guid::from(1)]);
+        tp.strategy = Strategy::Slot { side: Side::On, climb: true, caps: Cap::Outer };
         tp.tool.stepdown = 1.0;
         tp.cut_depth = 3.0;
         tp.compute(&job, &[Item::new(Guid::from(1), Shape::Path(shape_edit::Path::new(vec![[10.0, 10.0], [80.0, 10.0]], false)))]);
@@ -1457,8 +1492,8 @@ mod linking_tests {
     fn a_zigzag_ramp_goes_out_and_back_by_half_the_depth_per_leg() {
         let lib = ToolLibrary::load();
         let job = Job::default();
-        let mut tp = default_toolpath("profile", &lib, &job, vec![Guid::from(1)]);
-        tp.strategy = Strategy::Profile { side: Side::On, climb: true, tabs: false, tab_count: 0 };
+        let mut tp = default_toolpath("slot", &lib, &job, vec![Guid::from(1)]);
+        tp.strategy = Strategy::Slot { side: Side::On, climb: true, caps: Cap::Outer };
         tp.tool.stepdown = 1.0;
         tp.cut_depth = 1.0;
         tp.ramp_angle = 5.0;
@@ -1582,7 +1617,39 @@ mod linking_tests {
         assert!(drilling.takes(&circle));
         assert!(!drilling.takes(&rect) && !drilling.takes(&line));
         let pocket = default_toolpath("pocket", &lib, &job, vec![]);
-        assert!(pocket.takes(&rect) && pocket.takes(&line));
+        assert!(pocket.takes(&rect));
+    }
+
+    #[test]
+    fn a_pocket_and_a_profile_take_only_closed_shapes_a_slot_open_ones_too() {
+        let lib = ToolLibrary::load();
+        let job = Job::default();
+        let rect = Item::new(Guid::from(2), Shape::Rect(Rect::new([100.0, 50.0], 10.0, 10.0)));
+        let line = Item::new(Guid::from(3), Shape::Path(shape_edit::Path::new(vec![[0.0, 0.0], [20.0, 10.0], [40.0, 0.0]], false)));
+        for kind in ["pocket", "profile"] {
+            let tp = default_toolpath(kind, &lib, &job, vec![]);
+            assert!(tp.takes(&rect) && !tp.takes(&line), "{kind}");
+        }
+        let slot = default_toolpath("slot", &lib, &job, vec![]);
+        assert!(slot.takes(&rect) && slot.takes(&line));
+    }
+
+    #[test]
+    fn a_pocket_or_profile_on_an_open_line_cuts_nothing_and_names_the_line() {
+        let lib = ToolLibrary::load();
+        let job = Job::default();
+        let line = Item::new(Guid::from(3), Shape::Path(shape_edit::Path::new(vec![[0.0, 0.0], [20.0, 10.0], [40.0, 0.0]], false)));
+        let rect = Item::new(Guid::from(2), Shape::Rect(Rect::new([100.0, 50.0], 30.0, 30.0)));
+        for kind in ["pocket", "profile"] {
+            let mut tp = default_toolpath(kind, &lib, &job, vec![Guid::from(3)]);
+            tp.compute(&job, std::slice::from_ref(&line));
+            assert_eq!(tp.open_shapes, vec![Guid::from(3)], "{kind}");
+            assert!(tp.moves.iter().all(|m| m.rapid || m.to[2] >= 0.0), "{kind}: the line is not cut");
+            assert!(tp.problems.iter().all(|p| !p.contains("zu groß")), "{kind}: not the tool's fault: {:?}", tp.problems);
+            let mut tp = default_toolpath(kind, &lib, &job, vec![Guid::from(2)]);
+            tp.compute(&job, std::slice::from_ref(&rect));
+            assert!(tp.open_shapes.is_empty(), "{kind}");
+        }
     }
 
     #[test]
