@@ -38,8 +38,14 @@ pub struct PostProcessor {
 }
 
 /// The layout of post-processors this program writes. 1: the job start holds the modal set-up
-/// ([`INIT_BLOCK`]), which the G-code writer wrote itself before.
-pub const VERSION: u32 = 1;
+/// ([`INIT_BLOCK`]), which the G-code writer wrote itself before. 2: the shipped generic post waits
+/// for the spindle after each start ([`SPINDLE_DWELL`]).
+pub const VERSION: u32 = 2;
+
+/// The wait after the spindle starts, before the first move: a VFD spindle needs seconds to come up
+/// to speed, also after the stop at a tool change, where it starts again from standstill (#17).
+/// `G4 P` counts in seconds on GRBL, LinuxCNC and Mach3.
+pub const SPINDLE_DWELL: &str = "G4 P3            ; Warten, bis die Spindel dreht";
 
 /// The modal set-up at the start of a program: absolute, XY plane, no cutter compensation, no
 /// length offset, no canned cycle, feed per minute. One command a line.
@@ -96,6 +102,13 @@ impl From<Stored> for PostProcessor {
             let init = if s.builtin { INIT_BLOCK_EXPLAINED } else { INIT_BLOCK };
             job_start = if job_start.trim().is_empty() { init.to_string() } else { format!("{init}\n{job_start}") };
         }
+        let mut before_path = s.before_path;
+        // WHY: the shipped posts are kept as files, so one written before layout 2 would never get
+        // the dwell; only the shipped generic one with its hook still empty, as it was shipped — a
+        // hook the user filled in stays theirs
+        if s.version < 2 && s.builtin && s.name == "G-Code" && before_path.trim().is_empty() {
+            before_path = SPINDLE_DWELL.to_string();
+        }
         PostProcessor {
             name: s.name,
             // WHY: a file edited by hand may hold any extension; one that cannot be used falls back
@@ -104,7 +117,7 @@ impl From<Stored> for PostProcessor {
             job_start,
             job_end: s.job_end,
             on_tool_change: s.on_tool_change,
-            before_path: s.before_path,
+            before_path,
             after_path: s.after_path,
             builtin: s.builtin,
             document: s.document,
@@ -213,7 +226,7 @@ pub fn builtins() -> Vec<PostProcessor> {
             job_start: format!("{INIT_BLOCK_EXPLAINED}\nG54              ; Werkstück-Koordinatensystem 1\nG0 Z{{home_z}}     ; Eilgang zur Referenzhöhe"),
             job_end: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe\nM5               ; Spindel AUS\nM9               ; Kühlmittel AUS".into(),
             on_tool_change: "G0 Z{safe_z}       ; Eilgang zur Sicherheitshöhe\nM5                 ; Spindel AUS\nT{tool_number} M6  ; Werkzeugwechsel\nM0                 ; Halt – weiter mit Cycle Start".into(),
-            before_path: String::new(),
+            before_path: SPINDLE_DWELL.into(),
             after_path: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe".into(),
             builtin: true,
             document: true,
@@ -227,8 +240,7 @@ pub fn builtins() -> Vec<PostProcessor> {
             job_start: format!("{INIT_BLOCK_EXPLAINED}\nG54              ; Werkstück-Koordinatensystem 1\nG0 Z{{home_z}}     ; Eilgang zur Referenzhöhe"),
             job_end: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe\nM5               ; Spindel AUS".into(),
             on_tool_change: String::new(),
-            // G4 counts in seconds on GRBL; other controls differ, so only here
-            before_path: "G4 P3            ; Warten, bis die Spindel dreht".into(),
+            before_path: SPINDLE_DWELL.into(),
             after_path: "G0 Z{safe_z}     ; Eilgang zur Sicherheitshöhe".into(),
             builtin: true,
             document: true,
@@ -380,6 +392,61 @@ mod tests {
         // one read from a file that cannot be used falls back
         assert_eq!(PostProcessor::from_file(r#"{"name": "X", "ext": "a/b"}"#).unwrap().ext, "nc");
         assert_eq!(PostProcessor::from_file(r#"{"name": "X", "ext": ".tap"}"#).unwrap().ext, "tap");
+    }
+
+    #[test]
+    fn the_generic_post_waits_for_the_spindle_after_each_start() {
+        use crate::toolpath::{Job, Move, Side, Strategy, Toolpath};
+        use crate::tools::{Tool, ToolKind};
+        use crate::transform::to_gcode::write;
+        let tool = Tool { name: "Erster".into(), kind: ToolKind::EndMill, diameter: 6.0, angle: 0.0, feed: 1000.0, plunge: 300.0, rpm: 18000, stepdown: 2.0, stepover: 2.4 };
+        let tp = Toolpath {
+            name: "Profil".into(),
+            strategy: Strategy::Profile { side: Side::Outside, climb: true, tabs: false, tab_count: 0 },
+            tool: tool.clone(),
+            start_depth: 0.0,
+            cut_depth: 2.0,
+            start_expr: None,
+            cut_expr: None,
+            shape_ids: vec![],
+            parts: vec![],
+            visible: true,
+            ramp_angle: 0.0,
+            moves: vec![
+                Move { to: [10.0, 10.0, 5.0], rapid: true },
+                Move { to: [10.0, 10.0, -2.0], rapid: false },
+                Move { to: [40.0, 10.0, -2.0], rapid: false },
+                Move { to: [40.0, 10.0, 5.0], rapid: true },
+            ],
+            problems: vec![],
+        };
+        // a second cutter: the generic post stops for the change and the spindle starts anew
+        let second = Toolpath { tool: Tool { name: "Zweiter".into(), diameter: 3.0, ..tool }, ..tp.clone() };
+        let code = write(&Job::default(), &[&tp, &second], &builtins()[0]);
+        let lines: Vec<&str> = code.lines().map(|l| l.split(';').next().unwrap().trim_end()).collect();
+        let starts: Vec<usize> = lines.iter().enumerate().filter(|(_, l)| l.starts_with('S') && l.ends_with("M3")).map(|(i, _)| i).collect();
+        assert_eq!(starts.len(), 2, "{code}");
+        assert!(lines.contains(&"M0"), "the second spindle start comes after a pause: {code}");
+        for at in starts {
+            assert_eq!(lines[at + 1], "G4 P3", "a dwell right after each spindle start: {code}");
+        }
+    }
+
+    #[test]
+    fn a_shipped_generic_post_of_before_gets_the_dwell_an_own_one_does_not() {
+        let mut old = builtins()[0].clone();
+        old.before_path.clear();
+        old.version = 1;
+        let text = old.to_file();
+        assert_eq!(PostProcessor::from_file(&text).unwrap().before_path, SPINDLE_DWELL);
+        // one of the user's, and a shipped one whose hook the user filled in, stay as they are
+        let own = PostProcessor { name: "Meine".into(), builtin: false, ..old.clone() };
+        assert_eq!(PostProcessor::from_file(&own.to_file()).unwrap().before_path, "");
+        let filled = PostProcessor { before_path: "M8".into(), ..old.clone() };
+        assert_eq!(PostProcessor::from_file(&filled.to_file()).unwrap().before_path, "M8");
+        // and one of this version whose hook was emptied on purpose keeps it empty
+        let emptied = PostProcessor { before_path: String::new(), ..builtins()[0].clone() };
+        assert_eq!(PostProcessor::from_file(&emptied.to_file()).unwrap().before_path, "");
     }
 
     #[test]
