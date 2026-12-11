@@ -1521,5 +1521,9 @@
  "Solange es Fehler gibt, entsteht kein G-Code: Export und Simulation warten, bis sie behoben sind.": "As long as there are errors, no G-code is made: export and simulation wait until they are fixed.",
  "Variable „%{name}“: %{why}": "Variable “%{name}”: %{why}",
  "darf nicht 0 sein": "must not be 0",
- "darf nicht negativ sein": "must not be negative"
+ "darf nicht negativ sein": "must not be negative",
+ "Punkt auf Linie (Coincident): einen Punkt auf einer Linie halten": "Point on line (coincident): keep a point on a line",
+ "Tangente: eine Linie einen Kreis berühren lassen": "Tangent: let a line touch a circle",
+ "Bemaßen": "Dimension",
+ "Waagrecht/Senkrecht": "Horizontal/Vertical"
 }

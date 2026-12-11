@@ -258,17 +258,14 @@ mod tests {
     /// The German texts given to `t!` and `tr!` as literals in one source file.
     fn keys_in(source: &str) -> Vec<String> {
         let mut keys = Vec::new();
-        for (at, _) in source.match_indices("t!(\"") {
-            // WHY: only `t!(` and `tr!(` themselves, not a macro whose name ends in t (`assert!`, `print!` …)
-            let before = source[..at].chars().next_back();
-            let named = match before {
-                Some('r') => !source[..at - 1].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_'),
-                Some(c) => !(c.is_alphanumeric() || c == '_'),
-                None => true,
-            };
+        for (at, _) in source.match_indices("!(\"") {
+            // WHY by the name before the `!`: `t!(` and `tr!(` only, not a macro whose name ends in
+            // t (`assert!`, `print!` …); searching for `t!("` never found `tr!("` at all
+            let name_start = source[..at].rfind(|c: char| !(c.is_alphanumeric() || c == '_')).map_or(0, |n| n + 1);
+            let named = matches!(&source[name_start..at], "t" | "tr");
             let line = &source[source[..at].rfind('\n').map_or(0, |n| n + 1)..at];
             if named && !line.trim_start().starts_with("//") {
-                keys.extend(literal(&source[at + 4..]));
+                keys.extend(literal(&source[at + 3..]));
             }
         }
         keys

@@ -1521,5 +1521,9 @@
  "Solange es Fehler gibt, entsteht kein G-Code: Export und Simulation warten, bis sie behoben sind.": "只要存在错误，就不会生成 G 代码：导出和仿真将等待错误修复。",
  "Variable „%{name}“: %{why}": "变量“%{name}”：%{why}",
  "darf nicht 0 sein": "不能为 0",
- "darf nicht negativ sein": "不能为负数"
+ "darf nicht negativ sein": "不能为负数",
+ "Punkt auf Linie (Coincident): einen Punkt auf einer Linie halten": "点在线上（重合）：使一个点保持在线上",
+ "Tangente: eine Linie einen Kreis berühren lassen": "相切：使直线与圆相切",
+ "Bemaßen": "标注尺寸",
+ "Waagrecht/Senkrecht": "水平/竖直"
 }
