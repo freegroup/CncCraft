@@ -61,7 +61,7 @@ fn show_these(ui: &mut egui::Ui, at: Pos2, about: &[&Issue], id: egui::Id) -> bo
     paint(ui.painter(), at, worst);
     let list = about.iter().map(|i| format!("– {}", i.text)).collect::<Vec<_>>().join("\n");
     let title = title_of(about);
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand).tip(&Tip::new(title, format!("{list}\n\n{}", t!("Klick: alle Probleme des Dokuments")))).clicked()
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).tip(&Tip::new(title, list)).clicked()
 }
 
 /// "2 Fehler, 1 Warnung" for the entries `of`.

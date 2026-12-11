@@ -1515,7 +1515,6 @@
  "Kein G-Code: kein Werkzeugweg fräst etwas": "No G-code: no toolpath cuts anything",
  "Kein gültiger G-Code: %{n} im Dokument. Ein Klick auf das rote Zeichen zeigt, was zu beheben ist.": "No valid G-code: %{n} in the document. A click on the red mark shows what to fix.",
  "Keine Probleme": "No problems",
- "Klick: alle Probleme des Dokuments": "Click: all problems of the document",
  "Muster: %{why}": "Pattern: %{why}",
  "Muster: mehr als %{max} Kopien": "Pattern: more than %{max} copies",
  "Solange es Fehler gibt, entsteht kein G-Code: Export und Simulation warten, bis sie behoben sind.": "As long as there are errors, no G-code is made: export and simulation wait until they are fixed.",

@@ -1515,7 +1515,6 @@
  "Kein G-Code: kein Werkzeugweg fräst etwas": "没有 G 代码：没有刀具路径进行切削",
  "Kein gültiger G-Code: %{n} im Dokument. Ein Klick auf das rote Zeichen zeigt, was zu beheben ist.": "没有有效的 G 代码：文档中有 %{n}。点击红色标记查看需要修复的内容。",
  "Keine Probleme": "没有问题",
- "Klick: alle Probleme des Dokuments": "点击：文档的所有问题",
  "Muster: %{why}": "阵列：%{why}",
  "Muster: mehr als %{max} Kopien": "阵列：超过 %{max} 个副本",
  "Solange es Fehler gibt, entsteht kein G-Code: Export und Simulation warten, bis sie behoben sind.": "只要存在错误，就不会生成 G 代码：导出和仿真将等待错误修复。",
