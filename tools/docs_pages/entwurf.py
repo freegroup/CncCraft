@@ -89,7 +89,7 @@ PAGES = [
 <tr><td><kbd>Space</kbd></td><td>finish and start a new polyline at once</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>cancel</td></tr>
 </table>
-<p>Only closed polylines can be cut out or cleared. Open lines suit “on the line” profiles and V-carving.</p>
+<p>Only closed polylines can be cut out or cleared. Open lines suit “on the line” profiles and V-carving. A line with a width all round it is a [[langloch|slot]].</p>
 <div class="tipp"><p>A single segment can later be set to a fixed length with <em>Distance</em> ([[abstand-bemassen]]) or made level or upright with <em>Level/upright</em> ([[waagrecht-senkrecht]]).</p></div>
 """,
         "body": """
@@ -101,8 +101,47 @@ PAGES = [
 <tr><td><kbd>Leertaste</kbd></td><td>beenden und sofort einen neuen Linienzug beginnen</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>abbrechen</td></tr>
 </table>
-<p>Nur geschlossene Linienzüge lassen sich ausfräsen oder ausräumen. Offene Linien eignen sich für Profile „auf der Linie“ und zum V-Carving.</p>
+<p>Nur geschlossene Linienzüge lassen sich ausfräsen oder ausräumen. Offene Linien eignen sich für Profile „auf der Linie“ und zum V-Carving. Eine Linie mit einer Breite ringsum ist ein [[langloch|Langloch]].</p>
 <div class="tipp"><p>Eine einzelne Strecke lässt sich später mit <em>Abstand</em> auf eine feste Länge ([[abstand-bemassen]]) oder mit <em>Waagrecht/Senkrecht</em> ([[waagrecht-senkrecht]]) festlegen.</p></div>
+""",
+    },
+    {
+        "slug": "langloch", "cat": C, "title": "Langloch zeichnen",
+        "title_en": "Drawing a slot",
+        "lead": "Ein Langloch ist eine Mittellinie mit einem Radius ringsum – für Schlitze, Führungen und Langlöcher zum Verstellen.",
+        "lead_en": "A slot is a centre line with a radius all round it – for slots, guides and adjustment holes.",
+        "neu": True,
+        "body_en": """
+<p>The tool <strong>Slot</strong> sits in the line group of the tool column, next to <em>Line</em> and <em>Spline</em>.</p>
+<h2>Drawing</h2>
+<ul>
+<li>Click the points of the centre line, as with a [[linie-polylinie|line]]. A straight slot needs two points; with more points the slot follows a bent centre line.</li>
+<li>A double-click or <kbd>Enter</kbd> finishes it.</li>
+</ul>
+<p>The outline is the centre line with the radius all round it: round at both ends, the same width everywhere. A new slot has a radius of 5 mm, so it is 10 mm wide.</p>
+<h2>Changing it</h2>
+<ul>
+<li>The <strong>radius</strong> is set under <em>Properties</em>. It takes [[formeln-in-feldern|formulas]] and [[variablen|variables]] like every size field.</li>
+<li>The centre line is changed like a line: in [[knotenbearbeitung|node editing]] (<kbd>N</kbd>) you drag its points.</li>
+<li>[[abstand-bemassen|Distances]] and the other constraints take the slot's points as they take a line's.</li>
+</ul>
+<div class="neu-box"><p>To mill a slot exactly as wide as the cutter, the [[nut-werkzeugweg|slot toolpath]] is often simpler: it runs along a line without drawing the outline. The slot shape is right when the slot is wider than the cutter or is to be cut out with a profile or a pocket.</p></div>
+""",
+        "body": """
+<p>Das Werkzeug <strong>Langloch</strong> liegt in der Liniengruppe der Werkzeugleiste, neben <em>Linie</em> und <em>Spline</em>.</p>
+<h2>Zeichnen</h2>
+<ul>
+<li>Klicken Sie die Punkte der Mittellinie, wie bei einer [[linie-polylinie|Linie]]. Ein gerades Langloch braucht zwei Punkte; mit mehr Punkten folgt es einer geknickten Mittellinie.</li>
+<li>Doppelklick oder <kbd>Enter</kbd> beendet es.</li>
+</ul>
+<p>Der Umriss ist die Mittellinie mit dem Radius ringsum: an beiden Enden rund, überall gleich breit. Ein neues Langloch hat 5 mm Radius, ist also 10 mm breit.</p>
+<h2>Ändern</h2>
+<ul>
+<li>Den <strong>Radius</strong> stellen Sie unter <em>Eigenschaften</em> ein. Er nimmt [[formeln-in-feldern|Formeln]] und [[variablen|Variablen]] wie jedes Maßfeld.</li>
+<li>Die Mittellinie ändern Sie wie eine Linie: In der [[knotenbearbeitung|Knotenbearbeitung]] (<kbd>N</kbd>) ziehen Sie ihre Punkte.</li>
+<li>[[abstand-bemassen|Abstände]] und die anderen Constraints nehmen die Punkte des Langlochs wie die einer Linie.</li>
+</ul>
+<div class="neu-box"><p>Soll ein Schlitz genau so breit werden wie der Fräser, ist der [[nut-werkzeugweg|Nut-Werkzeugweg]] oft einfacher: Er fährt eine Linie entlang, ohne dass ein Umriss gezeichnet wird. Das Langloch passt, wenn der Schlitz breiter als der Fräser ist oder mit Profil oder Tasche gefräst werden soll.</p></div>
 """,
     },
     {
@@ -127,10 +166,47 @@ PAGES = [
         "body_en": """
 <p>Choose the circle (key <kbd>C</kbd>), press on the centre and drag to the radius you want. The centre and radius can then be typed exactly under [[eigenschaften-masse]].</p>
 <p>Circles are the basis for holes: the [[bohr-werkzeugweg|drilling toolpath]] drills in the centre of every selected circle.</p>
+<p>Only a piece of a circle is drawn with the [[kreissegment|arc]].</p>
 """,
         "body": """
 <p>Wählen Sie den Kreis (Taste <kbd>C</kbd>), drücken Sie auf den Mittelpunkt und ziehen Sie bis zum gewünschten Radius. Mitte und Radius lassen sich danach unter [[eigenschaften-masse]] genau eintippen.</p>
 <p>Kreise sind die Grundlage für Bohrungen: Der [[bohr-werkzeugweg|Bohr-Werkzeugweg]] bohrt in der Mitte jedes gewählten Kreises.</p>
+<p>Nur ein Stück eines Kreises zeichnet das [[kreissegment|Kreissegment]].</p>
+""",
+    },
+    {
+        "slug": "kreissegment", "cat": C, "title": "Kreissegment zeichnen",
+        "title_en": "Drawing an arc",
+        "lead": "Ein Kreissegment ist ein Bogen, ein Stück eines Kreises zwischen zwei Winkeln.",
+        "lead_en": "An arc is a piece of a circle between two angles.",
+        "neu": True,
+        "body_en": """
+<p>The tool <strong>Arc</strong> sits next to <em>Circle</em> in the tool column.</p>
+<h2>Drawing</h2>
+<p>Drag from the centre outwards, as with a [[kreis|circle]]. A half arc appears; the distance you drag is its radius.</p>
+<h2>Changing it</h2>
+<p>Under <em>Properties</em> you set:</p>
+<table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td>Center X / Y</td><td>Where the centre of the circle lies.</td></tr>
+<tr><td>Radius</td><td>The radius of the circle the arc belongs to.</td></tr>
+<tr><td>Start angle, end angle</td><td>Where the arc begins and ends, in degrees; 0° points to the right, angles count anticlockwise.</td></tr>
+</table>
+<p>An arc is an open line: it can be part of a [[vektoren-trennen-verbinden|joined]] outline, take a [[tangente|tangent]] line, or be milled on its own with the [[nut-werkzeugweg|slot toolpath]].</p>
+""",
+        "body": """
+<p>Das Werkzeug <strong>Kreissegment</strong> liegt neben <em>Kreis</em> in der Werkzeugleiste.</p>
+<h2>Zeichnen</h2>
+<p>Ziehen Sie vom Mittelpunkt aus nach außen, wie beim [[kreis|Kreis]]. Es entsteht ein halber Bogen; wie weit Sie ziehen, ist sein Radius.</p>
+<h2>Ändern</h2>
+<p>Unter <em>Eigenschaften</em> stellen Sie ein:</p>
+<table>
+<tr><th>Feld</th><th>Bedeutung</th></tr>
+<tr><td>Mitte X / Y</td><td>Wo der Mittelpunkt des Kreises liegt.</td></tr>
+<tr><td>Radius</td><td>Der Radius des Kreises, zu dem der Bogen gehört.</td></tr>
+<tr><td>Startwinkel, Endwinkel</td><td>Wo der Bogen beginnt und endet, in Grad; 0° zeigt nach rechts, Winkel zählen gegen den Uhrzeigersinn.</td></tr>
+</table>
+<p>Ein Kreissegment ist eine offene Linie: Es kann Teil eines [[vektoren-trennen-verbinden|zusammengefügten]] Umrisses sein, eine [[tangente|Tangente]] bekommen oder allein mit dem [[nut-werkzeugweg|Nut-Werkzeugweg]] gefräst werden.</p>
 """,
     },
     {
@@ -165,10 +241,51 @@ PAGES = [
         "body_en": """
 <p>Choose the text tool and click in the drawing. A sample text is inserted; change its content in the <strong>Text</strong> field under [[eigenschaften-masse]], and the size with the <strong>Height</strong> field.</p>
 <p>Lettering suits [[vcarving-werkzeugweg|V-carving]] especially: the V-bit runs the letters at different depths by width. To edit the individual letter outlines, first convert the text [[in-kurven-umwandeln|to curves]].</p>
+<p>A text can also fill a closed shape and follow it: see [[text-in-form]].</p>
 """,
         "body": """
 <p>Wählen Sie das Textwerkzeug und klicken Sie in die Zeichnung. Ein Beispieltext wird eingefügt; seinen Inhalt ändern Sie im Feld <strong>Text</strong> unter [[eigenschaften-masse]], die Größe mit dem Feld <strong>Höhe</strong>.</p>
 <p>Schrift eignet sich besonders für das [[vcarving-werkzeugweg|V-Carving]]: Der V-Fräser fährt die Buchstaben je nach Breite unterschiedlich tief ab. Wollen Sie die einzelnen Buchstabenumrisse bearbeiten, wandeln Sie den Text zuerst [[in-kurven-umwandeln|in Kurven um]].</p>
+<p>Ein Text kann auch eine geschlossene Form füllen und ihr folgen: siehe [[text-in-form]].</p>
+""",
+    },
+    {
+        "slug": "text-in-form", "cat": C, "title": "Text in eine Form gießen",
+        "title_en": "Pouring text into a shape",
+        "lead": "Ein Text kann eine geschlossene Form ausfüllen – einen Kreis, eine Ellipse, einen Linienzug – und folgt ihr, wenn sie sich ändert.",
+        "lead_en": "A text can fill a closed shape – a circle, an ellipse, a polyline – and follows it when it changes.",
+        "neu": True,
+        "body_en": """
+<p>Select a [[text-erstellen|text]]. Under <em>Properties</em> there is the section <strong>Envelope</strong>:</p>
+<ol>
+<li>Click <strong>Choose shape…</strong>.</li>
+<li>Click the closed shape in the drawing the text is to fill: a polyline, spline, circle, ellipse, rectangle …</li>
+</ol>
+<p>The lettering is stretched to fill the shape: its left and right ends reach the outline's leftmost and rightmost points, and at every place across its bottom follows the outline's lower edge and its top the upper one. The section says which shape the text fills.</p>
+<h2>What stays linked</h2>
+<ul>
+<li>Change the shape – move it, resize it, drag its nodes – and the text follows at once.</li>
+<li>The text itself stays a text: change its words, font or height under <em>Properties</em> as before.</li>
+<li>Toolpaths take the poured letters.</li>
+<li><strong>Other shape…</strong> pours the text into another shape; <strong>Detach</strong> separates text and shape again, as if nothing had happened. Deleting one of the two releases it too.</li>
+</ul>
+<p>The link is kept like a constraint: it is undone with <kbd>⌘Z</kbd>, saved with the project and copied along with both shapes.</p>
+""",
+        "body": """
+<p>Wählen Sie einen [[text-erstellen|Text]] aus. Unter <em>Eigenschaften</em> steht der Abschnitt <strong>Envelope</strong>:</p>
+<ol>
+<li>Klicken Sie auf <strong>Form wählen…</strong>.</li>
+<li>Klicken Sie in der Zeichnung die geschlossene Form an, die der Text füllen soll: Linienzug, Spline, Kreis, Ellipse, Rechteck …</li>
+</ol>
+<p>Der Schriftzug wird so gestreckt, dass er die Form füllt: Sein linkes und rechtes Ende reichen bis an den linken und rechten Rand des Umrisses, und an jeder Stelle folgt seine Unterkante der unteren Kante des Umrisses, seine Oberkante der oberen. Der Abschnitt nennt, welche Form der Text füllt.</p>
+<h2>Was verbunden bleibt</h2>
+<ul>
+<li>Ändern Sie die Form – verschieben, Größe ändern, Knoten ziehen –, folgt der Text sofort.</li>
+<li>Der Text selbst bleibt ein Text: Wortlaut, Schrift und Höhe ändern Sie unter <em>Eigenschaften</em> wie bisher.</li>
+<li>Werkzeugwege nehmen die gegossenen Buchstaben.</li>
+<li><strong>Andere Form…</strong> gießt den Text in eine andere Form; <strong>Lösen</strong> trennt Text und Form wieder – als ob nie etwas gewesen wäre. Wird eine der beiden gelöscht, löst sich die Verbindung ebenfalls.</li>
+</ul>
+<p>Die Verbindung wird wie ein Constraint gehalten: <kbd>⌘Z</kbd> nimmt sie zurück, sie wird mit dem Projekt gespeichert und mit beiden Formen kopiert.</p>
 """,
     },
     {
@@ -518,8 +635,8 @@ solange sie einrasten würde.</p></div>
 <tr><th>Tool</th><th>How it works</th></tr>
 <tr><td><strong>Trim</strong> (<kbd>T</kbd>)</td><td>Click a vector: it is split at every crossing with other vectors.</td></tr>
 <tr><td><strong>Delete vector</strong></td><td>Click a vector or a trimmed piece: it is removed. So you can take away overhanging ends after trimming.</td></tr>
-<tr><td><strong>Connect</strong></td><td>Click two points one after another: they are joined with a line. Click both ends of a polyline and it closes.</td></tr>
-<tr><td><strong>Join</strong></td><td>Select the vectors and set the distance: ends lying closer together than that merge into one point midway between them, and the pieces become one shape. A single shape whose two ends nearly meet – common in imported DXF or SVG files – closes this way, so it can be pocketed.</td></tr>
+<tr><td><strong>Connect</strong></td><td>Click two points one after another: they are joined with a line. Click both ends of a polyline and it closes. A soft curve instead of a straight line is drawn by the [[uebergang|blend]].</td></tr>
+<tr><td><strong>Unite lines</strong></td><td>Select the vectors and set the distance: ends lying closer together than that merge into one point midway between them, and the pieces become one shape. A single shape whose two ends nearly meet – common in imported DXF or SVG files – closes this way, so it can be pocketed.</td></tr>
 </table>
 <div class="tipp"><p>You need closed vectors for [[taschen-werkzeugweg|pockets]] and [[ausschnitt-werkzeugweg|cut-outs]] with an inside and outside; open lines suit [[profil-werkzeugweg|profiles]] and [[nut-werkzeugweg|slots]].</p></div>
 """,
@@ -528,10 +645,45 @@ solange sie einrasten würde.</p></div>
 <tr><th>Werkzeug</th><th>So geht es</th></tr>
 <tr><td><strong>Trennen</strong> (<kbd>T</kbd>)</td><td>Einen Vektor anklicken: Er wird an jeder Kreuzung mit anderen Vektoren geteilt.</td></tr>
 <tr><td><strong>Vektor löschen</strong></td><td>Einen Vektor oder ein getrenntes Stück anklicken: Es wird entfernt. So lassen sich überstehende Enden nach dem Trennen wegnehmen.</td></tr>
-<tr><td><strong>Verbinden</strong></td><td>Zwei Punkte nacheinander anklicken: Sie werden mit einer Linie verbunden. Klicken Sie beide Enden eines Linienzugs an, wird er geschlossen.</td></tr>
+<tr><td><strong>Verbinden</strong></td><td>Zwei Punkte nacheinander anklicken: Sie werden mit einer Linie verbunden. Klicken Sie beide Enden eines Linienzugs an, wird er geschlossen. Eine weiche Kurve statt einer geraden Linie zieht der [[uebergang|Übergang]].</td></tr>
 <tr><td><strong>Zusammenfügen</strong></td><td>Die Vektoren auswählen und den Abstand einstellen: Enden, die näher beieinander liegen, verschmelzen zu einem Punkt in ihrer Mitte, und die Stücke werden eine Form. Auch eine einzelne Form, deren Enden fast aufeinandertreffen – oft bei importierten DXF- oder SVG-Dateien –, schließt sich so und lässt sich als Tasche fräsen.</td></tr>
 </table>
 <div class="tipp"><p>Geschlossene Vektoren brauchen Sie für [[taschen-werkzeugweg|Taschen]] und [[ausschnitt-werkzeugweg|Ausschnitte]] mit Innen- und Außenseite; offene Linien eignen sich für [[profil-werkzeugweg|Profile]] und [[nut-werkzeugweg|Nuten]].</p></div>
+""",
+    },
+    {
+        "slug": "uebergang", "cat": C, "title": "Übergang",
+        "title_en": "Blend",
+        "lead": "Ein Übergang verbindet zwei Punkte mit einer weichen Kurve, die die Linien ohne Knick fortsetzt.",
+        "lead_en": "A blend joins two points with a soft curve that carries the lines on without a kink.",
+        "neu": True,
+        "body_en": """
+<p>The tool <strong>Blend</strong> sits with <em>Trim</em>, <em>Connect</em> and <em>Unite lines</em>. It works like [[vektoren-trennen-verbinden|Connect]], but draws a curve instead of a straight line.</p>
+<h2>Using it</h2>
+<ol>
+<li>Click an <strong>open end</strong> of a line.</li>
+<li>Click a second point:
+<ul>
+<li>another open end: the curve joins both lines, which become one [[spline]];</li>
+<li>the other end of the same line: the line closes smoothly;</li>
+<li>any other point: the curve runs there.</li>
+</ul></li>
+</ol>
+<p>The curve leaves the first line in the direction it runs and arrives at the second the way that one goes on, so there is no corner where they meet. The points snap as when drawing ([[einrasten]]).</p>
+""",
+        "body": """
+<p>Das Werkzeug <strong>Übergang</strong> liegt bei <em>Trennen</em>, <em>Verbinden</em> und <em>Zusammenfügen</em>. Es arbeitet wie [[vektoren-trennen-verbinden|Verbinden]], zieht aber statt einer geraden Linie eine Kurve.</p>
+<h2>Bedienen</h2>
+<ol>
+<li>Klicken Sie ein <strong>offenes Ende</strong> einer Linie an.</li>
+<li>Klicken Sie einen zweiten Punkt an:
+<ul>
+<li>ein anderes offenes Ende: Die Kurve verbindet beide Linien, sie werden zu einem [[spline|Spline]];</li>
+<li>das andere Ende derselben Linie: Die Linie schließt sich weich;</li>
+<li>einen beliebigen anderen Punkt: Die Kurve läuft dorthin.</li>
+</ul></li>
+</ol>
+<p>Die Kurve verlässt die erste Linie in ihrer Richtung und kommt an der zweiten so an, wie diese weiterläuft – dort, wo sie sich treffen, entsteht keine Ecke. Die Punkte rasten ein wie beim Zeichnen ([[einrasten]]).</p>
 """,
     },
     {
@@ -540,17 +692,17 @@ solange sie einrasten würde.</p></div>
         "lead": "Ecken mit einem Radius abrunden oder als „Ohr“ ausfräsen, damit Teile ineinander passen.",
         "lead_en": "Round corners with a radius or cut an “ear” so parts fit into one another.",
         "body_en": """
-<p>A round cutter cannot mill a sharp inside corner. Two tools handle this; you enter the radius in the form on the left.</p>
+<p>A round cutter cannot mill a sharp inside corner. Two tools handle this; a new corner gets a radius of 3 mm, which you change afterwards on its label. To cut a corner off straight, use the [[fase|chamfer]].</p>
 <table>
 <tr><th>Tool</th><th>Effect</th></tr>
-<tr><td><strong>Round</strong></td><td>Click a corner: it is rounded with the radius.</td></tr>
-<tr><td><strong>Ear</strong></td><td>Click a corner: an arc is added around the corner point (dog-bone) so the cutter reaches fully into the corner and a square counterpart fits in.</td></tr>
+<tr><td><strong>Fillet</strong></td><td>Click a corner: it is rounded with the radius.</td></tr>
+<tr><td><strong>Dog-bone</strong></td><td>Click a corner: an arc is added around the corner point (dog-bone) so the cutter reaches fully into the corner and a square counterpart fits in.</td></tr>
 </table>
 <h2>Changing the radius later</h2>
 <p>At every rounded corner a label shows the radius, for example <code>R5</code>. <strong>Long-press</strong> opens it for typing – like any dimension field with [[formeln-in-feldern|formulas]] and [[variablen|variables]] (it then shows <code>R ƒfraeser/2</code>, for example). Clear the field and press <kbd>Enter</kbd> and the rounding disappears again.</p>
 """,
         "body": """
-<p>Ein runder Fräser kann keine scharfe Innenecke fräsen. Dafür gibt es zwei Werkzeuge; den Radius tragen Sie im Formular links ein.</p>
+<p>Ein runder Fräser kann keine scharfe Innenecke fräsen. Dafür gibt es zwei Werkzeuge; eine neue Ecke bekommt 3 mm Radius, den Sie danach an ihrem Schild ändern. Eine Ecke gerade abschneiden können Sie mit der [[fase|Fase]].</p>
 <table>
 <tr><th>Werkzeug</th><th>Wirkung</th></tr>
 <tr><td><strong>Abrunden</strong></td><td>Eine Ecke anklicken: Sie wird mit dem Radius gerundet.</td></tr>
@@ -561,13 +713,36 @@ solange sie einrasten würde.</p></div>
 """,
     },
     {
+        "slug": "fase", "cat": C, "title": "Fase",
+        "title_en": "Chamfer",
+        "lead": "Eine Fase schneidet eine Ecke gerade ab, entlang beider Kanten gleich weit.",
+        "lead_en": "A chamfer cuts a corner off straight, the same length back along both edges.",
+        "neu": True,
+        "body_en": """
+<p>The tool <strong>Chamfer</strong> sits next to <em>Fillet</em> and <em>Dog-bone</em> ([[ecken-abrunden]]).</p>
+<h2>Using it</h2>
+<p>Click a corner of a polyline, rectangle or polygon: it is cut off straight, the same length back along each edge. A new chamfer is 3 mm long.</p>
+<h2>Changing it later</h2>
+<p>At every chamfered corner a label shows the length, for example <code>F3</code>. <strong>Long-press</strong> it to type another one – like every size field with [[formeln-in-feldern|formulas]] and [[variablen|variables]]. Empty the field and press <kbd>Enter</kbd>, and the corner is sharp again.</p>
+<p>The corner point itself stays: the chamfer can be changed or taken away at any time, and [[abstand-bemassen|distances]] to the corner keep holding.</p>
+""",
+        "body": """
+<p>Das Werkzeug <strong>Fase</strong> liegt neben <em>Abrunden</em> und <em>Ohr</em> ([[ecken-abrunden]]).</p>
+<h2>Bedienen</h2>
+<p>Klicken Sie eine Ecke eines Linienzugs, Rechtecks oder Polygons an: Sie wird gerade abgeschnitten, entlang beider Kanten gleich weit. Eine neue Fase ist 3 mm lang.</p>
+<h2>Später ändern</h2>
+<p>An jeder angefasten Ecke steht ein Schild mit der Länge, zum Beispiel <code>F3</code>. <strong>Lange drücken</strong> öffnet es zum Eintippen – wie jedes Maßfeld mit [[formeln-in-feldern|Formeln]] und [[variablen|Variablen]]. Leeren Sie das Feld und drücken Sie <kbd>Enter</kbd>, ist die Ecke wieder spitz.</p>
+<p>Der Eckpunkt selbst bleibt erhalten: Die Fase lässt sich jederzeit ändern oder wegnehmen, und [[abstand-bemassen|Abstände]] zur Ecke gelten weiter.</p>
+""",
+    },
+    {
         "slug": "vervielfaeltigen", "cat": C, "title": "Vervielfältigen (Muster)",
         "title_en": "Pattern (array)",
         "lead": "Aus einer Form ein rechteckiges Muster aus verbundenen Kopien machen – die mit der Form lebt.",
         "lead_en": "Turn one shape into a rectangular pattern of linked copies that stays alive with the shape.",
         "neu": True,
         "body_en": """
-<p>The <strong>Pattern</strong> tool (between Offset and the vector operations) turns the shape you click into a rectangular <strong>pattern</strong>. Unlike a plain copy, the pattern stays live: the copies (the “children”) hang on the source shape and follow it.</p>
+<p>The <strong>Pattern</strong> tool (between Offset and the vector operations) turns the shape you click into a rectangular <strong>pattern</strong>. Unlike a plain copy, the pattern stays live: the copies (the “children”) hang on the source shape and follow it. Copies turned about a centre are made with the [[kreismuster|circular pattern]].</p>
 <p>Choose the tool, click a shape and fill in the window:</p>
 <table>
 <tr><th>Field</th><th>Meaning</th></tr>
@@ -590,7 +765,7 @@ solange sie einrasten würde.</p></div>
 <div class="neu-box"><p>Quantity and distances take numbers, [[variablen|variables]] and [[formeln-in-feldern|formulas]]. For example <code>platte_b / 50</code> columns fill the board whatever its width, and when a variable changes the pattern rebuilds – all in the spirit of [[parametrisch-uebersicht|parametric]] work. Every step can be [[rueckgaengig-wiederholen|undone]].</p></div>
 """,
         "body": """
-<p>Das Werkzeug <strong>Vervielfältigen</strong> (zwischen Versatz und den Vektoroperationen) macht aus der angeklickten Form ein rechteckiges <strong>Muster</strong>. Anders als beim bloßen Kopieren bleibt das Muster lebendig: Die Kopien (die „Kinder“) hängen an der Urform und folgen ihr.</p>
+<p>Das Werkzeug <strong>Vervielfältigen</strong> (zwischen Versatz und den Vektoroperationen) macht aus der angeklickten Form ein rechteckiges <strong>Muster</strong>. Anders als beim bloßen Kopieren bleibt das Muster lebendig: Die Kopien (die „Kinder“) hängen an der Urform und folgen ihr. Kopien, die um einen Mittelpunkt gedreht sind, macht das [[kreismuster|Kreismuster]].</p>
 <p>Wählen Sie das Werkzeug, klicken Sie eine Form an und tragen Sie im Fenster ein:</p>
 <table>
 <tr><th>Feld</th><th>Bedeutung</th></tr>
@@ -611,6 +786,69 @@ solange sie einrasten würde.</p></div>
 <h2>Muster auflösen</h2>
 <p>Mit <em>Gruppe auflösen</em> (<kbd>⇧⌘G</kbd>) lösen Sie das Muster: Ab dann steht jede Kopie für sich, bekommt die Werkzeugwege der Urform als eigene Kopie und lässt sich einzeln bearbeiten.</p>
 <div class="neu-box"><p>Anzahl und Abstände nehmen Zahlen, [[variablen|Variablen]] und [[formeln-in-feldern|Formeln]]. So füllt zum Beispiel <code>platte_b / 50</code> Spalten die Platte, egal wie breit sie ist, und ändert sich eine Variable, baut sich das Muster neu – ganz im Sinne des [[parametrisch-uebersicht|parametrischen]] Arbeitens. Jeder Schritt lässt sich [[rueckgaengig-wiederholen|rückgängig]] machen.</p></div>
+""",
+    },
+    {
+        "slug": "kreismuster", "cat": C, "title": "Kreismuster",
+        "title_en": "Circular pattern",
+        "lead": "Ein Kreismuster dreht Kopien einer Form um einen Mittelpunkt – für Lochkreise, Speichen und Rosetten.",
+        "lead_en": "A circular pattern turns copies of a shape about a centre – for bolt circles, spokes and rosettes.",
+        "neu": True,
+        "body_en": """
+<p>The tool <strong>Circular pattern</strong> sits next to <em>Pattern</em> ([[vervielfaeltigen]]).</p>
+<h2>Making one</h2>
+<ol>
+<li>Click the shape to be repeated.</li>
+<li>Click the centre. It is taken from what you click:
+<ul>
+<li>the middle of another shape (a hole, a hub): the pattern follows that shape when it moves;</li>
+<li>the crossing of a vertical and a horizontal [[hilfslinien|construction line]]: it follows the lines;</li>
+<li>anywhere else: a free centre, marked by a ring with a cross that you can drag.</li>
+</ul></li>
+</ol>
+<p>A new pattern has 6 pieces, spread evenly over 360°.</p>
+<h2>Quantity and angle</h2>
+<table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td>Quantity</td><td>How many pieces, the shape itself included.</td></tr>
+<tr><td>Angle (°)</td><td>The angle they are spread over. 360° spreads them evenly round the circle; a smaller angle puts the first and the last piece at its two ends.</td></tr>
+</table>
+<p>Both take numbers, [[variablen|variables]] and [[formeln-in-feldern|formulas]]. Double-click the pattern mark to change them again.</p>
+<h2>What follows what</h2>
+<ul>
+<li>Move the <strong>shape</strong>, and every copy follows at the new radius.</li>
+<li>Move the <strong>centre</strong>, and the whole pattern goes along; the radius stays.</li>
+<li>As with the [[vervielfaeltigen|rectangular pattern]], toolpaths on the shape act on all copies.</li>
+<li>Under <em>Properties</em>, <strong>Unlink pattern</strong> turns the copies into shapes of their own, each with the shape's toolpaths, and <strong>Delete</strong> removes the copies while the shape stays.</li>
+</ul>
+""",
+        "body": """
+<p>Das Werkzeug <strong>Kreismuster</strong> liegt neben <em>Vervielfältigen</em> ([[vervielfaeltigen]]).</p>
+<h2>Anlegen</h2>
+<ol>
+<li>Klicken Sie die Form an, die sich wiederholen soll.</li>
+<li>Klicken Sie den Mittelpunkt an. Er wird von dem genommen, worauf Sie klicken:
+<ul>
+<li>die Mitte einer anderen Form (ein Loch, eine Nabe): Das Muster folgt dieser Form, wenn sie sich bewegt;</li>
+<li>die Kreuzung einer senkrechten und einer waagrechten [[hilfslinien|Hilfslinie]]: Es folgt den Linien;</li>
+<li>irgendwo sonst: ein freier Mittelpunkt, markiert durch einen Ring mit Kreuz, den Sie ziehen können.</li>
+</ul></li>
+</ol>
+<p>Ein neues Muster hat 6 Stück, gleichmäßig über 360° verteilt.</p>
+<h2>Anzahl und Winkel</h2>
+<table>
+<tr><th>Feld</th><th>Bedeutung</th></tr>
+<tr><td>Anzahl</td><td>Wie viele Stück, die Form selbst mitgezählt.</td></tr>
+<tr><td>Winkel (°)</td><td>Über welchen Winkel sie verteilt werden. 360° verteilt sie gleichmäßig rundherum; ein kleinerer Winkel setzt das erste und das letzte Stück an seine beiden Enden.</td></tr>
+</table>
+<p>Beide nehmen Zahlen, [[variablen|Variablen]] und [[formeln-in-feldern|Formeln]]. Ein Doppelklick auf das Muster-Zeichen ändert sie wieder.</p>
+<h2>Was wem folgt</h2>
+<ul>
+<li>Verschieben Sie die <strong>Form</strong>, folgen alle Kopien mit dem neuen Radius.</li>
+<li>Verschieben Sie den <strong>Mittelpunkt</strong>, geht das ganze Muster mit; der Radius bleibt.</li>
+<li>Wie beim [[vervielfaeltigen|rechteckigen Muster]] wirken Werkzeugwege auf der Form auf alle Kopien.</li>
+<li>Unter <em>Eigenschaften</em> macht <strong>Muster entkoppeln</strong> die Kopien zu eigenen Formen, jede mit den Werkzeugwegen der Form, und <strong>Löschen</strong> entfernt die Kopien, die Form selbst bleibt.</li>
+</ul>
 """,
     },
     {

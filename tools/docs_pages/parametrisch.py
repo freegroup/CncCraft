@@ -18,6 +18,9 @@ PAGES = [
 <tr><td>[[formeln-in-feldern|Formulas in dimension fields]]</td><td>Every dimension field and depth does maths: <code>platte_b - 2*rand</code>.</td></tr>
 <tr><td>[[abstand-bemassen|Dimension distances]]</td><td>The distance between two points, a point and a line, or to the board edge stays as it is.</td></tr>
 <tr><td>[[waagrecht-senkrecht|Level/upright]]</td><td>A line stays level or upright.</td></tr>
+<tr><td>[[punkt-auf-linie|Point on line]]</td><td>A point stays on a line.</td></tr>
+<tr><td>[[tangente|Tangent]]</td><td>A line touches a circle or an arc.</td></tr>
+<tr><td>[[fixieren|Fix]]</td><td>A point stays where it is.</td></tr>
 <tr><td>[[hilfslinien|Construction lines]]</td><td>Lines from the ruler that shapes snap to and hang on: move the line – or change its formula – and the shapes move along.</td></tr>
 </table>
 {{img:hilfslinien.png|Construction lines on the ruler: one follows a formula, the shapes hang on them}}
@@ -39,6 +42,9 @@ PAGES = [
 <tr><td>[[formeln-in-feldern|Formeln in Maßfeldern]]</td><td>Jedes Maßfeld und jede Tiefe rechnet: <code>platte_b - 2*rand</code>.</td></tr>
 <tr><td>[[abstand-bemassen|Abstände bemaßen]]</td><td>Der Abstand zwischen zwei Punkten, einem Punkt und einer Linie oder zur Plattenkante bleibt, wie er ist.</td></tr>
 <tr><td>[[waagrecht-senkrecht|Waagrecht/Senkrecht]]</td><td>Eine Linie bleibt waagrecht oder senkrecht.</td></tr>
+<tr><td>[[punkt-auf-linie|Punkt auf Linie]]</td><td>Ein Punkt bleibt auf einer Linie.</td></tr>
+<tr><td>[[tangente|Tangente]]</td><td>Eine Linie berührt einen Kreis oder ein Kreissegment.</td></tr>
+<tr><td>[[fixieren|Fixieren]]</td><td>Ein Punkt bleibt, wo er ist.</td></tr>
 <tr><td>[[hilfslinien|Hilfslinien]]</td><td>Linien aus dem Lineal, an denen Formen einrasten und hängen bleiben: Verschieben Sie die Linie – oder ändert sich ihre Formel –, wandern die Formen mit.</td></tr>
 </table>
 {{img:hilfslinien.png|Hilfslinien am Lineal: eine folgt einer Formel, die Formen hängen an ihnen}}
@@ -280,6 +286,79 @@ PAGES = [
 <li>Die Platte ist immer Bezug, nie der zweite Punkt.</li>
 </ul>
 <p>Die Bedingung erscheint als kleines blaues Symbol neben der Linie (rot, wenn sie sich nicht einhalten lässt). Klicken Sie es an und drücken Sie <kbd>Entf</kbd> – oder klicken Sie mit rechts darauf –, um sie zu löschen; die Linie bleibt dann, wie sie ist.</p>
+""",
+    },
+    {
+        "slug": "punkt-auf-linie", "cat": C, "title": "Punkt auf Linie",
+        "title_en": "Point on line",
+        "lead": "Ein Punkt bleibt auf einer Linie liegen, auch wenn sich Linie oder Formen bewegen.",
+        "lead_en": "A point stays on a line, even when the line or the shapes move.",
+        "neu": True,
+        "body_en": """
+<p>The button <strong>Point on line</strong> in the group “Constraints” (key <kbd>K</kbd>) switches the mode on.</p>
+<h2>Using it</h2>
+<p>Click a <strong>point</strong> – a corner, a centre, a node of a vector – and a <strong>line</strong> – a side of a shape or a segment of a vector –, in any order. CncCraft moves the point's shape onto the line and keeps it there from then on.</p>
+<p><kbd>K</kbd> or <kbd>Esc</kbd> ends the mode.</p>
+<h2>The constraint</h2>
+<p>It shows as a small symbol – a dot on a short bar – beside the line, joined to it by a thin lead. Click it and press <kbd>Del</kbd>, or right-click it, to delete it; the shapes stay where they are.</p>
+<p>Together with [[abstand-bemassen|distances]] and [[waagrecht-senkrecht|horizontal/vertical]] this places a shape exactly: a hole on the centre line of a board, a corner on the edge of another part.</p>
+""",
+        "body": """
+<p>Der Knopf <strong>Punkt auf Linie</strong> in der Gruppe „Constraints“ (Taste <kbd>K</kbd>) schaltet den Modus ein.</p>
+<h2>Bedienen</h2>
+<p>Klicken Sie einen <strong>Punkt</strong> – eine Ecke, einen Mittelpunkt, einen Knoten eines Vektors – und eine <strong>Linie</strong> – eine Seite einer Form oder ein Segment eines Vektors – an, in beliebiger Reihenfolge. CncCraft schiebt die Form des Punktes auf die Linie und hält ihn von da an dort.</p>
+<p><kbd>K</kbd> oder <kbd>Esc</kbd> beendet den Modus.</p>
+<h2>Die Bedingung</h2>
+<p>Sie erscheint als kleines Symbol – ein Punkt auf einem kurzen Strich – neben der Linie, mit einer dünnen Linie daran. Klicken Sie es an und drücken Sie <kbd>Entf</kbd> – oder klicken Sie mit rechts darauf –, um sie zu löschen; die Formen bleiben, wo sie sind.</p>
+<p>Zusammen mit [[abstand-bemassen|Abständen]] und [[waagrecht-senkrecht|waagrecht/senkrecht]] legt das eine Form genau fest: ein Loch auf der Mittellinie einer Platte, eine Ecke auf der Kante eines anderen Teils.</p>
+""",
+    },
+    {
+        "slug": "tangente", "cat": C, "title": "Tangente",
+        "title_en": "Tangent",
+        "lead": "Eine Linie berührt einen Kreis oder ein Kreissegment genau – die Grundlage für Langlöcher und weiche Übergänge.",
+        "lead_en": "A line touches a circle or an arc exactly – the basis for slots and smooth transitions.",
+        "neu": True,
+        "body_en": """
+<p>The button <strong>Tangent</strong> in the group “Constraints” (key <kbd>G</kbd>) switches the mode on.</p>
+<h2>Using it</h2>
+<p>Click a <strong>line</strong> – a side of a shape or a segment of a vector – and a <strong>circle</strong> or [[kreissegment|arc]], in any order. CncCraft moves the round shape until the line just grazes it, and keeps it so.</p>
+<p><kbd>G</kbd> or <kbd>Esc</kbd> ends the mode.</p>
+<h2>The constraint</h2>
+<p>It shows as a small symbol – a circle with a bar touching it – beside the line, joined to it by a thin lead. Click it and press <kbd>Del</kbd>, or right-click it, to delete it.</p>
+<div class="neu-box"><p>An example: two circles, two lines each tangent to both, then the inner halves of the circles [[vektoren-trennen-verbinden|trimmed]] away – that gives a slot of any shape. For a straight one the [[langloch|slot]] tool is quicker.</p></div>
+""",
+        "body": """
+<p>Der Knopf <strong>Tangente</strong> in der Gruppe „Constraints“ (Taste <kbd>G</kbd>) schaltet den Modus ein.</p>
+<h2>Bedienen</h2>
+<p>Klicken Sie eine <strong>Linie</strong> – eine Seite einer Form oder ein Segment eines Vektors – und einen <strong>Kreis</strong> oder ein [[kreissegment|Kreissegment]] an, in beliebiger Reihenfolge. CncCraft verschiebt die runde Form, bis die Linie sie genau berührt, und hält das so.</p>
+<p><kbd>G</kbd> oder <kbd>Esc</kbd> beendet den Modus.</p>
+<h2>Die Bedingung</h2>
+<p>Sie erscheint als kleines Symbol – ein Kreis mit einem Strich, der ihn berührt – neben der Linie, mit einer dünnen Linie daran. Klicken Sie es an und drücken Sie <kbd>Entf</kbd> – oder klicken Sie mit rechts darauf –, um sie zu löschen.</p>
+<div class="neu-box"><p>Ein Beispiel: zwei Kreise, zwei Linien, die jede beide berühren, dann die inneren Hälften der Kreise [[vektoren-trennen-verbinden|weggetrennt]] – so entsteht ein Langloch jeder Form. Für ein gerades geht es mit dem Werkzeug [[langloch|Langloch]] schneller.</p></div>
+""",
+    },
+    {
+        "slug": "fixieren", "cat": C, "title": "Fixieren",
+        "title_en": "Fix",
+        "lead": "Ein fixierter Punkt bleibt, wo er ist – Ziehen, Größe ändern und andere Constraints bewegen ihn nicht mehr.",
+        "lead_en": "A fixed point stays where it is – dragging, resizing and other constraints no longer move it.",
+        "neu": True,
+        "body_en": """
+<p>The button <strong>Fix</strong> in the group “Constraints” switches the mode on.</p>
+<h2>Using it</h2>
+<p>Click a <strong>point</strong> – a corner, the centre, a node of a vector. A small pin marks it: from now on it stays where it is. Click a pinned point again and it is free.</p>
+<p>A fixed point is the anchor for the other constraints: when a [[abstand-bemassen|distance]] changes, the other end moves, not the fixed one.</p>
+<h2>Freeing it</h2>
+<p>Click the pin and press <kbd>Del</kbd>, or right-click it: the point is free again and stays where it is.</p>
+""",
+        "body": """
+<p>Der Knopf <strong>Fixieren</strong> in der Gruppe „Constraints“ schaltet den Modus ein.</p>
+<h2>Bedienen</h2>
+<p>Klicken Sie einen <strong>Punkt</strong> an – eine Ecke, den Mittelpunkt, einen Knoten eines Vektors. Eine kleine Nadel markiert ihn: Von nun an bleibt er, wo er ist. Ein weiterer Klick auf einen fixierten Punkt macht ihn wieder frei.</p>
+<p>Ein fixierter Punkt ist der Anker für die anderen Constraints: Ändert sich ein [[abstand-bemassen|Abstand]], bewegt sich das andere Ende, nicht das fixierte.</p>
+<h2>Wieder lösen</h2>
+<p>Klicken Sie die Nadel an und drücken Sie <kbd>Entf</kbd> – oder klicken Sie mit rechts darauf: Der Punkt ist wieder frei und bleibt, wo er ist.</p>
 """,
     },
     {

@@ -229,6 +229,18 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/linie-polylinie/index.html"/>
   </url>
   <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/langloch/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/langloch/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/langloch/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/langloch/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/langloch/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/langloch/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/langloch/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/langloch/index.html"/>
+  </url>
+  <url>
     <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/rechteck/index.html</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/rechteck/index.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/rechteck/index.html"/>
@@ -251,6 +263,18 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/kreis/index.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/kreis/index.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/kreis/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/kreissegment/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/kreissegment/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/kreissegment/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/kreissegment/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/kreissegment/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/kreissegment/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/kreissegment/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/kreissegment/index.html"/>
   </url>
   <url>
     <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/ellipse/index.html</loc>
@@ -287,6 +311,18 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/text-erstellen/index.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/text-erstellen/index.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/text-erstellen/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/text-in-form/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/text-in-form/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/text-in-form/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/text-in-form/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/text-in-form/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/text-in-form/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/text-in-form/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/text-in-form/index.html"/>
   </url>
   <url>
     <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/knotenbearbeitung/index.html</loc>
@@ -421,6 +457,18 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/vektoren-trennen-verbinden/index.html"/>
   </url>
   <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/uebergang/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/uebergang/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/uebergang/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/uebergang/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/uebergang/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/uebergang/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/uebergang/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/uebergang/index.html"/>
+  </url>
+  <url>
     <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/ecken-abrunden/index.html</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/ecken-abrunden/index.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/ecken-abrunden/index.html"/>
@@ -433,6 +481,18 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/ecken-abrunden/index.html"/>
   </url>
   <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/fase/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/fase/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/fase/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/fase/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/fase/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/fase/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/fase/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/fase/index.html"/>
+  </url>
+  <url>
     <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/vervielfaeltigen/index.html</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/vervielfaeltigen/index.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/vervielfaeltigen/index.html"/>
@@ -443,6 +503,18 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/vervielfaeltigen/index.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/vervielfaeltigen/index.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/vervielfaeltigen/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/kreismuster/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/kreismuster/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/kreismuster/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/kreismuster/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/kreismuster/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/kreismuster/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/kreismuster/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/kreismuster/index.html"/>
   </url>
   <url>
     <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/gruppieren/index.html</loc>
@@ -539,6 +611,42 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/waagrecht-senkrecht/index.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/waagrecht-senkrecht/index.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/waagrecht-senkrecht/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/punkt-auf-linie/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/punkt-auf-linie/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/punkt-auf-linie/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/punkt-auf-linie/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/punkt-auf-linie/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/punkt-auf-linie/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/punkt-auf-linie/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/punkt-auf-linie/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/tangente/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/tangente/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/tangente/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/tangente/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/tangente/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/tangente/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/tangente/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/tangente/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/fixieren/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/fixieren/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/fixieren/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/fixieren/index.html"/>
+  </url>
+  <url>
+    <loc>https://freegroup.github.io/CncCraft/de/hilfe/Help/page/fixieren/index.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/fixieren/index.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://freegroup.github.io/CncCraft/de/hilfe/Help/page/fixieren/index.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://freegroup.github.io/CncCraft/hilfe/Help/page/fixieren/index.html"/>
   </url>
   <url>
     <loc>https://freegroup.github.io/CncCraft/hilfe/Help/page/hilfslinien/index.html</loc>
