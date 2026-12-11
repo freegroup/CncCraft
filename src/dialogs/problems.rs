@@ -25,8 +25,17 @@ impl App {
         let issues = self.issues.clone();
         let focus = self.issues_focus.clone();
         let mut scrolled = false;
-        dialogs::window("document_problems", ctx).anchor(Align2::RIGHT_TOP, Vec2::new(-320.0, 80.0)).show(ctx, |ui| {
-            ui.set_width(440.0);
+        // WHY not anchored: it stays open while the drawing is mended, so it may be moved aside
+        // and made bigger; it first comes up in the middle of the window
+        let middle = ctx.screen_rect().center();
+        dialogs::window("document_problems", ctx)
+            .pivot(Align2::CENTER_CENTER)
+            .default_pos(middle)
+            .resizable(true)
+            .default_size([460.0, 260.0])
+            .min_width(320.0)
+            .min_height(160.0)
+            .show(ctx, |ui| {
             let all: Vec<&cnc_core::issues::Issue> = issues.iter().collect();
             let title = if all.is_empty() { t!("Keine Probleme") } else { issue_badge::title_of(&all) };
             if dialogs::header(ui, &title) {
@@ -38,7 +47,9 @@ impl App {
                 ui.label(egui::RichText::new(t!("Solange es Fehler gibt, entsteht kein G-Code: Export und Simulation warten, bis sie behoben sind.")).color(muted()));
                 ui.add_space(4.0);
             }
-            egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+            // the list takes the room the window is given, the buttons stay below it
+            let below = 52.0;
+            egui::ScrollArea::vertical().auto_shrink([false, false]).max_height((ui.available_height() - below).max(60.0)).show(ui, |ui| {
                 // errors first, each kind in the order the document has them
                 let mut order: Vec<usize> = (0..issues.len()).collect();
                 order.sort_by_key(|&i| std::cmp::Reverse(issues[i].severity));
