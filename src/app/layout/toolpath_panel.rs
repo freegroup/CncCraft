@@ -396,17 +396,12 @@ impl App {
                     if crate::widgets::issue_badge::show(ui, pic.right_top() + Vec2::new(-1.0, 3.0), &issues, &cnc_core::issues::Subject::Toolpath(i), ui.id().with(("tp_issues", i))) {
                         show_problems = Some(i);
                     }
-                    let name = ui.add(egui::Label::new(egui::RichText::new(&tp.name).italics().color(ink())).sense(Sense::click()).truncate()).tip(&tip);
-                    if name.double_clicked() {
-                        edit = Some(i);
-                    } else if name.clicked() {
-                        // one click shows what the path cuts, and makes it "the selected toolpath"
-                        select_shapes = Some((tp.shape_ids.clone(), tp.parts.clone()));
-                        pick_row = Some(i);
-                    }
+                    // WHY the whole row and the right end first: a long name took all the width,
+                    // the buttons were left a sliver on the right and vanished as soon as the
+                    // pointer moved onto the name (and the pencil with them)
+                    let row_hovered = ui.rect_contains_pointer(ui.max_rect());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let hovered = ui.rect_contains_pointer(ui.max_rect());
-                        if hovered {
+                        if row_hovered {
                             if ui.small_button("🗑").tip(&Tip::new(t!("Löschen"), "")).clicked() {
                                 remove = Some(i);
                             }
@@ -434,6 +429,17 @@ impl App {
                         } else {
                             ui.label(egui::RichText::new(fmt_time(tp.stats().minutes)).small().color(muted()));
                         }
+                        // the name gets what is left, cut short with … when it doesn't fit
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            let name = ui.add(egui::Label::new(egui::RichText::new(&tp.name).italics().color(ink())).sense(Sense::click()).truncate()).tip(&tip);
+                            if name.double_clicked() {
+                                edit = Some(i);
+                            } else if name.clicked() {
+                                // one click shows what the path cuts, and makes it "the selected toolpath"
+                                select_shapes = Some((tp.shape_ids.clone(), tp.parts.clone()));
+                                pick_row = Some(i);
+                            }
+                        });
                     });
                 });
             });
