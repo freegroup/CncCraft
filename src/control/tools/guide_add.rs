@@ -17,19 +17,19 @@ impl Tool for GuideAdd {
     fn spec(&self) -> Value {
         spec(
             self.name(),
-            "Add a construction line (ruler guide): axis \"vertical\" (an X value, measured from the left edge) or \"horizontal\" (a Y value, from the bottom), at offset mm. Turns the rulers on if needed. Returns {\"id\": ...}.",
+            "Add a construction line (ruler guide): axis \"vertical\" (an X value, measured from the left edge) or \"horizontal\" (a Y value, from the bottom), at offset (in the document's unit). Turns the rulers on if needed. Returns {\"id\": ...}.",
             json!({
                 "axis": one_of(&["vertical", "horizontal"], "vertical: a line at an x value; horizontal: a line at a y value."),
-                "offset": num("Distance in mm from the left edge (vertical) or the bottom edge (horizontal)."),
+                "offset": num("Distance in the document's unit from the left edge (vertical) or the bottom edge (horizontal)."),
             }),
             &["axis", "offset"],
         )
     }
     fn call(&self, app: &mut App, _ctx: &egui::Context, args: &Value) -> ToolResult {
         let a = Args(args);
-        match (a.str("axis"), a.num("offset")) {
+        match (a.str("axis"), a.len("offset")) {
             (Some(axis), Some(offset)) => ToolResult::from(app.agent_guide_add(axis, offset)),
-            _ => ToolResult::err("need axis (vertical|horizontal) and offset (mm)"),
+            _ => ToolResult::err("need axis (vertical|horizontal) and offset"),
         }
     }
 }

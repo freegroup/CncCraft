@@ -90,6 +90,10 @@ impl Args<'_> {
     pub fn num(&self, key: &str) -> Option<f64> {
         self.0.get(key).and_then(|v| v.as_f64())
     }
+    /// A length, written in the document's unit like everything typed (#40), in mm.
+    pub fn len(&self, key: &str) -> Option<f64> {
+        self.num(key).map(|v| shape_edit::units::current().stored(v))
+    }
     /// A value as text, whether it came as a number (`12` → "12") or a word/formula (`platte_d`,
     /// `platte_d/2`). For fields that take a number or a variable.
     pub fn value_str(&self, key: &str) -> Option<String> {
@@ -124,5 +128,23 @@ impl Args<'_> {
             (Some(x), Some(y)) => Some(egui::Pos2::new(x as f32, y as f32)),
             _ => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use shape_edit::units::{self, Unit};
+
+    #[test]
+    fn a_script_writes_a_length_in_the_documents_unit() {
+        let args = json!({"radius": 0.5, "sides": 6});
+        units::set(Unit::Inch);
+        assert_eq!(Args(&args).len("radius"), Some(12.7));
+        assert_eq!(Args(&args).num("sides"), Some(6.0), "a count is no length");
+        units::set(Unit::Mm);
+        assert_eq!(Args(&args).len("radius"), Some(0.5));
+        assert_eq!(Unit::Inch.rounded(12.7), 0.5);
+        assert_eq!(Unit::Inch.rounded(18.0), 0.7087);
     }
 }

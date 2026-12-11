@@ -678,8 +678,8 @@ impl App {
     // ---------------- job, files, view, windows ----------------
 
     /// Start a new job with the given size, thickness and material.
-    pub(crate) fn agent_new_job(&mut self, width: f64, height: f64, thickness: f64, material: Option<&str>) -> Result<String, String> {
-        let mut job = Job { width, height, thickness, ..Job::default() };
+    pub(crate) fn agent_new_job(&mut self, width: f64, height: f64, thickness: f64, unit: shape_edit::units::Unit, material: Option<&str>) -> Result<String, String> {
+        let mut job = Job { width, height, thickness, inches: unit == shape_edit::units::Unit::Inch, ..Job::default() };
         if let Some(m) = material {
             job.material = m.to_string();
         }
@@ -690,6 +690,8 @@ impl App {
             return Err("unsaved changes: the person is asked to save or discard them first; the new job follows their answer".into());
         }
         self.new_job(job);
+        // WHY now, not with the next frame: the script's next line may come in this one
+        shape_edit::units::set(self.doc.unit());
         self.start_page = false;
         Ok("new job".into())
     }
@@ -701,7 +703,7 @@ impl App {
 
     /// The cutters available for the current material.
     pub(crate) fn agent_list_tools(&self) -> String {
-        let tools: Vec<serde_json::Value> = self.lib.tools_for(&self.doc.job.material).iter().map(|t| serde_json::json!({"name": t.name, "kind": format!("{:?}", t.kind), "diameter": t.diameter})).collect();
+        let tools: Vec<serde_json::Value> = self.lib.tools_for(&self.doc.job.material).iter().map(|t| serde_json::json!({"name": t.name, "kind": format!("{:?}", t.kind), "diameter": self.doc.unit().rounded(t.diameter)})).collect();
         serde_json::json!({"material": self.doc.job.material, "tools": tools}).to_string()
     }
 
@@ -856,6 +858,8 @@ impl App {
 
     /// A JSON summary of the drawing for the `state` tool: job, shapes and toolpaths.
     pub(crate) fn agent_state(&self) -> String {
+        // lengths in the document's unit, as a script writes them (#40)
+        let u = self.doc.unit();
         let shapes: Vec<serde_json::Value> = self.doc.shapes.iter().map(|s| {
             let kind = match &s.shape {
                 Shape::Rect(_) => "rectangle",
@@ -875,13 +879,13 @@ impl App {
                 Some((lo, hi)) => ([(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0], hi[0] - lo[0], hi[1] - lo[1]),
                 None => ([0.0, 0.0], 0.0, 0.0),
             };
-            serde_json::json!({"id": s.id, "kind": kind, "cx": c[0], "cy": c[1], "width": w, "height": h})
+            serde_json::json!({"id": s.id, "kind": kind, "cx": u.rounded(c[0]), "cy": u.rounded(c[1]), "width": u.rounded(w), "height": u.rounded(h)})
         }).collect();
         let toolpaths: Vec<serde_json::Value> = self.doc.toolpaths.iter().enumerate().map(|(i, tp)| {
-            serde_json::json!({"index": i, "name": tp.name, "tool": tp.tool.name, "cut_depth": tp.cut_depth})
+            serde_json::json!({"index": i, "name": tp.name, "tool": tp.tool.name, "cut_depth": u.rounded(tp.cut_depth)})
         }).collect();
         serde_json::json!({
-            "job": {"width": self.doc.job.width, "height": self.doc.job.height, "thickness": self.doc.job.thickness, "material": self.doc.job.material},
+            "job": {"width": u.rounded(self.doc.job.width), "height": u.rounded(self.doc.job.height), "thickness": u.rounded(self.doc.job.thickness), "unit": u.label(), "material": self.doc.job.material},
             "selection": self.edit.selection,
             "shapes": shapes,
             "toolpaths": toolpaths,

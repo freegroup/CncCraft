@@ -76,6 +76,12 @@ impl Unit {
         format!("{} {}", self.num(mm), self.label())
     }
 
+    /// A length in mm as a number in this unit, rounded as it is shown (for a script's answer).
+    pub fn rounded(self, mm: f64) -> f64 {
+        let f = 10f64.powi(self.decimals() as i32);
+        (self.shown(mm) * f).round() / f
+    }
+
     /// A feed in mm/min as it is written in this unit: "1000 mm/min", "39.4 in/min".
     pub fn feed(self, mm_per_min: f64) -> String {
         format!("{} {}", plain(self.shown(mm_per_min), 1), self.feed_label())

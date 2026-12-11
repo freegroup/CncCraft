@@ -135,7 +135,7 @@ fn sample_value(p: &crate::control::tools::ParamInfo) -> String {
 
 const INTRO: &str = "# CncCraft agent guide (skill)
 
-CncCraft is a CNC/CAD editor: you draw shapes on a material board (in millimetres), attach milling
+CncCraft is a CNC/CAD editor: you draw shapes on a material board, attach milling
 operations (toolpaths) to them, preview the cut in 3D and export G-code. It can be **driven by a script
 for demo recordings**: the script drives the program the way a person would,
 with a visible virtual mouse. Every move, click and key press is shown on screen (a large mouse in the
@@ -157,8 +157,11 @@ Use this guide to write scripts. Play them in CncCraft's script window (Help →
 
 ## Coordinates and units
 
-- Shapes, guides and toolpaths use **millimetres on the board**: x from the left edge, y from the
+- Shapes, guides and toolpaths are placed on the board: x from the left edge, y from the
   **bottom** edge (y grows upwards). The board is `width` × `height` from `new_job`.
+- Every length – numbers, formulas and variables – is written in **the document's unit**: mm, or
+  inches in an inch document (`new_job unit=in`). The answers of `state`, `guides_list` and
+  `list_tools` are in it too. A document's unit is chosen when it is made and stays fixed.
 - The pointer commands (`move_to`, `click`, `drag`, `long_press`, `double_click`) use **screen pixels**
   from the window's top-left; prefer the board-level commands (`drag_shape`, `guide_move`, …), which
   find the right screen place themselves.

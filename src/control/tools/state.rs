@@ -16,7 +16,7 @@ impl Tool for State {
     fn spec(&self) -> Value {
         spec(
             self.name(),
-            "Report the current job (size, material), the shapes (id, kind, centre, size in mm) and the toolpaths (index, name, tool, depth). Use it to find shape ids before adding toolpaths.",
+            "Report the current job (size, material), the shapes (id, kind, centre, size in the document's unit) and the toolpaths (index, name, tool, depth). Use it to find shape ids before adding toolpaths.",
             json!({}),
             &[],
         )

@@ -1,6 +1,6 @@
 # CncCraft agent guide (skill)
 
-CncCraft is a CNC/CAD editor: you draw shapes on a material board (in millimetres), attach milling
+CncCraft is a CNC/CAD editor: you draw shapes on a material board, attach milling
 operations (toolpaths) to them, preview the cut in 3D and export G-code. It can be **driven by a script
 for demo recordings**: the script drives the program the way a person would,
 with a visible virtual mouse. Every move, click and key press is shown on screen (a large mouse in the
@@ -22,8 +22,11 @@ Use this guide to write scripts. Play them in CncCraft's script window (Help →
 
 ## Coordinates and units
 
-- Shapes, guides and toolpaths use **millimetres on the board**: x from the left edge, y from the
+- Shapes, guides and toolpaths are placed on the board: x from the left edge, y from the
   **bottom** edge (y grows upwards). The board is `width` × `height` from `new_job`.
+- Every length – numbers, formulas and variables – is written in **the document's unit**: mm, or
+  inches in an inch document (`new_job unit=in`). The answers of `state`, `guides_list` and
+  `list_tools` are in it too. A document's unit is chosen when it is made and stays fixed.
 - The pointer commands (`move_to`, `click`, `drag`, `long_press`, `double_click`) use **screen pixels**
   from the window's top-left; prefer the board-level commands (`drag_shape`, `guide_move`, …), which
   find the right screen place themselves.
@@ -33,11 +36,39 @@ Use this guide to write scripts. Play them in CncCraft's script window (Help →
 - Each line waits until the visible mouse has finished the previous one, so nothing happens faster
   than a viewer can follow. A change happens only once the mouse has arrived (it moves to a guide's
   handle, then the guide moves).
-- `wait seconds=N` holds the scene; `replay_speed speed=N` (0.25–4) makes the mouse slower or faster.
+- `wait time=N` holds the scene for N seconds (`seconds=N` is the older name); `replay_speed speed=N`
+  (0.25–4) makes the mouse slower or faster.
+- For a recording with a spoken commentary: `teleprompt text="…"` shows the presenter what to say,
+  large, in the teleprompter (the script window turns into it while the script plays; it is a window
+  of its own and is not recorded), with the coming lines faint underneath. It is an implicit wait: the
+  FIRST `teleprompt` shows at once, every later one holds the script on the line still showing until the
+  presenter clicks "Weiter", then shows the next — so they read a line, press Weiter, read the next.
+  `wait key=space` (or `enter`, `maus_left`, `maus_right`, `button` for a "Weiter" button) holds the
+  script until the presenter gives that input, however long they talk; the key or click does nothing
+  else. While the script waits like this, the presenter may use the program themselves (draw,
+  click, type) — it is recorded, and the virtual mouse follows their mouse and shows their keys;
+  once they give the awaited input the script takes over again, and from then on their own mouse
+  and keys are held back until the next wait. When the script starts, the main window and the
+  teleprompter are put side by side.
+- `avatar show=bottom_right` (or `bottom_left`, `top_left`, `top_right`; `camera=1` for another camera)
+  shows the presenter's camera picture, round and mirrored, in that corner over everything (the mouse
+  too) — so it is in the recording; calling it again moves it without stopping the camera. `avatar hide` takes it away
+  (the recording goes on). A bare word in a line is a switch that is on: `avatar hide` = `avatar hide=true`.
+  Showing the avatar also turns on the microphone: a recording made while the avatar is up carries that
+  sound (the presenter's voice-over), lip-synced to the picture — so `avatar show=…` before
+  `recording_start` to get sound. With no avatar the video is silent.
 - `text_subtitle` (and `text_title`) do not wait: show the caption, then do the thing it describes.
 - Things must be on screen to be clicked: if a shape is outside the view, run
   `view_fit` first. `view mode=3d` shows the board in 3D; the cuts appear after `toolpath_preview`
   (the mouse opens the toolpaths panel on the right and clicks Preview).
+- `dimension` sets a distance between two shapes (or a shape and the `plate`) with the mouse, as the
+  "D" tool does: `shape1` is the reference, `shape2` moves until the distance holds and keeps it
+  when `shape1` is moved later. The ends are named sides (`left`, `right`, `top`, `bottom`), the
+  `center`, corners (`bottom_left` …) or a vector's `node<N>` / `segment<N>`; the `plate` offers
+  its four sides only (`left`, `right`, `top`, `bottom`).
+- The toolbar's switches are set with `decoration name=origin|grid|dimensions|rulers` and
+  `snap name=geometry|center|gap` (`on=false` turns one off): the mouse clicks the button, and only
+  when it is not already as asked — so a script can make sure the dimensions show before a recording.
 - Locked construction lines (`guides_lock_all`) cannot be added, moved or deleted until
   `guides_unlock_all`.
 - Read the current situation with `state` (shapes, toolpaths, selection), `guides_list` and `window`
@@ -61,7 +92,7 @@ agent_md
 
 ### `state`
 
-Report the current job (size, material), the shapes (id, kind, centre, size in mm) and the toolpaths (index, name, tool, depth). Use it to find shape ids before adding toolpaths.
+Report the current job (size, material), the shapes (id, kind, centre, size in the document's unit) and the toolpaths (index, name, tool, depth). Use it to find shape ids before adding toolpaths.
 
 No parameters.
 
@@ -85,7 +116,7 @@ list_materials
 
 ### `list_tools`
 
-List the cutters available for the current job's material (name, kind, diameter in mm).
+List the cutters available for the current job's material (name, kind, diameter in the document's unit).
 
 No parameters.
 
@@ -95,16 +126,31 @@ No parameters.
 list_tools
 ```
 
-### `window`
+### `list_fonts`
 
-Report the window size, whether the cursor is still playing (busy), which side panels are open, the view (2d or 3d), the replay speed and the recording. With width and/or height (logical points), it resizes the window first — set a steady size before recording_start.
+List the fonts a text can be set in: the built-in font and every installed font family with its styles (regular, bold, italic …). `search` keeps the families whose name contains it.
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
+| `search` | string | no |  | Only families whose name contains this (any case). |
+
+*Returns:* JSON {"built_in", "families": [{"family", "styles": [{"font", "style", "weight", "italic"}]}]}.
+
+```
+list_fonts
+```
+
+### `window`
+
+Report the window size, whether the cursor is still playing (busy), which side panels are open, the view (2d or 3d), the replay speed and the recording. With width and/or height (logical points), it resizes the window first — set a steady size before recording_start. With format it sets the window to the shape a platform prefers and a following recording_start records at that platform's size (a screen too small for it gives a smaller video of the same shape).
+
+| Parameter | Type | Required | Values | Meaning |
+|---|---|---|---|---|
+| `format` | string | no | youtube \| 4k \| tiktok \| insta \| pinterest | Set the window to a platform's video format (instead of width/height): youtube = YouTube: 16:9, 1920 × 1080 (Full HD); 4k = 4K: 16:9, 3840 × 2160 (YouTube's top size); tiktok = TikTok, Reels, Shorts: 9:16 upright, 1080 × 1920; insta = Instagram feed: 4:5 upright, 1080 × 1350; pinterest = Pinterest: 2:3 upright, 1000 × 1500. |
 | `height` | number | no |  | New window height in points (optional; keeps the current height if left out). |
 | `width` | number | no |  | New window width in points (optional; keeps the current width if left out). |
 
-*Returns:* JSON {"width", "height", "busy", "panels": {"tools", "milling"}, "view", "replay_speed", "recording": path or null}.
+*Returns:* JSON {"width", "height" (the size asked for, in points), "video": {"format", "width", "height"} or null (the size a recording will have), "busy", "panels": {"tools", "milling"}, "view", "replay_speed", "recording": path or null}.
 
 ```
 window
@@ -112,14 +158,15 @@ window
 
 ### `new_job`
 
-Start a new job with a size (mm), thickness (mm) and material key (e.g. Softwood, Hardwood, Plywood, MDF, Acrylic, Aluminium).
+Start a new job with a size, thickness and material key (e.g. Softwood, Hardwood, Plywood, MDF, Acrylic, Aluminium), in mm or, with unit=in, in inches; the unit stays fixed for the document.
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
-| `width` | number | yes |  | Width of the material in mm (x). |
-| `height` | number | yes |  | Height of the material in mm (y). |
+| `width` | number | yes |  | Width of the material (x), in the job's unit (default 300 mm). |
+| `height` | number | yes |  | Height of the material (y), in the job's unit (default 200 mm). |
 | `material` | string | no |  | Material key from list_materials, e.g. Plywood or MDF. |
-| `thickness` | number | no |  | Material thickness in mm (default 18). |
+| `thickness` | number | no |  | Material thickness, in the job's unit (default 18 mm). |
+| `unit` | string | no | mm \| in | The unit of the document: every length is written in it (default mm). |
 
 *Returns:* Text "new job".
 
@@ -129,15 +176,15 @@ new_job width=10 height=10
 
 ### `draw_rectangle`
 
-Add a rectangle by its centre (cx, cy in mm) and width/height (mm); optional corner_radius (mm). Returns {"id": ...}.
+Add a rectangle by its centre (cx, cy) and width/height (in the document's unit); optional corner_radius (in the document's unit). Returns {"id": ...}.
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
-| `cx` | number | yes |  | Centre x in mm (from the left edge of the material). |
-| `cy` | number | yes |  | Centre y in mm (from the bottom edge of the material). |
-| `width` | number | yes |  | Width in mm. |
-| `height` | number | yes |  | Height in mm. |
-| `corner_radius` | number | no |  | Rounded corners: their radius in mm (default 0, sharp). |
+| `cx` | number | yes |  | Centre x in the document's unit (from the left edge of the material). |
+| `cy` | number | yes |  | Centre y in the document's unit (from the bottom edge of the material). |
+| `width` | number | yes |  | Width in the document's unit. |
+| `height` | number | yes |  | Height in the document's unit. |
+| `corner_radius` | number | no |  | Rounded corners: their radius in the document's unit (default 0, sharp). |
 
 *Returns:* JSON {"id": N} — the new rectangle's shape id.
 
@@ -147,13 +194,13 @@ draw_rectangle cx=10 cy=10 width=10 height=10
 
 ### `draw_circle`
 
-Add a circle by centre (cx, cy in mm) and radius (mm). Returns {"id": ...}.
+Add a circle by centre (cx, cy) and radius (in the document's unit). Returns {"id": ...}.
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
-| `cx` | number | yes |  | Centre x in mm (from the left edge of the material). |
-| `cy` | number | yes |  | Centre y in mm (from the bottom edge of the material). |
-| `radius` | number | yes |  | Radius in mm. |
+| `cx` | number | yes |  | Centre x in the document's unit (from the left edge of the material). |
+| `cy` | number | yes |  | Centre y in the document's unit (from the bottom edge of the material). |
+| `radius` | number | yes |  | Radius in the document's unit. |
 
 *Returns:* JSON {"id": N} — the new circle's shape id.
 
@@ -163,14 +210,14 @@ draw_circle cx=10 cy=10 radius=10
 
 ### `draw_ellipse`
 
-Add an ellipse by centre (cx, cy in mm) and full width/height (mm). Returns {"id": ...}.
+Add an ellipse by centre (cx, cy) and full width/height (in the document's unit). Returns {"id": ...}.
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
-| `cx` | number | yes |  | Centre x in mm (from the left edge of the material). |
-| `cy` | number | yes |  | Centre y in mm (from the bottom edge of the material). |
-| `width` | number | yes |  | Full width in mm. |
-| `height` | number | yes |  | Full height in mm. |
+| `cx` | number | yes |  | Centre x in the document's unit (from the left edge of the material). |
+| `cy` | number | yes |  | Centre y in the document's unit (from the bottom edge of the material). |
+| `width` | number | yes |  | Full width in the document's unit. |
+| `height` | number | yes |  | Full height in the document's unit. |
 
 *Returns:* JSON {"id": N} — the new ellipse's shape id.
 
@@ -180,13 +227,13 @@ draw_ellipse cx=10 cy=10 width=10 height=10
 
 ### `draw_polygon`
 
-Add a regular polygon by centre (cx, cy in mm), radius (mm) and number of sides (>=3). Returns {"id": ...}.
+Add a regular polygon by centre (cx, cy), radius (in the document's unit) and number of sides (>=3). Returns {"id": ...}.
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
-| `cx` | number | yes |  | Centre x in mm (from the left edge of the material). |
-| `cy` | number | yes |  | Centre y in mm (from the bottom edge of the material). |
-| `radius` | number | yes |  | Distance from the centre to a corner, in mm. |
+| `cx` | number | yes |  | Centre x in the document's unit (from the left edge of the material). |
+| `cy` | number | yes |  | Centre y in the document's unit (from the bottom edge of the material). |
+| `radius` | number | yes |  | Distance from the centre to a corner, in the document's unit. |
 | `sides` | number | yes |  | Number of sides (3 or more). |
 
 *Returns:* JSON {"id": N} — the new polygon's shape id.
@@ -197,14 +244,17 @@ draw_polygon cx=10 cy=10 radius=10 sides=10
 
 ### `add_text`
 
-Add text by centre (cx, cy in mm), the text and the letter height (mm, default 20). Returns {"id": ...}.
+Add text by centre (cx, cy), the text and the letter height (default 20 mm), optionally in an installed font (see list_fonts) and bold/italic. Returns {"id": ...}.
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
-| `cx` | number | yes |  | Centre x in mm (from the left edge of the material). |
-| `cy` | number | yes |  | Centre y in mm (from the bottom edge of the material). |
+| `cx` | number | yes |  | Centre x in the document's unit (from the left edge of the material). |
+| `cy` | number | yes |  | Centre y in the document's unit (from the bottom edge of the material). |
 | `text` | string | yes |  | The text to write. |
-| `height` | number | no |  | Letter height in mm (default 20). |
+| `bold` | boolean | no |  | Bold, if the font's family has a bold style (default false). |
+| `font` | string | no |  | A font family ("Arial") or full font name ("Arial Bold") from list_fonts; default: the built-in font. |
+| `height` | number | no |  | Letter height in the document's unit (default 20). |
+| `italic` | boolean | no |  | Italic, if the font's family has an italic style (default false). |
 
 *Returns:* JSON {"id": N} — the new text's shape id.
 
@@ -218,9 +268,9 @@ Drag a shape with the visible mouse: the cursor goes to the shape, presses, glid
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
-| `id` | number | yes |  | The shape's id (from a drawing tool's result or the state tool). |
-| `left` | number | yes |  | Where the left edge of the shape should end up, in mm from the left edge of the material. |
-| `top` | number | yes |  | Where the top edge of the shape should end up, in mm from the bottom edge of the material. |
+| `id` | string | yes |  | The shape's id (from a drawing tool's result or the state tool). |
+| `left` | number | yes |  | Where the left edge of the shape should end up, in the document's unit from the left edge of the material. |
+| `top` | number | yes |  | Where the top edge of the shape should end up, in the document's unit from the bottom edge of the material. |
 
 *Returns:* JSON {"id", "from": {"left", "top"}, "to": {"left", "top"}} — the place asked for; the shape may snap a little to the grid or a construction line (read it back with state).
 
@@ -271,6 +321,25 @@ Create or change a document variable: a name and an expression (a number or form
 set_variable name="text" expression="text"
 ```
 
+### `dimension`
+
+Set a distance constraint (a "D" dimension) between two shapes, the way a person does it, with the visible mouse: press D, click location1 on shape1, click location2 on shape2, click beside them to place the dimension, type the value into the field that opens, Enter, and D to leave the mode. shape1 is the reference; shape2 is the one that moves until the distance holds (and keeps it from then on). A shape is its id, or plate for the material plate — the plate never moves, so it is always the reference. Two lines must be parallel; between a point and a line, or two lines, the distance is measured across the line. Both ends must be visible (else view_fit first). Returns {"from", "to", "axis", "value"}.
+
+| Parameter | Type | Required | Values | Meaning |
+|---|---|---|---|---|
+| `shape1` | string | yes |  | The reference shape: its id (from a drawing tool's result or the state tool), or plate. |
+| `location1` | string | yes |  | Where on shape1 the dimension hangs: a side (left, right, top, bottom — lines), the center, a corner (bottom_left, bottom_right, top_right, top_left), or on a vector node<N> / segment<N> (counted from 1). The sides and corners are those of the shape's outline box. One of: left, right, top, bottom, center, bottom_left, bottom_right, top_right, top_left, node<N>, segment<N>. |
+| `shape2` | string | yes |  | The shape that moves: its id, or plate (then the two ends swap — the plate never moves). |
+| `location2` | string | yes |  | Where on shape2 the dimension hangs: a side (left, right, top, bottom — lines), the center, a corner (bottom_left, bottom_right, top_right, top_left), or on a vector node<N> / segment<N> (counted from 1). The sides and corners are those of the shape's outline box. One of: left, right, top, bottom, center, bottom_left, bottom_right, top_right, top_left, node<N>, segment<N>. |
+| `axis` | string | no | horizontal \| vertical \| aligned | Only between two points: measure across (horizontal), up (vertical) or straight (aligned). Default: the way the two points lie farther apart. |
+| `value` | string | no |  | The distance in the document's unit: a number, or a formula or variable (e.g. 20, rand*2). Without it the distance is kept as it is now. |
+
+*Returns:* JSON {"from": {"shape", "location"}, "to": {"shape", "location"}, "axis", "value"} — the reference end, the end whose shape moves, how it is measured and the value set (the current distance when no value was given).
+
+```
+dimension shape1="text" location1="text" shape2="text" location2="text"
+```
+
 ### `add_toolpath`
 
 Create a milling toolpath, all through the UI: the visible mouse clicks the shapes to select them (Shift for the extra ones), opens the milling panel if needed, clicks the operation's button, types the depths into the editor's fields when given, and clicks Anwenden. Fields left out keep the material's standard value. All shapes must be on screen (run view_fit first if needed).
@@ -279,8 +348,8 @@ Create a milling toolpath, all through the UI: the visible mouse clicks the shap
 |---|---|---|---|---|
 | `kind` | string | yes | profile \| cutout \| pocket \| slot \| drill \| vcarve | The milling operation: profile (along the outline), cutout (cut the part free), pocket (clear the inside), slot, drill (holes) or vcarve. |
 | `shape_ids` | array | yes |  | The ids of the shapes to cut (from a drawing tool's result or the state tool). |
-| `cut_depth` | string | no |  | How deep the cut goes in total (the 'Zieltiefe' field): a number in mm or a variable/formula like platte_d or platte_d/2 (optional). |
-| `max_depth_per_pass` | string | no |  | The most the cutter takes per pass (the 'Zustellung' field, 'Bohrtiefe je Hub' for drilling): a number in mm or a formula (optional). |
+| `cut_depth` | string | no |  | How deep the cut goes in total (the 'Zieltiefe' field): a number in the document's unit or a variable/formula like platte_d or platte_d/2 (optional). |
+| `max_depth_per_pass` | string | no |  | The most the cutter takes per pass (the 'Zustellung' field, 'Bohrtiefe je Hub' for drilling): a number in the document's unit or a formula (optional). |
 
 *Returns:* JSON {"kind", "shape_ids": [ids], "cut_depth", "max_depth_per_pass"} — the toolpath is computed once the mouse has clicked Anwenden; read it back with state.
 
@@ -304,7 +373,7 @@ delete_toolpath index=10
 
 ### `guides_list`
 
-List the construction lines (ruler guides): id, axis (vertical = an X value, horizontal = a Y value), offset in mm, formula and attached shape ids, plus whether the lines are locked and the rulers shown.
+List the construction lines (ruler guides): id, axis (vertical = an X value, horizontal = a Y value), offset in the document's unit, formula and attached shape ids, plus whether the lines are locked and the rulers shown.
 
 No parameters.
 
@@ -316,14 +385,14 @@ guides_list
 
 ### `guide_add`
 
-Add a construction line (ruler guide): axis "vertical" (an X value, measured from the left edge) or "horizontal" (a Y value, from the bottom), at offset mm. Turns the rulers on if needed. Returns {"id": ...}.
+Add a construction line (ruler guide): axis "vertical" (an X value, measured from the left edge) or "horizontal" (a Y value, from the bottom), at offset (in the document's unit). Turns the rulers on if needed. Returns {"id": ...}.
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
 | `axis` | string | yes | vertical \| horizontal | vertical: a line at an x value; horizontal: a line at a y value. |
-| `offset` | number | yes |  | Distance in mm from the left edge (vertical) or the bottom edge (horizontal). |
+| `offset` | number | yes |  | Distance in the document's unit from the left edge (vertical) or the bottom edge (horizontal). |
 
-*Returns:* JSON {"id": N} — the new construction line's id.
+*Returns:* JSON {"id": GUID} — the new construction line's id.
 
 ```
 guide_add axis=vertical offset=10
@@ -331,14 +400,14 @@ guide_add axis=vertical offset=10
 
 ### `guide_move`
 
-Move a construction line (from guides_list) to a new distance (mm). The visible mouse drags it on the ruler; any attached shapes follow. Returns {"id": ...}.
+Move a construction line (from guides_list) to a new distance (in the document's unit). The visible mouse drags it on the ruler; any attached shapes follow. Returns {"id": ...}.
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
-| `id` | number | yes |  | The construction line's id (from guide_add or guides_list). |
-| `offset` | number | yes |  | The new distance in mm from the left edge (vertical) or the bottom edge (horizontal). |
+| `id` | string | yes |  | The construction line's id (from guide_add or guides_list): a GUID. |
+| `offset` | number | yes |  | The new distance in the document's unit from the left edge (vertical) or the bottom edge (horizontal). |
 
-*Returns:* JSON {"id": N}.
+*Returns:* JSON {"id": GUID}.
 
 ```
 guide_move id=$s.id offset=10
@@ -350,7 +419,7 @@ Delete a construction line by its id (from guides_list); its shapes stay put. Re
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
-| `id` | number | yes |  | The construction line's id (from guide_add or guides_list). |
+| `id` | string | yes |  | The construction line's id (from guide_add or guides_list): a GUID. |
 
 *Returns:* JSON {"deleted": id}.
 
@@ -434,6 +503,36 @@ Switch to the 2D or 3D view: the visible mouse clicks the 2D/3D toggle in the ca
 
 ```
 view mode=2d
+```
+
+### `decoration`
+
+Show or hide a decoration of the drawing with the visible mouse, as the "Dekoration" buttons in the toolbar do: origin (the axis cross, in 2D and 3D), grid (shows the grid lines only; snapping to them is `snap name=grid`), dimensions ("Maße anzeigen": the sizes and constraint values), rulers (the rulers at the edge, with the construction lines). The mouse clicks the button only when the switch is not already as asked. Returns {"name", "on", "changed"}.
+
+| Parameter | Type | Required | Values | Meaning |
+|---|---|---|---|---|
+| `name` | string | yes | origin \| grid \| dimensions \| rulers | Which decoration: origin, grid, dimensions or rulers. |
+| `on` | boolean | no |  | true (default) turns it on, false turns it off. |
+
+*Returns:* JSON {"name", "on", "changed"} — the switch, how it is now, and whether the mouse had to click it.
+
+```
+decoration name=origin
+```
+
+### `snap`
+
+Turn a snap of the toolbar's "Einrasten" group on or off with the visible mouse: geometry (a shape snaps with its outline box to edges, corners and nodes of others), center (its centre to another's centre), gap (to an equal gap to a neighbour), grid (points to the nearest grid crossing, whether the grid is shown or not). The mouse clicks the button only when the switch is not already as asked. Returns {"name", "on", "changed"}.
+
+| Parameter | Type | Required | Values | Meaning |
+|---|---|---|---|---|
+| `name` | string | yes | geometry \| center \| gap \| grid | Which snap: geometry, center, gap or grid. |
+| `on` | boolean | no |  | true (default) turns it on, false turns it off. |
+
+*Returns:* JSON {"name", "on", "changed"} — the switch, how it is now, and whether the mouse had to click it.
+
+```
+snap name=geometry
 ```
 
 ### `panel_tools_open`
@@ -718,7 +817,7 @@ edit_node_edit
 
 ### `edit_job_setup`
 
-Set up job… — The mouse opens the Edit menu and clicks "Set up job…".
+Set up workpiece… — The mouse opens the Edit menu and clicks "Set up workpiece…".
 
 No parameters.
 
@@ -814,7 +913,7 @@ tool_offset
 
 ### `tool_dimension`
 
-Bemaßen — Tools › Bemaßen. Keys: D.
+Dimension — Tools › Dimension. Keys: D.
 
 No parameters.
 
@@ -826,7 +925,7 @@ tool_dimension
 
 ### `tool_align`
 
-Waagrecht/Senkrecht — Tools › Waagrecht/Senkrecht. Keys: H.
+Horizontal/Vertical — Tools › Horizontal/Vertical. Keys: H.
 
 No parameters.
 
@@ -886,7 +985,7 @@ view_toggle_dimensions
 
 ### `toolpath_profile`
 
-Profile — Toolpaths panel › Profile. The mouse opens the panel on the right if needed and clicks the button. Opens the Profil toolpath editor for the selected shapes.
+Profile — Toolpaths panel › Profile. Opens the Profil toolpath editor for the selected shapes.
 
 No parameters.
 
@@ -898,7 +997,7 @@ toolpath_profile
 
 ### `toolpath_pocket`
 
-Pocket — Toolpaths panel › Pocket. The mouse opens the panel on the right if needed and clicks the button. Opens the Tasche (pocket) toolpath editor.
+Pocket — Toolpaths panel › Pocket. Opens the Tasche (pocket) toolpath editor.
 
 No parameters.
 
@@ -910,7 +1009,7 @@ toolpath_pocket
 
 ### `toolpath_drill`
 
-Drilling — Toolpaths panel › Drilling. The mouse opens the panel on the right if needed and clicks the button. Opens the Bohren (drill) toolpath editor.
+Drilling — Toolpaths panel › Drilling. Opens the Bohren (drill) toolpath editor.
 
 No parameters.
 
@@ -922,7 +1021,7 @@ toolpath_drill
 
 ### `toolpath_vcarve`
 
-V-carving — Toolpaths panel › V-carving. The mouse opens the panel on the right if needed and clicks the button. Opens the V-Carving toolpath editor.
+V-carving — Toolpaths panel › V-carving. Opens the V-Carving toolpath editor.
 
 No parameters.
 
@@ -934,7 +1033,7 @@ toolpath_vcarve
 
 ### `toolpath_cutout`
 
-Cutout — Toolpaths panel › Cutout. The mouse opens the panel on the right if needed and clicks the button. Opens the Ausschnitt (cutout) toolpath editor.
+Cutout — Toolpaths panel › Cutout. Opens the Ausschnitt (cutout) toolpath editor.
 
 No parameters.
 
@@ -946,7 +1045,7 @@ toolpath_cutout
 
 ### `toolpath_recompute_all`
 
-Recalculate all — Toolpaths panel › Recalculate all. The mouse opens the panel on the right if needed and clicks the button.
+Recalculate all — Toolpaths panel › Recalculate all.
 
 No parameters.
 
@@ -1130,16 +1229,49 @@ press_key key="text"
 
 ### `wait`
 
-Pause for a number of seconds (a beat for the viewer).
+Pause the script. time=<seconds>: a beat for the viewer. key=…: until the presenter presses Enter or Space, clicks the left or right mouse button, or clicks the "Weiter" button the teleprompter shows (key=button) — the teleprompter shows that the script waits, they can go on speaking; a key or click is taken for this only (it does nothing else in the app). "Skript abbrechen" in the teleprompter ends the script at any time. Give either time or key.
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
-| `seconds` | number | yes |  | How long to pause, in seconds (decimals allowed). |
+| `key` | string | no | enter \| space \| maus_left \| maus_right \| button | Wait until the presenter gives this input: enter, space, maus_left (left click), maus_right (right click) or button (a "Weiter" button in the teleprompter). |
+| `seconds` | number | no |  | The same as time (the older name). |
+| `time` | number | no |  | How long to pause, in seconds (decimals allowed). |
 
-*Returns:* Text "waiting".
+*Returns:* Text "waiting" (for a time) or "waiting for KEY".
 
 ```
-wait seconds=10
+wait
+```
+
+### `teleprompt`
+
+Show the text the presenter is to speak now, large and easy to read, in the teleprompter (while a script plays, the script window turns into it; it is a window of its own, so it is not recorded). It is an implicit wait: the FIRST teleprompt of a run shows at once, but every later one holds the script on the text still showing (the teleprompter shows "Weiter") until the presenter clicks it, then shows this text — so they read a line, press Weiter, read the next. The coming texts show faint underneath. An empty text takes it off.
+
+| Parameter | Type | Required | Values | Meaning |
+|---|---|---|---|---|
+| `text` | string | yes |  | What to speak now. |
+
+*Returns:* Text "teleprompter shows the text", "teleprompter waits for Weiter, then shows the text" (a later one), or "teleprompter cleared".
+
+```
+teleprompt text="text"
+```
+
+### `avatar`
+
+Show the presenter's camera picture, round and mirrored, in a corner of the window, over everything (the virtual mouse included) — so it is in the recording. show=<position> shows it, or moves it there while the camera keeps running; camera=<n> picks the camera (0 the first, default); diameter=<points> sets how wide it is drawn (default: a share of the window height). In a screen recording (recording_start area=screen) the avatar is laid over the whole screen at the same spot, so a dialog or browser can't hide it. hide takes it away; a recording goes on. When a script that showed it ends, it goes too. In a script: `avatar show=bottom_right`, `avatar show=top_left diameter=240`, `avatar hide`.
+
+| Parameter | Type | Required | Values | Meaning |
+|---|---|---|---|---|
+| `camera` | number | no |  | Which camera: 0 is the first (the built-in one on a laptop), 1 the next …; default 0. |
+| `diameter` | number | no |  | How wide the round picture is drawn, in points; default is a share of the window height. Goes with show. |
+| `hide` | boolean | no |  | Take the avatar away (in a script just: avatar hide). |
+| `show` | string | no | bottom_right \| bottom_left \| top_left \| top_right | Where: bottom_right, bottom_left, top_left or top_right. |
+
+*Returns:* Text "avatar shows camera N at POSITION", "avatar moved to POSITION", "avatar hidden" or "no avatar was shown". Whether the camera runs is in the window report (avatar.status: starting, live or failed: why).
+
+```
+avatar
 ```
 
 ### `replay_speed`
@@ -1198,17 +1330,30 @@ Show the subtitle that says what is happening, replaced each time it is called, 
 text_subtitle text="text"
 ```
 
+### `clear_overlays`
+
+Remove both captions (the title and the subtitle) from the window at once.
+
+No parameters.
+
+*Returns:* JSON {"cleared": true}.
+
+```
+clear_overlays
+```
+
 ### `recording_start`
 
-Start recording the window to an .mp4 video (H.264, encoded inside the app). Everything shown is captured, including the virtual mouse and captions. Stop it with recording_stop. Set the window size with window first, since the video keeps the size it starts with.
+Start recording to an .mp4 video (H.264, encoded inside the app). area=window (the default) records only CncCraft's own window — a dialog in its own window (the plugins window) or a web browser over it are not in it. area=screen records the whole screen's visible area (without the menu bar and the Dock), so other windows, the plugins dialog and a browser are captured too; on screen the avatar is laid over everything so it is never hidden, and the desktop icons are hidden for the recording and put back (where they were) when it stops. area=screen is macOS only and needs the system's Screen Recording permission (System Settings › Privacy & Security › Screen Recording). The sound comes from the avatar: if the avatar is shown (avatar show=…) its microphone is recorded, lip-synced; with no avatar the video is silent. Stop it with recording_stop. For area=window set the window size with window first, since the video keeps the size it starts with.
 
 | Parameter | Type | Required | Values | Meaning |
 |---|---|---|---|---|
 | `file` | string | yes |  | Absolute path of the .mp4 file to write. |
+| `area` | string | no | window \| screen | What to capture: window (CncCraft's window, the default) or screen (the whole screen, macOS only). |
 | `fps` | number | no |  | Frames per second (default 30, 1 to 60). |
-| `max_side` | number | no |  | Largest side of the video in pixels (default 1920); a bigger window is scaled down by a whole factor. |
+| `max_side` | number | no |  | Largest side of the video in pixels (default 3840, so a Retina window keeps its full sharpness). A bigger picture is shrunk just enough, keeping its proportions; the video never exceeds 4K (3840 × 2160, or 2160 × 3840 upright), the most the encoder takes. |
 
-*Returns:* JSON {"recording": path, "fps": N}.
+*Returns:* JSON {"recording": path, "fps": N, "sound": bool, "area": "window"|"screen"}.
 
 ```
 recording_start file="text"
@@ -1220,10 +1365,25 @@ Stop the video recording and close the .mp4 file. Returns where it was written a
 
 No parameters.
 
-*Returns:* JSON {"file", "frames", "seconds", "width", "height"}.
+*Returns:* JSON {"file", "frames", "pictures" (distinct pictures; fewer than frames means the video stutters where pictures were held), "seconds", "width", "height"}.
 
 ```
 recording_stop
+```
+
+### `text_fit`
+
+Pour a text into a closed outline so it fills it ("Envelope"): the text bends and stretches to the shape and follows every change of it. Give the text's id and the outline's id (a closed polyline, spline, circle, ellipse, rectangle or polygon). Leave outline out to take the text back out again.
+
+| Parameter | Type | Required | Values | Meaning |
+|---|---|---|---|---|
+| `text` | string | yes |  | The id of the text shape. |
+| `outline` | string | no |  | The id of the closed shape to pour it into; leave out to release the text. |
+
+*Returns:* JSON {"text": id, "outline": id or null}.
+
+```
+text_fit text="text"
 ```
 
 ## Example scripts
@@ -1242,7 +1402,7 @@ r = draw_rectangle cx=150 cy=100 width=240 height=160 corner_radius=10
 add_toolpath kind=cutout shape_ids=[$r.id]
 view mode=3d
 toolpath_preview
-wait seconds=2
+wait time=2
 ```
 
 ### Snap a shape onto construction lines
@@ -1254,9 +1414,21 @@ h = guide_add axis=horizontal offset=150
 s = draw_rectangle cx=150 cy=100 width=60 height=40
 text_subtitle text="Drag it onto the guides"
 drag_shape id=$s.id left=51 top=149     # lands on x=50 / y=150 and attaches
-wait seconds=1
+wait time=1
 guide_move id=$g.id offset=80           # the attached shape follows the line
 guides_lock_all
+```
+
+### Tie shapes together with dimensions
+
+```
+new_job width=300 height=200
+a = draw_rectangle cx=80 cy=100 width=60 height=40
+b = draw_circle cx=200 cy=100 radius=20
+text_subtitle text="The circle keeps 40 mm to the rectangle"
+dimension shape1=$a.id location1=right shape2=$b.id location2=left value=40
+dimension shape1=plate location1=left shape2=$a.id location2=left value=30
+drag_shape id=$a.id left=30 top=150     # up: the circle follows, both distances hold
 ```
 
 ### Use the menus and panels like a person

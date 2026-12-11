@@ -14,7 +14,7 @@ impl Tool for ListTools {
         "JSON {\"material\", \"tools\": [{\"name\", \"kind\", \"diameter\"}]}."
     }
     fn spec(&self) -> Value {
-        spec(self.name(), "List the cutters available for the current job's material (name, kind, diameter in mm).", json!({}), &[])
+        spec(self.name(), "List the cutters available for the current job's material (name, kind, diameter in the document's unit).", json!({}), &[])
     }
     fn call(&self, app: &mut App, _ctx: &egui::Context, _args: &Value) -> ToolResult {
         ToolResult::ok(app.agent_list_tools())

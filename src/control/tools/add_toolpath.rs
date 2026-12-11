@@ -21,8 +21,8 @@ impl Tool for AddToolpath {
             json!({
                 "kind": one_of(&["profile", "cutout", "pocket", "slot", "drill", "vcarve"], "The milling operation: profile (along the outline), cutout (cut the part free), pocket (clear the inside), slot, drill (holes) or vcarve."),
                 "shape_ids": id_array("The ids of the shapes to cut (from a drawing tool's result or the state tool)."),
-                "cut_depth": string("How deep the cut goes in total (the 'Zieltiefe' field): a number in mm or a variable/formula like platte_d or platte_d/2 (optional)."),
-                "max_depth_per_pass": string("The most the cutter takes per pass (the 'Zustellung' field, 'Bohrtiefe je Hub' for drilling): a number in mm or a formula (optional)."),
+                "cut_depth": string("How deep the cut goes in total (the 'Zieltiefe' field): a number in the document's unit or a variable/formula like platte_d or platte_d/2 (optional)."),
+                "max_depth_per_pass": string("The most the cutter takes per pass (the 'Zustellung' field, 'Bohrtiefe je Hub' for drilling): a number in the document's unit or a formula (optional)."),
             }),
             &["kind", "shape_ids"],
         )

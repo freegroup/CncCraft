@@ -33,7 +33,7 @@ impl Tool for Dimension {
                 "location1": location("shape1"),
                 "shape2": string("The shape that moves: its id, or plate (then the two ends swap — the plate never moves)."),
                 "location2": location("shape2"),
-                "value": string("The distance in mm: a number, or a formula or variable (e.g. 20, rand*2). Without it the distance is kept as it is now."),
+                "value": string("The distance in the document's unit: a number, or a formula or variable (e.g. 20, rand*2). Without it the distance is kept as it is now."),
                 "axis": one_of(&["horizontal", "vertical", "aligned"], "Only between two points: measure across (horizontal), up (vertical) or straight (aligned). Default: the way the two points lie farther apart."),
             }),
             &["shape1", "location1", "shape2", "location2"],

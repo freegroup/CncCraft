@@ -597,7 +597,7 @@ impl App {
                 GuideAxis::Horizontal => "horizontal",
             };
             let attached: Vec<Guid> = g.attached.iter().map(|a| a.shape).collect();
-            serde_json::json!({"id": g.id, "axis": axis, "offset": g.offset, "expr": g.expr, "attached": attached})
+            serde_json::json!({"id": g.id, "axis": axis, "offset": self.doc.unit().rounded(g.offset), "expr": g.expr, "attached": attached})
         }).collect();
         serde_json::json!({"rulers_shown": self.rulers_shown(), "locked": self.doc.guides_locked, "guides": guides}).to_string()
     }

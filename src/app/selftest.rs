@@ -3020,13 +3020,13 @@ fn unsaved_recent_and_script(app: &mut App) -> (Vec<Event>, Check) {
     app.open_recent(path.clone());
     let asked_recent = app.unsaved == Some(Pending::OpenRecent(path)) && app.doc.shapes.len() == shapes;
     app.unsaved = None;
-    let refused = app.agent_new_job(100.0, 80.0, 10.0, None).is_err();
+    let refused = app.agent_new_job(100.0, 80.0, 10.0, shape_edit::units::Unit::Mm, None).is_err();
     let asked_script = matches!(&app.unsaved, Some(Pending::NewJobWith(job)) if job.width == 100.0) && app.doc.shapes.len() == shapes;
     app.unsaved = None;
     // without changes the script command goes ahead at once
     app.doc.shapes.retain(|s| s.id != id);
     app.mark_clean();
-    let done = app.agent_new_job(100.0, 80.0, 10.0, None).is_ok() && app.unsaved.is_none() && app.doc.job.width == 100.0;
+    let done = app.agent_new_job(100.0, 80.0, 10.0, shape_edit::units::Unit::Mm, None).is_ok() && app.unsaved.is_none() && app.doc.job.width == 100.0;
     let check: Check = Box::new(move |_| {
         let msg = format!("geändert {dirty}, Frage bei der Kachel {asked_recent}, Skript abgewiesen {refused} und gefragt {asked_script}, ohne Änderung neuer Job {done}");
         if dirty && asked_recent && refused && asked_script && done {

@@ -17,7 +17,7 @@ impl Tool for GuidesList {
     fn spec(&self) -> Value {
         spec(
             self.name(),
-            "List the construction lines (ruler guides): id, axis (vertical = an X value, horizontal = a Y value), offset in mm, formula and attached shape ids, plus whether the lines are locked and the rulers shown.",
+            "List the construction lines (ruler guides): id, axis (vertical = an X value, horizontal = a Y value), offset in the document's unit, formula and attached shape ids, plus whether the lines are locked and the rulers shown.",
             json!({}),
             &[],
         )
