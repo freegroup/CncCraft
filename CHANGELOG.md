@@ -1,3 +1,10 @@
+## [2.23.10](https://github.com/freegroup/CncCraft/compare/v2.23.9...v2.23.10) (2026-12-11)
+
+
+### Bug Fixes
+
+* the built-in generic post waits for the spindle after each start, and a copy kept from before gets the dwell too (Closes [#17](https://github.com/freegroup/CncCraft/issues/17)) ([64d24db](https://github.com/freegroup/CncCraft/commit/64d24db3c2bf8ebb128c4102708a60a10f1539b7))
+
 ## [2.23.9](https://github.com/freegroup/CncCraft/compare/v2.23.8...v2.23.9) (2026-12-11)
 
 
