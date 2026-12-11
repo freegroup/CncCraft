@@ -86,15 +86,37 @@ impl App {
                         }
                     });
                 }
-                for w in self.export_warnings() {
-                    ui.label(egui::RichText::new(format!("⚠ {w}")).color(crate::theme::warning()));
+                // what is wrong in the document: errors hold the export back, warnings only tell
+                let mut open_issues = false;
+                for issue in &self.issues {
+                    let row = ui.horizontal_top(|ui| {
+                        let height = ui.text_style_height(&egui::TextStyle::Body);
+                        let (mark, _) = ui.allocate_exact_size(Vec2::new(crate::widgets::issue_badge::SIZE + 4.0, height), egui::Sense::hover());
+                        crate::widgets::issue_badge::paint(ui.painter(), mark.center(), issue.severity);
+                        ui.add(egui::Label::new(egui::RichText::new(&issue.text).color(ink())).wrap());
+                    });
+                    open_issues |= row.response.interact(egui::Sense::click()).clicked();
                 }
+                for w in self.export_left_out() {
+                    ui.label(egui::RichText::new(w).color(muted()));
+                }
+                if open_issues {
+                    self.open_issues(None);
+                }
+                let blocked = self.no_gcode_why(&indices);
                 crate::app::dialog_buttons(ui, |ui| {
                     let export = egui::Button::new(egui::RichText::new(t!("Exportieren…")).strong().color(crate::app::INK)).fill(crate::app::ACCENT).min_size(Vec2::new(120.0, 30.0)).rounding(4.0);
                     // never export while the toolpaths may be out of date (a change still on its way
                     // to them): the same guard the script export uses, here as a disabled button
                     let ready = !self.recompute_pending();
-                    if ui.add_enabled(count > 0 && ready, export).tip(&Tip::new(t!("Exportieren…"), "").when_disabled(if count > 0 && !ready { t!("Werkzeugwege werden noch berechnet …") } else { t!("Keine Werkzeugwege zum Exportieren") })).clicked() {
+                    let why = if count == 0 {
+                        t!("Keine Werkzeugwege zum Exportieren")
+                    } else if !ready {
+                        t!("Werkzeugwege werden noch berechnet …")
+                    } else {
+                        blocked.clone().unwrap_or_default()
+                    };
+                    if ui.add_enabled(count > 0 && ready && blocked.is_none(), export).tip(&Tip::new(t!("Exportieren…"), "").when_disabled(why)).clicked() {
                         go = true;
                     }
                     if ui.add(egui::Button::new(t!("Abbrechen")).min_size(Vec2::new(90.0, 30.0)).rounding(4.0)).clicked() {

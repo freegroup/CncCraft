@@ -719,7 +719,10 @@ impl App {
         if self.recompute_pending() {
             return Err("Werkzeugwege werden noch berechnet – vor dem Export warten, bis „busy“ falsch ist".into());
         }
-        let mut warnings = self.export_warnings();
+        // WHY again: a script runs between frames, the list may not know its last change yet
+        self.issues = self.doc.issues();
+        let mut warnings: Vec<String> = self.issues.iter().map(|i| i.text.clone()).collect();
+        warnings.extend(self.export_left_out());
         let done = self.export_gcode_to(std::path::Path::new(path))?;
         warnings.insert(0, done);
         Ok(warnings.join("\n⚠ "))

@@ -130,6 +130,10 @@
 </ul>
 <p>Mit der Ausgabe <strong>GRBL</strong> ist „Alles in eine Datei“ bei mehreren Werkzeugen nicht möglich: GRBL kennt keinen Werkzeugwechsel, also bleibt nur je Werkzeug eine Datei.</p>
 <p>Ein Werkzeugwechsel zählt nur dort, wo sich das Werkzeug gegenüber dem Werkzeugweg davor ändert: Zwei Werkzeugwege hintereinander mit demselben Fräser bleiben in einer Datei. Kommt derselbe Fräser nach einem anderen später noch einmal vor, ist das ein neuer Abschnitt mit eigener Datei.</p></div>
+<h2>Fehler und Warnungen</h2>
+<p>Was im Dokument nicht stimmt, steht in <b>einem</b> Fenster „Probleme“, immer vollständig. Ein rotes (!) bedeutet einen <b>Fehler</b>: eine Formel, die sich nicht ausrechnen lässt oder einen unmöglichen Wert ergibt (eine Tiefe unter 0, eine Größe von 0), eine stehende Spindel (0 U/min), eine ungültige Zahl. Ein gelbes Dreieck bedeutet eine <b>Warnung</b>: etwa ein Schnitt tiefer als das Material (oft gewollt, um sicher durchzuschneiden) oder Teile, die zu schmal für den Fräser sind.</p>
+<p>Die Zeichen stehen dort, wo das Problem ist: an der Zeile des Werkzeugwegs, am Wert eines Abstands, am Maß einer Form, an einer Hilfslinie und in den Eigenschaften. Ein Klick darauf öffnet das Fenster, die Einträge zu diesem Teil sind markiert. Zeigt der Zeiger auf einen Eintrag, leuchtet in der Zeichnung auf, worum es geht.</p>
+<p>Solange es einen Fehler gibt, entsteht <b>kein G-Code</b>: Speichern, Simulieren und Vorschau sind gesperrt, bis er behoben ist. Warnungen sperren nichts.</p>
 <h2>Postprozessor</h2>
 <p>Die Auswahl <strong>Postprozessor</strong> bestimmt, wie der G-Code geschrieben wird:</p>
 <table>

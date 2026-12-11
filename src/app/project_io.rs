@@ -100,8 +100,10 @@ impl App {
         if self.recompute_pending() {
             return;
         }
+        self.issues = self.doc.issues();
         let indices = self.output_indices();
-        if indices.is_empty() {
+        if let Some(why) = self.no_gcode_why(&indices) {
+            self.error_toast(why);
             return;
         }
         // an impossible number is found before the file dialog, not after a name was given
@@ -113,20 +115,15 @@ impl App {
         self.write_export(&indices, per_tool);
     }
 
-    /// What to know before the chosen toolpaths are milled: the ones left out because they cut
-    /// nothing, and every toolpath's own warning.
-    pub(super) fn export_warnings(&self) -> Vec<String> {
+    /// The chosen toolpaths that are left out because they cut nothing.
+    pub(super) fn export_left_out(&self) -> Vec<String> {
         let all = matches!(self.output_scope, OutputScope::All);
-        let mut out = vec![];
-        for tp in self.doc.toolpaths.iter().filter(|tp| all || tp.visible) {
-            if !tp.moves.iter().any(|m| !m.rapid) {
-                out.push(t!("%{name}: wird nicht exportiert (kein Schnitt)", name = tp.name));
-            }
-            for w in &tp.problems {
-                out.push(format!("{}: {w}", tp.name));
-            }
-        }
-        out
+        self.doc
+            .toolpaths
+            .iter()
+            .filter(|tp| (all || tp.visible) && !tp.moves.iter().any(|m| !m.rapid))
+            .map(|tp| t!("%{name}: wird nicht exportiert (kein Schnitt)", name = tp.name))
+            .collect()
     }
 
     pub(super) fn tool_groups(&self, indices: &[usize]) -> Vec<Vec<usize>> {
@@ -164,6 +161,9 @@ impl App {
         let indices = self.output_indices();
         if indices.is_empty() {
             return Err("no toolpaths to export".into());
+        }
+        if let Some(why) = self.no_gcode_why(&indices) {
+            return Err(why);
         }
         // several tools and no tool change in the post-processor: split per tool into a ZIP
         if self.export_choice(&indices) && !self.pp().tool_change {

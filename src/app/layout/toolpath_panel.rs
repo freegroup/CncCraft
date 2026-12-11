@@ -172,7 +172,9 @@ impl App {
             } else {
                 (t!("▶ Simulieren"), t!("Spielt das Fräsen von vorne ab"))
             };
-            let simulate = ui.add(egui::Button::new(label.clone()).min_size(size)).tip(&Tip::new(label, hint));
+            // the simulation plays the G-code: none is made while the document has errors
+            let blocked = if running { None } else { self.no_gcode_why(&self.preview_indices()) };
+            let simulate = ui.add_enabled(blocked.is_none(), egui::Button::new(label.clone()).min_size(size)).tip(&Tip::new(label, hint).when_disabled(blocked.clone().unwrap_or_default()));
             self.control_rects.insert("milling.simulate", simulate.rect);
             if simulate.clicked() {
                 if running {
@@ -181,13 +183,18 @@ impl App {
                     self.start_preview(true);
                 }
             }
-            let preview = ui.add(egui::Button::new(t!("Vorschau")).min_size(size)).tip(&Tip::new(t!("Vorschau"), t!("Zeigt das fertig gefräste Material sofort")));
+            let preview = ui.add_enabled(blocked.is_none(), egui::Button::new(t!("Vorschau")).min_size(size)).tip(&Tip::new(t!("Vorschau"), t!("Zeigt das fertig gefräste Material sofort")).when_disabled(blocked.clone().unwrap_or_default()));
             self.control_rects.insert("milling.preview", preview.rect);
             if preview.clicked() {
                 self.start_preview(false);
             }
             let export = ui.add(egui::Button::new(t!("G-Code…")).min_size(size)).tip(&Tip::new(t!("G-Code…"), t!("Speichert die Werkzeugwege als G-Code für die Maschine")));
             self.control_rects.insert("milling.export", export.rect);
+            // WHY a badge of its own: a disabled button can't be clicked, this says why and leads
+            // to what is to be mended
+            if blocked.is_some() && crate::widgets::issue_badge::show_all(ui, simulate.rect.right_top() + Vec2::new(-2.0, 2.0), &self.issues, ui.id().with("sim_issues")) {
+                self.open_issues(None);
+            }
             if export.clicked() {
                 self.export_dialog = true;
             }
@@ -326,6 +333,7 @@ impl App {
         // a toolpath shown or hidden, as an undo step once the list is drawn (it is borrowed here)
         let mut eye_clicked = None;
         let mut show_problems = None;
+        let issues = std::mem::take(&mut self.issues);
         for (i, tp) in self.doc.toolpaths.iter_mut().enumerate() {
             if tool_entries[i] {
                 ui.horizontal(|ui| {
@@ -385,19 +393,8 @@ impl App {
                     pic_resp.tip(&tip);
                     // what is wrong with it: a red badge on its picture with how many; the pointer on
                     // it names them, a click opens them in a window
-                    if !tp.problems.is_empty() {
-                        let badge = egui::Rect::from_center_size(pic.right_top() + Vec2::new(-1.0, 3.0), Vec2::splat(13.0));
-                        let resp = ui.interact(badge, ui.id().with(("tp_problems", i)), Sense::click());
-                        ui.painter().circle_filled(badge.center(), 6.5, crate::theme::error());
-                        ui.painter().circle_stroke(badge.center(), 6.5, Stroke::new(1.0_f32, crate::theme::row()));
-                        let count = if tp.problems.len() > 9 { "9+".to_string() } else { tp.problems.len().to_string() };
-                        ui.painter().text(badge.center(), egui::Align2::CENTER_CENTER, count, egui::FontId::proportional(9.5), Color32::WHITE);
-                        let list = tp.problems.iter().map(|p| format!("– {p}")).collect::<Vec<_>>().join("\n");
-                        let title = if tp.problems.len() == 1 { t!("1 Problem") } else { t!("%{n} Probleme", n = tp.problems.len()) };
-                        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).tip(&Tip::new(title, format!("{list}\n\n{}", t!("Klick: alle anzeigen"))));
-                        if resp.clicked() {
-                            show_problems = Some(i);
-                        }
+                    if crate::widgets::issue_badge::show(ui, pic.right_top() + Vec2::new(-1.0, 3.0), &issues, &cnc_core::issues::Subject::Toolpath(i), ui.id().with(("tp_issues", i))) {
+                        show_problems = Some(i);
                     }
                     let name = ui.add(egui::Label::new(egui::RichText::new(&tp.name).italics().color(ink())).sense(Sense::click()).truncate()).tip(&tip);
                     if name.double_clicked() {
@@ -450,8 +447,9 @@ impl App {
             }
         }
         self.tp_hovered = hovered_row;
-        if show_problems.is_some() {
-            self.tp_problems = show_problems;
+        self.issues = issues;
+        if let Some(i) = show_problems {
+            self.open_issues(Some(cnc_core::issues::Subject::Toolpath(i)));
         }
         if let Some(i) = eye_clicked {
             self.change(|doc| doc.toolpaths[i].visible = !doc.toolpaths[i].visible);

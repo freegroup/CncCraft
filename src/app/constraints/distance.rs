@@ -357,6 +357,11 @@ impl App {
     /// else in the drawing).
     pub(super) fn label_press_step(&mut self, ctx: &egui::Context) -> bool {
         let (hover, down, pressed_at, right, now) = ctx.input(|i| (i.pointer.hover_pos(), i.pointer.primary_down(), if i.pointer.primary_pressed() { i.pointer.press_origin() } else { None }, i.pointer.button_pressed(egui::PointerButton::Secondary), i.time));
+        // WHY: a badge sits on the corner of its label; a press on it opens the problems, it
+        // neither moves the dimension nor opens its value
+        if pressed_at.is_some_and(|p| self.canvas_badges.iter().any(|r| r.contains(p))) {
+            return true;
+        }
         // a press going on: it moves the dimension, or after a still moment opens its value
         if let Some(mut lp) = self.label_press.take() {
             if !down {
@@ -720,6 +725,36 @@ impl App {
     /// The constraints (each decides by itself how much of it shows, see `Constrains::view`; while
     /// the mode is active all of them show in full), the pick marks of the mode and the preview of
     /// the dimension being placed.
+    /// A red or yellow badge on the corner of every value label in the drawing something is wrong
+    /// with: distances, sizes of shapes, construction lines. One place for all of them, so every
+    /// label shows its problems alike; a click opens the problems window with its entries marked.
+    pub(super) fn label_badges(&mut self, ui: &mut egui::Ui) {
+        use cnc_core::issues::Subject;
+        let issues = std::mem::take(&mut self.issues);
+        self.canvas_badges.clear();
+        let mut open = None;
+        let labels = self
+            .distance_labels
+            .iter()
+            .map(|&(i, r)| (Subject::Distance(i), r))
+            .chain(self.dim_labels.iter().map(|&(id, dim, r)| (Subject::ShapeSize(id, dim), r)))
+            .chain(self.guide_labels.iter().map(|&(id, r)| (Subject::Guide(id), r)));
+        for (n, (subject, r)) in labels.enumerate() {
+            if cnc_core::issues::worst_about(&issues, &subject).is_none() {
+                continue;
+            }
+            let at = r.right_top() + Vec2::new(2.0, -2.0);
+            self.canvas_badges.push(Rect::from_center_size(at, Vec2::splat(crate::widgets::issue_badge::SIZE + 2.0)));
+            if crate::widgets::issue_badge::show(ui, at, &issues, &subject, ui.id().with(("label_issue", n))) {
+                open = Some(subject);
+            }
+        }
+        self.issues = issues;
+        if open.is_some() {
+            self.open_issues(open);
+        }
+    }
+
     pub(super) fn draw_distances(&mut self, painter: &egui::Painter, mouse: Option<Pos2>) {
         let chosen = self.constraint_selection();
         self.distance_labels.clear();

@@ -2,6 +2,11 @@ use super::*;
 
 impl App {
     pub(super) fn start_preview(&mut self, animate: bool) {
+        // what is simulated is the G-code: none is made while the document has errors
+        if let Some(why) = self.no_gcode_why(&self.preview_indices()) {
+            self.error_toast(why);
+            return;
+        }
         self.mode = ViewMode::ThreeD;
         self.start_page = false;
         let mut hm = HeightMap::for_preview(&self.doc.job, self.sim_quality);

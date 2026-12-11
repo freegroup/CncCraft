@@ -12,6 +12,7 @@ macro_rules! t {
 
 pub mod document;
 pub mod history;
+pub mod issues;
 pub mod gcode;
 pub mod geom;
 pub mod guides;

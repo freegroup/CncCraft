@@ -1,40 +1,96 @@
-//! The window with what is wrong with a toolpath, opened from the red badge in its row.
+//! The one window with everything that is wrong in the document. Every red or yellow badge opens
+//! it, always with all entries; the ones about the part whose badge was clicked are marked. The
+//! pointer on an entry lights up what it is about in the drawing.
+//!
+//! WHY one window: a list of one toolpath's problems, another of one shape's … hides that the
+//! cause is often somewhere else (a variable); here everything is in one place.
 
 use crate::app::*;
+use crate::widgets::issue_badge;
 
 impl App {
+    /// Open the window, its entries about `about` marked (all of them are shown anyway).
+    pub(in crate::app) fn open_issues(&mut self, about: Option<cnc_core::issues::Subject>) {
+        self.issues_open = true;
+        self.issues_focus = about.map(|s| (s, true));
+    }
+
     pub(in crate::app) fn problems_ui(&mut self, ctx: &egui::Context) {
-        let Some(i) = self.tp_problems else { return };
-        // WHY: the toolpath may have gone (deleted, undone) or been mended while the window was open
-        let Some(tp) = self.doc.toolpaths.get(i).filter(|tp| !tp.problems.is_empty()) else {
-            self.tp_problems = None;
+        self.issue_hovered = None;
+        if !self.issues_open {
             return;
-        };
-        let (name, strategy, problems) = (tp.name.clone(), tp.strategy.clone(), tp.problems.clone());
+        }
         let mut close = false;
-        dialogs::window("toolpath_problems", ctx).anchor(Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
-            ui.set_width(420.0);
-            if dialogs::header_with_strategy(ui, &name, &strategy) {
+        let mut hovered = None;
+        let issues = self.issues.clone();
+        let focus = self.issues_focus.clone();
+        let mut scrolled = false;
+        dialogs::window("document_problems", ctx).anchor(Align2::RIGHT_TOP, Vec2::new(-320.0, 80.0)).show(ctx, |ui| {
+            ui.set_width(440.0);
+            let all: Vec<&cnc_core::issues::Issue> = issues.iter().collect();
+            let title = if all.is_empty() { t!("Keine Probleme") } else { issue_badge::title_of(&all) };
+            if dialogs::header(ui, &title) {
                 close = true;
             }
-            for p in &problems {
-                ui.horizontal_top(|ui| {
-                    // WHY drawn: the interface font has no bullet glyph and shows a box instead
-                    let height = ui.text_style_height(&egui::TextStyle::Body);
-                    let (dot, _) = ui.allocate_exact_size(Vec2::new(10.0, height), egui::Sense::hover());
-                    ui.painter().circle_filled(dot.center(), 3.5, crate::theme::error());
-                    ui.add(egui::Label::new(egui::RichText::new(p).color(ink())).wrap());
-                });
-                ui.add_space(2.0);
+            if issues.is_empty() {
+                ui.label(egui::RichText::new(t!("Im Dokument ist alles in Ordnung.")).color(muted()));
+            } else if cnc_core::issues::any_error(&issues) {
+                ui.label(egui::RichText::new(t!("Solange es Fehler gibt, entsteht kein G-Code: Export und Simulation warten, bis sie behoben sind.")).color(muted()));
+                ui.add_space(4.0);
             }
+            egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+                // errors first, each kind in the order the document has them
+                let mut order: Vec<usize> = (0..issues.len()).collect();
+                order.sort_by_key(|&i| std::cmp::Reverse(issues[i].severity));
+                for i in order {
+                    let issue = &issues[i];
+                    let row = ui.horizontal_top(|ui| {
+                        let height = ui.text_style_height(&egui::TextStyle::Body);
+                        let (mark, _) = ui.allocate_exact_size(Vec2::new(issue_badge::SIZE + 4.0, height), egui::Sense::hover());
+                        issue_badge::paint(ui.painter(), mark.center(), issue.severity);
+                        ui.add(egui::Label::new(egui::RichText::new(&issue.text).color(ink())).wrap());
+                    });
+                    // the entries about the part whose badge opened the window: marked, and in view
+                    if let Some((subject, scroll)) = &focus {
+                        if issue.about.contains(subject) {
+                            ui.painter().rect_stroke(row.response.rect.expand(3.0), 4.0, Stroke::new(1.5_f32, crate::theme::ACCENT_DEEP));
+                            if *scroll && !scrolled {
+                                ui.scroll_to_rect(row.response.rect, Some(egui::Align::Center));
+                                scrolled = true;
+                            }
+                        }
+                    }
+                    if ui.rect_contains_pointer(row.response.rect) {
+                        hovered = Some(i);
+                    }
+                    ui.add_space(3.0);
+                }
+            });
             dialog_buttons(ui, |ui| {
                 if ui.button(t!("Schließen")).clicked() {
                     close = true;
                 }
             });
         });
-        if close {
-            self.tp_problems = None;
+        self.issue_hovered = hovered;
+        if let Some((_, scroll)) = &mut self.issues_focus {
+            *scroll = false;
         }
+        if close {
+            self.issues_open = false;
+            self.issues_focus = None;
+        }
+    }
+
+    /// Why no G-code can be made of the toolpaths `indices` now, if it can't: errors in the
+    /// document, or nothing among them that cuts. Export and simulation both ask this.
+    pub(in crate::app) fn no_gcode_why(&self, indices: &[usize]) -> Option<String> {
+        let errors = self.issues.iter().filter(|i| i.severity == cnc_core::issues::Severity::Error).count();
+        if errors > 0 {
+            let n = if errors == 1 { t!("1 Fehler") } else { t!("%{n} Fehler", n = errors) };
+            return Some(t!("Kein gültiger G-Code: %{n} im Dokument. Ein Klick auf das rote Zeichen zeigt, was zu beheben ist.", n = n));
+        }
+        let cuts = indices.iter().any(|&i| self.doc.toolpaths[i].moves.iter().any(|m| !m.rapid));
+        (!cuts).then(|| t!("Kein G-Code: kein Werkzeugweg fräst etwas"))
     }
 }

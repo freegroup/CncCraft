@@ -122,18 +122,7 @@ impl From<Tr> for egui::WidgetText {
     }
 }
 
-/// The reason a formula could not be worked out, in the language in use (the calculator itself
-/// only knows what went wrong).
-pub fn calc_message(e: &shape_edit::calc::CalcError) -> String {
-    use shape_edit::calc::CalcError;
-    match e {
-        CalcError::Syntax => t!("ungültige Formel"),
-        CalcError::Unknown(n) => t!("Unbekannte Variable: %{name}", name = n),
-        CalcError::MissingBrace => t!("Fehlende '}' nach dem Namen der Variablen"),
-        CalcError::Cycle(n) => t!("„%{name}“ hängt von sich selbst ab", name = n),
-        CalcError::NotFinite => t!("kein endliches Ergebnis"),
-    }
-}
+pub use cnc_core::issues::calc_message;
 
 #[cfg(test)]
 mod tests {

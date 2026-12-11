@@ -4,6 +4,7 @@ mod combo_with_manage;
 mod done_note;
 mod eye;
 mod font_picker;
+pub mod issue_badge;
 mod material_swatch;
 mod slide_toggle;
 pub mod toast;

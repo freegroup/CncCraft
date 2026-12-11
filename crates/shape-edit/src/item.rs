@@ -201,6 +201,16 @@ impl Item {
     }
 
     /// Change every corner of the shape's paths by `f`; returns whether one changed.
+    /// The corner radii typed as formulas.
+    pub fn corner_formulas(&self) -> Vec<&str> {
+        let paths: Vec<&crate::Path> = match &self.shape {
+            Shape::Path(p) => vec![p],
+            Shape::Compound(c) => c.paths.iter().collect(),
+            _ => vec![],
+        };
+        paths.into_iter().flat_map(|p| p.corners.iter()).filter_map(|c| c.expr.as_deref()).collect()
+    }
+
     fn map_corners(&mut self, mut f: impl FnMut(&mut crate::vector::Corner) -> bool) -> bool {
         let mut changed = false;
         match &mut self.shape {

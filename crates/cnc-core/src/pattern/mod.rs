@@ -60,6 +60,14 @@ impl Pattern {
         }
     }
 
+    /// The texts that are in use: the grid's, or the circle's.
+    pub fn formulas(&self) -> Vec<&str> {
+        match &self.circular {
+            Some(c) => vec![&c.count, &c.angle],
+            None => vec![&self.cols, &self.rows, &self.dist_x, &self.dist_y],
+        }
+    }
+
     /// The texts, to change all alike.
     fn texts(&mut self) -> Vec<&mut String> {
         let mut out = vec![&mut self.cols, &mut self.rows, &mut self.dist_x, &mut self.dist_y];

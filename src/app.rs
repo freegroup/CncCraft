@@ -545,8 +545,15 @@ pub struct App {
     tp_selected: Option<usize>,
     /// The toolpath whose row the pointer is over: the 3D view shows the outlines it cuts.
     tp_hovered: Option<usize>,
-    /// The toolpath whose problems are shown in their window.
-    tp_problems: Option<usize>,
+    /// What is wrong in the document now, worked out every frame (see [`cnc_core::issues`]).
+    issues: Vec<cnc_core::issues::Issue>,
+    /// The window with all of them is open.
+    issues_open: bool,
+    /// The part whose badge opened that window: its entries are marked there, and scrolled to
+    /// once (`true` until then).
+    issues_focus: Option<(cnc_core::issues::Subject, bool)>,
+    /// The entry the pointer is over in that window: what it is about is lit up in the drawing.
+    issue_hovered: Option<usize>,
     preview_scope: PreviewScope,
     output_scope: OutputScope,
     /// What was copied with ⌘C: shapes, their own constraints and the toolpaths that cut them.
@@ -653,6 +660,8 @@ pub struct App {
     /// The dimension lines of the distances shown without their value (the faint view): they can
     /// be grabbed on the line itself.
     distance_lines: Vec<(usize, [Pos2; 2])>,
+    /// Where the problem badges on the canvas are: a press there is the badge's, not the label's.
+    canvas_badges: Vec<Rect>,
     /// Which tool cursor is drawn over the drawing this frame (for the self-test).
     custom_cursor_badge: Option<cursor::Badge>,
     /// Tab was pressed while a distance value field was open (it suggests, it doesn't type).
@@ -866,7 +875,10 @@ impl App {
             opacity_before_drag: None,
             tp_selected: None,
             tp_hovered: None,
-            tp_problems: None,
+            issues: Vec::new(),
+            issues_open: false,
+            issues_focus: None,
+            issue_hovered: None,
             preview_scope: cc.storage.and_then(|s| s.get_string("cnccraft_preview_scope")).map_or(PreviewScope::Visible, |v| match v.as_str() {
                 "All" => PreviewScope::All,
                 _ => PreviewScope::Visible,
@@ -917,6 +929,7 @@ impl App {
             distance_edit: None,
             distance_labels: Vec::new(),
             distance_lines: Vec::new(),
+            canvas_badges: Vec::new(),
             custom_cursor_badge: None,
             distance_tab: false,
             selected_constraint: None,
@@ -1687,6 +1700,21 @@ impl App {
         }
         let id = self.edit.selection[0];
         let Some(idx) = self.doc.shapes.iter().position(|s| s.id == id) else { return };
+        // what is wrong with the shape, above its fields; a click opens all the problems
+        let subject = cnc_core::issues::Subject::Shape(id);
+        let mut open = false;
+        for issue in self.issues.iter().filter(|i| i.about.contains(&subject)) {
+            let row = ui.horizontal_top(|ui| {
+                let height = ui.text_style_height(&egui::TextStyle::Body);
+                let (mark, _) = ui.allocate_exact_size(Vec2::new(crate::widgets::issue_badge::SIZE + 4.0, height), Sense::hover());
+                crate::widgets::issue_badge::paint(ui.painter(), mark.center(), issue.severity);
+                ui.add(egui::Label::new(egui::RichText::new(&issue.text).color(crate::widgets::issue_badge::colour(issue.severity))).wrap());
+            });
+            open |= row.response.interact(Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
+        }
+        if open {
+            self.open_issues(Some(subject));
+        }
         // WHY the shape alone: copying the whole document every frame (images included) only to
         // throw it away when nothing was typed; the document before is put together on a change
         let before_item = self.doc.shapes[idx].clone();
@@ -1941,6 +1969,7 @@ impl App {
 
         self.draw_chosen_parts(&painter);
         self.paint_hovered_outlines_2d(&painter);
+        self.paint_issue_subjects(&painter);
 
         // the selection, as the selected shape's class shows it: a box with eight handles, a ring
         // with four, or an open vector's own nodes and segments
@@ -2235,6 +2264,8 @@ impl App {
             self.paint_guide_labels(&painter);
             self.guides_overlay(ui);
         }
+        // last, so they lie over every label they belong to
+        self.label_badges(ui);
     }
 
     /// The worksheet as its decorations see it.
@@ -2566,6 +2597,57 @@ impl App {
     fn paint_hovered_outlines_by(&self, painter: &egui::Painter, to_screen: impl Fn(Pt) -> Pos2) {
         let Some(tp) = self.tp_hovered.and_then(|i| self.doc.toolpaths.get(i)) else { return };
         let (contours, _) = tp.chosen_outlines(&self.doc.shapes);
+        Self::paint_lit_contours(painter, contours, &to_screen, crate::theme::path_hover());
+    }
+
+    /// What the entry hovered in the problems window is about, lit up in the drawing in the colour
+    /// of its severity: its shapes, the outlines its toolpaths cut, its distances and lines.
+    fn paint_issue_subjects(&self, painter: &egui::Painter) {
+        use cnc_core::issues::Subject;
+        let Some(issue) = self.issue_hovered.and_then(|i| self.issues.get(i)) else { return };
+        let tone = crate::widgets::issue_badge::colour(issue.severity);
+        let to_screen = |p: Pt| self.to_screen(p);
+        for subject in &issue.about {
+            match subject {
+                Subject::Shape(id) => {
+                    if let Some(item) = self.doc.shapes.iter().find(|s| s.id == *id) {
+                        Self::paint_lit_contours(painter, item.shape.contours(), &to_screen, tone);
+                    }
+                }
+                Subject::Toolpath(i) => {
+                    if let Some(tp) = self.doc.toolpaths.get(*i) {
+                        Self::paint_lit_contours(painter, tp.chosen_outlines(&self.doc.shapes).0, &to_screen, tone);
+                    }
+                }
+                Subject::Distance(i) => {
+                    for (_, line) in self.distance_lines.iter().filter(|(n, _)| n == i) {
+                        painter.line_segment(*line, Stroke::new(3.5_f32, crate::theme::path_hover_halo()));
+                        painter.line_segment(*line, Stroke::new(1.8_f32, tone));
+                    }
+                }
+                Subject::Guide(id) => {
+                    if let Some(g) = self.doc.guides.iter().find(|g| g.id == *id) {
+                        let r = self.canvas_rect;
+                        let line = match g.axis {
+                            cnc_core::guides::GuideAxis::Vertical => {
+                                let x = self.to_screen([g.offset, 0.0]).x;
+                                [Pos2::new(x, r.top()), Pos2::new(x, r.bottom())]
+                            }
+                            cnc_core::guides::GuideAxis::Horizontal => {
+                                let y = self.to_screen([0.0, g.offset]).y;
+                                [Pos2::new(r.left(), y), Pos2::new(r.right(), y)]
+                            }
+                        };
+                        painter.line_segment(line, Stroke::new(2.0_f32, tone));
+                    }
+                }
+                Subject::Variable(_) | Subject::ShapeSize(..) => {}
+            }
+        }
+    }
+
+    /// `contours` drawn lit up in `tone`, each point put on screen by `to_screen`.
+    fn paint_lit_contours(painter: &egui::Painter, contours: Vec<shape_edit::Contour>, to_screen: &impl Fn(Pt) -> Pos2, tone: Color32) {
         for c in contours {
             let mut pts: Vec<Pos2> = c.pts.iter().map(|p| to_screen(*p)).collect();
             if c.closed {
@@ -2575,7 +2657,7 @@ impl App {
             }
             // WHY: a dark halo under the line, so it stays readable on light and dark wood alike
             painter.add(egui::Shape::line(pts.clone(), Stroke::new(3.5_f32, crate::theme::path_hover_halo())));
-            painter.add(egui::Shape::line(pts, Stroke::new(1.6_f32, crate::theme::path_hover())));
+            painter.add(egui::Shape::line(pts, Stroke::new(1.6_f32, tone)));
         }
     }
 
@@ -3206,6 +3288,7 @@ impl eframe::App for App {
         self.apply_constraints();
         // the newest finished recalculation (moves and bands), if one came back since the last frame
         self.take_recalc_outcome();
+        self.issues = self.doc.issues();
         if self.rebase {
             self.rebase = false;
             self.saved_text = self.project_text();
