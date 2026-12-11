@@ -25,17 +25,14 @@ impl App {
         let issues = self.issues.clone();
         let focus = self.issues_focus.clone();
         let mut scrolled = false;
-        // WHY not anchored: it stays open while the drawing is mended, so it may be moved aside
-        // and made bigger; it first comes up in the middle of the window
+        // WHY not anchored: it stays open while the drawing is mended, so it may be moved aside;
+        // it first comes up in the middle of the window. Its size is fixed, the list scrolls
         let middle = ctx.screen_rect().center();
         dialogs::window("document_problems", ctx)
             .pivot(Align2::CENTER_CENTER)
             .default_pos(middle)
-            .resizable(true)
-            .default_size([460.0, 260.0])
-            .min_width(320.0)
-            .min_height(160.0)
             .show(ctx, |ui| {
+            ui.set_width(460.0);
             let all: Vec<&cnc_core::issues::Issue> = issues.iter().collect();
             let title = if all.is_empty() { t!("Keine Probleme") } else { issue_badge::title_of(&all) };
             if dialogs::header(ui, &title) {
@@ -47,17 +44,9 @@ impl App {
                 ui.label(egui::RichText::new(t!("Solange es Fehler gibt, entsteht kein G-Code: Export und Simulation warten, bis sie behoben sind.")).color(muted()));
                 ui.add_space(4.0);
             }
-            // WHY panels: the buttons at the bottom, the list in the room left above them. Sizing
-            // the list from the height available made the window a little taller every frame
-            egui::TopBottomPanel::bottom("problems_buttons").frame(egui::Frame::none()).show_separator_line(false).show_inside(ui, |ui| {
-                dialog_buttons(ui, |ui| {
-                    if ui.button(t!("Schließen")).clicked() {
-                        close = true;
-                    }
-                });
-            });
-            egui::CentralPanel::default().frame(egui::Frame::none()).show_inside(ui, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            // WHY a fixed height: a list sized from the room available fed back into the window's
+            // size, which then grew and shrank by itself
+            egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(220.0).max_height(220.0).show(ui, |ui| {
                 // errors first, each kind in the order the document has them
                 let mut order: Vec<usize> = (0..issues.len()).collect();
                 order.sort_by_key(|&i| std::cmp::Reverse(issues[i].severity));
@@ -85,6 +74,10 @@ impl App {
                     ui.add_space(3.0);
                 }
             });
+            dialog_buttons(ui, |ui| {
+                if ui.button(t!("Schließen")).clicked() {
+                    close = true;
+                }
             });
         });
         self.issue_hovered = hovered;
