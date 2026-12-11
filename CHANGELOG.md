@@ -1,3 +1,11 @@
+## [2.23.12](https://github.com/freegroup/CncCraft/compare/v2.23.11...v2.23.12) (2026-12-11)
+
+
+### Bug Fixes
+
+* a pocket or profile takes only closed shapes, and a shape of one that is opened later is an error of the document about the toolpath and the shape, so no G-code is made from it, instead of a misleading 'tool too big' or a cut on the line; open lines are cut with a slot (Closes [#27](https://github.com/freegroup/CncCraft/issues/27)) ([863bbb7](https://github.com/freegroup/CncCraft/commit/863bbb7f1e56e951ef7fed117c91febabd5b1e5a))
+* the tooltip of a problem badge lists the problems without the line on what a click does ([6b022e5](https://github.com/freegroup/CncCraft/commit/6b022e539fca398a31b5f7d789c1fdceafa36541))
+
 ## [2.23.11](https://github.com/freegroup/CncCraft/compare/v2.23.10...v2.23.11) (2026-12-11)
 
 
