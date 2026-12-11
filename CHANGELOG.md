@@ -1,3 +1,14 @@
+## [2.23.9](https://github.com/freegroup/CncCraft/compare/v2.23.8...v2.23.9) (2026-12-11)
+
+
+### Bug Fixes
+
+* a formula that can't be worked out or gives an impossible value is no longer ignored: everything wrong in the document is gathered in one list of errors and warnings, each naming the parts it is about; a red (!) or yellow badge on the toolpath row, the distance value, the shape's size, the construction line and in the properties opens one problems window with all entries, those of that part marked, and pointing at an entry lights up its parts in the drawing; while there is an error no G-code is made, so export, simulation and preview wait until it is fixed, while a cut deeper than the material stays a warning (Closes [#44](https://github.com/freegroup/CncCraft/issues/44)) ([822bebd](https://github.com/freegroup/CncCraft/commit/822bebdebcec867907c1c51bf14639b925dd7bef))
+* a shape with a problem shows its badge at its upper right corner while its sizes are not drawn, not only once it is chosen, and the problems window no longer grows by itself: its buttons sit in a bar at the bottom and the list takes the room above ([cade9f6](https://github.com/freegroup/CncCraft/commit/cade9f6e7228ebe8ee974d7b9b1a42a58892517a))
+* a toolpath with a long name keeps its pencil and bin within reach: the buttons and the time take their place on the right first, the name is cut short in the room that is left, and the whole row counts as pointed at ([1d0e752](https://github.com/freegroup/CncCraft/commit/1d0e752b015902e72e2840db3588831c7f8fdc2b))
+* the problems window comes up in the middle of the app and can be moved and resized, its list growing with it ([a9704d7](https://github.com/freegroup/CncCraft/commit/a9704d7d10c4845f23decf2f8332a42672d113a1))
+* the problems window has a fixed size and can only be moved; its list scrolls in a fixed height between the heading and the button ([c8adfae](https://github.com/freegroup/CncCraft/commit/c8adfae3a4489c661c9fc1c1e3807ed50fa85d5c))
+
 ## [2.23.8](https://github.com/freegroup/CncCraft/compare/v2.23.7...v2.23.8) (2026-12-10)
 
 
