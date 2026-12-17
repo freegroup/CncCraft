@@ -1,3 +1,16 @@
+# [2.28.0](https://github.com/freegroup/CncCraft/compare/v2.27.0...v2.28.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* center wrapped start page subtitles ([de59106](https://github.com/freegroup/CncCraft/commit/de59106e8f9c938de87e35b6710e8015b0ee5dee))
+* wrap translated start page card subtitles ([86a04df](https://github.com/freegroup/CncCraft/commit/86a04dfe7deb447b801bc5441fa9474fec7632ab))
+
+
+### Features
+
+* add Brazilian Portuguese interface translation ([180e7cc](https://github.com/freegroup/CncCraft/commit/180e7cca4660cd0c0ce95acd40d01c022575a103))
+
 # [2.27.0](https://github.com/freegroup/CncCraft/compare/v2.26.0...v2.27.0) (2026-12-13)
 
 
